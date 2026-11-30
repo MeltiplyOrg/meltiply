@@ -1,4 +1,5 @@
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
+import { Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import type { JwtIdentity } from "@meltiply/auth";
 
@@ -152,23 +153,20 @@ afterAll(async () => {
   await systemPoolFor(env).end();
 });
 
-interface AuditEntry {
-  action: string;
-  after: { owner_user_id: string } | null;
-  before: { owner_user_id: string } | null;
-  target_id: string;
-}
+const OwnerState = Schema.NullOr(Schema.Struct({ owner_user_id: Schema.String }));
+const AuditEntries = Schema.Struct({
+  entries: Schema.Array(
+    Schema.Struct({
+      action: Schema.String,
+      after: OwnerState,
+      before: OwnerState,
+      target_id: Schema.String,
+    }),
+  ),
+});
 
-function auditEntries(value: unknown): AuditEntry[] {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    "entries" in value &&
-    Array.isArray(value.entries)
-  ) {
-    return value.entries;
-  }
-  throw new Error("Audit response must include an entries array");
+function auditEntries(value: unknown) {
+  return Schema.decodeUnknownSync(AuditEntries)(value).entries;
 }
 
 describe("installation ownership transfer", () => {

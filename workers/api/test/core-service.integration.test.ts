@@ -31,13 +31,19 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type * as Domain from "@meltiply/domain";
 
-vi.mock("@meltiply/domain", async (importOriginal) => ({
-  ...(await importOriginal<typeof Domain>()),
-  COMMUNITY_LIMITS: {
+const communityLimits = vi.hoisted(() => ({
+  current: {
     max_distributions: 30,
     max_platforms: 2,
     max_storage_bytes: 1024 * 1024 * 1024,
     max_uploads: 10,
+  } satisfies typeof Domain.COMMUNITY_LIMITS as typeof Domain.COMMUNITY_LIMITS,
+}));
+
+vi.mock("@meltiply/domain", async (importOriginal) => ({
+  ...(await importOriginal<typeof Domain>()),
+  get COMMUNITY_LIMITS() {
+    return communityLimits.current;
   },
 }));
 
@@ -278,8 +284,8 @@ const currentUsagePeriod = isoPeriodKey(new Date());
 const assetTestPeriod = "2026-07";
 let usageBeforeAssetTests: { storage_bytes: string; uploads: string } | undefined;
 
-function seedLifecycleUser(subject: string, email: string, name: string): Promise<unknown> {
-  return systemTransaction(env, (client) =>
+async function seedLifecycleUser(subject: string, email: string, name: string): Promise<void> {
+  await systemTransaction(env, (client) =>
     client.query(
       `INSERT INTO "user" (id, name, email, "emailVerified")
        VALUES ($1, $2, $3, TRUE)
@@ -962,7 +968,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const crossTenantCases: Array<{
       expectedStatus: number;
       name: string;
-      run: () => Promise<unknown>;
+      run: () => Promise<object | void>;
     }> = [
       {
         expectedStatus: 404,
@@ -1326,7 +1332,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ),
     ]);
-    expect(concurrentResults.map((result) => result.replayed).sort()).toEqual([false, true]);
+    expect(
+      concurrentResults.map((result) => result.replayed).sort((a, b) => Number(a) - Number(b)),
+    ).toEqual([false, true]);
     const published = concurrentResults.find((result) => !result.replayed)!;
     const replayed = concurrentResults.find((result) => result.replayed)!;
     expect(replayed).toEqual({ ...published, replayed: true });
@@ -3374,10 +3382,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         idempotency_count: 0,
       });
 
-      const boundedPolicy = { ...COMMUNITY_LIMITS };
+      const boundedPolicy = communityLimits.current;
       try {
         const community = await vi.importActual<typeof Domain>("@meltiply/domain");
-        Object.assign(COMMUNITY_LIMITS, community.COMMUNITY_LIMITS);
+        communityLimits.current = community.COMMUNITY_LIMITS;
         const accepted = await scheduleAlphaPost(
           posts,
           postId,
@@ -3402,7 +3410,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ).resolves.toEqual({ ...accepted, replayed: true });
         expect(await currentUsageCount()).toBe(distributionAllowance + 1);
       } finally {
-        Object.assign(COMMUNITY_LIMITS, boundedPolicy);
+        communityLimits.current = boundedPolicy;
       }
     } finally {
       await purgeIntegrationPosts(
@@ -7241,10 +7249,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
 
-      const boundedPolicy = { ...COMMUNITY_LIMITS };
+      const boundedPolicy = communityLimits.current;
       try {
         const community = await vi.importActual<typeof Domain>("@meltiply/domain");
-        Object.assign(COMMUNITY_LIMITS, community.COMMUNITY_LIMITS);
+        communityLimits.current = community.COMMUNITY_LIMITS;
         await Promise.all(candidates.map(({ id, platform }) => connection(id, platform)));
         await systemTransaction(env, (client) =>
           Effect.gen(function* () {
@@ -7256,7 +7264,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           }),
         );
       } finally {
-        Object.assign(COMMUNITY_LIMITS, boundedPolicy);
+        communityLimits.current = boundedPolicy;
       }
     } finally {
       await systemTransaction(env, (client) =>

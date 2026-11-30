@@ -6193,14 +6193,14 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     const flipRegistry = youtubeRegistry(publish);
     const deferred = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
+      Effect.provide(
+        Effect.flip(
           processDistributionMessage(env, message, {
             decryptToken: async (stored) => stored,
             providerRegistry: flipRegistry,
           }),
-          integrationJobLayer(env, flipRegistry),
         ),
+        integrationJobLayer(env, flipRegistry),
       ),
     );
     expect(deferred).toBeInstanceOf(RetryableJobError);
@@ -8066,11 +8066,9 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     };
 
     const failure = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
-          processReplyMessage(env, message, dependencies),
-          integrationJobLayer(env, dependencies.providerRegistry),
-        ),
+      Effect.provide(
+        Effect.flip(processReplyMessage(env, message, dependencies)),
+        integrationJobLayer(env, dependencies.providerRegistry),
       ),
     );
     expect(failure).toBeInstanceOf(RetryableJobError);

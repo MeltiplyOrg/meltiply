@@ -426,9 +426,9 @@ describe("Skeletons tab", () => {
       await expect(
         Promise.race([
           request,
-          new Promise<never>((_, reject) =>
-            window.setTimeout(() => reject(new Error("held request was not released")), 100),
-          ),
+          new Promise<never>((_, reject) => {
+            window.setTimeout(() => reject(new Error("held request was not released")), 100);
+          }),
         ]),
       ).resolves.toBeInstanceOf(Response);
       expect(base).toHaveBeenCalledTimes(1);

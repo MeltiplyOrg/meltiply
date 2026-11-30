@@ -141,7 +141,8 @@ function effectClient(options: {
 }
 
 function implementationFor(client: ReturnType<typeof effectClient>) {
-  return (...args: unknown[]) => (args.at(-1) as (tx: typeof client) => unknown)(client);
+  return <A, E, R>(_env: ApiWorkerEnv, operation: (tx: typeof client) => Effect.Effect<A, E, R>) =>
+    operation(client);
 }
 
 const sharedWorkspace = {

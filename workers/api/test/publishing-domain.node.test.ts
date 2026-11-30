@@ -10,11 +10,13 @@ import {
   fakeTransactionClient,
   unreplayed,
 } from "../test-support/fakes";
+import type * as Database from "../src/database";
+import type { ApiWorkerEnv } from "../src/env";
 
 const database = vi.hoisted(() => ({
-  activeOrganizationIdEffect: vi.fn(),
-  withSystemTransactionEffect: vi.fn(),
-  withTenantTransactionEffect: vi.fn(),
+  activeOrganizationIdEffect: vi.fn<typeof Database.activeOrganizationIdEffect>(),
+  withSystemTransactionEffect: vi.fn<typeof Database.withSystemTransactionEffect>(),
+  withTenantTransactionEffect: vi.fn<typeof Database.withTenantTransactionEffect>(),
 }));
 vi.mock("../src/database", () => database);
 
@@ -59,15 +61,22 @@ function scriptDatabase(answer: (sql: string, params: readonly unknown[]) => Rep
       }),
     ),
   );
-  const transaction = (...args: unknown[]) =>
-    (args.at(-1) as (tx: typeof client) => unknown)(client);
-  database.withTenantTransactionEffect.mockImplementation(transaction);
-  database.withSystemTransactionEffect.mockImplementation(transaction);
+  database.withTenantTransactionEffect.mockImplementation(
+    <A, E, R>(
+      _env: ApiWorkerEnv,
+      _claims: SessionClaims,
+      operation: (tx: typeof client) => Effect.Effect<A, E, R>,
+    ) => operation(client),
+  );
+  database.withSystemTransactionEffect.mockImplementation(
+    <A, E, R>(_env: ApiWorkerEnv, operation: (tx: typeof client) => Effect.Effect<A, E, R>) =>
+      operation(client),
+  );
   database.activeOrganizationIdEffect.mockImplementation(() => Effect.succeed(organizationId));
   return statements;
 }
 
-async function failure(program: Effect.Effect<unknown, unknown>) {
+async function failure<A, E>(program: Effect.Effect<A, E>) {
   const exit = await Effect.runPromiseExit(program);
   if (!Exit.isFailure(exit)) throw new Error("Expected the program to fail");
   const error = Option.getOrThrow(Cause.findErrorOption(exit.cause));
@@ -75,7 +84,7 @@ async function failure(program: Effect.Effect<unknown, unknown>) {
   return error;
 }
 
-const postRow = (patch: Row = {}): Row => ({
+const postRow = (patch: Row = {}) => ({
   id: postId,
   org_id: organizationId,
   brand_profile_id: brandProfileId,
@@ -268,7 +277,7 @@ describe("Distribution retry", () => {
   });
 });
 
-const sessionRow = (patch: Row = {}): Row => ({
+const sessionRow = (patch: Row = {}) => ({
   id: sessionId,
   org_id: organizationId,
   asset_id: assetId,
@@ -414,7 +423,7 @@ describe("Upload session lifecycle", () => {
   });
 });
 
-const distributionRow = (patch: Row = {}): Row => ({
+const distributionRow = (patch: Row = {}) => ({
   id: distributionId,
   org_id: organizationId,
   brand_profile_id: brandProfileId,
@@ -444,7 +453,7 @@ const distributionRow = (patch: Row = {}): Row => ({
   ...patch,
 });
 
-const assetRow = (patch: Row = {}): Row => ({
+const assetRow = (patch: Row = {}) => ({
   id: assetId,
   org_id: organizationId,
   brand_profile_id: brandProfileId,

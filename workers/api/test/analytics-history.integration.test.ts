@@ -38,7 +38,9 @@ let token: string;
 beforeAll(async () => {
   if (!env.DB_AUTHENTICATED?.connectionString)
     throw new Error("MELTIPLY_DATABASE_TEST_URL is required");
-  await new Promise<void>((resolve) => keyServer.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => {
+    keyServer.listen(0, "127.0.0.1", resolve);
+  });
   const address = keyServer.address();
   if (!address || typeof address === "string") throw new Error("JWKS HTTP server did not listen");
   env.BETTER_AUTH_JWKS_URL = `http://127.0.0.1:${address.port}/jwks`;

@@ -24,11 +24,7 @@ export function broadcastControlEffect(
   requestId: string,
   action: { kind: "read" } | { kind: "end"; key: string },
   options: BroadcastControlOptions = {},
-): Effect.Effect<
-  ProviderBroadcastInfo | { ended: true },
-  CoreApiError | DatabaseError,
-  ProviderService
-> {
+): Effect.Effect<BroadcastControlResult, CoreApiError | DatabaseError, ProviderService> {
   const repository = options.repository ?? createPostgresBroadcastRepository(env, session);
   const now = options.now ?? (() => new Date());
   return Effect.gen(function* () {
@@ -142,6 +138,18 @@ export function broadcastControlEffect(
   });
 }
 
+type BroadcastControlResult = ProviderBroadcastInfo | { ended: true };
+
+function requireControlResult<T extends BroadcastControlResult>(
+  matches: (result: BroadcastControlResult) => result is T,
+  message: string,
+) {
+  return (result: BroadcastControlResult): Effect.Effect<T, CoreApiError> =>
+    matches(result)
+      ? Effect.succeed(result)
+      : Effect.fail(new CoreApiError(500, "internal_error", message));
+}
+
 export function readBroadcastEffect(
   env: ApiWorkerEnv,
   session: SessionClaims,
@@ -157,12 +165,11 @@ export function readBroadcastEffect(
     { kind: "read" },
     options,
   ).pipe(
-    Effect.flatMap((result) =>
-      "state" in result
-        ? Effect.succeed(result)
-        : Effect.fail(
-            new CoreApiError(500, "internal_error", "The broadcast state could not be read."),
-          ),
+    Effect.flatMap(
+      requireControlResult(
+        (result): result is ProviderBroadcastInfo => "state" in result,
+        "The broadcast state could not be read.",
+      ),
     ),
   );
 }
@@ -182,12 +189,11 @@ export function endBroadcastEffect(
     { key: distributionId, kind: "end" },
     options,
   ).pipe(
-    Effect.flatMap((result) =>
-      "ended" in result
-        ? Effect.succeed(result)
-        : Effect.fail(
-            new CoreApiError(500, "internal_error", "The broadcast end could not be confirmed."),
-          ),
+    Effect.flatMap(
+      requireControlResult(
+        (result): result is { ended: true } => "ended" in result,
+        "The broadcast end could not be confirmed.",
+      ),
     ),
   );
 }

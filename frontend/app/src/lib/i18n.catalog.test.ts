@@ -32,7 +32,7 @@ const allowedDynamicTranslationExpressions: Record<string, true> = {
   message: true,
   "METRIC_LABELS[metric]": true,
   "oauthOutcomes[outcome]": true,
-  "publicMessages[code]": true,
+  publicMessage: true,
   "RANGE_LABELS[range]": true,
   "status.message": true,
   "titles[status.kind]": true,

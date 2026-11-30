@@ -1,4 +1,3 @@
-export type { JobContextData } from "./job-context";
 export {
   AmbiguousJobError,
   classifyJobError,

@@ -11,13 +11,11 @@ export function runSystemTransaction<T>(
 ): Promise<T> {
   return Effect.runPromise(
     withSystemTransactionEffect(env, (client) =>
-      Effect.tryPromise({
-        catch: (cause) => cause,
-        try: () =>
-          operation({
-            query: (text, values) => Effect.runPromise(client.query(text, values)),
-          }),
-      }),
+      Effect.promise(() =>
+        operation({
+          query: (text, values) => Effect.runPromise(client.query(text, values)),
+        }),
+      ),
     ),
   );
 }

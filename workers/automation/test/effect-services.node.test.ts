@@ -32,7 +32,7 @@ function enqueueProgram(body: OutboxMessage) {
 describe("createReplyWorkflowDispatcherTest", () => {
   it("fails explicitly when enqueue is not configured", async () => {
     const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(enqueueProgram(message), createReplyWorkflowDispatcherTest())),
+      Effect.provide(Effect.flip(enqueueProgram(message)), createReplyWorkflowDispatcherTest()),
     );
 
     expect(error.message).toEqual("ReplyWorkflowDispatcher.enqueue is not configured");
@@ -90,11 +90,9 @@ describe("createReplyWorkflowDispatcherLive", () => {
 
   it("fails when REPLY_WORKFLOW is unbound", async () => {
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
-          enqueueProgram(message),
-          createReplyWorkflowDispatcherLive({ ENVIRONMENT: "test", VERSION: "1" }),
-        ),
+      Effect.provide(
+        Effect.flip(enqueueProgram(message)),
+        createReplyWorkflowDispatcherLive({ ENVIRONMENT: "test", VERSION: "1" }),
       ),
     );
 

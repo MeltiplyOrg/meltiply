@@ -1192,7 +1192,9 @@ function admit() {
     return true;
   }
   if (queue.waiting.length < config.maxPendingJobs) {
-    return new Promise((resolve) => queue.waiting.push(resolve));
+    return new Promise((resolve) => {
+      queue.waiting.push(resolve);
+    });
   }
   return false;
 }

@@ -100,14 +100,14 @@ function failControl(
   adapterOverrides: Partial<ProviderAdapter> = {},
 ) {
   return Effect.runPromise(
-    Effect.flip(
-      Effect.provide(
+    Effect.provide(
+      Effect.flip(
         broadcastControlEffect(env, session, distributionId, "req-1", action, {
           now: () => NOW,
           repository: createFakeBroadcastRepository(store),
         }),
-        createProviderServiceLive(registryWith(adapterOverrides)),
       ),
+      createProviderServiceLive(registryWith(adapterOverrides)),
     ),
   );
 }

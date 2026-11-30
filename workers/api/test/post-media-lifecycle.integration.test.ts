@@ -12,7 +12,7 @@ import {
   type ObjectMetadata,
   type ObjectStore,
 } from "@meltiply/storage";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { createHash } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -230,7 +230,7 @@ const engine = {
   failure: null as NativeProcessorFailure | null,
 };
 
-function pngDimensions(bytes: Uint8Array): { height: number; width: number } {
+function pngDimensions(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   return { height: view.getUint32(20), width: view.getUint32(16) };
 }
@@ -410,13 +410,11 @@ const app = createApiApp({
 function systemTransaction<T>(operation: (client: Queryable) => Promise<T>): Promise<T> {
   return Effect.runPromise(
     withSystemTransactionEffect(apiEnv, (client) =>
-      Effect.tryPromise({
-        catch: (cause) => cause,
-        try: () =>
-          operation({
-            query: (text, values) => Effect.runPromise(client.query(text, values)),
-          }),
-      }),
+      Effect.promise(() =>
+        operation({
+          query: (text, values) => Effect.runPromise(client.query(text, values)),
+        }),
+      ),
     ),
   );
 }
@@ -494,26 +492,14 @@ async function signedMediaUrl(assetId: string, variant: "download" | "preview"):
   return signedUrl(response.body);
 }
 
-function attachmentIdsOf(body: unknown): string[] {
-  if (
-    !body ||
-    typeof body !== "object" ||
-    !("attachments" in body) ||
-    !Array.isArray(body.attachments)
-  ) {
-    throw new Error("response body has no attachments projection");
-  }
-  return body.attachments.map((attachment) => {
-    if (
-      !attachment ||
-      typeof attachment !== "object" ||
-      !("asset_id" in attachment) ||
-      typeof attachment.asset_id !== "string"
-    ) {
-      throw new Error("attachment projection is missing asset_id");
-    }
-    return attachment.asset_id;
-  });
+const AttachmentProjection = Schema.Struct({
+  attachments: Schema.Array(Schema.Struct({ asset_id: Schema.String })),
+});
+
+function attachmentIdsOf(body: unknown) {
+  return Schema.decodeUnknownSync(AttachmentProjection)(body).attachments.map(
+    (attachment) => attachment.asset_id,
+  );
 }
 
 function pngBytes(width: number, height: number): Uint8Array {
@@ -1788,20 +1774,27 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
     expect(sweep.status).toBe("fulfilled");
     expect(await danglingAttachmentCount()).toBe(0);
 
-    const references = await attachmentCount(upload.assetId);
-    const row = await assetRow(upload.assetId);
-    if (references > 0) {
-      expect(saved.status).toBe("fulfilled");
-      expect(row.status).toBe("ready");
-      expect(harness.protectedKeysFor(upload.assetId)).toHaveLength(2);
-      return;
-    }
-    expect(saved.status).toBe("rejected");
-    expect(row.status).toBe("deleting");
-    await expect(deliver(upload.assetId, "asset.deletion.requested")).resolves.toBe("processed");
-    expect(harness.keysFor(upload.assetId)).toEqual([]);
-    expect((await assetRow(upload.assetId)).status).toBe("deleted");
-    expect(await danglingAttachmentCount()).toBe(0);
+    const retained = (await attachmentCount(upload.assetId)) > 0;
+    const raced = { saved: saved.status, status: (await assetRow(upload.assetId)).status };
+    const reclaim = async () => ({
+      delivery: await deliver(upload.assetId, "asset.deletion.requested"),
+      keys: harness.keysFor(upload.assetId),
+      status: (await assetRow(upload.assetId)).status,
+      dangling: await danglingAttachmentCount(),
+    });
+    expect(
+      retained
+        ? { ...raced, protectedKeys: harness.protectedKeysFor(upload.assetId).length }
+        : { ...raced, reclaimed: await reclaim() },
+    ).toEqual(
+      retained
+        ? { saved: "fulfilled", status: "ready", protectedKeys: 2 }
+        : {
+            saved: "rejected",
+            status: "deleting",
+            reclaimed: { delivery: "processed", keys: [], status: "deleted", dangling: 0 },
+          },
+    );
   }, 90_000);
 
   it("holds a cancelled upload's staged bytes until its grant window lapses, then reclaims them once", async () => {

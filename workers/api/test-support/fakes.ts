@@ -175,14 +175,17 @@ export function fakeHonoContext(options: {
   ]);
   if (options.actor !== undefined) store.set("actor", options.actor);
   if (options.session !== undefined) store.set("session", options.session);
-  const context: unknown = {
+  return workerContext({
     env: fakeEnv(options.env),
     executionCtx: options.executionCtx,
     get: (key: string) => store.get(key),
     req: { path: options.path, raw: { signal: options.signal } },
     set: (key: string, value: unknown) => store.set(key, value),
-  };
-  return context as Parameters<typeof runWorkerEffect>[0];
+  });
+}
+
+function workerContext(partial: object): Parameters<typeof runWorkerEffect>[0] {
+  return partial as Parameters<typeof runWorkerEffect>[0];
 }
 
 export function wrapPoolConnect(

@@ -27,11 +27,12 @@ const emailing = (enabled: boolean, recipients: string[]) => ({
   events: { channel_disconnected: true, publication_failed: false },
 });
 
-function thrownBy(call: () => unknown): unknown {
+function thrownBy(call: () => void): Error | undefined {
   try {
     call();
   } catch (error) {
-    return error;
+    if (error instanceof Error) return error;
+    throw error;
   }
   return undefined;
 }

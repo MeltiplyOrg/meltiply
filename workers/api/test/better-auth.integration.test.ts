@@ -762,7 +762,7 @@ describe("bootstrap and invite-only sign-up", () => {
         password,
       }),
     ]);
-    expect(responses.map((response) => response.status).sort()).toEqual([200, 403]);
+    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 403]);
     const count = await systemPoolFor(systemEnv()).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "user"`,
     );

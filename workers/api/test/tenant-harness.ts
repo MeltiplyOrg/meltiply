@@ -126,7 +126,9 @@ export async function contend<Transaction extends TenantTransaction, HeldFailure
       yield* Effect.promise(() =>
         Promise.race([
           contended.promise,
-          new Promise((resolve) => setTimeout(resolve, contentionWindowMilliseconds)),
+          new Promise((resolve) => {
+            setTimeout(resolve, contentionWindowMilliseconds);
+          }),
         ]),
       );
       yield* holder.write(tx);

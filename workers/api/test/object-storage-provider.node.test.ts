@@ -110,9 +110,9 @@ describe("createStorageServiceLiveFromEnv", () => {
         Effect.gen(function* () {
           const storage = yield* StorageService;
           return yield* storage.head("org-1/asset-1/original");
-        }).pipe(
-          Effect.provide(createStorageServiceLiveFromEnv({ ...s3Env, S3_SECRET_ACCESS_KEY: "" })),
-        ),
+        }),
+      ).pipe(
+        Effect.provide(createStorageServiceLiveFromEnv({ ...s3Env, S3_SECRET_ACCESS_KEY: "" })),
       ),
     );
 

@@ -2,7 +2,7 @@ import type { JwtIdentity, SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 import { ActiveOrganizationRequiredError, DatabaseError } from "@meltiply/domain";
 import { effectTracerLayer, type LogContext, type OtlpSpanInput } from "@meltiply/observability";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ResolvedActor } from "../src/actor-resolution";
@@ -111,11 +111,9 @@ describe("CurrentUserService", () => {
 
   it("createCurrentUserServiceTest defaults to ActiveOrganizationRequiredError", async () => {
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
-          createCurrentUserServiceTest(),
-        ),
+      Effect.provide(
+        Effect.flip(Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser)),
+        createCurrentUserServiceTest(),
       ),
     );
 
@@ -154,11 +152,9 @@ describe("CurrentUserService", () => {
     const layer = createCurrentUserServiceLive(fakeEnv(), alphaActor.claims, async () => null);
 
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
-          layer,
-        ),
+      Effect.provide(
+        Effect.flip(Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser)),
+        layer,
       ),
     );
 
@@ -172,11 +168,9 @@ describe("CurrentUserService", () => {
     });
 
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
-          layer,
-        ),
+      Effect.provide(
+        Effect.flip(Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser)),
+        layer,
       ),
     );
 
@@ -199,13 +193,15 @@ describe("CurrentUserService", () => {
 
     await Effect.runPromise(
       Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser).pipe(
-        Effect.provide(layer),
         Effect.provide(
-          effectTracerLayer(context, {
-            exporter: async (_env, span) => {
-              exportedSpans.push(span);
-            },
-          }),
+          Layer.provideMerge(
+            layer,
+            effectTracerLayer(context, {
+              exporter: async (_env, span) => {
+                exportedSpans.push(span);
+              },
+            }),
+          ),
         ),
       ),
     );

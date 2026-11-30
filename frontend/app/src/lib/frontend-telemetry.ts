@@ -141,7 +141,7 @@ export function reportFrontendTelemetry(detail: FrontendTelemetryDetail): void {
           method: "POST",
         });
       } catch (error) {
-        console.debug("frontend telemetry delivery failed", error);
+        console.warn("frontend telemetry delivery failed", error);
       }
     })();
   } catch {

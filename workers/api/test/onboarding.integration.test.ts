@@ -314,7 +314,7 @@ describe("first-run bootstrap through the auth surface", () => {
         workspace_name: "Second Choice",
       }),
     ]);
-    expect(responses.map((response) => response.status).sort()).toEqual([200, 403]);
+    expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 403]);
 
     const winner = responses.find((response) => response.status === 200)!;
     const subject = await signedUpSubject(winner);

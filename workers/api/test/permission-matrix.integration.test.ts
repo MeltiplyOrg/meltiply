@@ -1,7 +1,7 @@
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createHash } from "node:crypto";
 
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { JwtIdentity } from "@meltiply/auth";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -134,16 +134,12 @@ function seatsUsedFrom(value: unknown): number {
   throw new Error("Installation response must include a numeric seats_used");
 }
 
-function auditEntriesFrom(value: unknown): { action: string; target_id: string }[] {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    "entries" in value &&
-    Array.isArray(value.entries)
-  ) {
-    return value.entries;
-  }
-  throw new Error("Audit response must include an entries array");
+const AuditEntries = Schema.Struct({
+  entries: Schema.Array(Schema.Struct({ action: Schema.String, target_id: Schema.String })),
+});
+
+function auditEntriesFrom(value: unknown) {
+  return Schema.decodeUnknownSync(AuditEntries)(value).entries;
 }
 
 function idFrom(value: unknown): string {

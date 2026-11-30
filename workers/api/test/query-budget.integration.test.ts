@@ -1403,11 +1403,8 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         expect(postIds.has(post.id)).toBe(false);
         postIds.add(post.id);
       }
-      if (body.has_more) {
-        expect(body.posts).toHaveLength(pageSize);
-      } else {
-        sawFinalPostPage = true;
-      }
+      expect(body.has_more && body.posts.length < pageSize).toBe(false);
+      sawFinalPostPage = !body.has_more;
       postOffset += pageSize;
     }
     expect(postIds.size).toBeGreaterThanOrEqual(fixtureCount);
@@ -1438,11 +1435,8 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         expect(distributionIds.has(distribution.id)).toBe(false);
         distributionIds.add(distribution.id);
       }
-      if (body.has_more) {
-        expect(body.distributions).toHaveLength(pageSize);
-      } else {
-        sawFinalDistributionPage = true;
-      }
+      expect(body.has_more && body.distributions.length < pageSize).toBe(false);
+      sawFinalDistributionPage = !body.has_more;
       distributionOffset += pageSize;
     }
     expect(sawFinalDistributionPage).toBe(true);
@@ -1464,15 +1458,14 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       );
       expect(body.limit).toBe(pageSize);
       expect(body.offset).toBe(offset);
-      if (offset === 3 * pageSize) {
-        expect(body.comments).toEqual([]);
-        expect(body.has_more).toBe(false);
-      } else {
-        expect(body.comments).toHaveLength(
-          offset === 2 * pageSize ? fixtureCount - 2 * pageSize : pageSize,
-        );
-        expect(body.has_more).toBe(offset !== 2 * pageSize);
-      }
+      const expectedComments =
+        offset === 3 * pageSize
+          ? 0
+          : offset === 2 * pageSize
+            ? fixtureCount - 2 * pageSize
+            : pageSize;
+      expect(body.comments).toHaveLength(expectedComments);
+      expect(body.has_more).toBe(offset < 2 * pageSize);
       for (const comment of body.comments) {
         inboxIds.push(comment.id);
       }

@@ -41,14 +41,14 @@ describe("sweepAccountAnalytics", () => {
     }));
 
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
+      Effect.provide(
+        Effect.flip(
           sweepAccountAnalytics(env, {
             providerRegistry: registry,
             repository: createFakeAccountAnalyticsRepository(store),
           }),
-          createProviderServiceLive(registry),
         ),
+        createProviderServiceLive(registry),
       ),
     );
 

@@ -12,7 +12,7 @@ import {
   type AutomationJobError,
 } from "./job-errors";
 
-export type JobOutcome = "processed" | "retry" | "rejected" | "ambiguous";
+type JobOutcome = "processed" | "retry" | "rejected" | "ambiguous";
 
 export interface JobOutcomeMapping {
   readonly diagnostic?: Record<string, unknown>;

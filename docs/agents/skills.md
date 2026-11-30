@@ -47,12 +47,14 @@ savings; report inspected paths or explain why caching is not applicable.
 This adaptation is owned by `applyCacheReviewGuidance` in the sync script;
 regenerate the managed guidance with `skills:sync` so `skills:check` stays reproducible.
 
-## Repository-owned skill
+## Repository-owned skills
 
-`pr` is not pack-managed. It follows the
-[completion gate](../../AGENTS.md#completion-gate) and
-[PR template](../../.github/PULL_REQUEST_TEMPLATE.md), so its content belongs to
-this repository. Keep it out of `managedSkills`.
+`pr` and `release` are not pack-managed. Keep them out of `managedSkills`:
+
+- `pr` follows the [completion gate](../../AGENTS.md#completion-gate) and
+  [PR template](../../.github/PULL_REQUEST_TEMPLATE.md).
+- `release` covers preflight, verification, publication, and post-release checks
+  across self-hosted, contract, and managed targets.
 
 The remaining skills under `.agents/skills/` are vendored from their upstreams
 and are not changed by the sync. See

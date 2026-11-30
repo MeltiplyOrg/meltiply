@@ -153,4 +153,5 @@ Projects-classic deprecation warning even after it writes, so it cannot gate CI:
 gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@/tmp/pr.md
 ```
 
-Address review feedback and request maintainer approval; do not merge your own PR.
+Agents use the [pr skill](.agents/skills/pr/SKILL.md). Address review feedback and
+request maintainer approval; do not merge your own PR.

@@ -97,7 +97,8 @@ only when the user requests it or an applicable skill explicitly requires it.
 - **Skills:** pack-managed skills come from `Essential-kit/skills`; run
   `bun run skills:sync` after changing the pinned ref. See
   [agent skills](docs/agents/skills.md) before editing `.agents/skills/`.
-- **PRs:** use native `gh` with a Markdown body matching the
+- **PRs:** use the [pr skill](.agents/skills/pr/SKILL.md) to author, revise, and
+  babysit a PR with native `gh` and a Markdown body matching the
   [PR template](.github/PULL_REQUEST_TEMPLATE.md); submit only when asked and checks
   pass.
 - **Commits:** Conventional Commits, imperative subject under 72 characters, no

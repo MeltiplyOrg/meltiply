@@ -9,8 +9,13 @@ vendored from their upstream projects; a subset is synchronized from the
 These skills are installed from `Essential-kit/skills` at the ref pinned in
 [`scripts/skills/sync.mjs`](../../scripts/skills/sync.mjs):
 
-- `diagnosing-bugs`
-- `research`
+- [`handoff`](../../.agents/skills/handoff/SKILL.md)
+- [`optimize`](../../.agents/skills/optimize/SKILL.md)
+- [`pr`](../../.agents/skills/pr/SKILL.md)
+- [`research`](../../.agents/skills/research/SKILL.md)
+- [`simplify`](../../.agents/skills/simplify/SKILL.md)
+- [`to-tickets`](../../.agents/skills/to-tickets/SKILL.md)
+- [`writing-for-agents`](../../.agents/skills/writing-for-agents/SKILL.md)
 
 Run these from the repository root:
 

@@ -14,7 +14,9 @@ Issues and specs live as GitHub issues. Use the `gh` CLI; it infers the reposito
 - **Close**: `gh issue close <number> --comment "..."`.
 
 When a skill says "publish to the issue tracker", create an issue. When it says "fetch
-the relevant ticket", run `gh issue view <number> --comments`.
+the relevant ticket", run `gh issue view <number> --comments`. Use
+[`to-tickets`](../../.agents/skills/to-tickets/SKILL.md) to split plans into
+vertical-slice GitHub issues with blocking links.
 
 ## Labels
 
@@ -26,4 +28,6 @@ on it.
 
 External PRs are not triaged as feature requests. GitHub shares one number space
 across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and
-fall back to `gh issue view 42`. See [PR workflow](../../CONTRIBUTING.md#branches-commits-and-pull-requests).
+fall back to `gh issue view 42`. Author PRs with the
+[pr skill](../../.agents/skills/pr/SKILL.md); see
+[PR workflow](../../CONTRIBUTING.md#branches-commits-and-pull-requests).

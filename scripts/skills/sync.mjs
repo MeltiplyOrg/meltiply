@@ -10,11 +10,19 @@ const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const skillsRoot = join(repositoryRoot, ".agents", "skills");
 
 const pack = "Essential-kit/skills";
-const packRef = "6d8d860bbe8fd67c8354a8564418dbd8c353d606";
+const packRef = "c4ab13ac0cc2dd236adbe2d1830eb41dacbff6cf";
 const skillsCli = "skills@1.7.4";
 const agent = "opencode";
 
-const managedSkills = ["diagnosing-bugs", "research"];
+const managedSkills = [
+  "handoff",
+  "optimize",
+  "pr",
+  "research",
+  "simplify",
+  "to-tickets",
+  "writing-for-agents",
+];
 
 const contextNames = [
   ["GLOSSARY-FORMAT.md", "CONTEXT-FORMAT.md"],

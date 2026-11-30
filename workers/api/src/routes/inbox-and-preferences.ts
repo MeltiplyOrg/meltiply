@@ -94,7 +94,9 @@ function publishingPreferencesInput(
     typeof emailChannel.enabled !== "boolean" ||
     !Array.isArray(emailChannel.recipients) ||
     emailChannel.recipients.length > MAXIMUM_NOTIFICATION_RECIPIENTS ||
-    emailChannel.recipients.some((recipient) => typeof recipient !== "string")
+    !emailChannel.recipients.every((recipient): recipient is string =>
+      Predicate.isString(recipient),
+    )
   ) {
     throw new CoreApiError(
       400,
@@ -107,7 +109,7 @@ function publishingPreferencesInput(
       channels: {
         email: {
           enabled: emailChannel.enabled,
-          recipients: emailChannel.recipients.filter(Predicate.isString),
+          recipients: emailChannel.recipients,
         },
       },
       events: {

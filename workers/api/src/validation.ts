@@ -20,11 +20,9 @@ function keyOf<T extends string>(values: Record<T, true>, value: string): value 
   return Object.hasOwn(values, value);
 }
 
-function memberOf<T extends string>(values: ReadonlySet<T>, value: string): value is T {
-  for (const allowed of values) {
-    if (allowed === value) return true;
-  }
-  return false;
+export function memberOf<T extends string>(values: ReadonlySet<T>, value: string): value is T {
+  const set: ReadonlySet<string> = values;
+  return set.has(value);
 }
 type ReplyStatus = Schemas["ReplyStatus"];
 type AssetStatus = Schemas["AssetStatus"];

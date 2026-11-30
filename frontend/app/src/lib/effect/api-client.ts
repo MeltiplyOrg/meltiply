@@ -7,79 +7,74 @@ export type ApiClientError = ApiError;
 
 type ApiClientEffect<T> = Effect.Effect<T, ApiClientError>;
 
-const WORKSPACE_SCOPED_OPERATIONS = [
-  "abortUploadSession",
-  "cancelDistribution",
-  "cancelOAuthSelection",
-  "completeUploadSession",
-  "confirmOAuthSelection",
-  "createBrandProfile",
-  "createPost",
-  "createQueue",
-  "createUploadPartUrls",
-  "createUploadSession",
-  "deleteBrandProfile",
-  "deletePost",
-  "deleteQueue",
-  "disconnectPlatform",
-  "endBroadcast",
-  "getAnalyticsDashboard",
-  "getAnalyticsPosts",
-  "getAsset",
-  "getAssetPreviewUrl",
-  "getBroadcast",
-  "getCalendar",
-  "getCurrentUser",
-  "getDistribution",
-  "getDistributionAnalytics",
-  "getOAuthSelection",
-  "getPlatformPublishingRequirements",
-  "getPost",
-  "getPublishingPreferences",
-  "getUploadSession",
-  "listBrandProfiles",
-  "listPlatformCapabilities",
-  "listPlatforms",
-  "listPosts",
-  "listQueues",
-  "removePostFromQueue",
-  "retryDistribution",
-  "schedulePost",
-  "startPlatformOAuth",
-  "updateBrandProfile",
-  "updatePost",
-  "updatePublishingPreferences",
-  "updateQueue",
-  "updateScheduledDistribution",
-] as const;
+type WorkspaceScopedOperationName =
+  | "abortUploadSession"
+  | "cancelDistribution"
+  | "cancelOAuthSelection"
+  | "completeUploadSession"
+  | "confirmOAuthSelection"
+  | "createBrandProfile"
+  | "createPost"
+  | "createQueue"
+  | "createUploadPartUrls"
+  | "createUploadSession"
+  | "deleteBrandProfile"
+  | "deletePost"
+  | "deleteQueue"
+  | "disconnectPlatform"
+  | "endBroadcast"
+  | "getAnalyticsDashboard"
+  | "getAnalyticsPosts"
+  | "getAsset"
+  | "getAssetPreviewUrl"
+  | "getBroadcast"
+  | "getCalendar"
+  | "getCurrentUser"
+  | "getDistribution"
+  | "getDistributionAnalytics"
+  | "getOAuthSelection"
+  | "getPlatformPublishingRequirements"
+  | "getPost"
+  | "getPublishingPreferences"
+  | "getUploadSession"
+  | "listBrandProfiles"
+  | "listPlatformCapabilities"
+  | "listPlatforms"
+  | "listPosts"
+  | "listQueues"
+  | "removePostFromQueue"
+  | "retryDistribution"
+  | "schedulePost"
+  | "startPlatformOAuth"
+  | "updateBrandProfile"
+  | "updatePost"
+  | "updatePublishingPreferences"
+  | "updateQueue"
+  | "updateScheduledDistribution";
 
-const DIRECT_OPERATIONS = [
-  "acceptWorkspaceInvitation",
-  "completeOnboarding",
-  "createWorkspaceInvitation",
-  "deleteInstallationMember",
-  "getInstallation",
-  "getOnboarding",
-  "getReportingFeedback",
-  "getReportingPolicy",
-  "listWorkspaceAudit",
-  "listWorkspaceInvitations",
-  "listWorkspaceMembers",
-  "reactivateInstallationMember",
-  "removeWorkspaceMember",
-  "resendWorkspaceInvitation",
-  "revokeWorkspaceInvitation",
-  "saveOnboarding",
-  "submitReportingFeedback",
-  "suspendInstallationMember",
-  "transferInstallationOwnership",
-  "updateReportingPreferences",
-  "updateWorkspaceMember",
-  "updateWorkspaceName",
-] as const;
-
-type WorkspaceScopedOperationName = (typeof WORKSPACE_SCOPED_OPERATIONS)[number];
-type DirectOperationName = (typeof DIRECT_OPERATIONS)[number];
+type DirectOperationName =
+  | "acceptWorkspaceInvitation"
+  | "completeOnboarding"
+  | "createWorkspaceInvitation"
+  | "deleteInstallationMember"
+  | "getInstallation"
+  | "getOnboarding"
+  | "getReportingFeedback"
+  | "getReportingPolicy"
+  | "listWorkspaceAudit"
+  | "listWorkspaceInvitations"
+  | "listWorkspaceMembers"
+  | "reactivateInstallationMember"
+  | "removeWorkspaceMember"
+  | "resendWorkspaceInvitation"
+  | "revokeWorkspaceInvitation"
+  | "saveOnboarding"
+  | "submitReportingFeedback"
+  | "suspendInstallationMember"
+  | "transferInstallationOwnership"
+  | "updateReportingPreferences"
+  | "updateWorkspaceMember"
+  | "updateWorkspaceName";
 
 type DropWorkspaceParam<Fn> = Fn extends (
   workspaceId: string | null,

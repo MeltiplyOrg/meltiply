@@ -1,4 +1,4 @@
-import { errorMessage } from "@meltiply/domain";
+import { errorMessage, isWorkspaceRole } from "@meltiply/domain";
 import { useCallback, useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import { Crown, MoreHorizontal, ShieldCheck, UserPlus, Users } from "lucide-react";
@@ -66,10 +66,6 @@ import {
 import type { WorkspaceMember, WorkspaceRole } from "@/types";
 
 const ROLE_ORDER: readonly WorkspaceRole[] = ["admin", "editor", "viewer"];
-
-function isWorkspaceRole(value: string): value is WorkspaceRole {
-  return ROLE_ORDER.some((role) => role === value);
-}
 
 function assignableRoles(installationOwner: boolean): readonly WorkspaceRole[] {
   return installationOwner ? ROLE_ORDER : (["editor", "viewer"] as const);

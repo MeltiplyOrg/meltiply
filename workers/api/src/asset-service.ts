@@ -186,6 +186,12 @@ function mapUploadSession(
   };
 }
 
+function abortQuietly(upload: EffectMultipartUpload) {
+  return upload.abort.pipe(
+    Effect.catch((cause) => Effect.logWarning("asset_upload_abort_failed", cause)),
+  );
+}
+
 function policyError(cause: unknown): never {
   if (!(cause instanceof AssetPolicyError)) throw cause;
   const status =
@@ -1031,11 +1037,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
               }),
             );
             if (created.replayed && nativeUpload) {
-              yield* nativeUpload.abort.pipe(
-                Effect.catch((cause) =>
-                  Effect.logWarning("asset_upload_abort_failed", cause).pipe(Effect.as(undefined)),
-                ),
-              );
+              yield* abortQuietly(nativeUpload);
               nativeUpload = undefined;
             }
             const uploadSessionResponse = yield* materializeUploadEffect(
@@ -1050,31 +1052,12 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
           });
 
           return yield* runSession.pipe(
-            Effect.catch((err) => {
-              if (nativeUpload) {
-                return nativeUpload.abort.pipe(
-                  Effect.catch((cause) =>
-                    Effect.logWarning("asset_upload_abort_failed", cause).pipe(
-                      Effect.as(undefined),
-                    ),
-                  ),
-                  Effect.flatMap(() => Effect.fail(err)),
-                );
-              }
-              return Effect.fail(err);
-            }),
-            Effect.onInterrupt(() => {
-              if (nativeUpload) {
-                return nativeUpload.abort.pipe(
-                  Effect.catch((cause) =>
-                    Effect.logWarning("asset_upload_abort_failed", cause).pipe(
-                      Effect.as(undefined),
-                    ),
-                  ),
-                );
-              }
-              return Effect.void;
-            }),
+            Effect.catch((err) =>
+              nativeUpload
+                ? abortQuietly(nativeUpload).pipe(Effect.andThen(Effect.fail(err)))
+                : Effect.fail(err),
+            ),
+            Effect.onInterrupt(() => (nativeUpload ? abortQuietly(nativeUpload) : Effect.void)),
           );
         }),
       );

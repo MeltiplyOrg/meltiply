@@ -97,11 +97,10 @@ function withReporting<A, E>(
   program: (service: ReportingServiceShape) => Effect.Effect<A, E>,
   client?: EffectTransactionClient,
 ): Effect.Effect<A, E> {
-  const service = EffectContext.get(
-    Effect.runSync(Effect.scoped(Layer.build(reportingLayer(env, dependencies, client)))),
-    ReportingService,
+  return Layer.build(reportingLayer(env, dependencies, client)).pipe(
+    Effect.flatMap((context) => program(EffectContext.get(context, ReportingService))),
+    Effect.scoped,
   );
-  return program(service);
 }
 
 function booleanField(body: Record<string, unknown>, name: string): boolean {

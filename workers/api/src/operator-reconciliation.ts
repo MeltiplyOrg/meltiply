@@ -6,10 +6,10 @@ import { recordPublicationUsage, reportingConfiguration } from "@meltiply/report
 import { CoreApiError } from "./api-errors";
 import { withSystemTransactionEffect } from "./database";
 import { hashIdempotencyRequestEffect } from "./idempotency";
-import type {
-  OperatorDistributionResolution,
-  OperatorReconciliationService,
-  OperatorResolutionInput,
+import {
+  isOperatorDistributionResolution,
+  type OperatorReconciliationService,
+  type OperatorResolutionInput,
 } from "./operator-resolution";
 
 type OperatorAction = "resolve_distribution_reconciliation";
@@ -100,12 +100,6 @@ function lockAndFindReplay(
 function requireAuditRow<Row>(row: Row | undefined): Row {
   if (!row) throw new TypeError("audit insert returned no row");
   return row;
-}
-
-function isOperatorDistributionResolution(value: unknown): value is OperatorDistributionResolution {
-  return (
-    value === "cancelled" || value === "delivered" || value === "failed" || value === "published"
-  );
 }
 
 export function createOperatorReconciliationService(): OperatorReconciliationService {

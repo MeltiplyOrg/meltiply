@@ -401,6 +401,7 @@ export function diagnosticProperties(
   context: { appVersion: string; deploymentCategory: DeploymentCategory },
 ) {
   const frames = sanitizedFrames(input.error?.stack);
+  const category = sanitizeDiagnosticCategory(input.category);
   const exception = {
     mechanism: {
       exception_id: 0,
@@ -409,10 +410,9 @@ export function diagnosticProperties(
       type: "generic",
     },
     type: sanitizeErrorType(input.error?.name),
-    value: sanitizeDiagnosticCategory(input.category),
+    value: category,
     ...(frames.length > 0 ? { stacktrace: { frames, type: "raw" } } : {}),
   };
-  const category = sanitizeDiagnosticCategory(input.category);
   return {
     $exception_level: "error",
     $exception_list: [exception],

@@ -1,4 +1,4 @@
-import { PLATFORM_IDS } from "@meltiply/domain";
+import { isPlatform, PLATFORM_IDS } from "@meltiply/domain";
 import { reportUnknownContractValue } from "./frontend-telemetry";
 import { translate, type Language } from "./i18n";
 import type { Asset, ConnectionStatus, PlatformAccount } from "@/types";
@@ -53,12 +53,8 @@ const displayNames = {
   threads: "Threads",
 } satisfies Record<SupportedPlatform, string>;
 
-function isSupportedPlatform(platform: string): platform is SupportedPlatform {
-  return Object.hasOwn(displayNames, platform);
-}
-
 export function platformDisplayName(platform: string): string {
-  if (isSupportedPlatform(platform)) {
+  if (isPlatform(platform)) {
     return displayNames[platform];
   }
   reportUnknownContractValue("platform", platform);

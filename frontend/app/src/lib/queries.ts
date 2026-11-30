@@ -19,7 +19,6 @@ import {
   type ApiClientError,
   type ApiClientServiceShape,
   type SessionScope,
-  type WorkspaceService,
 } from "./effect";
 import { mutationFingerprint, useMutationKeyTracker } from "./mutation-idempotency";
 import { analyticsRangeWindow } from "./analytics-range";
@@ -125,7 +124,7 @@ export const queryKeys = {
 
 function runApiQuery<A>(
   scope: SessionScope,
-  operation: (api: ApiClientServiceShape) => Effect.Effect<A, ApiClientError, WorkspaceService>,
+  operation: (api: ApiClientServiceShape) => Effect.Effect<A, ApiClientError>,
   signal?: AbortSignal,
 ): Promise<A> {
   return runFrontendEffect(
@@ -220,7 +219,7 @@ function useIdempotentMutation<TVariables, TData>(
     api: ApiClientServiceShape,
     variables: TVariables,
     idempotencyKey: string,
-  ) => Effect.Effect<TData, ApiClientError, WorkspaceService>,
+  ) => Effect.Effect<TData, ApiClientError>,
   invalidate?: (variables: TVariables) => QueryKey[],
 ) {
   const queryClient = useQueryClient();
@@ -321,7 +320,7 @@ function useDueWorkClock(hasScheduled: boolean): number {
 
 function readProgressDetails<A>(
   ids: readonly string[],
-  read: (id: string) => Effect.Effect<A, ApiClientError, WorkspaceService>,
+  read: (id: string) => Effect.Effect<A, ApiClientError>,
 ) {
   return Effect.gen(function* () {
     const exits = yield* Effect.forEach(ids, (id) => Effect.exit(read(id)), { concurrency: 4 });
@@ -622,10 +621,10 @@ export function runBulkDelete(
   deleteOne: (
     target: DeletePostTarget,
     idempotencyKey: string,
-  ) => Effect.Effect<unknown, ApiClientError, WorkspaceService>,
+  ) => Effect.Effect<unknown, ApiClientError>,
   targets: readonly DeletePostTarget[],
   idempotencyKey: string,
-): Effect.Effect<BulkDeleteOutcome, never, WorkspaceService> {
+): Effect.Effect<BulkDeleteOutcome, never> {
   return Effect.forEach(
     targets,
     (target, index) => Effect.exit(deleteOne(target, `${idempotencyKey}:${index}`)),

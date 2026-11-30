@@ -22,14 +22,17 @@ export interface LogContext {
   workflow_id?: string;
 }
 
-export type RetryClass =
-  | "client_retry"
-  | "none"
-  | "platform_retry"
-  | "provider_backoff"
-  | "queue_backoff"
-  | "reconciliation"
-  | "workflow_backoff";
+export const RETRY_CLASSES = [
+  "client_retry",
+  "none",
+  "platform_retry",
+  "provider_backoff",
+  "queue_backoff",
+  "reconciliation",
+  "workflow_backoff",
+] as const;
+
+export type RetryClass = (typeof RETRY_CLASSES)[number];
 
 export interface LogFields extends Record<string, unknown> {
   error_code?: string;

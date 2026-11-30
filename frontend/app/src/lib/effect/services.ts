@@ -2,9 +2,9 @@ import { Effect, type Scope } from "effect";
 
 import { ApiClientService, buildLiveApiClientService } from "./api-client";
 import { runQueryEffect, type RunQueryEffectOptions } from "./runtime";
-import { WorkspaceService, type SessionScope } from "./session-scope";
+import type { SessionScope } from "./session-scope";
 
-export type FrontendServices = ApiClientService | WorkspaceService;
+export type FrontendServices = ApiClientService;
 
 export function runFrontendEffect<A, E>(
   scope: SessionScope,
@@ -12,15 +12,7 @@ export function runFrontendEffect<A, E>(
   options?: RunQueryEffectOptions,
 ): Promise<A> {
   return runQueryEffect(
-    Effect.provideService(
-      Effect.provideService(
-        program,
-        ApiClientService,
-        buildLiveApiClientService(scope.workspaceId),
-      ),
-      WorkspaceService,
-      { workspaceId: scope.workspaceId },
-    ),
+    Effect.provideService(program, ApiClientService, buildLiveApiClientService(scope.workspaceId)),
     options,
   );
 }

@@ -2,7 +2,7 @@ import type { components } from "@meltiply/contracts/schema";
 import { isoDateTime, type DatabaseError } from "@meltiply/domain";
 
 import { CoreApiError } from "./api-errors";
-import { BRAND_PROFILE_COLOR_VALUES } from "./validation";
+import { BRAND_PROFILE_COLOR_VALUES, memberOf } from "./validation";
 
 export type BrandProfile = components["schemas"]["BrandProfile"];
 
@@ -40,9 +40,7 @@ export interface UpdateBrandProfileInput {
 }
 
 function brandProfileColor(value: string): BrandProfile["color"] {
-  for (const color of BRAND_PROFILE_COLOR_VALUES) {
-    if (color === value) return color;
-  }
+  if (memberOf(BRAND_PROFILE_COLOR_VALUES, value)) return value;
   throw new TypeError("brand profile color is outside the supported palette");
 }
 

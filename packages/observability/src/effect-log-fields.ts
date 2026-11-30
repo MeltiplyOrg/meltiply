@@ -1,6 +1,6 @@
 import type { LogLevel } from "effect";
 
-import type { LogFields, RetryClass } from "./log";
+import { RETRY_CLASSES, type LogFields, type RetryClass } from "./log";
 
 const levels: Readonly<Record<LogLevel.LogLevel, "debug" | "error" | "info" | "warn">> = {
   All: "info",
@@ -13,15 +13,7 @@ const levels: Readonly<Record<LogLevel.LogLevel, "debug" | "error" | "info" | "w
   Warn: "warn",
 };
 
-const retryClasses = new Set<string>([
-  "client_retry",
-  "none",
-  "platform_retry",
-  "provider_backoff",
-  "queue_backoff",
-  "reconciliation",
-  "workflow_backoff",
-]);
+const retryClasses: ReadonlySet<string> = new Set(RETRY_CLASSES);
 
 function isThrown(item: object): boolean {
   return item instanceof Error || "_tag" in item;

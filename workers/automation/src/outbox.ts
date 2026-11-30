@@ -43,7 +43,7 @@ export interface RelayOutboxOptions {
 
 const maximumAttempts = 10;
 const leaseSeconds = 120;
-const queueDispatchConcurrency = 4;
+const queueDispatchConcurrency = 16;
 
 function safePayload(row: OutboxRow) {
   switch (row.topic) {

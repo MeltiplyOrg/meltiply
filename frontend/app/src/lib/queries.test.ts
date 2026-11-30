@@ -3,7 +3,6 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ApiError } from "./api";
-import { WorkspaceService } from "./effect";
 import { invalidateQueryKeys, mutationInvalidations, queryKeys, runBulkDelete } from "./queries";
 
 describe("invalidateQueryKeys", () => {
@@ -136,11 +135,7 @@ describe("runBulkDelete", () => {
         return target.id;
       });
 
-    const outcome = await Effect.runPromise(
-      Effect.provideService(runBulkDelete(deleteOne, targets, "batch-key"), WorkspaceService, {
-        workspaceId: null,
-      }),
-    );
+    const outcome = await Effect.runPromise(runBulkDelete(deleteOne, targets, "batch-key"));
 
     expect(maximumInFlight).toEqual(4);
     expect(keys).toEqual(targets.map((_, index) => `batch-key:${index}`));

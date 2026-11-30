@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 import type { Hono } from "hono";
 
 import { CoreApiError } from "../api-errors";
@@ -18,6 +18,8 @@ import {
   uuidParam,
 } from "../validation";
 import type { CoreRouteServices } from "./shared";
+
+const CreatedBrandProfile = Schema.Struct({ id: Schema.String });
 
 export function registerBrandProfileRoutes(
   app: Hono<ApiWorkerEnvironment>,
@@ -57,7 +59,10 @@ export function registerBrandProfileRoutes(
           key,
         );
         const actor = requireActor(c);
-        if (!result.replayed) {
+        const created = result.replayed
+          ? Schema.decodeUnknownOption(CreatedBrandProfile)(result.value)
+          : Option.some(result.value);
+        if (Option.isSome(created)) {
           yield* recordWorkspaceAuditOnceBestEffort(
             c.env,
             {
@@ -65,7 +70,7 @@ export function registerBrandProfileRoutes(
               actor: auditActorFromResolved(actor),
               after: result.value,
               orgId: actor.workspace.id,
-              targetId: result.value.id,
+              targetId: created.value.id,
               targetType: "brand_profile",
             },
             "brand-profile.create",

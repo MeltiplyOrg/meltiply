@@ -37,7 +37,7 @@ export interface ControlledProviderBucket {
     key: string,
     value: ArrayBuffer | string,
     options?: { httpMetadata?: { contentType?: string } },
-  ): Promise<unknown>;
+  ): Promise<object | null>;
 }
 
 const controlledProviderPrefix = "controlled-provider";

@@ -823,10 +823,10 @@ describe("hourly provider sync recovery sweep", () => {
       });
     });
     withSystemTransactionEffect.mockImplementation(
-      <T>(
+      <T, E>(
         _env: AutomationEnv,
-        operation: (client: EffectTransactionClient) => Effect.Effect<T, unknown>,
-      ): Effect.Effect<T, unknown> =>
+        operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
+      ): Effect.Effect<T, E> =>
         operation(
           fakeTransactionClient((sql, params) => query(sql, params ? [...params] : undefined)),
         ),

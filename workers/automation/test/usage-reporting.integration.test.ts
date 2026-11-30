@@ -334,12 +334,12 @@ function payloadSection(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function platformCounts(value: unknown): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const [platform, count] of Object.entries(payloadSection(value))) {
-    if (typeof count === "number") counts[platform] = count;
-  }
-  return counts;
+function platformCounts(value: unknown) {
+  return Object.fromEntries(
+    Object.entries(payloadSection(value)).flatMap(([platform, count]) =>
+      typeof count === "number" ? [[platform, count] as const] : [],
+    ),
+  );
 }
 
 beforeAll(async () => {

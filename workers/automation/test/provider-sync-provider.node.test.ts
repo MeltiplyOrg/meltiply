@@ -372,7 +372,7 @@ function refreshMessage() {
   } as const;
 }
 
-function tokenRefreshRow(): Record<string, unknown> {
+function tokenRefreshRow() {
   return {
     access_token: "encrypted-access",
     attempt_count: 0,

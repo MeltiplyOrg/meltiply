@@ -46,6 +46,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+interface StalledDistributionState {
+  attempt_count: number;
+  failure_code: string | null;
+  failure_retryable: boolean | null;
+  platform_post_id: string | null;
+  provider_operation_id: string | null;
+  reconciliation_attempt_count: number;
+  status: string;
+  updated_at: Date;
+}
+
 describe("Distribution message processing", () => {
   const distributionId = "00000000-0000-4000-8000-000000000001";
   const organizationId = "00000000-0000-4000-8000-000000000002";
@@ -62,7 +73,7 @@ describe("Distribution message processing", () => {
     };
   }
 
-  function scheduledRow(scheduledAt: Date): Record<string, unknown> {
+  function scheduledRow(scheduledAt: Date) {
     return {
       access_token: "encrypted-access",
       attempt_count: 0,
@@ -297,16 +308,8 @@ describe("Distribution message processing", () => {
   });
 
   it("reconciles a stalled in-progress distribution after worker loss instead of publishing again", async () => {
-    const distributionState: {
-      attempt_count: number;
-      failure_code: string | null;
-      failure_retryable: boolean | null;
-      platform_post_id: string | null;
-      provider_operation_id: string | null;
-      reconciliation_attempt_count: number;
-      status: string;
-      updated_at: Date;
-    } = {
+    const dueClaimGraceSeconds = new Set<unknown>();
+    const distributionState: StalledDistributionState = {
       attempt_count: 0,
       failure_code: null,
       failure_retryable: null,
@@ -418,8 +421,7 @@ describe("Distribution message processing", () => {
         sql.includes("INSERT INTO outbox_events") &&
         sql.includes("status = 'processing'")
       ) {
-        const graceSeconds = (params?.[1] as number) ?? distributionProcessingGraceSeconds;
-        expect(graceSeconds).toBe(300);
+        dueClaimGraceSeconds.add(params?.[1] ?? distributionProcessingGraceSeconds);
         if (distributionState.status === "processing") {
           distributionState.status = "needs_reconciliation";
           distributionState.failure_code = "provider_outcome_ambiguous";
@@ -569,6 +571,7 @@ describe("Distribution message processing", () => {
     expect(publish).toHaveBeenCalledTimes(1);
     expect(distributionState.status).toBe("failed");
     expect(distributionState.failure_code).toBe("provider_lookup_evidence_unavailable");
+    expect([...dueClaimGraceSeconds]).toEqual([300]);
   });
 
   it("binds the processing grace and the delivery horizon into the due claim", async () => {

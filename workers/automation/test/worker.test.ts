@@ -36,6 +36,9 @@ import { sweepDueProviderJobs } from "../src/provider-sync";
 import { logRecords } from "./log-records";
 import { fakeQueue, fakeReplyWorkflow, fakeTransactionClient } from "./test-doubles";
 
+function servicesOf<ROut>(layer: Layer.Layer<ROut>) {
+  return Effect.runSync(Effect.scoped(Layer.build(layer)));
+}
 const worker = createAutomationHandler();
 
 beforeEach(() => {
@@ -333,10 +336,10 @@ describe("Automation Worker foundation", () => {
   it("logs safe diagnostics when scheduled work fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     withSystemTransactionEffect.mockImplementation(
-      <T>(
+      <T, E>(
         _env: AutomationEnv,
-        operation: (client: EffectTransactionClient) => Effect.Effect<T, unknown>,
-      ): Effect.Effect<T, unknown> =>
+        operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
+      ): Effect.Effect<T, E> =>
         operation(
           fakeTransactionClient(() =>
             Effect.succeed({
@@ -387,10 +390,10 @@ describe("Automation Worker foundation", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const calls: string[] = [];
     withSystemTransactionEffect.mockImplementation(
-      <T>(
+      <T, E>(
         _env: AutomationEnv,
-        operation: (client: EffectTransactionClient) => Effect.Effect<T, unknown>,
-      ): Effect.Effect<T, unknown> =>
+        operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
+      ): Effect.Effect<T, E> =>
         operation(
           fakeTransactionClient(() =>
             Effect.succeed({
@@ -482,10 +485,10 @@ describe("Automation Worker foundation", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const runRetention = vi.fn(() => Effect.succeed({ deleted: 2, errors: 0 }));
     withSystemTransactionEffect.mockImplementation(
-      <T>(
+      <T, E>(
         _env: AutomationEnv,
-        operation: (client: EffectTransactionClient) => Effect.Effect<T, unknown>,
-      ): Effect.Effect<T, unknown> =>
+        operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
+      ): Effect.Effect<T, E> =>
         operation(
           fakeTransactionClient(() =>
             Effect.succeed({
@@ -575,11 +578,11 @@ describe("Due work scheduled claim protocol", () => {
       ),
       runRetention: vi.fn(() => Effect.succeed({ deleted: 0, errors: 0 })),
       sweepProviderDue: (automationEnv) =>
-        Effect.provide(
+        Effect.provideContext(
           sweepDueProviderJobs(automationEnv, {
             providerRegistry: engagementRegistry(),
           }),
-          queuePublisherLive,
+          servicesOf(queuePublisherLive),
         ),
     });
 
@@ -942,15 +945,17 @@ describe("automation queue duplicate delivery", () => {
         .mockResolvedValueOnce(undefined),
       sendBatch: vi.fn(),
     } satisfies Queue<unknown>;
-    const layers = Layer.merge(
-      createPublishQueueResolverLive(() => destination),
-      queuePublisherLive,
+    const services = servicesOf(
+      Layer.merge(
+        createPublishQueueResolverLive(() => destination),
+        queuePublisherLive,
+      ),
     );
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process: () =>
           Effect.mapError(
-            Effect.provide(
+            Effect.provideContext(
               Effect.gen(function* () {
                 const resolver = yield* PublishQueueResolver;
                 const publisher = yield* QueuePublisher;
@@ -958,7 +963,7 @@ describe("automation queue duplicate delivery", () => {
                 yield* publisher.send(queue, body);
                 return "processed" as const;
               }),
-              layers,
+              services,
             ),
             classifyJobError,
           ),
@@ -991,23 +996,25 @@ describe("automation queue duplicate delivery", () => {
         send: vi.fn(),
         sendBatch: vi.fn(),
       } satisfies Queue<unknown>;
-      const layers = Layer.merge(
-        createPublishQueueResolverTest(
-          missing === "routing"
-            ? undefined
-            : {
-                queueFor: () => Effect.succeed(destination),
-              },
-        ),
-        createQueuePublisherTest(
-          missing === "send" ? { sendBatch: () => Effect.void } : { send: () => Effect.void },
+      const services = servicesOf(
+        Layer.merge(
+          createPublishQueueResolverTest(
+            missing === "routing"
+              ? undefined
+              : {
+                  queueFor: () => Effect.succeed(destination),
+                },
+          ),
+          createQueuePublisherTest(
+            missing === "send" ? { sendBatch: () => Effect.void } : { send: () => Effect.void },
+          ),
         ),
       );
       const handler = createAutomationHandler({
         assetProcessorFor: () => ({
           process: () =>
             Effect.mapError(
-              Effect.provide(
+              Effect.provideContext(
                 Effect.gen(function* () {
                   const resolver = yield* PublishQueueResolver;
                   const publisher = yield* QueuePublisher;
@@ -1019,7 +1026,7 @@ describe("automation queue duplicate delivery", () => {
                   }
                   return "processed" as const;
                 }),
-                layers,
+                services,
               ),
               classifyJobError,
             ),

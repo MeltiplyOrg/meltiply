@@ -153,7 +153,7 @@ afterAll(async () => {
   await systemPoolFor(env).end();
 });
 
-const OwnerState = Schema.NullOr(Schema.Struct({ owner_user_id: Schema.String }));
+const OwnerState = Schema.Unknown;
 const AuditEntries = Schema.Struct({
   entries: Schema.Array(
     Schema.Struct({

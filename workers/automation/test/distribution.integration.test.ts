@@ -240,20 +240,20 @@ function facebookRegistry(publish: NonNullable<ProviderAdapter["publish"]>): Pro
   return registry;
 }
 
-const storedBytes: Record<string, { bytes: number; mediaType: string }> = {
-  [firstObjectKey]: { bytes: 4096, mediaType: "image/webp" },
-  [firstRenditionKey]: { bytes: 2048, mediaType: "image/webp" },
-  [secondObjectKey]: { bytes: 8192, mediaType: "image/webp" },
-  [secondRenditionKey]: { bytes: 3072, mediaType: "image/webp" },
-  [mixedWebpKey]: { bytes: 1024, mediaType: "image/webp" },
-  [mixedJpegKey]: { bytes: 4096, mediaType: "image/jpeg" },
-  [jpegOriginalKey]: { bytes: 2048, mediaType: "image/jpeg" },
-  [jpegRenditionKey]: { bytes: 3072, mediaType: "image/jpeg" },
-};
+const storedBytes = new Map([
+  [firstObjectKey, { bytes: 4096, mediaType: "image/webp" }],
+  [firstRenditionKey, { bytes: 2048, mediaType: "image/webp" }],
+  [secondObjectKey, { bytes: 8192, mediaType: "image/webp" }],
+  [secondRenditionKey, { bytes: 3072, mediaType: "image/webp" }],
+  [mixedWebpKey, { bytes: 1024, mediaType: "image/webp" }],
+  [mixedJpegKey, { bytes: 4096, mediaType: "image/jpeg" }],
+  [jpegOriginalKey, { bytes: 2048, mediaType: "image/jpeg" }],
+  [jpegRenditionKey, { bytes: 3072, mediaType: "image/jpeg" }],
+]);
 
 function byteResolver() {
   return vi.fn(async (request: { contentType: string; fileSize: number; objectKey: string }) => {
-    const stored = storedBytes[request.objectKey];
+    const stored = storedBytes.get(request.objectKey);
     if (!stored) {
       throw new Error(`no external bytes are stored for ${request.objectKey}`);
     }

@@ -1536,16 +1536,16 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       }),
     );
     expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const failure = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(failure)).toBe(true);
-      if (Option.isSome(failure)) {
-        expect(failure.value).toBeInstanceOf(NativeProcessorError);
-        expect(failure.value.code).toBe("processor_unavailable");
-        expect(failure.value.retryable).toBe(true);
-        expect(failure.value.message).toMatch(/elapsed/i);
-      }
-    }
+    const failure =
+      exit._tag === "Failure"
+        ? Option.getOrUndefined(Cause.findErrorOption(exit.cause))
+        : undefined;
+    expect(failure).toBeInstanceOf(NativeProcessorError);
+    expect(failure).toMatchObject({
+      code: "processor_unavailable",
+      message: expect.stringMatching(/elapsed/i),
+      retryable: true,
+    });
   });
 
   it("settles a redelivered event by adoption with no second engine run", async () => {
@@ -1757,7 +1757,11 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(processorJob.process(message)),
     ]);
     const outcomes = [firstOutcome, secondOutcome].map((result) =>
-      result.status === "fulfilled" ? result.value : result.reason.name,
+      result.status === "fulfilled"
+        ? result.value
+        : result.reason instanceof Error
+          ? result.reason.name
+          : String(result.reason),
     );
     expect(
       outcomes.every(
@@ -6469,6 +6473,10 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       providerPostId: string;
       providerUrl: string;
     }) => void;
+    let markPublishStarted!: () => void;
+    const publishStarted = new Promise<void>((resolve) => {
+      markPublishStarted = resolve;
+    });
     const publish = vi.fn(
       () =>
         new Promise<{
@@ -6478,6 +6486,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
           providerUrl: string;
         }>((resolve) => {
           releasePublish = resolve;
+          markPublishStarted();
         }),
     );
     const cancelPublication = vi.fn(async () => ({
@@ -6506,7 +6515,8 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         integrationJobLayer(env, dependencies.providerRegistry),
       ),
     );
-    await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
+    await publishStarted;
+    expect(publish).toHaveBeenCalledOnce();
 
     await runSystemTransaction(env, (client) =>
       client.query(

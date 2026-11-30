@@ -62,11 +62,11 @@ const emptyQueueMetrics = {
 
 export function fakeQueue(overrides?: {
   metrics?: Queue<unknown>["metrics"];
-  send?: (message: unknown, options?: QueueSendOptions) => Promise<unknown>;
+  send?: (message: unknown, options?: QueueSendOptions) => Promise<object | void>;
   sendBatch?: (
     messages: Iterable<MessageSendRequest<unknown>>,
     options?: QueueSendBatchOptions,
-  ) => Promise<unknown>;
+  ) => Promise<object | void>;
 }): Queue<unknown> {
   return {
     metrics: overrides?.metrics ?? (async () => emptyQueueMetrics),

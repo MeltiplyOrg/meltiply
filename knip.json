@@ -13,8 +13,8 @@
         "scripts/cloudflare-local/worker-types.mjs",
         "scripts/ci/lighthouse-preview.mjs",
         "oxlint.audit.config.ts",
-        "oxlint.cloudflare.config.ts",
-        "lint/audit/*.mjs"
+        "lint/audit/*.mjs",
+        "oxlint.ratchet.config.ts"
       ]
     },
     "frontend/app": {
@@ -78,8 +78,8 @@
     "typescript-language-server",
     "wrangler",
     "@swc/core",
-    "eslint-plugin-boundaries",
-    "eslint-plugin-perfectionist"
+    "@oxlint/plugins",
+    "oxlint-plugin-effect"
   ],
-  "ignoreBinaries": ["tofu", "pipx"]
+  "ignoreBinaries": ["tofu"]
 }

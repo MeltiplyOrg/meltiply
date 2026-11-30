@@ -81,10 +81,13 @@ rule in the same change.
 - A cause no static check can express gets a test. A one-off slip gets neither.
 - Never loosen or remove an existing rule to get a change through.
 
-`bun run lint` is the local gate. CI also fails on the `audit:*` scripts, which still
-have unfixed hits; fix them rather than disabling a rule or scanner to get green.
-`audit:slop:metrics` and `audit:slop:evidence` need `pipx`, and `fd` for the
-former. `lint/anti-slop/` is vendored; follow its `UPSTREAM.md`.
+`bun run lint` is the local gate. CI also runs `audit:rules` and `audit:deps`, which
+fail on any hit, and `audit:new:code` and `audit:new:slop`, which fail on hits added
+since the merge base. Fix hits rather than disabling a rule to get green. A boundary
+that must break an `audit:new:*` rule gets a path override in the config, with its
+reason in the PR. Add a rule only if it catches a defect, lost type evidence, or a
+dishonest test, and it agrees with the rules and invariants already in force.
+`lint/anti-slop/` is vendored; follow its `UPSTREAM.md`.
 
 ## Implementation invariants
 

@@ -1110,7 +1110,7 @@ interface PlatformSettingsProps {
 export function settingsForAttachmentOrder(
   settings: Record<string, unknown>,
   assetIds: readonly string[],
-): Record<string, unknown> {
+) {
   const content = settings.content;
   if (
     !Array.isArray(settings.media_options) &&

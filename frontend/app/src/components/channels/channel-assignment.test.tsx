@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ChannelIntegration } from "@/api/types";
-import type { BrandProfile, OAuthSelection } from "@/types";
+import type { BrandProfile, OAuthSelection, OAuthSelectionConfirmRequest } from "@/types";
 import type * as I18nModule from "@/lib/i18n";
 
 const alphaProfile: BrandProfile = {
@@ -70,8 +70,19 @@ const queryState = vi.hoisted(() => ({
   selection: null as OAuthSelection | null,
 }));
 
+interface ConfirmSelectionOptions {
+  onError?: (error: Error) => void;
+  onSuccess?: () => void;
+}
+
 const actions = vi.hoisted(() => ({
-  confirmMutate: vi.fn(),
+  confirmMutate:
+    vi.fn<
+      (
+        variables: { selectionId: string; input: OAuthSelectionConfirmRequest },
+        options?: ConfirmSelectionOptions,
+      ) => void
+    >(),
   cancelMutate: vi.fn(),
   onClose: vi.fn(),
   onSuccess: vi.fn(),
@@ -150,8 +161,7 @@ describe("Channel assignment", () => {
       expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
     );
 
-    const [, options] = actions.confirmMutate.mock.calls[0];
-    options.onSuccess();
+    actions.confirmMutate.mock.calls[0]?.[1]?.onSuccess?.();
     expect(actions.onSuccess).toHaveBeenCalledWith();
   });
 

@@ -71,13 +71,13 @@ function LocationProbe(): React.ReactElement {
   return (
     <div>
       <output data-testid="location">{`${location.pathname}${location.search}`}</output>
-      <button type="button" onClick={() => navigate("/posts?view=calendar")}>
+      <button type="button" onClick={() => void navigate("/posts?view=calendar")}>
         Show Posts calendar
       </button>
-      <button type="button" onClick={() => navigate("/settings?section=security")}>
+      <button type="button" onClick={() => void navigate("/settings?section=security")}>
         Show security
       </button>
-      <button type="button" onClick={() => navigate("/analytics-archive")}>
+      <button type="button" onClick={() => void navigate("/analytics-archive")}>
         Show unknown page
       </button>
     </div>

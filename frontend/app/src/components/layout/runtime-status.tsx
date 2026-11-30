@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@meltiply/ui/button";
 
-import { runtimeStatusEvent, type RuntimeStatusDetail } from "@/lib/runtime-events";
+import {
+  runtimeStatusDetailFrom,
+  runtimeStatusEvent,
+  type RuntimeStatusDetail,
+} from "@/lib/runtime-events";
 import { useI18n } from "@/lib/i18n";
 
 const titles: Record<RuntimeStatusDetail["kind"], string> = {
@@ -19,7 +23,7 @@ export function RuntimeStatus(): React.ReactElement | null {
 
   useEffect(() => {
     const onRuntimeStatus = (event: Event) => {
-      setStatus((event as CustomEvent<RuntimeStatusDetail | null>).detail);
+      setStatus(runtimeStatusDetailFrom(event));
     };
     const onOffline = () =>
       setStatus({

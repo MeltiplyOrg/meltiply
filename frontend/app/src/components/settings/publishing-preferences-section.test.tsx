@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { PublishingPreferencesSection } from "./publishing-preferences-section";
 
 const state = vi.hoisted(() => ({
-  preferences: null as unknown,
+  preferences: null as PublishingPreferencesFixture | null,
   toast: vi.fn(),
   update: vi.fn(),
 }));
@@ -30,6 +30,8 @@ vi.mock("@meltiply/ui/toast", () => ({ toast: state.toast }));
 vi.mock("@/components/posts/queue-timezone-picker", () => ({
   QueueTimezonePicker: () => <div>Timezone picker</div>,
 }));
+
+type PublishingPreferencesFixture = ReturnType<typeof preferences>;
 
 function preferences() {
   return {

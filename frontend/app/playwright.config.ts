@@ -87,19 +87,20 @@ const acceptanceProjects = [
     use: { ...devices["Desktop Chrome"] },
   },
 ];
-const stagingProjects = stagingBaseUrl
-  ? [
-      {
-        name: "staging",
-        testMatch: "**/staging-smoke.spec.ts",
-        use: {
-          ...devices["Desktop Chrome"],
-          baseURL: stagingBaseUrl,
-          storageState: resolve(repositoryRoot, stagingStorageState!),
+const stagingProjects =
+  stagingBaseUrl && stagingStorageState
+    ? [
+        {
+          name: "staging",
+          testMatch: "**/staging-smoke.spec.ts",
+          use: {
+            ...devices["Desktop Chrome"],
+            baseURL: stagingBaseUrl,
+            storageState: resolve(repositoryRoot, stagingStorageState),
+          },
         },
-      },
-    ]
-  : [];
+      ]
+    : [];
 
 const remoteE2eBaseUrl = stagingBaseUrl;
 

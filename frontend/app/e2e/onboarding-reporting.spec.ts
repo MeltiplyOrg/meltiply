@@ -259,9 +259,9 @@ test("resumes an interrupted journey without keeping secrets", async ({ browser 
   try {
     expect(
       await page.evaluate(() =>
-        Object.entries(localStorage)
-          .filter(([key]) => key.startsWith("meltiply."))
-          .map(([, value]) => value)
+        Object.keys(localStorage)
+          .filter((key) => key.startsWith("meltiply."))
+          .map((key) => localStorage.getItem(key) ?? "")
           .join("\n"),
       ),
       "no password or setup secret may be stored",

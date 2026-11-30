@@ -38,7 +38,7 @@ async function sampleHighlightTravel(
   const label = await group.getAttribute("aria-label");
   if (!label) throw new Error("segmented group has no accessible label");
 
-  await page.evaluate((groupLabel) => {
+  const sampler = await page.evaluateHandle((groupLabel) => {
     const groupElement = Array.from(
       document.querySelectorAll<HTMLElement>('[role="radiogroup"]'),
     ).find((element) => element.getAttribute("aria-label") === groupLabel);
@@ -48,7 +48,8 @@ async function sampleHighlightTravel(
       groupElement
         .querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
         ?.textContent?.trim() ?? null;
-    const samples: HighlightSample[] = [];
+    const state = { done: false, initial, samples: new Array<HighlightSample>() };
+    const { samples } = state;
     const started = performance.now();
     const frame = (now: number) => {
       const transform = getComputedStyle(highlight).transform;
@@ -64,34 +65,26 @@ async function sampleHighlightTravel(
       if (now - started < 500) {
         requestAnimationFrame(frame);
       } else {
-        Reflect.set(window, "__segmentedHighlightSampler", { done: true, initial, samples });
+        state.done = true;
       }
     };
     requestAnimationFrame(frame);
+    return state;
   }, label);
 
   await next.click();
-  await expect
-    .poll(() =>
-      page.evaluate(() => Reflect.get(window, "__segmentedHighlightSampler")?.done === true),
-    )
-    .toBe(true);
+  await expect.poll(() => sampler.evaluate((state) => state.done)).toBe(true);
 
-  return page.evaluate(() => {
-    const sampler = Reflect.get(window, "__segmentedHighlightSampler") as {
-      initial: string | null;
-      samples: HighlightSample[];
-    };
-    Reflect.deleteProperty(window, "__segmentedHighlightSampler");
-    const changedAt = sampler.samples.findIndex((sample) => sample.checked !== sampler.initial);
-    const afterChange = changedAt === -1 ? [] : sampler.samples.slice(changedAt);
+  return sampler.evaluate((state) => {
+    const changedAt = state.samples.findIndex((sample) => sample.checked !== state.initial);
+    const afterChange = changedAt === -1 ? [] : state.samples.slice(changedAt);
     return {
       changed: changedAt !== -1,
       travelledFrames: afterChange.filter(
         (sample) => Math.abs(sample.scaleX - 1) > 0.01 || Math.abs(sample.translateX) > 0.5,
       ).length,
-      finalSample: sampler.samples.at(-1) ?? {
-        checked: sampler.initial,
+      finalSample: state.samples.at(-1) ?? {
+        checked: state.initial,
         scaleX: 1,
         translateX: 0,
       },

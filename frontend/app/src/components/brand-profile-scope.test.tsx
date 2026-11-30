@@ -3,7 +3,16 @@ import { useEffect, useState } from "react";
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from "vite-plus/test";
 import { contractSuccessBody } from "@/test/contract-fixtures";
 import type * as I18nModule from "@/lib/i18n";
 import type { ChannelIntegration } from "@/api/types";
@@ -11,10 +20,20 @@ import type {
   Asset,
   BrandProfile,
   CalendarEvent,
+  CreateBrandProfileInput,
   Distribution,
   PlatformAccount,
   Post,
+  UpdateBrandProfileInput,
 } from "@/types";
+
+function mutationOptions<Input>(
+  mutate: Mock<BrandProfileMutate<Input>>,
+): BrandProfileMutationOptions {
+  const options = mutate.mock.calls[0]?.[1];
+  if (!options) throw new Error("The mutation was not called with options");
+  return options;
+}
 
 const listeners = vi.hoisted(() => new Set<() => void>());
 function notifyWorkspace() {
@@ -44,12 +63,22 @@ const workspace = vi.hoisted(() => ({
   workspaceName: "Alpha Workspace",
 }));
 
+interface BrandProfileMutationOptions {
+  onError?: (error: Error) => void;
+  onSuccess?: (profile: BrandProfile) => void;
+}
+
+type BrandProfileMutate<Input> = (input: Input, options?: BrandProfileMutationOptions) => void;
+
 const queryMutations = vi.hoisted(() => ({
-  create: { error: null, mutate: vi.fn() },
-  delete: { error: null as Error | null, mutate: vi.fn() },
-  disconnect: { mutateAsync: vi.fn() },
+  create: { error: null, mutate: vi.fn<BrandProfileMutate<CreateBrandProfileInput>>() },
+  delete: { error: null as Error | null, mutate: vi.fn<BrandProfileMutate<string>>() },
+  disconnect: { mutateAsync: vi.fn<(id: string) => Promise<void>>() },
   oauth: { mutateAsync: vi.fn() },
-  update: { error: null, mutate: vi.fn() },
+  update: {
+    error: null,
+    mutate: vi.fn<BrandProfileMutate<{ profileId: string; input: UpdateBrandProfileInput }>>(),
+  },
   cancelDistribution: { isPending: false, mutateAsync: vi.fn() },
   deletePost: { isPending: false, mutateAsync: vi.fn() },
   deletePostsBatch: { isPending: false, mutateAsync: vi.fn() },
@@ -527,9 +556,9 @@ describe("Channels table contract", () => {
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
 
-    const [, options] = queryMutations.create.mutate.mock.calls[0];
+    const options = mutationOptions(queryMutations.create.mutate);
     act(() => {
-      options.onSuccess(betaProfile);
+      options.onSuccess?.(betaProfile);
     });
 
     expect(workspace.setSelectedBrandProfileId).toHaveBeenCalledWith(betaProfile.id);
@@ -778,9 +807,9 @@ describe("Channels table contract", () => {
       within(dialog).getByRole("button", { name: /(?:Save changes|Update profile)/ }),
     );
 
-    const [, options] = queryMutations.update.mutate.mock.calls[0];
+    const options = mutationOptions(queryMutations.update.mutate);
     act(() => {
-      options.onSuccess({ ...alphaProfile, name: "Renamed Brand" });
+      options.onSuccess?.({ ...alphaProfile, name: "Renamed Brand" });
     });
 
     expect(workspace.setSelectedBrandProfileId).not.toHaveBeenCalled();
@@ -825,7 +854,7 @@ describe("Channels table contract", () => {
       expect(queryMutations.delete.mutate).toHaveBeenCalledTimes(1);
 
       queryMutations.delete.error = new Error("delete failed");
-      const [, options] = queryMutations.delete.mutate.mock.calls[0];
+      const options = mutationOptions(queryMutations.delete.mutate);
       act(() => {
         options.onError?.(new Error("delete failed"));
       });

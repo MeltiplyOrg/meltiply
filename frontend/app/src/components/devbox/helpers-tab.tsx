@@ -34,7 +34,8 @@ export function clearHelpersDom(): void {
 }
 
 function pickerHighlight(): HTMLDivElement {
-  let el = document.getElementById(pickerHighlightId) as HTMLDivElement | null;
+  const existing = document.getElementById(pickerHighlightId);
+  let el = existing instanceof HTMLDivElement ? existing : null;
   if (!el) {
     el = document.createElement("div");
     el.id = pickerHighlightId;
@@ -72,8 +73,8 @@ export function HelpersTab(): React.ReactElement {
     if (!picking) return;
     const highlight = pickerHighlight();
     const onMove = (event: MouseEvent) => {
-      const target = event.target as Element | null;
-      if (!target || target.closest("[data-devbox]")) return;
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest("[data-devbox]")) return;
       const rect = target.getBoundingClientRect();
       highlight.style.display = "block";
       highlight.style.left = `${rect.left}px`;
@@ -82,8 +83,8 @@ export function HelpersTab(): React.ReactElement {
       highlight.style.height = `${rect.height}px`;
     };
     const onClick = (event: MouseEvent) => {
-      const target = event.target as Element | null;
-      if (!target || target.closest("[data-devbox]")) return;
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest("[data-devbox]")) return;
       event.preventDefault();
       event.stopPropagation();
       setPicked(inspectElementColors(target, collectTokenColors()));

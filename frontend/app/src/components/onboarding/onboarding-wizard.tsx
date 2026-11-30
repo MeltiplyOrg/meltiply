@@ -19,6 +19,7 @@ import {
 } from "@/lib/queries";
 import {
   DISCOVERY_SOURCES,
+  isDiscoverySource,
   discoverySourceLabel,
   ReportingDisclosure,
 } from "@/components/settings/reporting-disclosure";
@@ -246,7 +247,9 @@ function ImprovementScreen({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Select
               value={source}
-              onValueChange={(value) => setSource(value as DiscoverySource)}
+              onValueChange={(value) => {
+                if (isDiscoverySource(value)) setSource(value);
+              }}
               disabled={submitFeedback.isPending}
             >
               <SelectTrigger className="w-full sm:max-w-xs" aria-label={t("Discovery source")}>

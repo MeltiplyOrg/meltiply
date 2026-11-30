@@ -1301,7 +1301,7 @@ const server = createServer((request, response) => {
     }
     chunks.push(chunk);
   });
-  request.on("end", async () => {
+  const finish = async () => {
     if (oversized) return;
     let job;
     try {
@@ -1408,6 +1408,9 @@ const server = createServer((request, response) => {
       inflightJobs.delete(job.job_id);
       release();
     }
+  };
+  request.on("end", () => {
+    void finish();
   });
 });
 

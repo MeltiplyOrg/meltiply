@@ -23,14 +23,10 @@ function installReducedMotionPreference(initial: boolean) {
     removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject | null) => {
       if (typeof listener === "function") listeners.delete(listener);
     },
-    addListener: (
-      listener: ((this: MediaQueryList, ev: MediaQueryListEvent) => unknown) | null,
-    ) => {
+    addListener: (listener: Listener | null) => {
       if (listener) listeners.add(listener);
     },
-    removeListener: (
-      listener: ((this: MediaQueryList, ev: MediaQueryListEvent) => unknown) | null,
-    ) => {
+    removeListener: (listener: Listener | null) => {
       if (listener) listeners.delete(listener);
     },
     dispatchEvent: () => true,

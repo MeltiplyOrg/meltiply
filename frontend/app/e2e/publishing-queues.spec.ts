@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { components } from "@meltiply/contracts/schema";
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import {
   acceptanceApiUrl,
   activeBrandProfileName,
@@ -16,6 +16,52 @@ import { openIsolatedOwnerWorkspace, waitForWorkspace } from "./workspace-sessio
 
 type Schemas = components["schemas"];
 test.use({ actionTimeout: 30_000 });
+
+async function attachPublicationVideo(composer: Locator): Promise<void> {
+  const video = publicationVideoFixture();
+  await composer.locator('input[type="file"]').setInputFiles(video);
+  await expect(
+    composer.getByRole("status").filter({ hasText: attachmentTitle(video.name) }),
+  ).toContainText(/Ready$/, { timeout: 180_000 });
+}
+
+async function exercisePhoneQueueEditor(
+  page: Page,
+  memberships: Locator,
+  queueName: string,
+): Promise<void> {
+  await expect(page.getByRole("combobox", { name: "Choose a Queue", exact: true })).toHaveText(
+    queueName,
+  );
+  await page.getByRole("button", { name: `Actions for ${queueName}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit Queue", exact: true }).click();
+  const phoneEditor = page.getByRole("dialog", { name: "Edit Queue", exact: true });
+  await phoneEditor.getByRole("button", { name: "Choose time", exact: true }).first().click();
+  const phonePicker = page.getByRole("dialog", { name: "Choose time", exact: true });
+  await phonePicker.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(phonePicker).toBeHidden();
+  await phoneEditor.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(phoneEditor).toBeHidden();
+  await memberships.getByRole("button", { name: "Queue Channel caption 1" }).click();
+  const phonePost = page.getByRole("dialog", { name: "Post details", exact: true });
+  // The drawer reports the caption this Channel publishes and the Queue
+  // that assigned its instant, not the Post's shared text.
+  await expect(phonePost).toContainText("Queue Channel caption 1");
+  await expect(phonePost).toContainText(queueName);
+  await phonePost.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(phonePost).toHaveCount(0);
+}
+
+async function tickScheduledDispatcher(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+): Promise<void> {
+  const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
+    headers,
+    timeout: 120_000,
+  });
+  expect(tick.status(), await tick.text()).toBe(204);
+}
 
 // Production browser/API/PostgreSQL/Outbox/transport/background paths, with only
 // the external Provider controlled. Real time reaches the reserved minute; no
@@ -62,13 +108,7 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
     const composer = page.getByRole("dialog", { name: /^(?:new post|edit post)$/i });
     const caption = `Queue acceptance composition ${index} ${queueName}`;
     await composer.getByPlaceholder(/what do you want to publish/i).fill(caption);
-    if (index === 0) {
-      const video = publicationVideoFixture();
-      await composer.locator('input[type="file"]').setInputFiles(video);
-      await expect(
-        composer.getByRole("status").filter({ hasText: attachmentTitle(video.name) }),
-      ).toContainText(/Ready$/, { timeout: 180_000 });
-    }
+    if (index === 0) await attachPublicationVideo(composer);
     const destinations = composer.getByRole("region", { name: "Destinations", exact: true });
     const unwanted = destinations
       .locator("button[aria-pressed]")
@@ -160,8 +200,7 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
     await page.setViewportSize({ width, height });
     for (const palette of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: palette });
-      if (palette === "dark") await expect(page.locator("html")).toHaveClass(/dark/);
-      else await expect(page.locator("html")).not.toHaveClass(/dark/);
+      await expect(page.locator("html")).toHaveClass(palette === "dark" ? /dark/ : /^(?!.*dark)/);
       await expect(page.getByRole("heading", { name: "Queues", exact: true })).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -171,28 +210,7 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
       expect(
         await page.locator("main").evaluate((main) => main.scrollWidth <= main.clientWidth),
       ).toBe(true);
-      if (size === "phone") {
-        await expect(
-          page.getByRole("combobox", { name: "Choose a Queue", exact: true }),
-        ).toHaveText(queueName);
-        await page.getByRole("button", { name: `Actions for ${queueName}`, exact: true }).click();
-        await page.getByRole("menuitem", { name: "Edit Queue", exact: true }).click();
-        const phoneEditor = page.getByRole("dialog", { name: "Edit Queue", exact: true });
-        await phoneEditor.getByRole("button", { name: "Choose time", exact: true }).first().click();
-        const phonePicker = page.getByRole("dialog", { name: "Choose time", exact: true });
-        await phonePicker.getByRole("button", { name: "Done", exact: true }).click();
-        await expect(phonePicker).toBeHidden();
-        await phoneEditor.getByRole("button", { name: "Close", exact: true }).click();
-        await expect(phoneEditor).toBeHidden();
-        await memberships.getByRole("button", { name: "Queue Channel caption 1" }).click();
-        const phonePost = page.getByRole("dialog", { name: "Post details", exact: true });
-        // The drawer reports the caption this Channel publishes and the Queue
-        // that assigned its instant, not the Post's shared text.
-        await expect(phonePost).toContainText("Queue Channel caption 1");
-        await expect(phonePost).toContainText(queueName);
-        await phonePost.getByRole("button", { name: "Close", exact: true }).click();
-        await expect(phonePost).toHaveCount(0);
-      }
+      if (size === "phone") await exercisePhoneQueueEditor(page, memberships, queueName);
       await page.screenshot({
         path: testInfo.outputPath(`queues-${size}-${palette}.png`),
         fullPage: true,
@@ -221,13 +239,7 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
         // Wrangler runs no cron locally, so ask the acceptance entry to invoke
         // the real scheduled dispatcher at wall-clock time. Stored due times are
         // never changed, and repeated ticks exercise the normal idempotent relay.
-        if (Date.now() >= firstInstant.getTime()) {
-          const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
-            headers,
-            timeout: 120_000,
-          });
-          expect(tick.status(), await tick.text()).toBe(204);
-        }
+        if (Date.now() >= firstInstant.getTime()) await tickScheduledDispatcher(request, headers);
         const response = await request.get(`${apiOrigin}/api/v1/posts/${firstPost.id}`, {
           headers,
         });

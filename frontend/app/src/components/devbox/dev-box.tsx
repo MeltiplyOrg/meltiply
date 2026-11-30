@@ -24,6 +24,7 @@ import { cn } from "@meltiply/ui/utils";
 import {
   clampDevBoxPosition,
   devBoxTabs,
+  isDevBoxTab,
   readDevBoxState,
   writeDevBoxState,
   type DevBoxPosition,
@@ -60,7 +61,7 @@ const agentationStoragePrefixes = [
   "agentation-wireframe-",
   "agentation-session-",
 ] as const;
-const agentationStorageKeys = ["feedback-toolbar-settings"] as const;
+const agentationStorageKeys: ReadonlySet<string> = new Set(["feedback-toolbar-settings"]);
 
 function clearAgentationStorage(): void {
   if (typeof window === "undefined") return;
@@ -72,7 +73,7 @@ function clearAgentationStorage(): void {
         const key = storage.key(index);
         if (
           key &&
-          (agentationStorageKeys.includes(key as (typeof agentationStorageKeys)[number]) ||
+          (agentationStorageKeys.has(key) ||
             agentationStoragePrefixes.some((prefix) => key.startsWith(prefix)))
         ) {
           keys.push(key);
@@ -137,8 +138,9 @@ export function DevBox({
     size: DevBoxSize;
   } | null>(null);
   const queryClient = useSyncExternalStore(subscribeDevBoxQueryClient, getDevBoxQueryClient);
-  const tabs = devBoxTabs.filter((tab) => tab !== "preview" || previewControls);
-  const activeTab = state.tab === "preview" && !previewControls ? "skeletons" : state.tab;
+  const hasPreviewControls = Boolean(previewControls);
+  const tabs = devBoxTabs.filter((tab) => tab !== "preview" || hasPreviewControls);
+  const activeTab = state.tab === "preview" && !hasPreviewControls ? "skeletons" : state.tab;
 
   const hasInteractedRef = useRef(false);
   const update = useCallback((patch: Partial<DevBoxState>) => {
@@ -359,7 +361,12 @@ export function DevBox({
               </span>
             </div>
 
-            <Tabs value={activeTab} onValueChange={(tab) => update({ tab: tab as DevBoxTab })}>
+            <Tabs
+              value={activeTab}
+              onValueChange={(tab) => {
+                if (isDevBoxTab(tab)) update({ tab });
+              }}
+            >
               <TabsList
                 aria-label="DevBox tools"
                 className="h-auto flex-nowrap justify-start gap-1 overflow-x-auto rounded-none border-b border-line bg-transparent px-2 py-1.5 text-inherit"

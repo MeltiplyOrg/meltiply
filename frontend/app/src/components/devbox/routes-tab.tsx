@@ -6,8 +6,10 @@ import { Button } from "@meltiply/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 function devicePreviewDestination(value: unknown): string | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const target = (value as Record<string, unknown>).verification_uri_complete;
+  if (value === null || typeof value !== "object" || !("verification_uri_complete" in value)) {
+    return null;
+  }
+  const target = value.verification_uri_complete;
   if (typeof target !== "string") return null;
   try {
     const url = new URL(target, window.location.origin);

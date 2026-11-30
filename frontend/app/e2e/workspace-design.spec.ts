@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { Schema } from "effect";
 import { openIsolatedOwnerWorkspace, waitForWorkspace } from "./workspace-session";
 import {
@@ -96,10 +96,9 @@ test("keeps publishing work reachable through the redesigned workspace", async (
     path: testInfo.outputPath("sidebar-hover-highlight-desktop.png"),
     clip: { x: 0, y: 0, width: 260, height: 320 },
   });
-  await page.evaluate(() => {
+  const railFadeSamples = await page.evaluateHandle(() => {
     const rail = document.querySelector("aside");
     const samples: number[] = [];
-    Reflect.set(window, "__railFadeSamples", samples);
     rail?.addEventListener("pointerleave", () => {
       const read = () => {
         const pill = document.querySelector<HTMLElement>("aside [data-glide-highlight]");
@@ -108,10 +107,11 @@ test("keeps publishing work reachable through the redesigned workspace", async (
       const timer = setInterval(read, 30);
       setTimeout(() => clearInterval(timer), 300);
     });
+    return samples;
   });
   await page.mouse.move(1200, 500);
   await expect(railGlide).toHaveCSS("opacity", "0");
-  const railFade = await page.evaluate(() => Reflect.get(window, "__railFadeSamples") as number[]);
+  const railFade = await railFadeSamples.jsonValue();
   expect(railFade.length).toBeGreaterThan(2);
   expect(railFade[0]).toBeLessThan(1);
   expect(Math.min(...railFade)).toBeLessThan(0.5);
@@ -448,10 +448,9 @@ test("keeps publishing work reachable through the redesigned workspace", async (
     path: testInfo.outputPath("settings-hover-highlight-desktop.png"),
     clip: { x: 240, y: 0, width: 280, height: 480 },
   });
-  await page.evaluate(() => {
+  const settingsFadeSamples = await page.evaluateHandle(() => {
     const nav = document.querySelector('[aria-label="Settings sections"]');
     const samples: number[] = [];
-    Reflect.set(window, "__settingsFadeSamples", samples);
     nav?.addEventListener("pointerleave", () => {
       const read = () => {
         const pill = document.querySelector<HTMLElement>(
@@ -462,12 +461,11 @@ test("keeps publishing work reachable through the redesigned workspace", async (
       const timer = setInterval(read, 30);
       setTimeout(() => clearInterval(timer), 300);
     });
+    return samples;
   });
   await page.mouse.move(1200, 500);
   await expect(settingsGlide).toHaveCSS("opacity", "0");
-  const settingsFade = await page.evaluate(
-    () => Reflect.get(window, "__settingsFadeSamples") as number[],
-  );
+  const settingsFade = await settingsFadeSamples.jsonValue();
   expect(settingsFade.length).toBeGreaterThan(2);
   expect(settingsFade[0]).toBeLessThan(1);
   expect(Math.min(...settingsFade)).toBeLessThan(0.5);
@@ -610,66 +608,69 @@ test("keeps publishing work reachable through the redesigned workspace", async (
   const viewSelector = page.getByRole("radiogroup", { name: "Post view", exact: true });
   await expect(viewSelector.getByRole("radio")).toHaveText(["Table", "Calendar", "Grid"]);
   await activeBrandProfileName(page);
-  for (const view of ["Grid", "Calendar", "Table"] as const) {
+  const selectPostView = async (view: "Grid" | "Calendar" | "Table") => {
     const viewButton = viewSelector.getByRole("radio", { name: view, exact: true });
     await viewButton.click();
     await expect(viewButton).toHaveAttribute("aria-checked", "true");
-    if (view === "Table") {
-      const postsTable = page.getByRole("table", { name: "Posts table", exact: true });
-      await expect(
-        postsTable.getByRole("columnheader", { name: "Actions", exact: true }),
-      ).toHaveCount(0);
-      await expect(
-        postsTable.getByRole("button", { name: "Post actions", exact: true }),
-      ).toHaveCount(0);
-      await expect(page.getByRole("columnheader", { name: "Status" })).toBeVisible();
-      await page.getByRole("button", { name: "Columns" }).click();
-      await page.getByRole("menuitemcheckbox", { name: "Status" }).click();
-      await expect(page.getByRole("columnheader", { name: "Status" })).toHaveCount(0);
-      await page.keyboard.press("Escape");
-    }
-    await page.screenshot({
+  };
+  const capturePostView = (view: string) =>
+    page.screenshot({
       animations: "disabled",
-      path: testInfo.outputPath(`posts-${view.toLowerCase()}-desktop.png`),
+      path: testInfo.outputPath(`posts-${view}-desktop.png`),
       fullPage: true,
     });
-    if (view === "Calendar") {
-      const calendar = page.getByRole("region", { name: "Publishing calendar", exact: true });
-      const period = calendar.getByRole("radiogroup", {
-        name: "Calendar period",
-        exact: true,
-      });
-      await period.getByRole("radio", { name: "Week", exact: true }).click();
-      const currentWeek = await calendar.getByRole("heading").innerText();
-      await calendar.getByRole("button", { name: "Next week", exact: true }).click();
-      await expect(calendar.getByRole("heading")).not.toHaveText(currentWeek);
-      await calendar.getByRole("button", { name: "Previous week", exact: true }).click();
-      await expect(calendar.getByRole("heading")).toHaveText(currentWeek);
-      await page.screenshot({
-        animations: "disabled",
-        path: testInfo.outputPath("posts-calendar-week-desktop.png"),
-        fullPage: true,
-      });
-      await period.getByRole("radio", { name: "Month", exact: true }).click();
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const dateLabel = new Intl.DateTimeFormat("en", { dateStyle: "full" }).format(tomorrow);
-      await calendar.getByRole("group", { name: dateLabel, exact: true }).hover();
-      await calendar
-        .getByRole("button", { name: `Schedule post on ${dateLabel}`, exact: true })
-        .click();
-      const picker = page.getByRole("group", { name: "Date & time", exact: true });
-      await picker.getByRole("button", { name: /^Date / }).click();
-      await expect(
-        page
-          .getByRole("dialog", { name: "Date", exact: true })
-          .getByRole("gridcell", { selected: true })
-          .getByRole("button", { name: dateLabel, exact: true }),
-      ).toBeVisible();
-      await page.keyboard.press("Escape");
-      await closeComposer(page);
-    }
-  }
+  await selectPostView("Grid");
+  await capturePostView("grid");
+  await selectPostView("Calendar");
+  await capturePostView("calendar");
+  const calendar = page.getByRole("region", { name: "Publishing calendar", exact: true });
+  const period = calendar.getByRole("radiogroup", {
+    name: "Calendar period",
+    exact: true,
+  });
+  await period.getByRole("radio", { name: "Week", exact: true }).click();
+  const currentWeek = await calendar.getByRole("heading").innerText();
+  await calendar.getByRole("button", { name: "Next week", exact: true }).click();
+  await expect(calendar.getByRole("heading")).not.toHaveText(currentWeek);
+  await calendar.getByRole("button", { name: "Previous week", exact: true }).click();
+  await expect(calendar.getByRole("heading")).toHaveText(currentWeek);
+  await page.screenshot({
+    animations: "disabled",
+    path: testInfo.outputPath("posts-calendar-week-desktop.png"),
+    fullPage: true,
+  });
+  await period.getByRole("radio", { name: "Month", exact: true }).click();
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const dateLabel = new Intl.DateTimeFormat("en", { dateStyle: "full" }).format(tomorrow);
+  await calendar.getByRole("group", { name: dateLabel, exact: true }).hover();
+  await calendar
+    .getByRole("button", { name: `Schedule post on ${dateLabel}`, exact: true })
+    .click();
+  const picker = page.getByRole("group", { name: "Date & time", exact: true });
+  await picker.getByRole("button", { name: /^Date / }).click();
+  await expect(
+    page
+      .getByRole("dialog", { name: "Date", exact: true })
+      .getByRole("gridcell", { selected: true })
+      .getByRole("button", { name: dateLabel, exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await closeComposer(page);
+  await selectPostView("Table");
+  const postsTable = page.getByRole("table", { name: "Posts table", exact: true });
+  await expect(postsTable.getByRole("columnheader", { name: "Actions", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(postsTable.getByRole("button", { name: "Post actions", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("columnheader", { name: "Status" })).toBeVisible();
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Status" }).click();
+  await expect(page.getByRole("columnheader", { name: "Status" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await capturePostView("table");
   await page.locator("aside").getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Dark", exact: true }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -844,42 +845,7 @@ test("keeps publishing work reachable through the redesigned workspace", async (
   await expect(page).toHaveURL(/\/sign-in/);
 
   const publicUrl = process.env.MELTIPLY_E2E_PUBLIC_URL;
-  if (publicUrl) {
-    await expect
-      .poll(
-        async () => {
-          try {
-            return (await page.request.get(publicUrl)).ok();
-          } catch {
-            return false;
-          }
-        },
-        { timeout: 30_000 },
-      )
-      .toBe(true);
-    for (const size of [
-      { width: 1440, height: 1000 },
-      { width: 390, height: 844 },
-    ]) {
-      await page.setViewportSize(size);
-      for (const route of ["/", "/docs/settings"]) {
-        await page.goto(new URL(route, publicUrl).href);
-        await expect(page.locator("main").first()).toBeVisible();
-        await page.screenshot({
-          animations: "disabled",
-          path: testInfo.outputPath(
-            `public-${route === "/" ? "landing" : "settings"}-${size.width}.png`,
-          ),
-          fullPage: true,
-        });
-        await expect
-          .poll(() =>
-            page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-          )
-          .toBe(true);
-      }
-    }
-  }
+  if (publicUrl) await checkPublicSite(page, publicUrl, testInfo);
 });
 
 test("keeps navigation focus and reconnect assignment correct in both palettes", async ({
@@ -1166,3 +1132,38 @@ test("disconnects a controlled Channel with retryable failure recovery", async (
   await expect(page.getByRole("heading", { name: "Channels", exact: true })).toBeVisible();
   await expect(row).toHaveCount(0);
 });
+
+async function checkPublicSite(page: Page, publicUrl: string, testInfo: TestInfo): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        try {
+          return (await page.request.get(publicUrl)).ok();
+        } catch {
+          return false;
+        }
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  for (const size of [
+    { width: 1440, height: 1000 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const route of ["/", "/docs/settings"]) {
+      await page.goto(new URL(route, publicUrl).href);
+      await expect(page.locator("main").first()).toBeVisible();
+      await page.screenshot({
+        animations: "disabled",
+        path: testInfo.outputPath(
+          `public-${route === "/" ? "landing" : "settings"}-${size.width}.png`,
+        ),
+        fullPage: true,
+      });
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+        .toBe(true);
+    }
+  }
+}

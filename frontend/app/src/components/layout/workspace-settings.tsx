@@ -123,12 +123,12 @@ export default function WorkspaceSettings() {
   );
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedSection = searchParams.get("section");
-  const visibleGroups = SECTION_GROUPS.map((group) => ({
-    ...group,
-    sections: group.sections.filter(
+  const visibleGroups = SECTION_GROUPS.flatMap((group) => {
+    const visibleSections = group.sections.filter(
       (id) => canManageSettings || (id !== "publishing" && id !== "administration"),
-    ),
-  })).filter((group) => group.sections.length > 0);
+    );
+    return visibleSections.length > 0 ? [{ ...group, sections: visibleSections }] : [];
+  });
   const sectionIds: readonly SettingsSection[] = visibleGroups.flatMap((group) => group.sections);
   const section = sectionIds.find((id) => id === requestedSection) ?? "appearance";
   const current = sections[section];

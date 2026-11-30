@@ -370,7 +370,7 @@ describe("Composer recovery consent", () => {
 
       await waitFor(() => expect(composerTextarea()).toHaveValue("Recovered composition"));
       expect(screen.queryByText("New default footer")).not.toBeInTheDocument();
-      if (signature !== null) expect(screen.getByText(signature)).toBeVisible();
+      expect(signature === null ? null : screen.getByText(signature).textContent).toBe(signature);
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await waitFor(() => expect(updatePost).toHaveBeenCalled());
       expect(vi.mocked(updatePost).mock.lastCall?.[2].targets?.[0]?.signature).toBe(signature);

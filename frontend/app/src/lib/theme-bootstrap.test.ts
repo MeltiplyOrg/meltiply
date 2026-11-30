@@ -17,7 +17,7 @@ import {
 } from "@meltiply/ui/theme-preference";
 
 function runBootstrap(settings: ThemeBootstrapSettings = {}): void {
-  new Function(renderThemeBootstrap(themeBootstrapRuntime, settings))();
+  new Function(renderThemeBootstrap(themeBootstrapRuntime, settings)).call(undefined);
 }
 
 function releaseListeners(): void {
@@ -241,7 +241,7 @@ describe("theme bootstrap source", () => {
     const scripts = html.querySelectorAll("script");
     expect(scripts).toHaveLength(1);
     const browser: Record<string, unknown> = {};
-    new Function("window", scripts[0].textContent ?? "")(browser);
+    new Function("window", scripts[0].textContent ?? "").call(undefined, browser);
     expect(browser.captured).toMatchObject({ siteOrigins: ["https://example.test"] });
   });
 });

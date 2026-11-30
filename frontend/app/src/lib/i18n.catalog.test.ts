@@ -18,26 +18,26 @@ const intentionalIdenticalValues: Record<string, true> = Object.fromEntries(
   ]),
 );
 
-const allowedDynamicTranslationExpressions: Record<string, true> = {
-  "asset.asset_type": true,
-  "card.definition": true,
-  'grouping === "day" ? "Day" : grouping === "week" ? "Week" : "Month"': true,
-  "FORMAT_LABELS[format]": true,
-  "card.label": true,
-  "group.label": true,
-  genericErrorMessage: true,
-  error: true,
-  "item.label": true,
-  "action.label": true,
-  message: true,
-  "METRIC_LABELS[metric]": true,
-  "oauthOutcomes[outcome]": true,
-  publicMessage: true,
-  "RANGE_LABELS[range]": true,
-  "status.message": true,
-  "titles[status.kind]": true,
-  "workspaceNavItem(currentView).label": true,
-};
+const allowedDynamicTranslationExpressions: ReadonlySet<string> = new Set([
+  "asset.asset_type",
+  "card.definition",
+  'grouping === "day" ? "Day" : grouping === "week" ? "Week" : "Month"',
+  "FORMAT_LABELS[format]",
+  "card.label",
+  "group.label",
+  "genericErrorMessage",
+  "error",
+  "item.label",
+  "action.label",
+  "message",
+  "METRIC_LABELS[metric]",
+  "oauthOutcomes[outcome]",
+  "publicMessage",
+  "RANGE_LABELS[range]",
+  "status.message",
+  "titles[status.kind]",
+  "workspaceNavItem(currentView).label",
+]);
 
 async function sourceFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -94,7 +94,7 @@ describe("Spanish i18n catalog", () => {
                   .slice(argument.start, argument.end)
                   .replace(/\s+/g, " ")
                   .trim();
-                if (!allowedDynamicTranslationExpressions[expression]) {
+                if (!allowedDynamicTranslationExpressions.has(expression)) {
                   dynamic.push(`${file}: ${expression}`);
                 }
               }

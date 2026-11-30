@@ -16,12 +16,14 @@ export function readSetupDraft(): SetupDraft | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const record = parsed as Record<string, unknown>;
-    const field = (value: unknown) => (typeof value === "string" ? value.slice(0, fieldLimit) : "");
+    const field = (key: string) => {
+      const value: unknown = Object.getOwnPropertyDescriptor(parsed, key)?.value;
+      return typeof value === "string" ? value.slice(0, fieldLimit) : "";
+    };
     return {
-      email: field(record.email),
-      name: field(record.name),
-      workspaceName: field(record.workspaceName),
+      email: field("email"),
+      name: field("name"),
+      workspaceName: field("workspaceName"),
     };
   } catch {
     return null;

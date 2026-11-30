@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { signIn, waitForWorkspace } from "./workspace-session";
 
@@ -74,13 +74,7 @@ test("persists publishing timezone, signature, and notification choices", async 
   ).toBe(true);
   await expect(page.getByRole("switch", { name: "Publication failed" })).toBeChecked();
   if (await page.getByRole("switch", { name: "Email notifications" }).isEnabled()) {
-    await expect(page.getByRole("switch", { name: "Email notifications" })).toBeChecked();
-    await expect(page.getByRole("textbox", { name: "Recipient 1", exact: true })).toHaveValue(
-      "ops@meltiply.local",
-    );
-    await expect(page.getByRole("textbox", { name: "Recipient 2", exact: true })).toHaveValue(
-      "alpha@meltiply.local",
-    );
+    await expectStoredEmailRecipients(page);
   }
 
   await page.goto("/posts");
@@ -89,3 +83,13 @@ test("persists publishing timezone, signature, and notification choices", async 
   await page.getByRole("radio", { name: "Schedule", exact: true }).click();
   await expect(page.getByText(/Time zone: America\/New_York/)).toBeVisible();
 });
+
+async function expectStoredEmailRecipients(page: Page): Promise<void> {
+  await expect(page.getByRole("switch", { name: "Email notifications" })).toBeChecked();
+  await expect(page.getByRole("textbox", { name: "Recipient 1", exact: true })).toHaveValue(
+    "ops@meltiply.local",
+  );
+  await expect(page.getByRole("textbox", { name: "Recipient 2", exact: true })).toHaveValue(
+    "alpha@meltiply.local",
+  );
+}

@@ -38,7 +38,7 @@ function clientIp(): string {
   return `2001:db8:${randomUUID().slice(0, 4)}::${Math.floor(Math.random() * 0xffff)}`;
 }
 
-function authHeaders(ip: string, extra: Record<string, string> = {}): Record<string, string> {
+function authHeaders(ip: string, extra: Record<string, string> = {}) {
   return { Origin: frontendOrigin, "cf-connecting-ip": ip, ...extra };
 }
 

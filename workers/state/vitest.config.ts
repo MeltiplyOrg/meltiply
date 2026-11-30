@@ -11,7 +11,6 @@ export default defineConfig({
   ],
   test: {
     clearMocks: false,
-    fsModuleCache: false,
     exclude: ["test/**/*.node.test.ts"],
     include: ["test/**/*.test.ts"],
     coverage: {

@@ -19,7 +19,7 @@ export interface ReportingQueryResult<Row> {
 
 /** Minimal Effect-native query client the reporting module needs. */
 export interface ReportingClient {
-  readonly query: <Row extends Record<string, unknown> = Record<string, unknown>>(
+  readonly query: <Row extends Record<string, unknown>>(
     text: string,
     values?: readonly unknown[],
   ) => Effect.Effect<ReportingQueryResult<Row>, DatabaseError>;

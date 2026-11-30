@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { SegmentedControl } from "@meltiply/ui/segmented-control";
 import { Switch } from "@meltiply/ui/switch";
-import { useI18n, supportedLanguages, type Language } from "@/lib/i18n";
+import { useI18n, supportedLanguages } from "@/lib/i18n";
 import { isPseudoLocalized, setPseudoLocalization } from "@/lib/pseudo-locale";
 import { cn } from "@meltiply/ui/utils";
 

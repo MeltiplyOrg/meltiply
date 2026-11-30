@@ -81,9 +81,8 @@ rule in the same change.
 - A cause no static check can express gets a test. A one-off slip gets neither.
 - Never loosen or remove an existing rule to get a change through.
 
-`bun run lint` is the enforced gate. The `audit:*` scripts are advisory sources of
-candidate rules, with unfixed hits; run them only when looking for one, and promote
-a rule by enabling it in the gate rather than adopting a whole pack.
+`bun run lint` is the local gate. CI also fails on the `audit:*` scripts, which still
+have unfixed hits; fix them rather than disabling a rule or scanner to get green.
 `audit:slop:metrics` and `audit:slop:evidence` need `pipx`, and `fd` for the
 former. `lint/anti-slop/` is vendored; follow its `UPSTREAM.md`.
 

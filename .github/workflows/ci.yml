@@ -193,6 +193,39 @@ jobs:
             frontend/app/playwright-report/
           if-no-files-found: warn
 
+  slop-gate:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.cloudflare == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+      - name: Install scanner binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fd-find ripgrep
+      - name: Rule packs and Effect diagnostics
+        if: success() || failure()
+        run: bun run audit:rules
+      - name: Cloudflare preset
+        if: success() || failure()
+        run: bun run audit:cloudflare
+      - name: Dependency boundaries and cycles
+        if: success() || failure()
+        run: bun run audit:deps
+      - name: Slop score
+        if: success() || failure()
+        run: bun run audit:slop
+      - name: Code metrics
+        if: success() || failure()
+        run: bun run audit:slop:metrics
+      - name: Evidence-based slop detection
+        if: success() || failure()
+        run: bun run audit:slop:evidence
+
   selfhost-images:
     needs: changes
     if: needs.changes.outputs.selfhost == 'true'
@@ -207,6 +240,7 @@ jobs:
         cloudflare-fast,
         cloudflare-tooling,
         frontend-performance,
+        slop-gate,
         selfhost-images,
       ]
     if: always()
@@ -224,6 +258,8 @@ jobs:
           CLOUDFLARE_TOOLING: ${{ needs.cloudflare-tooling.result }}
           PERFORMANCE_SELECTED: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.cloudflare == 'true' }}
           PERFORMANCE: ${{ needs.frontend-performance.result }}
+          SLOP_SELECTED: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.cloudflare == 'true' }}
+          SLOP: ${{ needs.slop-gate.result }}
           SELFHOST_SELECTED: ${{ needs.changes.outputs.selfhost }}
           SELFHOST_IMAGES: ${{ needs.selfhost-images.result }}
         run: |
@@ -238,6 +274,11 @@ jobs:
             test "$PERFORMANCE" = success
           else
             test "$PERFORMANCE" = skipped
+          fi
+          if [ "$SLOP_SELECTED" = true ]; then
+            test "$SLOP" = success
+          else
+            test "$SLOP" = skipped
           fi
           if [ "$FRONTEND_SELECTED" = true ]; then
             test "$FRONTEND" = success

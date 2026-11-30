@@ -17,6 +17,9 @@ dispatch on ephemeral `ubuntu-24.04` runners. Actions use version tags, not comm
 - `frontend-performance`: production publishing journey budgets and a browser check
   that saves and reloads publishing preferences, including multiple email recipients.
   Traces and JSON reports are retained.
+- `slop-gate`: whenever an application lane is selected, runs the `audit:*` rule
+  packs, dependency checks, and slop scanners. Every step runs, and any failure
+  fails the lane.
 - `selfhost-images`: when image inputs change, build all three images for amd64 and
   ARM64 on native runners and smoke the exact artifacts. Nothing is published.
 - `ci-gate`: requires baseline and every selected lane; rejects failures or cancellations.

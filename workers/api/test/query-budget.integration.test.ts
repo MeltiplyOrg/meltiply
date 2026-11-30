@@ -14,7 +14,7 @@ import { loadCurrentUser } from "../src/current-user";
 import { createThreadsAdapter, createYouTubeAdapter, ProviderRegistry } from "@meltiply/providers";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import type { ApiWorkerEnv } from "../src/env";
-import { wrapPoolConnect } from "../test-support/fakes";
+import { storageShapeFromLayer, unreplayed, wrapPoolConnect } from "../test-support/fakes";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {
@@ -225,12 +225,14 @@ async function deleteRangeFixture(): Promise<void> {
 
 describeIntegration("core API PostgreSQL query budgets", () => {
   const assetService = createAssetApiService({
-    storageServiceLayer: createStorageServiceTest({
-      signDownload: ({ key }) => Effect.succeed(`https://r2.example/download/${key}`),
-      signMultipartPart: ({ key, partNumber }) =>
-        Effect.succeed(`https://r2.example/upload/${key}?partNumber=${partNumber}`),
-      signUpload: ({ key }) => Effect.succeed(`https://r2.example/upload/${key}`),
-    }),
+    storageService: storageShapeFromLayer(
+      createStorageServiceTest({
+        signDownload: ({ key }) => Effect.succeed(`https://r2.example/download/${key}`),
+        signMultipartPart: ({ key, partNumber }) =>
+          Effect.succeed(`https://r2.example/upload/${key}?partNumber=${partNumber}`),
+        signUpload: ({ key }) => Effect.succeed(`https://r2.example/upload/${key}`),
+      }),
+    ),
   });
   const providerRegistry = new ProviderRegistry();
   providerRegistry.register(
@@ -796,7 +798,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
               `query-budget-schedule-${sample}`,
             ),
           );
-          return { body, rows: body.value.distributions.length };
+          return { body, rows: unreplayed(body).distributions.length };
         },
       },
       {
@@ -820,7 +822,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
               `query-budget-scheduled-schedule-${sample}`,
             ),
           );
-          return { body, rows: body.value.distributions.length };
+          return { body, rows: unreplayed(body).distributions.length };
         },
       },
       {
@@ -1401,11 +1403,8 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         expect(postIds.has(post.id)).toBe(false);
         postIds.add(post.id);
       }
-      if (body.has_more) {
-        expect(body.posts).toHaveLength(pageSize);
-      } else {
-        sawFinalPostPage = true;
-      }
+      expect(body.has_more && body.posts.length < pageSize).toBe(false);
+      sawFinalPostPage = !body.has_more;
       postOffset += pageSize;
     }
     expect(postIds.size).toBeGreaterThanOrEqual(fixtureCount);
@@ -1436,11 +1435,8 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         expect(distributionIds.has(distribution.id)).toBe(false);
         distributionIds.add(distribution.id);
       }
-      if (body.has_more) {
-        expect(body.distributions).toHaveLength(pageSize);
-      } else {
-        sawFinalDistributionPage = true;
-      }
+      expect(body.has_more && body.distributions.length < pageSize).toBe(false);
+      sawFinalDistributionPage = !body.has_more;
       distributionOffset += pageSize;
     }
     expect(sawFinalDistributionPage).toBe(true);
@@ -1462,15 +1458,14 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       );
       expect(body.limit).toBe(pageSize);
       expect(body.offset).toBe(offset);
-      if (offset === 3 * pageSize) {
-        expect(body.comments).toEqual([]);
-        expect(body.has_more).toBe(false);
-      } else {
-        expect(body.comments).toHaveLength(
-          offset === 2 * pageSize ? fixtureCount - 2 * pageSize : pageSize,
-        );
-        expect(body.has_more).toBe(offset !== 2 * pageSize);
-      }
+      const expectedComments =
+        offset === 3 * pageSize
+          ? 0
+          : offset === 2 * pageSize
+            ? fixtureCount - 2 * pageSize
+            : pageSize;
+      expect(body.comments).toHaveLength(expectedComments);
+      expect(body.has_more).toBe(offset < 2 * pageSize);
       for (const comment of body.comments) {
         inboxIds.push(comment.id);
       }

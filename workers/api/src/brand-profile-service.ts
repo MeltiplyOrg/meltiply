@@ -73,7 +73,7 @@ export interface BrandProfileApiService {
 function requireWorkspaceAdmin(
   tx: BrandProfileTransaction,
 ): Effect.Effect<void, CoreApiError | DatabaseError> {
-  return Effect.flatMap(tx.activeRole(), (role) => {
+  return Effect.flatMap(tx.activeRole, (role) => {
     const rejection = workspaceAdminError(role);
     return rejection ? Effect.fail(rejection) : Effect.void;
   });
@@ -101,12 +101,12 @@ export function createBrandProfileService({
 } = {}): BrandProfileApiService {
   return {
     listBrandProfiles(env, session) {
-      return repository(env).transaction(session, (tx) => tx.activeBrandProfiles());
+      return repository(env).transaction(session, (tx) => tx.activeBrandProfiles);
     },
 
     listDeletedBrandProfiles(env, session) {
       return repository(env).transaction(session, (tx) =>
-        Effect.andThen(requireWorkspaceAdmin(tx), () => tx.deletedBrandProfiles()),
+        Effect.andThen(requireWorkspaceAdmin(tx), () => tx.deletedBrandProfiles),
       );
     },
 

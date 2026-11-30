@@ -119,9 +119,10 @@ export async function responseErrorCode(response: Response): Promise<string | un
     let oversized = false;
     try {
       for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value) continue;
+        const result = await reader.read();
+        if (result.done) break;
+        const value: unknown = result.value;
+        if (!(value instanceof Uint8Array)) continue;
         buffered += value.byteLength;
         if (buffered > errorBodyProbeBytes) {
           oversized = true;
@@ -241,7 +242,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
   const verifyAccessToken =
     dependencies.verifyAccessToken ??
     ((env: ApiWorkerEnv, token: string) => accessVerifierFor(env)(token));
-  app.use("*", async (c, next) => {
+  app.use("*", async (c: Context<ApiWorkerEnvironment, "*">, next) => {
     const startedAt = performance.now();
     const requestId = createRequestId(c.req.header("X-Request-ID"));
     const traceId = createTraceId(c.req.header("traceparent"), requestId);
@@ -372,17 +373,19 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
             : undefined;
         if (action === "device-token") {
           // RFC 8628 section 3.5 requires a top-level slow_down error on device token polling.
-          const headers: Record<string, string> = {
-            "Cache-Control": "no-store",
-            Pragma: "no-cache",
-          };
-          if (retryAfter) headers["Retry-After"] = retryAfter["Retry-After"];
           return Response.json(
             {
               error: "slow_down",
               error_description: "Polling too frequently. Wait before retrying.",
             },
-            { headers, status: 400 },
+            {
+              headers: {
+                "Cache-Control": "no-store",
+                Pragma: "no-cache",
+                ...retryAfter,
+              },
+              status: 400,
+            },
           );
         }
         return errorResponse(
@@ -540,7 +543,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
   });
 
   let flowObserveChain: Promise<void> = Promise.resolve();
-  app.use("/api/v1/*", async (c, next) => {
+  app.use("/api/v1/*", async (c: Context<ApiWorkerEnvironment, "/api/v1/*">, next) => {
     if (
       c.req.path === "/api/v1/health" ||
       c.req.path === "/api/v1/ready" ||
@@ -623,11 +626,11 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
     }
   });
 
-  app.use("/api/v1/*", async (c, next) => {
+  app.use("/api/v1/*", async (c: Context<ApiWorkerEnvironment, "/api/v1/*">, next) => {
     await next();
     scheduleEagerOutboxRelay(c);
   });
-  app.use("/operator/v1/*", async (c, next) => {
+  app.use("/operator/v1/*", async (c: Context<ApiWorkerEnvironment, "/operator/v1/*">, next) => {
     await next();
     scheduleEagerOutboxRelay(c);
   });
@@ -639,9 +642,8 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
 
     const program = Effect.gen(function* () {
       const service = yield* CurrentUserService;
-      return yield* service.getCurrentUser();
+      return yield* service.getCurrentUser;
     }).pipe(
-      Effect.provide(layer),
       Effect.withSpan("users.me.get", {
         attributes: {
           "organization.id": actor.workspace.id,
@@ -650,7 +652,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
       }),
     );
 
-    return runWorkerEffect(c, program);
+    return runWorkerEffect(c, program, { layer });
   });
 
   registerCoreRoutes(app, dependencies);

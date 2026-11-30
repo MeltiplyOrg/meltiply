@@ -116,7 +116,7 @@ export function QueueCalendar({
           variant="ghost"
           size="sm"
           className="h-7 text-(length:--font-size-control)"
-          onClick={() => navigateTo(`/posts?editPostId=${inspected.id}`)}
+          onClick={() => void navigateTo(`/posts?editPostId=${inspected.id}`)}
         >
           {t("Open Post")}
         </Button>
@@ -168,7 +168,7 @@ export function QueueCalendar({
         <div className="min-w-0 basis-full text-xs text-ink-3" role="status">
           {loading ? (
             t("Loading Posts…")
-          ) : next ? (
+          ) : next?.queue_membership ? (
             <Button
               variant="ghost"
               className="h-auto min-w-0 max-w-full justify-start gap-1 px-0 py-0 text-left text-xs font-normal"
@@ -176,8 +176,8 @@ export function QueueCalendar({
             >
               <span className="shrink-0 text-ink-3">{t("Next in this view")} ·</span>
               <span className="truncate">{next.title || next.default_text || t("Media Post")}</span>
-              <time className="shrink-0 tabular-nums" dateTime={next.queue_membership!.assigned_at}>
-                · {nextDateLabel.format(new Date(next.queue_membership!.assigned_at))}
+              <time className="shrink-0 tabular-nums" dateTime={next.queue_membership.assigned_at}>
+                · {nextDateLabel.format(new Date(next.queue_membership.assigned_at))}
               </time>
             </Button>
           ) : (

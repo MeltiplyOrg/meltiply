@@ -16,6 +16,10 @@ export const DISCOVERY_SOURCES: readonly DiscoverySource[] = [
   "prefer_not_to_say",
 ];
 
+export function isDiscoverySource(value: string): value is DiscoverySource {
+  return DISCOVERY_SOURCES.some((source) => source === value);
+}
+
 export function discoverySourceLabel(t: (message: string) => string, source: DiscoverySource) {
   const labels: Record<DiscoverySource, string> = {
     article_newsletter: t("Article or newsletter"),
@@ -41,7 +45,7 @@ function categoryReason(t: (message: string) => string, status: ReportingCategor
       return t("This deployment has no reporting destination configured.");
     case "preference_unavailable":
       return t("The saved choice could not be read, so nothing is sent.");
-    default:
+    case "not_requested":
       return t("Not enabled.");
   }
 }

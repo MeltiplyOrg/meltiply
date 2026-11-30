@@ -44,7 +44,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isDevBoxTab(value: unknown): value is DevBoxTab {
+export function isDevBoxTab(value: unknown): value is DevBoxTab {
   return typeof value === "string" && devBoxTabs.some((tab) => tab === value);
 }
 

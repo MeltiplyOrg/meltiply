@@ -619,7 +619,8 @@ export function registerWorkspaceLifecycleRoutes(
         return jsonResponse(result.body, result.status, c.get("requestId"), {
           ...idempotencyHeaders(result.replayed),
         });
-      }).pipe(Effect.provide(resolveMailServiceLayer(c.env, dependencies))),
+      }),
+      resolveMailServiceLayer(c.env, dependencies),
     ),
   );
 
@@ -698,8 +699,14 @@ export function registerWorkspaceLifecycleRoutes(
                 targetId: invitationId,
                 targetType: "invitation",
               });
+              const updatedInvitation = updated.rows[0];
+              if (!updatedInvitation) {
+                return yield* Effect.fail(
+                  new CoreApiError(409, "invalid_state", "The invitation no longer exists."),
+                );
+              }
               return {
-                body: invitationBody(updated.rows[0]!),
+                body: invitationBody(updatedInvitation),
                 status: 200,
                 token: rawToken,
                 workspaceName: workspace.name,
@@ -721,7 +728,8 @@ export function registerWorkspaceLifecycleRoutes(
         return jsonResponse(result.body, result.status, c.get("requestId"), {
           ...idempotencyHeaders(result.replayed),
         });
-      }).pipe(Effect.provide(resolveMailServiceLayer(c.env, dependencies))),
+      }),
+      resolveMailServiceLayer(c.env, dependencies),
     ),
   );
 
@@ -1122,8 +1130,14 @@ export function registerWorkspaceLifecycleRoutes(
                 targetId: memberId,
                 targetType: "member",
               });
+              const updatedMember = updated.rows[0];
+              if (!updatedMember) {
+                return yield* Effect.fail(
+                  new CoreApiError(409, "invalid_state", "The member no longer exists."),
+                );
+              }
               return {
-                body: memberBody(updated.rows[0]!),
+                body: memberBody(updatedMember),
                 status: 200,
               };
             }),

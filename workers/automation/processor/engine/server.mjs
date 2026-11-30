@@ -1192,7 +1192,9 @@ function admit() {
     return true;
   }
   if (queue.waiting.length < config.maxPendingJobs) {
-    return new Promise((resolve) => queue.waiting.push(resolve));
+    return new Promise((resolve) => {
+      queue.waiting.push(resolve);
+    });
   }
   return false;
 }
@@ -1299,7 +1301,7 @@ const server = createServer((request, response) => {
     }
     chunks.push(chunk);
   });
-  request.on("end", async () => {
+  const finish = async () => {
     if (oversized) return;
     let job;
     try {
@@ -1406,6 +1408,9 @@ const server = createServer((request, response) => {
       inflightJobs.delete(job.job_id);
       release();
     }
+  };
+  request.on("end", () => {
+    void finish();
   });
 });
 

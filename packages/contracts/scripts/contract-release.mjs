@@ -65,10 +65,12 @@ async function prepare() {
   const changelog = await readFile(changelogPath, "utf8");
   const match = /^## Unreleased\s*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(changelog);
   if (!match) throw new Error("CHANGELOG.md must have an Unreleased section");
-  const preparedText = await readFile(manifestPath, "utf8").catch((error) => {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  });
+  let preparedText;
+  try {
+    preparedText = await readFile(manifestPath, "utf8");
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+  }
   const prepared = preparedText ? JSON.parse(preparedText) : undefined;
   const pending =
     prepared?.version === document.info.version &&

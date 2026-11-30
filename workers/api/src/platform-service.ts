@@ -55,6 +55,17 @@ interface PlatformAccountRow extends Record<string, unknown> {
   username?: string | null;
 }
 
+function requireCapability(
+  capabilities: ReadonlyMap<Platform, PlatformCapability>,
+  platform: Platform,
+): PlatformCapability {
+  const capability = capabilities.get(platform);
+  if (!capability) {
+    throw new TypeError(`Missing capability definition for platform: ${platform}`);
+  }
+  return capability;
+}
+
 function mapPlatformAccount(
   row: PlatformAccountRow,
   capabilities: ReadonlyMap<Platform, PlatformCapability>,
@@ -70,7 +81,7 @@ function mapPlatformAccount(
   return {
     avatar_url: row.avatar_url,
     brand_profile_id: row.brand_profile_id,
-    capabilities: structuredClone(capabilities.get(row.platform)!),
+    capabilities: structuredClone(requireCapability(capabilities, row.platform)),
     connection_status: accountStatus(row),
     created_at: isoDateTime(row.created_at),
     display_name: row.display_name,
@@ -82,7 +93,7 @@ function mapPlatformAccount(
     rate_limit_budget: budget,
     scopes: row.scopes ?? [],
     token_expires_at: isoDateTimeOrNull(row.token_expires_at),
-    username: (row.username as string | null) ?? null,
+    username: row.username ?? null,
     updated_at: isoDateTime(row.updated_at),
   };
 }
@@ -138,7 +149,9 @@ export function createPlatformMethods(
 ) {
   return {
     platformCapabilities(): PlatformCapability[] {
-      return PLATFORM_IDS.map((platform) => structuredClone(capabilities.get(platform)!));
+      return PLATFORM_IDS.map((platform) =>
+        structuredClone(requireCapability(capabilities, platform)),
+      );
     },
 
     listPlatformAccounts(

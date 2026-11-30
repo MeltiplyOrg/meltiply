@@ -1,4 +1,5 @@
 import type { EffectTransactionClient } from "@meltiply/database";
+import type { SessionClaims } from "@meltiply/auth";
 import {
   ProviderRegistry,
   type ProviderAdapter,
@@ -127,10 +128,10 @@ function accountRow(overrides: Partial<RuntimeAccountRow> = {}): RuntimeAccountR
 
 function mockAccountRead(row: RuntimeAccountRow) {
   database.withTenantTransactionEffect.mockImplementation(
-    (
+    <A, E>(
       _env: ApiWorkerEnv,
-      _session: unknown,
-      operation: (client: EffectTransactionClient) => Effect.Effect<unknown, unknown>,
+      _session: SessionClaims,
+      operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
     ) =>
       operation(fakeTransactionClient(vi.fn(() => Effect.succeed({ rowCount: 1, rows: [row] })))),
   );
@@ -299,10 +300,10 @@ describe("publishing-requirement coalescing in the workerd runtime", () => {
   it("rejects a revoked account even while an equivalent read is pending", async () => {
     let row = accountRow();
     database.withTenantTransactionEffect.mockImplementation(
-      (
+      <A, E>(
         _env: ApiWorkerEnv,
-        _session: unknown,
-        operation: (client: EffectTransactionClient) => Effect.Effect<unknown, unknown>,
+        _session: SessionClaims,
+        operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
       ) =>
         operation(fakeTransactionClient(vi.fn(() => Effect.succeed({ rowCount: 1, rows: [row] })))),
     );
@@ -327,10 +328,10 @@ describe("publishing-requirement coalescing in the workerd runtime", () => {
   it("starts a separate read for a rotated credential generation", async () => {
     let row = accountRow();
     database.withTenantTransactionEffect.mockImplementation(
-      (
+      <A, E>(
         _env: ApiWorkerEnv,
-        _session: unknown,
-        operation: (client: EffectTransactionClient) => Effect.Effect<unknown, unknown>,
+        _session: SessionClaims,
+        operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
       ) =>
         operation(fakeTransactionClient(vi.fn(() => Effect.succeed({ rowCount: 1, rows: [row] })))),
     );

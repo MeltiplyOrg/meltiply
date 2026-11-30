@@ -2,7 +2,7 @@ import { DatabaseError } from "@meltiply/domain";
 import { Effect, Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createPublishQueueResolverLive, createQueuePublisherLive } from "../src/effect/index";
+import { createPublishQueueResolverLive, queuePublisherLive } from "../src/effect/index";
 import type { AutomationEnv } from "../src/env";
 import type { OutboxMessage } from "../src/messages";
 import { relayOutbox, type OutboxRelayResult } from "../src/outbox";
@@ -72,7 +72,7 @@ function runRelay(
         repository: createFakeOutboxRepository(store),
       }),
       Layer.mergeAll(
-        createQueuePublisherLive(),
+        queuePublisherLive,
         createPublishQueueResolverLive((platform) => publishingQueueFor(env, platform)),
       ),
     ),

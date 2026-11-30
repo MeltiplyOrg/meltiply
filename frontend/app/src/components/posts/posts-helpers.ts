@@ -199,9 +199,11 @@ export function resolveRowProviders(row: PostRow): string[] {
 }
 
 export function resolveCancellableDistributionIds(row: PostRow): string[] {
-  return row.channels
-    .filter((c) => c.distribution && isCancellablePublicationStatus(c.distribution.status))
-    .map((c) => c.distribution!.id);
+  return row.channels.flatMap((c) =>
+    c.distribution && isCancellablePublicationStatus(c.distribution.status)
+      ? [c.distribution.id]
+      : [],
+  );
 }
 
 export function toLocalDateKey(d: Date | string): string {

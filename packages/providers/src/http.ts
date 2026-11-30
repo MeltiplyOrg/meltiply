@@ -173,8 +173,8 @@ async function boundedBody(response: Response, maximumBytes: number): Promise<Ui
   return length === buffer.byteLength ? buffer : buffer.subarray(0, length);
 }
 
-function parseJsonBytes(bytes: Uint8Array, preserveLargeIntegers = false): unknown {
-  return JSON.parse(
+function parseJsonBytes(bytes: Uint8Array, preserveLargeIntegers = false) {
+  const parsed: unknown = JSON.parse(
     utf8Decoder.decode(bytes),
     preserveLargeIntegers
       ? (_key, value: unknown, source?: { source?: string }) =>
@@ -187,6 +187,7 @@ function parseJsonBytes(bytes: Uint8Array, preserveLargeIntegers = false): unkno
             : value
       : undefined,
   );
+  return parsed;
 }
 
 async function cancelBody(response: Response): Promise<void> {

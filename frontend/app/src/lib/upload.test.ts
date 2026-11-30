@@ -2,7 +2,18 @@
 
 import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
 import { Effect } from "effect";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vite-plus/test";
 
 import type {
   Asset,
@@ -20,6 +31,10 @@ const BRAND_PROFILE_ID = "00000000-0000-4000-8000-000000000111";
 const OTHER_PROFILE_ID = "00000000-0000-4000-8000-000000000222";
 const CREATE_KEY = /^upload-create-/;
 
+interface FakeXhrUploadChannel {
+  onprogress: ((event: ProgressEvent) => void) | null;
+}
+
 class FakeXMLHttpRequest {
   static statusByUrl = new Map<string, number>();
   static holdUrls = new Set<string>();
@@ -28,7 +43,7 @@ class FakeXMLHttpRequest {
   static readonly abortedUrls: string[] = [];
   static readonly DONE = 4;
 
-  readonly upload: { onprogress: ((event: ProgressEvent) => void) | null } = {
+  readonly upload: FakeXhrUploadChannel = {
     onprogress: null,
   };
   onabort: (() => void) | null = null;
@@ -137,7 +152,7 @@ class FakeUploadApi implements UploadApi {
     sessionId: string;
     workspaceId: string | null;
   }[] = [];
-  nextCreateFailures: unknown[] = [];
+  nextCreateFailures: Error[] = [];
   partResponse: CreateUploadPartsResponse = { parts: [] };
 
   constructor(private readonly session: UploadSessionResponse) {}
@@ -146,7 +161,7 @@ class FakeUploadApi implements UploadApi {
     workspaceId: string | null,
     sessionId: string,
     options?: ApiRequestOptions,
-  ): Effect.Effect<void, unknown> {
+  ): Effect.Effect<void, Error> {
     this.aborts.push({ options, sessionId, workspaceId });
     return Effect.succeed(undefined);
   }
@@ -156,7 +171,7 @@ class FakeUploadApi implements UploadApi {
     sessionId: string,
     input?: CompleteUploadInput,
     options?: ApiRequestOptions,
-  ): Effect.Effect<Asset, unknown> {
+  ): Effect.Effect<Asset, Error> {
     this.completions.push({ input, options, sessionId, workspaceId });
     return Effect.succeed(completedAsset);
   }
@@ -166,7 +181,7 @@ class FakeUploadApi implements UploadApi {
     sessionId: string,
     input: CreateUploadPartsInput,
     options?: ApiRequestOptions,
-  ): Effect.Effect<CreateUploadPartsResponse, unknown> {
+  ): Effect.Effect<CreateUploadPartsResponse, Error> {
     this.partRequests.push({ input, options, sessionId, workspaceId });
     return Effect.succeed(this.partResponse);
   }
@@ -175,15 +190,16 @@ class FakeUploadApi implements UploadApi {
     workspaceId: string | null,
     input: CreateUploadSessionInput,
     options?: ApiRequestOptions,
-  ): Effect.Effect<UploadSessionResponse, unknown> {
+  ): Effect.Effect<UploadSessionResponse, Error> {
     this.creations.push({ input, options, workspaceId });
-    if (this.nextCreateFailures.length > 0) {
-      return Effect.fail(this.nextCreateFailures.shift());
+    const failure = this.nextCreateFailures.shift();
+    if (failure !== undefined) {
+      return Effect.fail(failure);
     }
     return Effect.succeed(this.session);
   }
 
-  getUploadSession(): Effect.Effect<UploadSessionResponse & { uploaded_parts: [] }, unknown> {
+  getUploadSession(): Effect.Effect<UploadSessionResponse & { uploaded_parts: [] }, Error> {
     return Effect.succeed({ ...this.session, uploaded_parts: [] });
   }
 }
@@ -353,10 +369,10 @@ describe("uploadAssetFile", () => {
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file: new File([new Uint8Array([1, 2, 3])], "cover.png", { type: "image/png" }),
-      onSessionStart: ((assetId: string) => {
+      onSessionStart: (assetId: string) => {
         started.push(assetId);
         return subscriber();
-      }) as (assetId: string) => void,
+      },
       retryBaseDelayMs: 0,
       workspaceId: "workspace-1",
     });
@@ -545,6 +561,35 @@ describe("uploadAssetFile", () => {
     ).rejects.toThrow("status 500");
     expect(api.aborts).toEqual([]);
     expect(api.completions).toEqual([]);
+  });
+
+  it("keeps the API status and code when the live upload API rejects", async () => {
+    const server = setupServer(
+      http.all("*", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "quota_exceeded",
+              details: [],
+              message: "Storage quota exceeded",
+              request_id: "req-1",
+              retryable: false,
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    server.listen({ onUnhandledRequest: "error" });
+    onTestFinished(() => server.close());
+
+    await expect(
+      uploadAssetFile({
+        brandProfileId: BRAND_PROFILE_ID,
+        file: new File([new Uint8Array([1])], "cover.png", { type: "image/png" }),
+        workspaceId: "workspace-1",
+      }),
+    ).rejects.toMatchObject({ code: "quota_exceeded", status: 409 });
   });
 });
 

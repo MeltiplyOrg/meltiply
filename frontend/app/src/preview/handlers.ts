@@ -17,14 +17,14 @@ const openingBracePattern = /\{/g;
 const pathParameterPattern = /\{([^}]+)\}/g;
 const apiPathPattern = /\/api(?:\/|$)/;
 
-const bootstrapOperations: Record<string, true> = {
-  getAuthSession: true,
-  getSetupStatus: true,
-  getCurrentUser: true,
-  getOnboarding: true,
-  listBrandProfiles: true,
-  listPlatformCapabilities: true,
-};
+const bootstrapOperations = new Set([
+  "getAuthSession",
+  "getSetupStatus",
+  "getCurrentUser",
+  "getOnboarding",
+  "listBrandProfiles",
+  "listPlatformCapabilities",
+]);
 
 function responseFor(result: PreviewResponse, operationId: string): Response {
   const headers = { "Content-Type": "application/json", "X-Preview-Operation": operationId };
@@ -117,7 +117,7 @@ export function createPreviewHandlers(options: PreviewOptions = {}) {
         async ({ request, params }) => {
           const scoped = options.operationId
             ? options.operationId === operation.operationId
-            : !bootstrapOperations[operation.operationId];
+            : !bootstrapOperations.has(operation.operationId);
           if (scoped && options.responseStatus !== undefined) {
             const selected = operation.responses.find(
               (response) => response.status === options.responseStatus,

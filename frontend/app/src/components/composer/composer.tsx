@@ -201,10 +201,17 @@ function isUploadCancellation(error: unknown): boolean {
   return error instanceof Error && error.name === "UploadCancelledError";
 }
 
+interface AttachmentPhaseCopy {
+  failed: boolean;
+  label: string;
+  message: string | null;
+  ready: boolean;
+}
+
 function attachmentPhase(
   attachment: AttachmentEntry,
   t: (message: string) => string,
-): { failed: boolean; label: string; message: string | null; ready: boolean } {
+): AttachmentPhaseCopy {
   const { assetStatus, failureMessage, uploadStatus } = attachment;
   if (uploadStatus === "failed") {
     return {
@@ -275,7 +282,7 @@ function AttachmentStatusPoller({
 function overridesFromPost(
   post: Post,
   platformByAccountId: Readonly<Record<string, string | undefined>>,
-): Record<string, ChannelOverride> {
+) {
   const overrides: Record<string, ChannelOverride> = {};
   const distributionByAccount = new Map<string, Distribution>();
   for (const distribution of post.distributions) {
@@ -496,7 +503,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
   const schedulePost = useSchedulePost(scope);
   const queueQuery = useQueues(
     scope,
-    selectedProfileIds.length === 1 ? selectedProfileIds[0]! : null,
+    selectedProfileIds.length === 1 ? selectedProfileIds[0] : null,
     publishMode === "queue",
   );
   const publishingQueues = useMemo(
@@ -1725,7 +1732,9 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
             signal: controller.signal,
             create: createPost.mutateAsync,
             update: updatePost.mutateAsync,
-            schedule: schedulePost.mutateAsync,
+            schedule: async (variables) => {
+              await schedulePost.mutateAsync(variables);
+            },
             onProgress: (progress) => {
               if (controller.signal.aborted) return;
               setProfileProgress((previous) => [
@@ -2173,11 +2182,9 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
                                 <div
                                   data-attachment-progress
                                   className="h-1 bg-accent w-[var(--attachment-progress)]"
-                                  style={
-                                    {
-                                      "--attachment-progress": `${attachment.percent}%`,
-                                    } as React.CSSProperties
-                                  }
+                                  style={{
+                                    "--attachment-progress": `${attachment.percent}%`,
+                                  }}
                                 />
                               </div>
                             )}

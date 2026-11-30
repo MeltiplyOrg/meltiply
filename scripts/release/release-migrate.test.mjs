@@ -44,8 +44,10 @@ function migrationClientFactory(
               { rolname: "meltiply_system", rolbypassrls: systemBypass, rolsuper: false },
               { rolname: "meltiply_rls", rolbypassrls: authenticatedBypass, rolsuper: false },
             ]
+              .values()
               .filter((row) => row.rolname !== missing)
-              .map((row) => ({ ...row, current_user: login, session_user: login })),
+              .map((row) => ({ ...row, current_user: login, session_user: login }))
+              .toArray(),
           };
         }
         if (text.includes("AS claims_accessor")) {

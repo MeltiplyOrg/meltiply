@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Context as EffectContext, Effect, Layer } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import { isPlatform } from "@meltiply/domain";
 import {
@@ -97,8 +97,9 @@ function withReporting<A, E>(
   program: (service: ReportingServiceShape) => Effect.Effect<A, E>,
   client?: EffectTransactionClient,
 ): Effect.Effect<A, E> {
-  return Effect.flatMap(ReportingService, program).pipe(
-    Effect.provide(reportingLayer(env, dependencies, client)),
+  return Layer.build(reportingLayer(env, dependencies, client)).pipe(
+    Effect.flatMap((context) => program(EffectContext.get(context, ReportingService))),
+    Effect.scoped,
   );
 }
 
@@ -119,7 +120,7 @@ export function registerReportingRoutes(
       c,
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const policy = yield* withReporting(c.env, dependencies, (service) => service.policy());
+        const policy = yield* withReporting(c.env, dependencies, (service) => service.policy);
         return jsonResponse(policyBody(policy, actor.isInstallationOwner), 200, c.get("requestId"));
       }),
     ),
@@ -185,9 +186,7 @@ export function registerReportingRoutes(
       Effect.gen(function* () {
         const actor = requireActor(c);
         yield* requireInstallationOwnerEffect(actor);
-        const state = yield* withReporting(c.env, dependencies, (service) =>
-          service.feedbackState(),
-        );
+        const state = yield* withReporting(c.env, dependencies, (service) => service.feedbackState);
         return jsonResponse(feedbackBody(state), 200, c.get("requestId"));
       }),
     ),

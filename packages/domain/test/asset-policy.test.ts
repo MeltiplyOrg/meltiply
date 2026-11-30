@@ -11,13 +11,13 @@ import {
 
 const MIB = 1024 * 1024;
 
-function thrownBy(call: () => unknown): unknown {
+function thrownBy(call: () => void): Error {
   try {
     call();
   } catch (error) {
-    return error;
+    return error instanceof Error ? error : new Error(String(error));
   }
-  return undefined;
+  return new Error("nothing thrown");
 }
 
 describe("validateUpload", () => {

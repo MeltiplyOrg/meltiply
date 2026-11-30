@@ -11,10 +11,14 @@ const credentials = {
 
 async function freePort(): Promise<number> {
   const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => {
+    probe.listen(0, "127.0.0.1", resolve);
+  });
   const address = probe.address();
   assert.ok(address && typeof address === "object", "expected a bound TCP address");
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  await new Promise<void>((resolve) => {
+    probe.close(() => resolve());
+  });
   return address.port;
 }
 

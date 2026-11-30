@@ -4,15 +4,10 @@ import { runBackgroundContinuation } from "./background-continuation";
 
 import type { ApiWorkerEnvironment } from "./env";
 
-const mutatingHttpMethods: Record<string, true> = {
-  DELETE: true,
-  PATCH: true,
-  POST: true,
-  PUT: true,
-};
+const mutatingHttpMethods = new Set(["DELETE", "PATCH", "POST", "PUT"]);
 
 export function scheduleEagerOutboxRelay(c: Context<ApiWorkerEnvironment>): void {
-  if (!mutatingHttpMethods[c.req.method]) return;
+  if (!mutatingHttpMethods.has(c.req.method)) return;
   if (c.res.status >= 400) return;
   const automation = c.env.AUTOMATION;
   if (!automation) return;

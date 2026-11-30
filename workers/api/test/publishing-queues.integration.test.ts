@@ -25,16 +25,18 @@ const env = {
 let profileId: string;
 const organizationId = randomUUID();
 const foreignOrganizationId = randomUUID();
-const members: Record<string, { userId: string; role: "admin" | "editor" | "viewer" }> = {
+const members = {
   auth_user_local_alpha: { userId: "10000000-0000-4000-8000-000000000001", role: "admin" },
   auth_user_local_gamma: { userId: "10000000-0000-4000-8000-000000000003", role: "editor" },
   auth_user_local_delta: { userId: "10000000-0000-4000-8000-000000000004", role: "viewer" },
-};
-const identities: Record<string, JwtIdentity> = {
+} satisfies Record<string, { userId: string; role: "admin" | "editor" | "viewer" }>;
+const memberBySubject = new Map(Object.entries(members));
+const identities = {
   owner: { subject: "auth_user_local_alpha", email: "alpha@meltiply.local", emailVerified: true },
   editor: { subject: "auth_user_local_gamma", email: "gamma@meltiply.local", emailVerified: true },
   viewer: { subject: "auth_user_local_delta", email: "delta@meltiply.local", emailVerified: true },
-};
+} satisfies Record<string, JwtIdentity>;
+const identityByToken = new Map(Object.entries(identities));
 const registry = new ProviderRegistry();
 registry.register(
   "threads",
@@ -45,10 +47,14 @@ registry.register(
   }),
 );
 const app = createApiApp({
-  verifyJwtToken: async (_env, token) => identities[token]!,
+  verifyJwtToken: async (_env, token) => {
+    const identity = identityByToken.get(token);
+    if (!identity) throw new Error(`unregistered test token: ${token}`);
+    return identity;
+  },
   providerRegistry: registry,
   resolveActor: async (_env, identity, httpRequest) => {
-    const member = members[identity.subject]!;
+    const member = memberBySubject.get(identity.subject)!;
     const tenantId = httpRequest.headers.get("X-Workspace-ID") ?? organizationId;
     return {
       authUserId: identity.subject,
@@ -94,9 +100,9 @@ beforeAll(async () => {
     "INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'editor'), ($1, $4, 'viewer')",
     [
       organizationId,
-      members.auth_user_local_alpha!.userId,
-      members.auth_user_local_gamma!.userId,
-      members.auth_user_local_delta!.userId,
+      members.auth_user_local_alpha.userId,
+      members.auth_user_local_gamma.userId,
+      members.auth_user_local_delta.userId,
     ],
   );
   await systemPoolFor(env).query(
@@ -105,7 +111,7 @@ beforeAll(async () => {
   );
   await systemPoolFor(env).query(
     "INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin')",
-    [foreignOrganizationId, members.auth_user_local_alpha!.userId],
+    [foreignOrganizationId, members.auth_user_local_alpha.userId],
   );
   const response = await request("/brand-profiles", "POST", {
     name: `Queue regression ${randomUUID()}`,

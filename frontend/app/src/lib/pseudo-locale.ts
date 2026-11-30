@@ -5,18 +5,18 @@ export const pseudoLocaleEvent = "meltiply:pseudo-locale";
 
 let enabled = false;
 
-const accents: Record<string, string> = {
-  a: "à",
-  e: "ë",
-  i: "ï",
-  o: "ö",
-  u: "ü",
-  A: "À",
-  E: "Ë",
-  I: "Ï",
-  O: "Ö",
-  U: "Ü",
-};
+const accents = new Map([
+  ["a", "à"],
+  ["e", "ë"],
+  ["i", "ï"],
+  ["o", "ö"],
+  ["u", "ü"],
+  ["A", "À"],
+  ["E", "Ë"],
+  ["I", "Ï"],
+  ["O", "Ö"],
+  ["U", "Ü"],
+]);
 
 export function pseudoLocalize(message: string): string {
   const transformed = message
@@ -24,7 +24,7 @@ export function pseudoLocalize(message: string): string {
     .map((segment) =>
       segment.startsWith("{") && segment.endsWith("}")
         ? segment
-        : segment.replace(vowelsPattern, (char) => accents[char] ?? char),
+        : segment.replace(vowelsPattern, (char) => accents.get(char) ?? char),
     )
     .join("");
   const padding = "~".repeat(Math.max(1, Math.round(message.length * 0.35)));

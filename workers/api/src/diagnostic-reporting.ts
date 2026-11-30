@@ -43,14 +43,18 @@ export function operationForPath(path: string): OperationCategory {
   return "other";
 }
 
-function failureValue(cause: Cause.Cause<unknown>): unknown {
+interface BoundaryFailure {
+  readonly value: unknown;
+}
+
+function failureValue(cause: Cause.Cause<unknown>): BoundaryFailure | undefined {
   if (Cause.hasInterruptsOnly(cause)) return undefined;
   if (Cause.hasDies(cause)) {
     const defect = Cause.findDie(cause);
-    return Result.isSuccess(defect) ? defect.success.defect : Cause.squash(cause);
+    return { value: Result.isSuccess(defect) ? defect.success.defect : Cause.squash(cause) };
   }
   const typed = Cause.findErrorOption(cause);
-  return Option.isSome(typed) ? typed.value : Cause.squash(cause);
+  return { value: Option.isSome(typed) ? typed.value : Cause.squash(cause) };
 }
 
 export function apiBoundaryReport(cause: unknown, path: string): DiagnosticReportInput {
@@ -93,10 +97,10 @@ export function scheduleInvocationFailureDiagnostic(
   if (!path.startsWith("/api/v1/")) return;
   const failure = failureValue(cause);
   if (failure === undefined) return;
-  const provider = extractProviderFailureClass(failure) !== undefined;
+  const provider = extractProviderFailureClass(failure.value) !== undefined;
   if (status < 500 && !provider) return;
   try {
-    scheduleDiagnostic(c, apiBoundaryReport(failure, path));
+    scheduleDiagnostic(c, apiBoundaryReport(failure.value, path));
   } catch (reportingCause) {
     log(
       "warn",

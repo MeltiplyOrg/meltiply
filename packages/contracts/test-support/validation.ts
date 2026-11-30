@@ -1,9 +1,6 @@
 import SwaggerParser from "@apidevtools/swagger-parser";
 import Ajv2020, { type ValidateFunction } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import YAML from "yaml";
 
 type HttpMethod = "delete" | "get" | "patch" | "post" | "put";
 
@@ -39,7 +36,7 @@ export interface ContractDocument {
   paths: Record<string, ContractPathItem>;
 }
 
-const openApiPath = fileURLToPath(new URL("../openapi.yaml", import.meta.url));
+const openApiUrl = new URL("../openapi.yaml", import.meta.url).href;
 const methods: HttpMethod[] = ["delete", "get", "patch", "post", "put"];
 let cachedDocumentPromise: Promise<ContractDocument> | undefined;
 
@@ -56,8 +53,7 @@ function isContractDocument(value: unknown): value is ContractDocument {
 export function loadContractDocument(): Promise<ContractDocument> {
   if (!cachedDocumentPromise) {
     cachedDocumentPromise = (async () => {
-      const source = await readFile(openApiPath, "utf8");
-      const dereferenced: unknown = await SwaggerParser.dereference(YAML.parse(source));
+      const dereferenced: unknown = await SwaggerParser.dereference(openApiUrl);
       if (!isContractDocument(dereferenced)) {
         throw new TypeError("OpenAPI document is missing top-level paths");
       }

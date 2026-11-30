@@ -1,15 +1,14 @@
 import { useState } from "react";
 
-function normalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(normalize);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, entry]) => [key, normalize(entry)]),
-    );
-  }
-  return value;
+function isStringKeyedObject(value: unknown): value is { [key: string]: unknown } {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sortedKeysCopy(value: unknown) {
+  if (!isStringKeyedObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).sort(([left], [right]) => left.localeCompare(right)),
+  );
 }
 
 export function createMutationKey(
@@ -20,14 +19,14 @@ export function createMutationKey(
   if (randomUUID) return randomUUID();
 
   const bytes = getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function mutationFingerprint(input: unknown): string {
-  return JSON.stringify(normalize(input)) ?? "undefined";
+  return JSON.stringify(input, (_key, value) => sortedKeysCopy(value)) ?? "undefined";
 }
 
 const MAX_ACTIVE_FINGERPRINTS = 64;

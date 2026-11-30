@@ -68,10 +68,9 @@ export interface SnapshotFilters {
   start?: Date;
 }
 
-export interface IdempotentResult<T> {
-  replayed: boolean;
-  value: T;
-}
+export type IdempotentResult<T> =
+  | { replayed: true; value: unknown }
+  | { replayed: false; value: T };
 
 export type CoreServiceError = TenantServiceError;
 
@@ -137,10 +136,7 @@ export interface CoreApiService {
     distributionId: string,
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<
-    IdempotentResult<Schemas["Distribution"]> & { status: 202 | 204 },
-    CoreServiceError
-  >;
+  ): Effect.Effect<IdempotentResult<unknown> & { status: 202 | 204 }, CoreServiceError>;
   retryDistribution(
     env: ApiWorkerEnv,
     session: SessionClaims,

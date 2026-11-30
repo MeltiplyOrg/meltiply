@@ -96,7 +96,12 @@ function consentErrorFor(t: Translate, cause: unknown): ConsentError {
   return { message: t("The request could not be completed. Try again.") };
 }
 
-function outcomeCopy(t: Translate, outcome: Outcome): { heading: string; intro: string } {
+interface OutcomeCopy {
+  heading: string;
+  intro: string;
+}
+
+function outcomeCopy(t: Translate, outcome: Outcome): OutcomeCopy {
   switch (outcome) {
     case "approved":
       return {
@@ -410,7 +415,7 @@ function DeviceConsent({ initialCode }: { initialCode: string }): React.ReactEle
                     type="button"
                     variant="outline"
                     className="w-full"
-                    onClick={() => navigate(signInPath, { replace: true })}
+                    onClick={() => void navigate(signInPath, { replace: true })}
                   >
                     {t("Sign in again")}
                   </Button>

@@ -10,7 +10,31 @@ import {
   type ReportingCategory,
 } from "./contracts";
 import type { PreferencesRow } from "./policy";
-import type { ReportingClient, ReportingTransactionRunner } from "./service";
+
+/** Minimal driver result shape; a `pg` QueryResult satisfies it structurally. */
+export interface ReportingQueryResult<Row> {
+  readonly rowCount: number | null;
+  readonly rows: Row[];
+}
+
+/** Minimal Effect-native query client the reporting module needs. */
+export interface ReportingClient {
+  readonly query: <Row extends Record<string, unknown>>(
+    text: string,
+    values?: readonly unknown[],
+  ) => Effect.Effect<ReportingQueryResult<Row>, DatabaseError>;
+}
+
+/**
+ * Runs one operation against a system-scoped transaction.
+ *
+ * The worker supplies its own adapter, so this package never reads environment
+ * bindings, never owns a connection pool and never constructs a driver client.
+ * Outbound HTTP happens between transactions, never inside one.
+ */
+export type ReportingTransactionRunner = <A, E>(
+  operation: (client: ReportingClient) => Effect.Effect<A, E>,
+) => Effect.Effect<A, E | DatabaseError>;
 
 const reportingMutationLockKey = 810_000_101;
 const reportingMeasurementLockKey = 810_000_102;
@@ -78,7 +102,7 @@ export interface ReportingPendingLeaseState {
 
 /** Transactional storage operations used by the reporting service. */
 export interface ReportingTransaction {
-  readonly lockMutations: () => Effect.Effect<void, DatabaseError>;
+  readonly lockMutations: Effect.Effect<void, DatabaseError>;
   readonly loadPreferences: (lock: boolean) => Effect.Effect<PreferencesRow | null, DatabaseError>;
   readonly savePreferences: (row: PreferencesRow) => Effect.Effect<void, DatabaseError>;
   readonly discardPendingByCategory: (
@@ -97,11 +121,11 @@ export interface ReportingTransaction {
   readonly enqueueFeedbackPending: (
     input: ReportingPendingInsert,
   ) => Effect.Effect<boolean, DatabaseError>;
-  readonly countRecentDiagnostics: () => Effect.Effect<number, DatabaseError>;
+  readonly countRecentDiagnostics: Effect.Effect<number, DatabaseError>;
   readonly insertBoundedPending: (
     input: ReportingPendingInsert,
   ) => Effect.Effect<boolean, DatabaseError>;
-  readonly expirePendingReports: () => Effect.Effect<number, DatabaseError>;
+  readonly expirePendingReports: Effect.Effect<number, DatabaseError>;
   readonly claimPendingReports: (
     limit: number,
   ) => Effect.Effect<ReportingPendingRow[], DatabaseError>;
@@ -127,7 +151,7 @@ export interface ReportingTransaction {
     errorCode: string,
     delaySeconds: number,
   ) => Effect.Effect<void, DatabaseError>;
-  readonly pruneTerminalReports: () => Effect.Effect<number, DatabaseError>;
+  readonly pruneTerminalReports: Effect.Effect<number, DatabaseError>;
 }
 
 /** Repository boundary owning persistence for installation improvement reporting. */
@@ -164,8 +188,9 @@ export function loadPreferences(
 
 function postgresReportingTransaction(client: ReportingClient): ReportingTransaction {
   return {
-    lockMutations: () =>
-      Effect.asVoid(client.query("SELECT pg_advisory_xact_lock($1)", [reportingMutationLockKey])),
+    lockMutations: Effect.asVoid(
+      client.query("SELECT pg_advisory_xact_lock($1)", [reportingMutationLockKey]),
+    ),
 
     loadPreferences: (lock) => loadPreferences(client, lock),
 
@@ -280,14 +305,13 @@ function postgresReportingTransaction(client: ReportingClient): ReportingTransac
         (result) => (result.rowCount ?? result.rows.length) > 0,
       ),
 
-    countRecentDiagnostics: () =>
-      Effect.map(
-        client.query<{ count: string }>(
-          `SELECT count(*)::text AS count FROM reporting_pending_reports
+    countRecentDiagnostics: Effect.map(
+      client.query<{ count: string }>(
+        `SELECT count(*)::text AS count FROM reporting_pending_reports
            WHERE category = 'diagnostics' AND created_at > now() - INTERVAL '1 hour'`,
-        ),
-        (result) => Number(result.rows[0]?.count ?? "0"),
       ),
+      (result) => Number(result.rows[0]?.count ?? "0"),
+    ),
 
     insertBoundedPending: (input) =>
       Effect.map(
@@ -323,17 +347,16 @@ function postgresReportingTransaction(client: ReportingClient): ReportingTransac
         (result) => (result.rowCount ?? result.rows.length) > 0,
       ),
 
-    expirePendingReports: () =>
-      Effect.map(
-        client.query(
-          `UPDATE reporting_pending_reports
+    expirePendingReports: Effect.map(
+      client.query(
+        `UPDATE reporting_pending_reports
            SET state = 'discarded', updated_at = now(), last_error_code = 'expired'
            WHERE state IN ('pending', 'leased')
              AND expires_at <= now()
            RETURNING id`,
-        ),
-        (result) => result.rowCount ?? result.rows.length,
       ),
+      (result) => result.rowCount ?? result.rows.length,
+    ),
 
     claimPendingReports: (limit) =>
       Effect.map(
@@ -427,10 +450,9 @@ function postgresReportingTransaction(client: ReportingClient): ReportingTransac
         ),
       ),
 
-    pruneTerminalReports: () =>
-      Effect.map(
-        client.query(
-          `WITH pruned AS (
+    pruneTerminalReports: Effect.map(
+      client.query(
+        `WITH pruned AS (
              DELETE FROM reporting_pending_reports
              WHERE id IN (
                SELECT id FROM reporting_pending_reports
@@ -449,9 +471,9 @@ function postgresReportingTransaction(client: ReportingClient): ReportingTransac
              RETURNING logical_id
            )
            SELECT (SELECT count(*) FROM pruned)::text AS pruned`,
-        ),
-        (result) => Number(result.rows[0]?.pruned ?? "0"),
       ),
+      (result) => Number(result.rows[0]?.pruned ?? "0"),
+    ),
   };
 }
 
@@ -520,7 +542,7 @@ export class FakeReportingStore {
 /** Builds an in-memory transactional reporting repository for service tests. */
 export function createFakeReportingRepository(store: FakeReportingStore): ReportingRepository {
   const tx: ReportingTransaction = {
-    lockMutations: () => Effect.void,
+    lockMutations: Effect.void,
 
     loadPreferences: () =>
       Effect.sync(() => (store.preferences ? structuredClone(store.preferences) : null)),
@@ -599,13 +621,12 @@ export function createFakeReportingRepository(store: FakeReportingStore): Report
         return true;
       }),
 
-    countRecentDiagnostics: () =>
-      Effect.sync(() => {
-        const cutoff = store.now().getTime() - 3_600_000;
-        return store.pending.filter(
-          (row) => row.category === "diagnostics" && row.created_at.getTime() > cutoff,
-        ).length;
-      }),
+    countRecentDiagnostics: Effect.sync(() => {
+      const cutoff = store.now().getTime() - 3_600_000;
+      return store.pending.filter(
+        (row) => row.category === "diagnostics" && row.created_at.getTime() > cutoff,
+      ).length;
+    }),
 
     insertBoundedPending: (input) =>
       Effect.sync(() => {
@@ -652,25 +673,24 @@ export function createFakeReportingRepository(store: FakeReportingStore): Report
         return true;
       }),
 
-    expirePendingReports: () =>
-      Effect.sync(() => {
-        const current = store.now();
-        let count = 0;
-        for (const row of store.pending) {
-          const expiresAt =
-            row.expires_at instanceof Date ? row.expires_at : new Date(row.expires_at);
-          if (
-            (row.state === "pending" || row.state === "leased") &&
-            expiresAt.getTime() <= current.getTime()
-          ) {
-            row.state = "discarded";
-            row.last_error_code = "expired";
-            row.updated_at = current;
-            count += 1;
-          }
+    expirePendingReports: Effect.sync(() => {
+      const current = store.now();
+      let count = 0;
+      for (const row of store.pending) {
+        const expiresAt =
+          row.expires_at instanceof Date ? row.expires_at : new Date(row.expires_at);
+        if (
+          (row.state === "pending" || row.state === "leased") &&
+          expiresAt.getTime() <= current.getTime()
+        ) {
+          row.state = "discarded";
+          row.last_error_code = "expired";
+          row.updated_at = current;
+          count += 1;
         }
-        return count;
-      }),
+      }
+      return count;
+    }),
 
     claimPendingReports: (limit) =>
       Effect.sync(() => {
@@ -777,40 +797,38 @@ export function createFakeReportingRepository(store: FakeReportingStore): Report
         row.updated_at = current;
       }),
 
-    pruneTerminalReports: () =>
-      Effect.sync(() => {
-        const cutoff = store.now().getTime() - 3_600_000;
-        const eligible = store.pending
-          .filter(
-            (row) =>
-              (row.state === "sent" || row.state === "discarded") &&
-              row.updated_at.getTime() <= cutoff,
+    pruneTerminalReports: Effect.sync(() => {
+      const cutoff = store.now().getTime() - 3_600_000;
+      const eligible = store.pending
+        .filter(
+          (row) =>
+            (row.state === "sent" || row.state === "discarded") &&
+            row.updated_at.getTime() <= cutoff,
+        )
+        .toSorted((a, b) => a.updated_at.getTime() - b.updated_at.getTime())
+        .slice(0, 500);
+      const ids = new Set(eligible.map((row) => row.id));
+      store.pending = store.pending.filter((row) => !ids.has(row.id));
+      for (const row of eligible) {
+        if (
+          !store.receipts.some(
+            (receipt) => receipt.category === row.category && receipt.logical_id === row.logical_id,
           )
-          .toSorted((a, b) => a.updated_at.getTime() - b.updated_at.getTime())
-          .slice(0, 500);
-        const ids = new Set(eligible.map((row) => row.id));
-        store.pending = store.pending.filter((row) => !ids.has(row.id));
-        for (const row of eligible) {
-          if (
-            !store.receipts.some(
-              (receipt) =>
-                receipt.category === row.category && receipt.logical_id === row.logical_id,
-            )
-          ) {
-            store.receipts.push({
-              category: row.category,
-              event_timestamp:
-                row.event_timestamp instanceof Date
-                  ? row.event_timestamp
-                  : new Date(row.event_timestamp),
-              event_uuid: row.event_uuid,
-              logical_id: row.logical_id,
-              state: row.state === "sent" ? "sent" : "discarded",
-            });
-          }
+        ) {
+          store.receipts.push({
+            category: row.category,
+            event_timestamp:
+              row.event_timestamp instanceof Date
+                ? row.event_timestamp
+                : new Date(row.event_timestamp),
+            event_uuid: row.event_uuid,
+            logical_id: row.logical_id,
+            state: row.state === "sent" ? "sent" : "discarded",
+          });
         }
-        return eligible.length;
-      }),
+      }
+      return eligible.length;
+    }),
   };
 
   return {
@@ -837,17 +855,17 @@ export function createFakeReportingRepository(store: FakeReportingStore): Report
 
 /** Storage boundary used by `recordPublicationUsage` inside a caller's transaction. */
 export interface PublicationUsageRepository {
-  readonly beginSavepoint: () => Effect.Effect<void, DatabaseError>;
-  readonly releaseSavepoint: () => Effect.Effect<void, DatabaseError>;
-  readonly rollbackSavepoint: () => Effect.Effect<void, DatabaseError>;
-  readonly lockMeasurement: () => Effect.Effect<void, DatabaseError>;
-  readonly currentTime: () => Effect.Effect<Date, DatabaseError>;
+  readonly beginSavepoint: Effect.Effect<void, DatabaseError>;
+  readonly releaseSavepoint: Effect.Effect<void, DatabaseError>;
+  readonly rollbackSavepoint: Effect.Effect<void, DatabaseError>;
+  readonly lockMeasurement: Effect.Effect<void, DatabaseError>;
+  readonly currentTime: Effect.Effect<Date, DatabaseError>;
   readonly markDistribution: (
     distributionId: string,
     platform: Platform,
     confirmedAt: string,
   ) => Effect.Effect<boolean, DatabaseError>;
-  readonly loadPreferences: () => Effect.Effect<PreferencesRow | null, DatabaseError>;
+  readonly loadPreferences: Effect.Effect<PreferencesRow | null, DatabaseError>;
   readonly hasPostMark: (postId: string) => Effect.Effect<boolean, DatabaseError>;
   readonly findPriorPublishedDistribution: (
     postId: string,
@@ -873,17 +891,14 @@ export function createPostgresPublicationUsageRepository(
   client: ReportingClient,
 ): PublicationUsageRepository {
   return {
-    beginSavepoint: () => Effect.asVoid(client.query(`SAVEPOINT ${measurementSavepoint}`)),
-    releaseSavepoint: () =>
-      Effect.asVoid(client.query(`RELEASE SAVEPOINT ${measurementSavepoint}`)),
-    rollbackSavepoint: () =>
-      Effect.asVoid(client.query(`ROLLBACK TO SAVEPOINT ${measurementSavepoint}`)),
-    lockMeasurement: () => lockReportingMeasurement(client),
-    currentTime: () =>
-      Effect.map(
-        client.query<{ observed_at: Date | string }>("SELECT clock_timestamp() AS observed_at"),
-        (result) => new Date(result.rows[0]?.observed_at ?? Date.now()),
-      ),
+    beginSavepoint: Effect.asVoid(client.query(`SAVEPOINT ${measurementSavepoint}`)),
+    releaseSavepoint: Effect.asVoid(client.query(`RELEASE SAVEPOINT ${measurementSavepoint}`)),
+    rollbackSavepoint: Effect.asVoid(client.query(`ROLLBACK TO SAVEPOINT ${measurementSavepoint}`)),
+    lockMeasurement: lockReportingMeasurement(client),
+    currentTime: Effect.map(
+      client.query<{ observed_at: Date | string }>("SELECT clock_timestamp() AS observed_at"),
+      (result) => new Date(result.rows[0]?.observed_at ?? Date.now()),
+    ),
     markDistribution: (distributionId, platform, confirmedAt) =>
       Effect.map(
         client.query<{ distribution_id: string }>(
@@ -895,7 +910,7 @@ export function createPostgresPublicationUsageRepository(
         ),
         (result) => (result.rowCount ?? result.rows.length) > 0,
       ),
-    loadPreferences: () => loadPreferences(client, false),
+    loadPreferences: loadPreferences(client, false),
     hasPostMark: (postId) =>
       Effect.map(
         client.query<{ counted: boolean }>(

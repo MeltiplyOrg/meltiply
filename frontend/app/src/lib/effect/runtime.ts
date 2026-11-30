@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Option, Result, type Scope } from "effect";
+import { Cause, Effect, Exit, Option, type Scope } from "effect";
 
 export interface RunQueryEffectOptions {
   readonly signal?: AbortSignal;
@@ -20,12 +20,9 @@ export async function runQueryEffect<A, E>(
     return exit.value;
   }
 
-  if (Cause.hasDies(exit.cause)) {
-    const dieResult = Cause.findDie(exit.cause);
-    const defect = Result.isSuccess(dieResult)
-      ? dieResult.success.defect
-      : Cause.squash(exit.cause);
-    throw defect;
+  const lastDie = exit.cause.reasons.findLast(Cause.isDieReason);
+  if (lastDie) {
+    throw lastDie.defect;
   }
 
   if (Cause.hasInterrupts(exit.cause)) {
@@ -34,7 +31,9 @@ export async function runQueryEffect<A, E>(
 
   const maybeError = Cause.findErrorOption(exit.cause);
   if (Option.isSome(maybeError)) {
-    throw maybeError.value;
+    throw maybeError.value instanceof Error
+      ? maybeError.value
+      : new Error(String(maybeError.value));
   }
 
   throw Cause.squash(exit.cause);

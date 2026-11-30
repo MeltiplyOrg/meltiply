@@ -204,7 +204,13 @@ export function createPostgresUsageReconciliationRepository(
                    ) AS provider_operations`,
                 [organizationId, period.start, period.end],
               ),
-              (result) => result.rows[0]!,
+              (result) => {
+                const row = result.rows[0];
+                if (row === undefined) {
+                  throw new TypeError("usage reconciliation count query returned no rows");
+                }
+                return row;
+              },
             ),
 
           updateUsageRecord: (organizationId, periodKey, reconciled, now) =>

@@ -112,8 +112,8 @@ describe("contract-driven UI preview HTTP boundary", () => {
       body: JSON.stringify({ brand_profile_id: profileId, targets }),
     });
     const reordered = [
-      targets[1]!,
-      { ...targets[0]!, provider_options: { facebook: { post_type: "live" } } },
+      targets[1],
+      { ...targets[0], provider_options: { facebook: { post_type: "live" } } },
     ];
     const changed = await fetch(postPath, {
       method: "PATCH",
@@ -121,9 +121,11 @@ describe("contract-driven UI preview HTTP boundary", () => {
       body: JSON.stringify({ brand_profile_id: profileId, targets: reordered }),
     });
     expect(changed.status).toBe(200);
-    const reopened = await fetch(postPath).then((response) => response.json());
+    const reopened: { targets: (typeof targets)[number][] } = await fetch(postPath).then(
+      (response) => response.json(),
+    );
     expect(
-      reopened.targets.map((target: (typeof targets)[number]) => ({
+      reopened.targets.map((target) => ({
         platform_account_id: target.platform_account_id,
         provider_options: target.provider_options,
         signature: target.signature,
@@ -163,14 +165,14 @@ describe("contract-driven UI preview HTTP boundary", () => {
     });
     const polled = await fetch(`${origin}/api/v1/assets/${asset.id}`);
     expect(polled.status).toBe(200);
-    const attached = await fetch(postPath, {
+    const attached: Pick<Post, "attachments"> = await fetch(postPath, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ brand_profile_id: profileId, attachment_ids: [asset.id] }),
     }).then((response) => response.json());
-    expect(
-      attached.attachments.map((attachment: Post["attachments"][number]) => attachment.asset.id),
-    ).toEqual([session.asset.id]);
+    expect(attached.attachments.map((attachment) => attachment.asset.id)).toEqual([
+      session.asset.id,
+    ]);
   });
 
   it("serves the device consent preview without a backend", async () => {
@@ -201,7 +203,7 @@ describe("contract-driven UI preview HTTP boundary", () => {
 
   it("removes a deleted sample without losing separately created or unrelated Posts", async () => {
     const before = await readAllPosts();
-    const created = await fetch(`${origin}/api/v1/posts`, {
+    const created: { id: string } = await fetch(`${origin}/api/v1/posts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ brand_profile_id: profileId, default_text: "Keep this sample" }),
@@ -211,11 +213,13 @@ describe("contract-driven UI preview HTTP boundary", () => {
     const remaining = await readAllPosts();
     expect(remaining.some((post) => post.id === postPath.split("/").at(-1))).toBe(false);
     expect(remaining.find((post) => post.id === created.id)?.default_text).toBe("Keep this sample");
-    expect(remaining.map((post) => post.id).sort()).toEqual(
+    expect(
+      remaining.map((post) => post.id).sort((left, right) => left.localeCompare(right)),
+    ).toEqual(
       [
         ...before.filter((post) => post.id !== postPath.split("/").at(-1)).map((post) => post.id),
         created.id,
-      ].sort(),
+      ].sort((left, right) => left.localeCompare(right)),
     );
   });
 
@@ -312,17 +316,17 @@ describe("contract-driven UI preview HTTP boundary", () => {
     const posts = await readAllPosts();
     const ids = posts.map((post: { id: string }) => post.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const profiles = await fetch(`${origin}/api/v1/brand-profiles`).then((response) =>
-      response.json(),
+    const profiles: { profiles: { id: string }[] } = await fetch(
+      `${origin}/api/v1/brand-profiles`,
+    ).then((response) => response.json());
+    const accounts: { accounts: { id: string }[] } = await fetch(`${origin}/api/v1/platforms`).then(
+      (response) => response.json(),
     );
-    const accounts = await fetch(`${origin}/api/v1/platforms`).then((response) => response.json());
-    const queues = await fetch(`${origin}/api/v1/queues`).then((response) => response.json());
-    const profileIds = new Set<string>(
-      profiles.profiles.map((profile: { id: string }) => profile.id),
-    );
-    const accountIds = new Set<string>(
-      accounts.accounts.map((account: { id: string }) => account.id),
-    );
+    const queues: { items: { brand_profile_id: string }[] } = await fetch(
+      `${origin}/api/v1/queues`,
+    ).then((response) => response.json());
+    const profileIds = new Set(profiles.profiles.map((profile) => profile.id));
+    const accountIds = new Set(accounts.accounts.map((account) => account.id));
     for (const post of posts) {
       expect(profileIds.has(post.brand_profile_id)).toBe(true);
       for (const distribution of post.distributions) {
@@ -344,12 +348,10 @@ describe("contract-driven UI preview HTTP boundary", () => {
         ),
       ).toBe(true);
     expect(
-      [
-        ...new Set(
-          queues.items.map((queue: { brand_profile_id: string }) => queue.brand_profile_id),
-        ),
-      ].sort(),
-    ).toEqual([...profileIds].sort());
+      [...new Set(queues.items.map((queue) => queue.brand_profile_id))].sort((left, right) =>
+        left.localeCompare(right),
+      ),
+    ).toEqual([...profileIds].sort((left, right) => left.localeCompare(right)));
     const calendar = await fetch(`${origin}/api/v1/calendar`).then((response) => response.json());
     for (const event of calendar.events) {
       const post = posts.find((post) => post.id === event.post_id);

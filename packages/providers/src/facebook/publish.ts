@@ -258,6 +258,70 @@ export function createFacebookPublish(http: ProviderHttpClient) {
     return submitFinish(context, credentials, videoId, input.caption.trim(), kind, draft);
   };
 
+  const lookupAbTest = async (
+    context: ProviderRequestContext,
+    credentials: ProviderCredentials,
+    id: string,
+  ): Promise<ProviderPublicationStatus> => {
+    const body = await get(context, credentials.accessToken, nodeUrl(id));
+    if (numericOrStringIdentifier(body?.id) !== id) throw malformed();
+    return {
+      state: "delivered",
+      result: {
+        outcome: "confirmed_success",
+        delivery: "experiment",
+        providerOperationId: facebookOperationId("ab_test", id),
+      },
+    };
+  };
+
+  const lookupOperation = async (
+    context: ProviderRequestContext,
+    credentials: ProviderCredentials,
+    pageId: string,
+    providerPostId: string | undefined,
+    operation: FacebookOperation | undefined,
+  ): Promise<ProviderPublicationStatus> => {
+    switch (operation?.phase) {
+      case "live":
+      case "ended_live":
+        return {
+          state: "delivered",
+          result: {
+            outcome: "confirmed_success",
+            delivery: "broadcast",
+            providerOperationId: facebookOperationId(operation.phase, operation.id),
+          },
+        };
+      case "ab_test":
+        return lookupAbTest(context, credentials, operation.id);
+      case "story":
+        return lookupStory(context, credentials, pageId, operation.id);
+      case "video":
+      case "video_draft":
+        return lookupVideo(context, credentials, { id: operation.id, phase: operation.phase });
+      case "post":
+      case "post_draft":
+        return lookupPost(
+          context,
+          credentials,
+          pageId,
+          providerPostId ?? operation.id,
+          operation.phase,
+        );
+      case undefined:
+      case "reel_draft":
+      case "upload_submitted":
+      case "uploaded":
+      case "finishing":
+      case "finish_submitted": {
+        const videoId = providerPostId ?? operation?.id;
+        if (!videoId) throw malformed();
+        return lookupReel(context, credentials, videoId, operation);
+      }
+    }
+  };
+
   return {
     async getBroadcastInfo(
       context: ProviderRequestContext,
@@ -306,47 +370,7 @@ export function createFacebookPublish(http: ProviderHttpClient) {
       if (lookup.providerPostId && !providerPostId) throw malformed();
       const operation = parseFacebookOperationId(lookup.providerOperationId);
       if (lookup.providerOperationId && !operation) throw malformed();
-      switch (operation?.phase) {
-        case "live":
-        case "ended_live":
-          return {
-            state: "delivered",
-            result: {
-              outcome: "confirmed_success",
-              delivery: "broadcast",
-              providerOperationId: facebookOperationId(operation.phase, operation.id),
-            },
-          };
-        case "ab_test": {
-          const body = await get(context, credentials.accessToken, nodeUrl(operation.id));
-          if (numericOrStringIdentifier(body?.id) !== operation.id) throw malformed();
-          return {
-            state: "delivered",
-            result: {
-              outcome: "confirmed_success",
-              delivery: "experiment",
-              providerOperationId: facebookOperationId("ab_test", operation.id),
-            },
-          };
-        }
-        case "story":
-          return lookupStory(context, credentials, pageId, operation.id);
-        case "video":
-        case "video_draft":
-          return lookupVideo(context, credentials, { id: operation.id, phase: operation.phase });
-        case "post":
-        case "post_draft":
-          return lookupPost(
-            context,
-            credentials,
-            pageId,
-            providerPostId ?? operation.id,
-            operation.phase,
-          );
-      }
-      const videoId = providerPostId ?? operation?.id;
-      if (!videoId) throw malformed();
-      return lookupReel(context, credentials, videoId, operation);
+      return lookupOperation(context, credentials, pageId, providerPostId, operation);
     },
 
     async publish(
@@ -445,26 +469,25 @@ export function createFacebookPublish(http: ProviderHttpClient) {
         case "video":
         case "slideshow":
         case "crosspost": {
-          let source: Record<string, unknown>;
-          if (postType === "crosspost") {
-            source = {
-              crossposted_video_id: requiredIdentifier(
-                options?.crosspostedVideoId,
-                "facebook_source_video_required",
-              ),
-            };
-          } else if (postType === "slideshow") {
-            if (
-              input.media.some(
-                (media) => !slideshowImageTypes.includes(normalizeContentType(media.contentType)),
-              )
-            ) {
-              throw rejected("facebook_slideshow_invalid");
-            }
-            source = { slideshow_spec: { images_urls: input.media.map(photoUrl) } };
-          } else {
-            source = { file_url: remoteVideoUrl(input) };
+          if (
+            postType === "slideshow" &&
+            input.media.some(
+              (media) => !slideshowImageTypes.includes(normalizeContentType(media.contentType)),
+            )
+          ) {
+            throw rejected("facebook_slideshow_invalid");
           }
+          const source =
+            postType === "crosspost"
+              ? {
+                  crossposted_video_id: requiredIdentifier(
+                    options?.crosspostedVideoId,
+                    "facebook_source_video_required",
+                  ),
+                }
+              : postType === "slideshow"
+                ? { slideshow_spec: { images_urls: input.media.map(photoUrl) } }
+                : { file_url: remoteVideoUrl(input) };
           const body = await post(
             context,
             token,

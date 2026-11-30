@@ -22,6 +22,7 @@ import {
 import {
   TIKTOK_PRIVACY_LEVELS,
   YOUTUBE_PRIVACY_STATUSES,
+  type FacebookOptimizationGoal,
   type FacebookPostType,
   type FacebookPublishOptions,
   type InstagramPostType,
@@ -54,6 +55,41 @@ const facebookOptimizationGoalSet: ReadonlySet<string> = new Set(facebookOptimiz
 const instagramPostTypeSet: ReadonlySet<string> = new Set(INSTAGRAM_POST_TYPES);
 const instagramTrialGraduationSet: ReadonlySet<string> = new Set(INSTAGRAM_TRIAL_GRADUATIONS);
 
+const tiktokPrivacyLevelSet: ReadonlySet<string> = new Set(TIKTOK_PRIVACY_LEVELS);
+const youtubePrivacyStatusSet: ReadonlySet<string> = new Set(YOUTUBE_PRIVACY_STATUSES);
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+function isFacebookPostType(value: unknown): value is FacebookPostType {
+  return typeof value === "string" && facebookPostTypeSet.has(value);
+}
+
+function isFacebookOptimizationGoal(value: unknown): value is FacebookOptimizationGoal {
+  return typeof value === "string" && facebookOptimizationGoalSet.has(value);
+}
+
+function isInstagramPostType(value: unknown): value is InstagramPostType {
+  return typeof value === "string" && instagramPostTypeSet.has(value);
+}
+
+function isInstagramTrialGraduation(value: unknown): value is InstagramTrialGraduation {
+  return typeof value === "string" && instagramTrialGraduationSet.has(value);
+}
+
+function isTikTokPrivacyLevel(value: unknown): value is TikTokPrivacyLevel {
+  return typeof value === "string" && tiktokPrivacyLevelSet.has(value);
+}
+
+function isYouTubePrivacyStatus(value: unknown): value is YouTubePrivacyStatus {
+  return typeof value === "string" && youtubePrivacyStatusSet.has(value);
+}
+
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === "boolean";
+}
+
 const unknownFieldMessage = "The request contains an unknown field.";
 
 function hasUnknownKey(object: Record<string, unknown>, allowed: readonly string[]): boolean {
@@ -80,44 +116,34 @@ function parseFacebookABTestWireOptions(
     ])
   )
     return fail(unknownFieldMessage);
-  if (test.name !== undefined && typeof test.name !== "string") {
+  const name = test.name;
+  if (name !== undefined && typeof name !== "string") {
     return fail("name must be a string.");
   }
-  if (test.control_video_id !== undefined && typeof test.control_video_id !== "string") {
+  const controlVideoId = test.control_video_id;
+  if (controlVideoId !== undefined && typeof controlVideoId !== "string") {
     return fail("control_video_id must be a string.");
   }
-  if (test.experiment_video_ids !== undefined) {
-    if (
-      !Array.isArray(test.experiment_video_ids) ||
-      test.experiment_video_ids.some((entry) => typeof entry !== "string")
-    ) {
-      return fail("experiment_video_ids must be an array of strings.");
-    }
+  const experimentVideoIds = test.experiment_video_ids;
+  if (experimentVideoIds !== undefined && !isStringArray(experimentVideoIds)) {
+    return fail("experiment_video_ids must be an array of strings.");
   }
-  if (test.optimization_goal !== undefined && typeof test.optimization_goal !== "string") {
+  const optimizationGoal = test.optimization_goal;
+  if (optimizationGoal !== undefined && typeof optimizationGoal !== "string") {
     return fail("optimization_goal must be a string.");
   }
-  if (
-    test.optimization_goal !== undefined &&
-    !facebookOptimizationGoalSet.has(test.optimization_goal)
-  ) {
+  if (optimizationGoal !== undefined && !isFacebookOptimizationGoal(optimizationGoal)) {
     return fail("optimization_goal is invalid.");
   }
+  const durationSeconds = test.duration_seconds;
   if (
-    test.duration_seconds !== undefined &&
-    (typeof test.duration_seconds !== "number" ||
-      !Number.isSafeInteger(test.duration_seconds) ||
-      test.duration_seconds < 1)
+    durationSeconds !== undefined &&
+    (typeof durationSeconds !== "number" ||
+      !Number.isSafeInteger(durationSeconds) ||
+      durationSeconds < 1)
   ) {
     return fail("duration_seconds must be a positive safe integer.");
   }
-  const name = test.name;
-  const controlVideoId = test.control_video_id;
-  const experimentVideoIds = test.experiment_video_ids as string[] | undefined;
-  const optimizationGoal = test.optimization_goal as
-    | NonNullable<FacebookPublishOptions["abTest"]>["optimizationGoal"]
-    | undefined;
-  const durationSeconds = test.duration_seconds;
   if (
     (name !== undefined && name.length > FACEBOOK_OPTION_LIMITS.maxAbTestNameChars) ||
     (controlVideoId !== undefined && controlVideoId.length > 255) ||
@@ -155,11 +181,11 @@ function parseFacebookWireOptions(value: unknown): WireOptionsParseResult<Facebo
     ])
   )
     return fail(unknownFieldMessage);
-  if (facebook.post_type !== undefined) {
-    if (typeof facebook.post_type !== "string") return fail("post_type must be a string.");
-    if (!facebookPostTypeSet.has(facebook.post_type)) return fail("post_type is invalid.");
+  const postType = facebook.post_type;
+  if (postType !== undefined) {
+    if (typeof postType !== "string") return fail("post_type must be a string.");
+    if (!isFacebookPostType(postType)) return fail("post_type is invalid.");
   }
-  const postType = facebook.post_type as FacebookPostType | undefined;
   const cards = facebook.link_cards;
   if (
     cards !== undefined &&
@@ -284,13 +310,12 @@ function parseInstagramWireOptions(
     return fail("Instagram content metadata is invalid.");
   }
   const postType = instagram.post_type;
+  const trialReel = instagram.trial_reel;
   const trialGraduation = instagram.trial_graduation;
   if (
-    (postType !== undefined &&
-      (typeof postType !== "string" || !instagramPostTypeSet.has(postType))) ||
-    (instagram.trial_reel !== undefined && typeof instagram.trial_reel !== "boolean") ||
-    (trialGraduation !== undefined &&
-      (typeof trialGraduation !== "string" || !instagramTrialGraduationSet.has(trialGraduation)))
+    (postType !== undefined && !isInstagramPostType(postType)) ||
+    (trialReel !== undefined && !isBoolean(trialReel)) ||
+    (trialGraduation !== undefined && !isInstagramTrialGraduation(trialGraduation))
   ) {
     return fail("provider_options.instagram is invalid.");
   }
@@ -299,13 +324,31 @@ function parseInstagramWireOptions(
     value: {
       ...(content !== undefined ? { content } : {}),
       ...(mediaOptions ? { mediaOptions: mediaOptions.filter((item) => item !== null) } : {}),
-      ...(postType !== undefined ? { postType: postType as InstagramPostType } : {}),
-      ...(instagram.trial_reel !== undefined ? { trialReel: instagram.trial_reel } : {}),
-      ...(trialGraduation !== undefined
-        ? { trialGraduation: trialGraduation as InstagramTrialGraduation }
-        : {}),
+      ...(postType !== undefined ? { postType } : {}),
+      ...(trialReel !== undefined ? { trialReel } : {}),
+      ...(trialGraduation !== undefined ? { trialGraduation } : {}),
     },
   };
+}
+
+function tiktokFlags(tiktok: NonNullable<ReturnType<typeof record>>) {
+  const allowComment = tiktok.allow_comment;
+  const allowDuet = tiktok.allow_duet;
+  const allowStitch = tiktok.allow_stitch;
+  const brandContent = tiktok.brand_content;
+  const brandOrganic = tiktok.brand_organic;
+  const isAiGenerated = tiktok.is_ai_generated;
+  if (
+    !isBoolean(allowComment) ||
+    !isBoolean(allowDuet) ||
+    !isBoolean(allowStitch) ||
+    !isBoolean(brandContent) ||
+    !isBoolean(brandOrganic) ||
+    !isBoolean(isAiGenerated)
+  ) {
+    return null;
+  }
+  return { allowComment, allowDuet, allowStitch, brandContent, brandOrganic, isAiGenerated };
 }
 
 function parseTikTokWireOptions(
@@ -337,22 +380,13 @@ function parseTikTokWireOptions(
   }
   const postMode = tiktok.post_mode;
   const privacyLevel = tiktok.privacy_level;
-  const booleanKeys = [
-    "allow_comment",
-    "allow_duet",
-    "allow_stitch",
-    "brand_content",
-    "brand_organic",
-    "is_ai_generated",
-  ] as const;
+  const flags = tiktokFlags(tiktok);
   if (
-    (privacyLevel !== undefined &&
-      (typeof privacyLevel !== "string" ||
-        !TIKTOK_PRIVACY_LEVELS.has(privacyLevel as TikTokPrivacyLevel))) ||
+    flags === null ||
+    (privacyLevel !== undefined && !isTikTokPrivacyLevel(privacyLevel)) ||
     (tiktok.disclose_commercial_content !== undefined &&
-      typeof tiktok.disclose_commercial_content !== "boolean") ||
-    (tiktok.auto_add_music !== undefined && typeof tiktok.auto_add_music !== "boolean") ||
-    booleanKeys.some((key) => typeof tiktok[key] !== "boolean") ||
+      !isBoolean(tiktok.disclose_commercial_content)) ||
+    (tiktok.auto_add_music !== undefined && !isBoolean(tiktok.auto_add_music)) ||
     tiktok.music_usage_confirmed !== true
   ) {
     return fail("provider_options.tiktok is invalid.");
@@ -361,17 +395,12 @@ function parseTikTokWireOptions(
     ok: true,
     value: {
       ...(postMode !== undefined ? { postMode } : {}),
-      allowComment: tiktok.allow_comment as boolean,
-      allowDuet: tiktok.allow_duet as boolean,
-      allowStitch: tiktok.allow_stitch as boolean,
-      brandContent: tiktok.brand_content as boolean,
-      brandOrganic: tiktok.brand_organic as boolean,
-      isAiGenerated: tiktok.is_ai_generated as boolean,
+      ...flags,
       musicUsageConfirmed: true,
       ...(typeof tiktok.auto_add_music === "boolean"
         ? { autoAddMusic: tiktok.auto_add_music }
         : {}),
-      ...(privacyLevel !== undefined ? { privacyLevel: privacyLevel as TikTokPrivacyLevel } : {}),
+      ...(privacyLevel !== undefined ? { privacyLevel } : {}),
       ...(typeof tiktok.disclose_commercial_content === "boolean"
         ? { discloseCommercialContent: tiktok.disclose_commercial_content }
         : {}),
@@ -391,10 +420,8 @@ function parseYouTubeWireOptions(
     (youtube.post_type !== undefined &&
       youtube.post_type !== "video" &&
       youtube.post_type !== "live") ||
-    (youtube.made_for_kids !== undefined && typeof youtube.made_for_kids !== "boolean") ||
-    (privacyStatus !== undefined &&
-      (typeof privacyStatus !== "string" ||
-        !YOUTUBE_PRIVACY_STATUSES.has(privacyStatus as YouTubePrivacyStatus)))
+    (youtube.made_for_kids !== undefined && !isBoolean(youtube.made_for_kids)) ||
+    (privacyStatus !== undefined && !isYouTubePrivacyStatus(privacyStatus))
   ) {
     return fail("provider_options.youtube is invalid.");
   }
@@ -405,9 +432,7 @@ function parseYouTubeWireOptions(
         ? { postType: youtube.post_type }
         : {}),
       ...(typeof youtube.made_for_kids === "boolean" ? { madeForKids: youtube.made_for_kids } : {}),
-      ...(privacyStatus !== undefined
-        ? { privacyStatus: privacyStatus as YouTubePrivacyStatus }
-        : {}),
+      ...(privacyStatus !== undefined ? { privacyStatus } : {}),
     },
   };
 }

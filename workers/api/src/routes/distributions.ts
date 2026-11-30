@@ -92,7 +92,8 @@ export function registerDistributionRoutes(
           c.get("requestId"),
         );
         return jsonResponse(details, 200, c.get("requestId"), { "Cache-Control": "no-store" });
-      }).pipe(Effect.provide(createProviderServiceLive(services.registry()))),
+      }),
+      createProviderServiceLive(services.registry()),
     ),
   );
 
@@ -112,7 +113,8 @@ export function registerDistributionRoutes(
           c.get("requestId"),
         );
         return jsonResponse(result, 200, c.get("requestId"), { "Cache-Control": "no-store" });
-      }).pipe(Effect.provide(createProviderServiceLive(services.registry()))),
+      }),
+      createProviderServiceLive(services.registry()),
     ),
   );
 

@@ -1,10 +1,11 @@
 import type { EffectTransactionClient } from "@meltiply/database";
 import {
+  createProviderServiceLive,
   ProviderRegistry,
   type ProviderAdapter,
   type ProviderOperationResult,
 } from "@meltiply/providers";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { withSystemTransactionEffect } = vi.hoisted(() => ({
@@ -20,11 +21,21 @@ import {
   sweepDueDistributions,
   type DistributionProcessingDependencies,
 } from "../src/distribution";
+import { createReportingServiceTest } from "@meltiply/reporting";
 import { maximumDelayedDeliverySeconds, overdueRecoveryGraceSeconds } from "../src/due-work";
+import { createQueuePublisherTest } from "../src/effect/services";
 import type { AutomationEnv } from "../src/env";
 import { fakeProviderAdapter, fakeProviderRegistry, fakeTransactionClient } from "./test-doubles";
 
 const env: AutomationEnv = { ENVIRONMENT: "test", VERSION: "test" };
+
+function distributionTestLayers(registry: ProviderRegistry) {
+  return Layer.mergeAll(
+    createProviderServiceLive(registry),
+    createQueuePublisherTest(),
+    createReportingServiceTest(),
+  );
+}
 
 beforeEach(() => {
   withSystemTransactionEffect.mockReturnValue(Effect.succeed({ rows: [] }));
@@ -34,6 +45,17 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+
+interface StalledDistributionState {
+  attempt_count: number;
+  failure_code: string | null;
+  failure_retryable: boolean | null;
+  platform_post_id: string | null;
+  provider_operation_id: string | null;
+  reconciliation_attempt_count: number;
+  status: string;
+  updated_at: Date;
+}
 
 describe("Distribution message processing", () => {
   const distributionId = "00000000-0000-4000-8000-000000000001";
@@ -51,7 +73,7 @@ describe("Distribution message processing", () => {
     };
   }
 
-  function scheduledRow(scheduledAt: Date): Record<string, unknown> {
+  function scheduledRow(scheduledAt: Date) {
     return {
       access_token: "encrypted-access",
       attempt_count: 0,
@@ -203,14 +225,18 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     };
     const query = vi.fn(respond);
+    const syncRegistry = threadsRegistry(publish);
     const outcome = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        decryptToken,
-        mediaFor: frozenMediaResolver(),
-        now: () => now,
-        providerRegistry: threadsRegistry(publish),
-        transaction: recordingTransaction(query),
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          decryptToken,
+          mediaFor: frozenMediaResolver(),
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction: recordingTransaction(query),
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
     return { decryptToken, outcome, publish, query };
   }
@@ -251,22 +277,26 @@ describe("Distribution message processing", () => {
     const transactionCalls = vi.fn();
     const transaction = recordingTransaction(query, transactionCalls);
 
+    const syncRegistry = new ProviderRegistry();
     const result = await Effect.runPromise(
-      processDistributionMessage(
-        env,
-        {
-          aggregate_id: distributionId,
-          event_id: "00000000-0000-4000-8000-000000000103",
-          organization_id: organizationId,
-          payload: {},
-          topic: "distribution.cancel.requested",
-          type: "outbox.event" as const,
-          version: 1 as const,
-        },
-        {
-          providerRegistry: new ProviderRegistry(),
-          transaction,
-        },
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          {
+            aggregate_id: distributionId,
+            event_id: "00000000-0000-4000-8000-000000000103",
+            organization_id: organizationId,
+            payload: {},
+            topic: "distribution.cancel.requested",
+            type: "outbox.event" as const,
+            version: 1 as const,
+          },
+          {
+            providerRegistry: syncRegistry,
+            transaction,
+          },
+        ),
+        distributionTestLayers(syncRegistry),
       ),
     );
 
@@ -278,16 +308,8 @@ describe("Distribution message processing", () => {
   });
 
   it("reconciles a stalled in-progress distribution after worker loss instead of publishing again", async () => {
-    const distributionState: {
-      attempt_count: number;
-      failure_code: string | null;
-      failure_retryable: boolean | null;
-      platform_post_id: string | null;
-      provider_operation_id: string | null;
-      reconciliation_attempt_count: number;
-      status: string;
-      updated_at: Date;
-    } = {
+    const dueClaimGraceSeconds = new Set<unknown>();
+    const distributionState: StalledDistributionState = {
       attempt_count: 0,
       failure_code: null,
       failure_retryable: null,
@@ -399,8 +421,7 @@ describe("Distribution message processing", () => {
         sql.includes("INSERT INTO outbox_events") &&
         sql.includes("status = 'processing'")
       ) {
-        const graceSeconds = (params?.[1] as number) ?? distributionProcessingGraceSeconds;
-        expect(graceSeconds).toBe(300);
+        dueClaimGraceSeconds.add(params?.[1] ?? distributionProcessingGraceSeconds);
         if (distributionState.status === "processing") {
           distributionState.status = "needs_reconciliation";
           distributionState.failure_code = "provider_outcome_ambiguous";
@@ -494,17 +515,20 @@ describe("Distribution message processing", () => {
 
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, initialMessage, {
-          decryptToken: async () => "token",
-          mediaFor: async () => ({
-            contentType: "video/mp4",
-            fileSize: 1024,
-            mode: "remote_ingest" as const,
-            url: "https://r2.example/video.mp4",
+        Effect.provide(
+          processDistributionMessage(env, initialMessage, {
+            decryptToken: async () => "token",
+            mediaFor: async () => ({
+              contentType: "video/mp4",
+              fileSize: 1024,
+              mode: "remote_ingest" as const,
+              url: "https://r2.example/video.mp4",
+            }),
+            providerRegistry: mockProviderRegistry,
+            transaction,
           }),
-          providerRegistry: mockProviderRegistry,
-          transaction,
-        }),
+          distributionTestLayers(mockProviderRegistry),
+        ),
       ),
     ).rejects.toThrow("simulated queue handler crash");
 
@@ -532,11 +556,14 @@ describe("Distribution message processing", () => {
     };
 
     const outcome = await Effect.runPromise(
-      processDistributionMessage(env, reconcileMessage, {
-        decryptToken: async () => "token",
-        providerRegistry: mockProviderRegistry,
-        transaction,
-      }),
+      Effect.provide(
+        processDistributionMessage(env, reconcileMessage, {
+          decryptToken: async () => "token",
+          providerRegistry: mockProviderRegistry,
+          transaction,
+        }),
+        distributionTestLayers(mockProviderRegistry),
+      ),
     );
 
     expect(outcome).toBe("processed");
@@ -544,6 +571,7 @@ describe("Distribution message processing", () => {
     expect(publish).toHaveBeenCalledTimes(1);
     expect(distributionState.status).toBe("failed");
     expect(distributionState.failure_code).toBe("provider_lookup_evidence_unavailable");
+    expect([...dueClaimGraceSeconds]).toEqual([300]);
   });
 
   it("binds the processing grace and the delivery horizon into the due claim", async () => {
@@ -615,31 +643,35 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     });
 
+    const syncRegistry = fakeProviderRegistry({
+      threads: fakeProviderAdapter("threads", {
+        retryPolicy: {
+          baseDelaySeconds: 60,
+          maxAttempts: 5,
+          maxDelaySeconds: 3_600,
+        },
+      }),
+    });
     const outcome = await Effect.runPromise(
-      processDistributionMessage(
-        env,
-        {
-          aggregate_id: distributionId,
-          event_id: "00000000-0000-4000-8000-000000000105",
-          organization_id: organizationId,
-          payload: { distribution_id: distributionId },
-          topic: "distribution.reconcile.requested",
-          type: "outbox.event" as const,
-          version: 1 as const,
-        },
-        {
-          decryptToken: async () => "token",
-          providerRegistry: fakeProviderRegistry({
-            threads: fakeProviderAdapter("threads", {
-              retryPolicy: {
-                baseDelaySeconds: 60,
-                maxAttempts: 5,
-                maxDelaySeconds: 3_600,
-              },
-            }),
-          }),
-          transaction: recordingTransaction(query),
-        },
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          {
+            aggregate_id: distributionId,
+            event_id: "00000000-0000-4000-8000-000000000105",
+            organization_id: organizationId,
+            payload: { distribution_id: distributionId },
+            topic: "distribution.reconcile.requested",
+            type: "outbox.event" as const,
+            version: 1 as const,
+          },
+          {
+            decryptToken: async () => "token",
+            providerRegistry: syncRegistry,
+            transaction: recordingTransaction(query),
+          },
+        ),
+        distributionTestLayers(syncRegistry),
       ),
     );
 
@@ -741,23 +773,26 @@ describe("Distribution message processing", () => {
     });
 
     const outcome = await Effect.runPromise(
-      processDistributionMessage(
-        env,
-        {
-          aggregate_id: distributionId,
-          event_id: "00000000-0000-4000-8000-000000000106",
-          organization_id: organizationId,
-          payload: { distribution_id: distributionId },
-          topic: "distribution.reconcile.requested",
-          type: "outbox.event" as const,
-          version: 1 as const,
-        },
-        {
-          decryptToken: async () => "token",
-          providerRegistry: registry,
-          random: () => 0.5,
-          transaction: recordingTransaction(query),
-        },
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          {
+            aggregate_id: distributionId,
+            event_id: "00000000-0000-4000-8000-000000000106",
+            organization_id: organizationId,
+            payload: { distribution_id: distributionId },
+            topic: "distribution.reconcile.requested",
+            type: "outbox.event" as const,
+            version: 1 as const,
+          },
+          {
+            decryptToken: async () => "token",
+            providerRegistry: registry,
+            random: () => 0.5,
+            transaction: recordingTransaction(query),
+          },
+        ),
+        distributionTestLayers(registry),
       ),
     );
 
@@ -804,14 +839,18 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     });
 
+    const syncRegistry = threadsRegistry(publish);
     const result = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        decryptToken: async () => "token",
-        mediaFor: frozenMediaResolver(),
-        now: () => now,
-        providerRegistry: threadsRegistry(publish),
-        transaction: recordingTransaction(query),
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          decryptToken: async () => "token",
+          mediaFor: frozenMediaResolver(),
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction: recordingTransaction(query),
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
 
     expect(result).toBe("processed");
@@ -921,12 +960,16 @@ describe("Distribution message processing", () => {
     const transactionCalls = vi.fn();
     const transaction = recordingTransaction(query, transactionCalls);
 
+    const syncRegistry = new ProviderRegistry();
     const result = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        now: () => now,
-        providerRegistry: new ProviderRegistry(),
-        transaction,
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction,
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
 
     expect(result).toBe("skipped");
@@ -955,12 +998,16 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     });
 
+    const syncRegistry = new ProviderRegistry();
     const result = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        now: () => now,
-        providerRegistry: new ProviderRegistry(),
-        transaction: recordingTransaction(query),
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction: recordingTransaction(query),
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
 
     expect(result).toBe("skipped");

@@ -220,7 +220,7 @@ describe("private browser read cache", () => {
     const settled: Post = { ...fixture, id: "settled-post", attachments: [], distributions: [] };
     const published: Post = {
       ...pending,
-      distributions: [{ ...pending.distributions[0]!, status: "published" }],
+      distributions: [{ ...pending.distributions[0], status: "published" }],
     };
     const paths: string[] = [];
     vi.stubGlobal(
@@ -512,7 +512,7 @@ describe("private browser read cache", () => {
       ],
     }));
     const events = posts.map((post): CalendarEvent => ({
-      ...post.distributions[0]!,
+      ...post.distributions[0],
       post_title: post.title,
     }));
     client.setQueryData(queryKeys.post("removed"), posts[0]);

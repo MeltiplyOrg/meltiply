@@ -43,12 +43,12 @@ vi.mock("@meltiply/ui/sidebar-glide-highlight", () => ({
 
 type RailBox = { left: number; width: number };
 
-const RAIL_ITEMS: Record<string, RailBox> = {
-  Appearance: { left: 0, width: 100 },
-  Language: { left: 100, width: 100 },
-  Account: { left: 200, width: 100 },
-  Security: { left: 300, width: 100 },
-};
+const RAIL_ITEMS: ReadonlyMap<string, RailBox> = new Map([
+  ["Appearance", { left: 0, width: 100 }],
+  ["Language", { left: 100, width: 100 }],
+  ["Account", { left: 200, width: 100 }],
+  ["Security", { left: 300, width: 100 }],
+]);
 
 const rail = {
   clientWidth: 320,
@@ -106,13 +106,13 @@ function installRailMetrics(): void {
   Object.defineProperty(HTMLElement.prototype, "offsetLeft", {
     configurable: true,
     get(this: HTMLElement) {
-      return rail.items[this.textContent?.trim() ?? ""]?.left ?? 0;
+      return rail.items.get(this.textContent?.trim() ?? "")?.left ?? 0;
     },
   });
   Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
     configurable: true,
     get(this: HTMLElement) {
-      return rail.items[this.textContent?.trim() ?? ""]?.width ?? 0;
+      return rail.items.get(this.textContent?.trim() ?? "")?.width ?? 0;
     },
   });
 }

@@ -11,7 +11,10 @@
         "lint/codebase-plugin.d.mts",
         "lint/astro-ui-contract.d.mts",
         "scripts/cloudflare-local/worker-types.mjs",
-        "scripts/ci/lighthouse-preview.mjs"
+        "scripts/ci/lighthouse-preview.mjs",
+        "oxlint.audit.config.ts",
+        "lint/audit/*.mjs",
+        "oxlint.ratchet.config.ts"
       ]
     },
     "frontend/app": {
@@ -67,8 +70,16 @@
   "ignore": [
     ".agents/**",
     "scripts/cloudflare-local/k6/**",
-    "frontend/app/src/components/evilcharts/**"
+    "frontend/app/src/components/evilcharts/**",
+    "lint/anti-slop/**"
   ],
-  "ignoreDependencies": ["cloudflare", "typescript-language-server", "wrangler"],
+  "ignoreDependencies": [
+    "cloudflare",
+    "typescript-language-server",
+    "wrangler",
+    "@swc/core",
+    "@oxlint/plugins",
+    "oxlint-plugin-effect"
+  ],
   "ignoreBinaries": ["tofu"]
 }

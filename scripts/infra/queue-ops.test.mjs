@@ -35,7 +35,7 @@ function terraformWorkloadNames(source) {
   assert.notEqual(end, -1, "Terraform workloads local is unclosed");
   return [...source.slice(start + 1, end).matchAll(/^    "([^"]+)" = \{$/gm)]
     .map((match) => match[1])
-    .sort();
+    .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
 
 const environment = {

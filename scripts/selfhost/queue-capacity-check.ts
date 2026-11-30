@@ -70,7 +70,8 @@ async function verifyBatch(concurrency: 1 | 2) {
       );
     }
     for (let index = 0; index < posts.length; index += 1) {
-      const owner = accountIndexes[index]!;
+      const owner = accountIndexes[index];
+      assert.ok(owner !== undefined, "post index must have an owning account");
       await database.query(
         "INSERT INTO posts (id, org_id, brand_profile_id, default_text) VALUES ($1, $2, $3, $4)",
         [posts[index], organizationId, profiles[owner], index === 0 ? "slow" : "fast"],

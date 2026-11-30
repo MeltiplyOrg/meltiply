@@ -1,7 +1,7 @@
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createHash } from "node:crypto";
 
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { JwtIdentity } from "@meltiply/auth";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -36,7 +36,7 @@ const unknownId = "00000000-0000-4000-8000-000000000999";
 const inviteeSubject = "auth_user_permission_matrix_invitee";
 const inviteeEmail = "permission-matrix-invitee@meltiply.local";
 
-const identities: Record<string, JwtIdentity> = {
+const identities = {
   admin: {
     email: "beta@meltiply.local",
     emailVerified: true,
@@ -67,11 +67,16 @@ const identities: Record<string, JwtIdentity> = {
     name: "Delta Viewer",
     subject: "auth_user_local_delta",
   },
-};
+} satisfies Record<string, JwtIdentity>;
+const identityByToken = new Map(Object.entries(identities));
 
 const mailed: MailMessage[] = [];
 const app = createApiApp({
-  verifyJwtToken: async (_env, token) => identities[token]!,
+  verifyJwtToken: async (_env, token) => {
+    const identity = identityByToken.get(token);
+    if (!identity) throw new Error(`unregistered test token: ${token}`);
+    return identity;
+  },
   workspaceLifecycle: {
     mailServiceLayer: createMailServiceTest({
       send: (message) =>
@@ -129,16 +134,12 @@ function seatsUsedFrom(value: unknown): number {
   throw new Error("Installation response must include a numeric seats_used");
 }
 
-function auditEntriesFrom(value: unknown): { action: string; target_id: string }[] {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    "entries" in value &&
-    Array.isArray(value.entries)
-  ) {
-    return value.entries;
-  }
-  throw new Error("Audit response must include an entries array");
+const AuditEntries = Schema.Struct({
+  entries: Schema.Array(Schema.Struct({ action: Schema.String, target_id: Schema.String })),
+});
+
+function auditEntriesFrom(value: unknown) {
+  return Schema.decodeUnknownSync(AuditEntries)(value).entries;
 }
 
 function idFrom(value: unknown): string {

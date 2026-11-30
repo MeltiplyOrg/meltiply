@@ -14,6 +14,8 @@ import type { AutomationEnv } from "../src/env";
 import type { OutboxMessage } from "../src/messages";
 import { processDistributionMessage } from "../src/distribution";
 import { enqueueDailyUsageReport } from "../src/usage-reporting";
+import { automationReportingLayer } from "../src/effect/scope";
+import { integrationJobLayer } from "./integration-doubles";
 import { systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import { runSystemTransaction } from "./system-transaction";
 
@@ -300,11 +302,15 @@ async function publish(
   eventId: string,
   distributionId: string,
 ): Promise<"processed" | "skipped"> {
+  const syncRegistry = publishRegistry(platform);
   return Effect.runPromise(
-    processDistributionMessage(env, publishMessage(eventId, distributionId), {
-      decryptToken: async (stored) => stored,
-      providerRegistry: publishRegistry(platform),
-    }),
+    Effect.provide(
+      processDistributionMessage(env, publishMessage(eventId, distributionId), {
+        decryptToken: async (stored) => stored,
+        providerRegistry: syncRegistry,
+      }),
+      integrationJobLayer(env, syncRegistry),
+    ),
   );
 }
 
@@ -328,12 +334,12 @@ function payloadSection(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function platformCounts(value: unknown): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const [platform, count] of Object.entries(payloadSection(value))) {
-    if (typeof count === "number") counts[platform] = count;
-  }
-  return counts;
+function platformCounts(value: unknown) {
+  return Object.fromEntries(
+    Object.entries(payloadSection(value)).flatMap(([platform, count]) =>
+      typeof count === "number" ? [[platform, count] as const] : [],
+    ),
+  );
 }
 
 beforeAll(async () => {
@@ -481,6 +487,7 @@ describe("usage publication measurement with PostgreSQL", () => {
 
   it("includes an in-flight measurement instead of dropping it", async () => {
     await seedConsent({ intervalStartedAt: new Date(Date.now() - 60_000) });
+    const syncRegistry = registryWithAnalytics(["youtube", "threads"]);
     await runSystemTransaction(env, (client) =>
       client.query(`UPDATE distributions SET post_id = $2 WHERE id = $1`, [
         threadsDistributionId,
@@ -493,19 +500,26 @@ describe("usage publication measurement with PostgreSQL", () => {
       publish("threads", "usage-race-threads", threadsDistributionId),
     ]);
     const producer = Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["youtube", "threads"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
     await measurements;
     await producer;
 
+    const syncRegistry2 = registryWithAnalytics(["youtube", "threads"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["youtube", "threads"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry2,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
 
     const buckets = await dailyBuckets();
@@ -552,10 +566,13 @@ describe("usage publication measurement with PostgreSQL", () => {
     } satisfies ProviderAdapter);
 
     await Effect.runPromise(
-      processDistributionMessage(env, publishMessage("usage-failure", youtubeDistributionId), {
-        decryptToken: async (stored) => stored,
-        providerRegistry: failureRegistry,
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage("usage-failure", youtubeDistributionId), {
+          decryptToken: async (stored) => stored,
+          providerRegistry: failureRegistry,
+        }),
+        integrationJobLayer(env, failureRegistry),
+      ),
     );
 
     expect(await dailyBuckets()).toEqual([]);
@@ -607,10 +624,13 @@ describe("usage publication measurement with PostgreSQL", () => {
     } satisfies ProviderAdapter);
 
     const published = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage("usage-ambiguous", youtubeDistributionId), {
-        decryptToken: async (stored) => stored,
-        providerRegistry: ambiguousRegistry,
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage("usage-ambiguous", youtubeDistributionId), {
+          decryptToken: async (stored) => stored,
+          providerRegistry: ambiguousRegistry,
+        }),
+        integrationJobLayer(env, ambiguousRegistry),
+      ),
     );
     expect(published).toBe("processed");
     expect(await dailyBuckets()).toEqual([]);
@@ -640,10 +660,17 @@ describe("usage publication measurement with PostgreSQL", () => {
     expect(afterPublish.operation).toMatchObject({ status: "needs_reconciliation" });
 
     const reconciled = await Effect.runPromise(
-      processDistributionMessage(env, reconcileMessage("usage-reconcile", youtubeDistributionId), {
-        decryptToken: async (stored) => stored,
-        providerRegistry: ambiguousRegistry,
-      }),
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          reconcileMessage("usage-reconcile", youtubeDistributionId),
+          {
+            decryptToken: async (stored) => stored,
+            providerRegistry: ambiguousRegistry,
+          },
+        ),
+        integrationJobLayer(env, ambiguousRegistry),
+      ),
     );
     expect(reconciled).toBe("processed");
 
@@ -667,10 +694,13 @@ describe("usage publication measurement with PostgreSQL", () => {
       ),
     );
     await Effect.runPromise(
-      processDistributionMessage(
-        env,
-        reconcileMessage("usage-reconcile-again", youtubeDistributionId),
-        { decryptToken: async (stored) => stored, providerRegistry: ambiguousRegistry },
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          reconcileMessage("usage-reconcile-again", youtubeDistributionId),
+          { decryptToken: async (stored) => stored, providerRegistry: ambiguousRegistry },
+        ),
+        integrationJobLayer(env, ambiguousRegistry),
       ),
     );
     expect((await dailyBuckets())[0]).toMatchObject({ distributions: 1 });
@@ -721,11 +751,15 @@ describe("usage publication measurement with PostgreSQL", () => {
     });
     expect(counted).toBe(false);
 
+    const syncRegistry = registryWithAnalytics(["threads", "youtube"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["threads", "youtube"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
     const reports = await queuedUsageReports();
     const threadReport = reports.find(
@@ -777,14 +811,18 @@ describe("usage publication measurement with PostgreSQL", () => {
     await seedConsent({ intervalStartedAt: new Date(Date.now() - 60_000) });
     const forcedOff: AutomationEnv = { ...env, REPORTING_FORCED_OFF: "true" };
 
+    const syncRegistry = publishRegistry("youtube");
     await Effect.runPromise(
-      processDistributionMessage(
-        forcedOff,
-        publishMessage("usage-forceoff", youtubeDistributionId),
-        {
-          decryptToken: async (stored) => stored,
-          providerRegistry: publishRegistry("youtube"),
-        },
+      Effect.provide(
+        processDistributionMessage(
+          forcedOff,
+          publishMessage("usage-forceoff", youtubeDistributionId),
+          {
+            decryptToken: async (stored) => stored,
+            providerRegistry: syncRegistry,
+          },
+        ),
+        integrationJobLayer(forcedOff, syncRegistry),
       ),
     );
 
@@ -808,11 +846,15 @@ describe("daily usage producer with PostgreSQL", () => {
     expect(await dailyBuckets()).toHaveLength(1);
 
     const dayAfter = new Date(Date.now() + 24 * 60 * 60 * 1_000);
+    const syncRegistry = registryWithAnalytics(["youtube", "threads"]);
     const result = await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => dayAfter,
-        providerRegistry: registryWithAnalytics(["youtube", "threads"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => dayAfter,
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
 
     expect(result.queued).toBeGreaterThanOrEqual(1);
@@ -834,9 +876,19 @@ describe("daily usage producer with PostgreSQL", () => {
       providerRegistry: registryWithAnalytics(["youtube"]),
     };
 
-    await Effect.runPromise(enqueueDailyUsageReport(env, dependencies));
+    await Effect.runPromise(
+      Effect.provide(
+        enqueueDailyUsageReport(env, dependencies),
+        automationReportingLayer(env).layer,
+      ),
+    );
     const first = await queuedUsageReports();
-    await Effect.runPromise(enqueueDailyUsageReport(env, dependencies));
+    await Effect.runPromise(
+      Effect.provide(
+        enqueueDailyUsageReport(env, dependencies),
+        automationReportingLayer(env).layer,
+      ),
+    );
     const second = await queuedUsageReports();
 
     expect(second).toEqual(first);
@@ -845,11 +897,15 @@ describe("daily usage producer with PostgreSQL", () => {
   it("never reports an open UTC day", async () => {
     await seedConsent({ intervalStartedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1_000) });
     await publish("youtube", "usage-open-day", youtubeDistributionId);
+    const syncRegistry = registryWithAnalytics(["youtube"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(),
-        providerRegistry: registryWithAnalytics(["youtube"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
     const today = new Date().toISOString().slice(0, 10);
     const reports = await queuedUsageReports();
@@ -859,11 +915,15 @@ describe("daily usage producer with PostgreSQL", () => {
   it("queues nothing when usage reporting is not effective", async () => {
     await seedConsent({ requested: false, intervalStartedAt: null });
     await publish("youtube", "usage-not-opted-in", youtubeDistributionId);
+    const syncRegistry = registryWithAnalytics(["youtube"]);
     const result = await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["youtube"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
     expect(result).toEqual({ considered: 0, queued: 0 });
     expect(await queuedUsageReports()).toEqual([]);
@@ -872,11 +932,15 @@ describe("daily usage producer with PostgreSQL", () => {
   it("gauges connected Channels, excluding revoked and expired ones", async () => {
     await seedConsent({ intervalStartedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1_000) });
     const runProducer = async () => {
+      const syncRegistry = registryWithAnalytics(["youtube", "threads"]);
       await Effect.runPromise(
-        enqueueDailyUsageReport(env, {
-          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-          providerRegistry: registryWithAnalytics(["youtube", "threads"]),
-        }),
+        Effect.provide(
+          enqueueDailyUsageReport(env, {
+            now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+            providerRegistry: syncRegistry,
+          }),
+          automationReportingLayer(env).layer,
+        ),
       );
       const [report] = await queuedUsageReports();
       await runSystemTransaction(env, (client) =>
@@ -938,11 +1002,15 @@ describe("daily usage producer with PostgreSQL", () => {
       );
     });
 
+    const syncRegistry = registryWithAnalytics(["youtube"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["youtube"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
 
     const [report] = await queuedUsageReports();
@@ -971,11 +1039,15 @@ describe("daily usage producer with PostgreSQL", () => {
       );
     });
 
+    const syncRegistry = registryWithAnalytics(["youtube"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["youtube"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
 
     const [report] = await queuedUsageReports();
@@ -996,11 +1068,15 @@ describe("daily usage producer with PostgreSQL", () => {
       );
     });
 
+    const syncRegistry = registryWithAnalytics(["youtube", "threads"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["youtube", "threads"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
 
     const [report] = await queuedUsageReports();
@@ -1036,11 +1112,15 @@ describe("daily usage producer with PostgreSQL", () => {
     });
 
     try {
+      const syncRegistry = registryWithAnalytics(["threads"]);
       await Effect.runPromise(
-        enqueueDailyUsageReport(env, {
-          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-          providerRegistry: registryWithAnalytics(["threads"]),
-        }),
+        Effect.provide(
+          enqueueDailyUsageReport(env, {
+            now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+            providerRegistry: syncRegistry,
+          }),
+          automationReportingLayer(env).layer,
+        ),
       );
 
       const [report] = await queuedUsageReports();
@@ -1072,11 +1152,15 @@ describe("daily usage producer with PostgreSQL", () => {
       );
     });
 
+    const syncRegistry = registryWithAnalytics(["threads"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["threads"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
 
     const [report] = await queuedUsageReports();
@@ -1090,11 +1174,15 @@ describe("daily usage producer with PostgreSQL", () => {
     await publish("youtube", "usage-missing-snapshot", youtubeDistributionId);
     await publish("threads", "usage-missing-snapshot-threads", threadsDistributionId);
 
+    const syncRegistry = registryWithAnalytics(["youtube", "threads"]);
     await Effect.runPromise(
-      enqueueDailyUsageReport(env, {
-        now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
-        providerRegistry: registryWithAnalytics(["youtube", "threads"]),
-      }),
+      Effect.provide(
+        enqueueDailyUsageReport(env, {
+          now: () => new Date(Date.now() + 24 * 60 * 60 * 1_000),
+          providerRegistry: syncRegistry,
+        }),
+        automationReportingLayer(env).layer,
+      ),
     );
 
     const [report] = await queuedUsageReports();

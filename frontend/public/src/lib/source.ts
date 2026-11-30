@@ -1,17 +1,32 @@
 import type { MetaData, StaticSource } from "fumadocs-core/source";
 import { loader } from "fumadocs-core/source";
 import type { Node, Root } from "fumadocs-core/page-tree";
-import { type CollectionEntry, getCollection } from "astro:content";
+import { getCollection } from "astro:content";
+import { z } from "astro/zod";
 import * as path from "node:path";
 import { structure, type StructuredData } from "fumadocs-core/mdx-plugins";
 import catalog from "./docs-catalog.json";
+
+const docsEntrySchema = z.looseObject({
+  id: z.string(),
+  body: z.string().optional(),
+  filePath: z.string().optional(),
+  data: z.looseObject({
+    title: z.string(),
+    description: z.string(),
+    section: z.string(),
+    order: z.number(),
+  }),
+});
+
+export type DocsEntry = z.infer<typeof docsEntrySchema>;
 
 export const source = loader({
   source: await createMySource(),
   baseUrl: "/docs",
 });
 
-export function getStructuredData(entry: CollectionEntry<"docs">): StructuredData {
+export function getStructuredData(entry: DocsEntry): StructuredData {
   if (entry.body === undefined) {
     return { headings: [], contents: [] };
   }
@@ -21,14 +36,15 @@ export function getStructuredData(entry: CollectionEntry<"docs">): StructuredDat
 async function createMySource() {
   const out: StaticSource<{
     metaData: MetaData;
-    pageData: CollectionEntry<"docs">["data"] & {
-      _raw: CollectionEntry<"docs">;
+    pageData: DocsEntry["data"] & {
+      _raw: DocsEntry;
     };
   }> = {
     files: [],
   };
 
-  for (const page of await getCollection("docs")) {
+  const pages = z.array(docsEntrySchema).parse(await getCollection("docs"));
+  for (const page of pages) {
     if (page.filePath === undefined) continue;
     const virtualPath = path.relative("content/docs", page.filePath);
 

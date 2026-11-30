@@ -90,7 +90,7 @@ async function deriveSigningKey(
   return importHmacKey(await hmac(serviceKey, "aws4_request"));
 }
 
-function timestamp(now: Date): { date: string; value: string } {
+function timestamp(now: Date) {
   const value = now.toISOString().replace(timestampSeparatorsPattern, "");
   return { date: value.slice(0, 8), value };
 }

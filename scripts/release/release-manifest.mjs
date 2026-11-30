@@ -594,7 +594,9 @@ export async function buildReleaseManifest({
     }
   }
 
-  const required = [...publishable].sort();
+  const required = [...publishable].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
   const missing = required.filter((name) => !publishFiles.includes(name) && name !== manifestName);
   if (missing.length > 0) {
     throw new TypeError(`release evidence is incomplete: ${missing.join(", ")}`);

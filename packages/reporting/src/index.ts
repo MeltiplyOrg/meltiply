@@ -78,12 +78,14 @@ export {
   loadPreferences,
   lockReportingMeasurement,
   ReportingService,
-  type ReportingClient,
-  type ReportingQueryResult,
   type ReportingServiceOptions,
   type ReportingServiceShape,
-  type ReportingTransactionRunner,
 } from "./service";
+export type {
+  ReportingClient,
+  ReportingQueryResult,
+  ReportingTransactionRunner,
+} from "./repository";
 export {
   CAPTURE_TIMEOUT_MILLISECONDS,
   createPostHogTransport,

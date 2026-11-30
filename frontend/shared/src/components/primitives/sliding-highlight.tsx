@@ -218,12 +218,10 @@ export function SlidingHighlight({
 
     container.addEventListener("scroll", remeasure, { passive: true });
     window.addEventListener("resize", remeasure);
-    document.fonts?.ready.then(
-      () => {
-        if (mountedRef.current) remeasure();
-      },
-      () => {},
-    );
+    const remeasureIfMounted = () => {
+      if (mountedRef.current) remeasure();
+    };
+    document.fonts?.ready.then(remeasureIfMounted, remeasureIfMounted);
 
     if (deferUntilInteraction) {
       container.addEventListener("pointermove", handlePointerMove);

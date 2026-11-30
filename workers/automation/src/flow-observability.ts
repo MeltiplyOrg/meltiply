@@ -1,4 +1,4 @@
-import { Cause, Exit } from "effect";
+import { Cause, Effect, Exit, Layer } from "effect";
 import {
   createFlowLedgerRecorder,
   flowDatabaseAvailable,
@@ -7,6 +7,7 @@ import {
 } from "@meltiply/observability";
 
 import { runJobProgram } from "./effect/boundary";
+import { toError } from "./errors";
 import type { AutomationEnv } from "./env";
 
 export { flowDatabaseAvailable, flowExplorerEnabled };
@@ -21,7 +22,12 @@ export function flowRecorderFor(env: AutomationEnv): FlowLedgerRecorder {
     env,
     runTransaction: async (operation) => {
       const { withSystemTransactionEffect } = await import("./database");
-      const exit = await runJobProgram(withSystemTransactionEffect(env, operation));
+      const exit = await runJobProgram(
+        withSystemTransactionEffect(env, (client) =>
+          operation(client).pipe(Effect.mapError(toError)),
+        ),
+        Layer.empty,
+      );
       if (Exit.isSuccess(exit)) return exit.value;
       throw Cause.squash(exit.cause);
     },

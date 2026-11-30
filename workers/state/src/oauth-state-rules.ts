@@ -8,6 +8,7 @@ import type {
   OAuthSelectionPublic,
   OAuthStateRecord,
 } from "@meltiply/contracts";
+import { isPlatform } from "@meltiply/domain";
 
 export interface OAuthSelectionRecord {
   readonly account_ids: ReadonlyArray<string>;
@@ -175,6 +176,7 @@ export function projectPublicSelection(
   if (record.organization_id !== actor.organizationId || record.user_id !== actor.userId) {
     return null;
   }
+  if (!isPlatform(record.platform)) return null;
   const byId = new Map<string, OAuthSelectionAccount>();
   for (const entry of metadataEntries) {
     byId.set(entry.id, entry);
@@ -188,7 +190,7 @@ export function projectPublicSelection(
     accounts,
     expires_at: new Date(record.expires_at).toISOString(),
     id: record.id,
-    platform: record.platform as OAuthSelectionPublic["platform"],
+    platform: record.platform,
   };
 }
 

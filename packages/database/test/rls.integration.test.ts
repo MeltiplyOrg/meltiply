@@ -1,5 +1,5 @@
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
-import { Cause, Effect, Exit, Option } from "effect";
+import { Cause, Data, Effect, Exit, Option } from "effect";
 import { afterAll, afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
@@ -29,14 +29,16 @@ const betaOrgId = "20000000-0000-4000-8000-000000000002";
 const alphaAssetId = "40000000-0000-4000-8000-000000000001";
 const betaAssetId = "40000000-0000-4000-8000-000000000002";
 
-function expectDatabaseFailure(exit: Exit.Exit<unknown, unknown>, code: string): void {
+class BoomError extends Data.TaggedError("BoomError")<{ readonly message: string }> {}
+
+function expectEffectFailure(exit: Exit.Exit<unknown, unknown>, shape: object): void {
   expect(Exit.isFailure(exit)).toBe(true);
-  if (Exit.isFailure(exit)) {
-    expect(Option.getOrThrow(Cause.findErrorOption(exit.cause))).toMatchObject({
-      _tag: "DatabaseError",
-      cause: { code },
-    });
-  }
+  if (!Exit.isFailure(exit)) return;
+  expect(Option.getOrThrow(Cause.findErrorOption(exit.cause))).toMatchObject(shape);
+}
+
+function expectDatabaseFailure(exit: Exit.Exit<unknown, unknown>, code: string): void {
+  expectEffectFailure(exit, { _tag: "DatabaseError", cause: { code } });
 }
 
 describe("PostgreSQL authenticated-role tenant isolation", () => {
@@ -76,17 +78,7 @@ describe("PostgreSQL authenticated-role tenant isolation", () => {
       ),
     );
 
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const failure = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(failure)).toBe(true);
-      if (Option.isSome(failure)) {
-        expect(failure.value).toMatchObject({ _tag: "DatabaseError" });
-        expect((failure.value as { cause?: { code?: string } }).cause).toMatchObject({
-          code: "42501",
-        });
-      }
-    }
+    expectDatabaseFailure(exit, "42501");
   });
 
   it("scopes authenticated statement timeout to the transaction", async () => {
@@ -433,14 +425,7 @@ describe("Effect transaction paths against PostgreSQL", () => {
     const exit = await Effect.runPromiseExit(
       withTransactionEffect(pool, (client) => client.query("SELECT * FROM no_such_relation")),
     );
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const failure = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(failure)).toBe(true);
-      if (Option.isSome(failure)) {
-        expect(failure.value).toMatchObject({ _tag: "DatabaseError" });
-      }
-    }
+    expectEffectFailure(exit, { _tag: "DatabaseError" });
 
     const probe = await Effect.runPromise(
       withTransactionEffect(pool, (client) => client.query<{ one: number }>("SELECT 1 AS one")),
@@ -464,7 +449,7 @@ describe("Effect transaction paths against PostgreSQL", () => {
     await expect(
       Effect.runPromise(
         withTransactionEffect({ connect: async () => rollbackFailing }, () =>
-          Effect.fail(new Error("boom")),
+          Effect.fail(new BoomError({ message: "boom" })),
         ),
       ),
     ).rejects.toThrow("boom");
@@ -489,17 +474,10 @@ describe("Effect transaction paths against PostgreSQL", () => {
         client.query("SELECT 1 AS one"),
       ),
     );
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const failure = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(failure)).toBe(true);
-      if (Option.isSome(failure)) {
-        expect(failure.value).toMatchObject({
-          _tag: "DatabaseError",
-          message: expect.stringContaining("commit failed"),
-        });
-      }
-    }
+    expectEffectFailure(exit, {
+      _tag: "DatabaseError",
+      message: expect.stringContaining("commit failed"),
+    });
     expect(destroyed).toBe(true);
   });
 
@@ -521,14 +499,7 @@ describe("Effect transaction paths against PostgreSQL", () => {
         client.query("SELECT 1 AS one"),
       ),
     );
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      const failure = Cause.findErrorOption(exit.cause);
-      expect(Option.isSome(failure)).toBe(true);
-      if (Option.isSome(failure)) {
-        expect(failure.value).toMatchObject({ _tag: "InvalidRequestError" });
-      }
-    }
+    expectEffectFailure(exit, { _tag: "InvalidRequestError" });
   });
 });
 describe("Brand Profile ownership and lifecycle constraints", () => {
@@ -930,12 +901,7 @@ describe("Brand Profile ownership and lifecycle constraints", () => {
         ),
       ),
     );
-    expect(foreign._tag).toBe("Failure");
-    if (foreign._tag === "Failure") {
-      expect(Option.getOrThrow(Cause.findErrorOption(foreign.cause))).toMatchObject({
-        cause: { code: "42501" },
-      });
-    }
+    expectEffectFailure(foreign, { cause: { code: "42501" } });
 
     const crossKindInsert = await Effect.runPromiseExit(
       withAuthenticatedTransactionEffect(pool, alphaClaims, (client) =>

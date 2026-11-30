@@ -1,30 +1,37 @@
 import { translate, type Language } from "@/lib/i18n";
 
-const publicMessages: Record<string, string> = {
-  active_organization_required: "Choose an active workspace to continue.",
-  asset_in_use: "This asset cannot be deleted while it is in use.",
-  conflict: "This changed while you were working. Refresh and try again.",
-  quota_exceeded: "Your storage or upload quota has been reached.",
-  rate_limited: "Too many requests. Wait a moment and try again.",
-};
+const publicMessages = new Map([
+  ["active_organization_required", "Choose an active workspace to continue."],
+  ["asset_in_use", "This asset cannot be deleted while it is in use."],
+  ["conflict", "This changed while you were working. Refresh and try again."],
+  ["quota_exceeded", "Your storage or upload quota has been reached."],
+  ["rate_limited", "Too many requests. Wait a moment and try again."],
+]);
 
 const genericErrorMessage = "An error has occurred.";
 const genericErrorCodes = new Set(["dependency_unavailable", "provider_unavailable"]);
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+function hasNumericStatus(error: unknown): error is { status: number } {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number"
+  );
+}
+
+function hasStringCode(error: unknown): error is { code: string } {
+  return (
+    typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
+  );
 }
 
 function errorStatus(error: unknown): number | undefined {
-  const status = record(error)?.status;
-  return typeof status === "number" ? status : undefined;
+  return hasNumericStatus(error) ? error.status : undefined;
 }
 
 export function apiErrorCode(error: unknown): string | undefined {
-  const code = record(error)?.code;
-  return typeof code === "string" ? code : undefined;
+  return hasStringCode(error) ? error.code : undefined;
 }
 
 export function userFacingErrorMessage(error: unknown, language: Language = "en"): string {
@@ -37,8 +44,9 @@ export function userFacingErrorMessage(error: unknown, language: Language = "en"
   if (code && genericErrorCodes.has(code)) {
     return translate(language, genericErrorMessage);
   }
-  if (code && Object.hasOwn(publicMessages, code)) {
-    return translate(language, publicMessages[code]);
+  const publicMessage = code === undefined ? undefined : publicMessages.get(code);
+  if (publicMessage !== undefined) {
+    return translate(language, publicMessage);
   }
 
   if (status === 401 || status === 403) {

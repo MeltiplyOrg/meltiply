@@ -515,11 +515,12 @@ test("manifest publishes deterministic redacted provenance for a complete update
   }
 
   assert.match(manifest.openapi.sha256, /^[0-9a-f]{64}$/);
-  assert.deepEqual(manifest.signoffs.map((signoff) => signoff.job).sort(), [
-    "staging-foundation-approval",
-    "staging-queue-resume-approval",
-    "staging-traffic-approval",
-  ]);
+  assert.deepEqual(
+    manifest.signoffs
+      .map((signoff) => signoff.job)
+      .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)),
+    ["staging-foundation-approval", "staging-queue-resume-approval", "staging-traffic-approval"],
+  );
   const trafficSignoff = manifest.signoffs.find(
     (signoff) => signoff.job === "staging-traffic-approval",
   );

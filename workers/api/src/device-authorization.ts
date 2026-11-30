@@ -85,9 +85,8 @@ export async function deviceCodeRequest(request: Request): Promise<Request | Res
     );
   }
 
-  const sanitized: Record<string, unknown> = { ...body, client_id: DEVICE_CLIENT_ID };
-  delete sanitized.user_id;
-  delete sanitized.scope;
+  const { user_id: _userId, scope: _scope, ...rest } = body;
+  const sanitized = { ...rest, client_id: DEVICE_CLIENT_ID };
   const headers = new Headers(request.headers);
   headers.set("Content-Type", "application/json");
   headers.delete("Content-Length");

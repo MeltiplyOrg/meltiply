@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import type { Hono } from "hono";
 
 import { CoreApiError } from "../api-errors";
@@ -63,20 +63,14 @@ function postTargets(body: Record<string, unknown>): PostTargetInput[] | undefin
     throw new CoreApiError(400, "validation_error", "targets must contain at most 20 entries.");
   }
   return value.map((target) => {
-    if (!target || typeof target !== "object" || Array.isArray(target)) {
+    if (!Predicate.isObject(target)) {
       throw new CoreApiError(400, "validation_error", "Each target must be an object.");
     }
-    return postTarget(target as Record<string, unknown>);
+    return postTarget(target);
   });
 }
 
-function postComposition(body: Record<string, unknown>): {
-  attachmentIds?: string[];
-  brandProfileId: string;
-  defaultText?: string;
-  targets?: PostTargetInput[];
-  title?: string;
-} {
+function postComposition(body: Record<string, unknown>) {
   onlyKeys(body, ["brand_profile_id", "title", "default_text", "attachment_ids", "targets"]);
   return {
     attachmentIds: uuidArrayField(body, "attachment_ids") ?? undefined,

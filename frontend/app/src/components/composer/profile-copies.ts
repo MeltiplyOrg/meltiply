@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { mediaUploadExtension } from "@meltiply/domain";
-import { getAsset, getAssetBlob } from "@/lib/api";
+import { getAsset, getAssetBlob, type ApiError } from "@/lib/api";
 import { runQueryEffect } from "@/lib/effect";
 import { createAssetUpload } from "@/lib/upload";
 import type { Asset, CreatePostInput, Post, SchedulePostInput, UpdatePostInput } from "@/types";
@@ -61,9 +61,9 @@ export async function persistProfileCopies({
   signal: AbortSignal;
   create: (input: CreatePostInput) => Promise<Post>;
   update: (variables: { id: string; input: UpdatePostInput }) => Promise<Post>;
-  schedule: (variables: { id: string; input: SchedulePostInput }) => Promise<unknown>;
+  schedule: (variables: { id: string; input: SchedulePostInput }) => Promise<void>;
   onProgress: (progress: ProfileCopyProgress) => void;
-  readAsset?: (workspaceId: string | null, assetId: string) => Effect.Effect<Asset, unknown>;
+  readAsset?: (workspaceId: string | null, assetId: string) => Effect.Effect<Asset, ApiError>;
   readinessTimeoutMs?: number;
   readinessPollIntervalMs?: number;
 }): Promise<boolean> {

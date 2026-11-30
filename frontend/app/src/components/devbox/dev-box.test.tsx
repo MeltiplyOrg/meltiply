@@ -70,7 +70,7 @@ function rect(width: number, height: number, left = 0, top = 0): DOMRect {
     x: left,
     y: top,
     toJSON: () => ({}),
-  } as DOMRect;
+  };
 }
 
 function mockDockRect(panel: Element, box: DOMRect): void {
@@ -426,9 +426,9 @@ describe("Skeletons tab", () => {
       await expect(
         Promise.race([
           request,
-          new Promise<never>((_, reject) =>
-            window.setTimeout(() => reject(new Error("held request was not released")), 100),
-          ),
+          new Promise<never>((_, reject) => {
+            window.setTimeout(() => reject(new Error("held request was not released")), 100);
+          }),
         ]),
       ).resolves.toBeInstanceOf(Response);
       expect(base).toHaveBeenCalledTimes(1);

@@ -31,7 +31,7 @@ export function ControlIcon({
       update();
     };
     const onLeave = (event: Event) => {
-      const related = (event as MouseEvent).relatedTarget;
+      const related = "relatedTarget" in event ? event.relatedTarget : null;
       if (related instanceof Node && target.contains(related)) return;
       if (event.type === "focusout") focused = false;
       else hovered = false;

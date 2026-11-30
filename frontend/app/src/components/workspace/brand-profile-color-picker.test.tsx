@@ -14,7 +14,7 @@ describe("Brand Profile palette layout", () => {
   it("renders every contract color as a radio regardless of the chosen layout", () => {
     render(
       <BrandProfileColorPicker
-        value={BRAND_PROFILE_COLORS[0]!}
+        value={BRAND_PROFILE_COLORS[0]}
         onChange={() => {}}
         label="Choose a profile color"
       />,

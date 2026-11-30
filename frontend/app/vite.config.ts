@@ -16,7 +16,7 @@ const themeBootstrapRuntimeFile = fileURLToPath(
   new URL("../shared/theme-bootstrap.js", import.meta.url),
 );
 const srcRoot = fileURLToPath(new URL("./src", import.meta.url)).replaceAll("\\", "/");
-function parseEnvFile(filePath: string): Record<string, string> {
+function parseEnvFile(filePath: string) {
   if (!existsSync(filePath)) return {};
   const content = readFileSync(filePath, "utf-8");
   const parsed: Record<string, string> = {};

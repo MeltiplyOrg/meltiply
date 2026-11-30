@@ -17,7 +17,7 @@ type Schemas = components["schemas"];
 export interface LockedQueuedPost {
   brandProfileId: string;
   queueId: string | null;
-  released(): Effect.Effect<Schemas["Post"], PostServiceError>;
+  readonly released: Effect.Effect<Schemas["Post"], PostServiceError>;
 }
 
 export interface PublishingQueueQueries {

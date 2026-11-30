@@ -97,9 +97,7 @@ controlledProviderRouter.post("/channels", async (c) => {
           );
           const profile0 = profile.rows[0];
           if (!profile0) {
-            return yield* Effect.fail(
-              new TypeError(`no active brand profile named ${profileName}`),
-            );
+            return yield* Effect.die(new TypeError(`no active brand profile named ${profileName}`));
           }
           const created: {
             display_name: string;
@@ -141,7 +139,7 @@ controlledProviderRouter.post("/channels", async (c) => {
             );
             const account = inserted.rows[0];
             if (!account) {
-              return yield* Effect.fail(new TypeError("channel provisioning returned no row"));
+              return yield* Effect.die(new TypeError("channel provisioning returned no row"));
             }
             created.push({
               display_name: channel.display_name ?? channel.provider_user_id,

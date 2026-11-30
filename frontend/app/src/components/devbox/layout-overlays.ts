@@ -69,7 +69,7 @@ export function clearLayoutOverlays(): void {
   document.getElementById(overlayStyleId)?.remove();
 }
 
-export function overlayState(): { grid: boolean; outlines: boolean } {
+export function overlayState() {
   return {
     grid: document.documentElement.hasAttribute(gridAttribute),
     outlines: document.documentElement.hasAttribute(outlinesAttribute),

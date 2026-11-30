@@ -4,8 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { ReportingConfiguration } from "../src/configuration";
 import type { PreferencesRow } from "../src/policy";
-import type { PublicationUsageRepository } from "../src/repository";
-import type { ReportingClient } from "../src/service";
+import type { PublicationUsageRepository, ReportingClient } from "../src/repository";
 import { recordPublicationUsage } from "../src/usage";
 
 const configured: ReportingConfiguration = {
@@ -49,17 +48,15 @@ function fakeUsageStore(
   let released = false;
 
   const repository: PublicationUsageRepository = {
-    beginSavepoint: () => Effect.void,
-    releaseSavepoint: () =>
-      Effect.sync(() => {
-        released = true;
-      }),
-    rollbackSavepoint: () =>
-      Effect.sync(() => {
-        rolledBack = true;
-      }),
-    lockMeasurement: () => Effect.void,
-    currentTime: () => Effect.sync(() => options.clock ?? new Date("2026-02-01T12:00:00.000Z")),
+    beginSavepoint: Effect.void,
+    releaseSavepoint: Effect.sync(() => {
+      released = true;
+    }),
+    rollbackSavepoint: Effect.sync(() => {
+      rolledBack = true;
+    }),
+    lockMeasurement: Effect.void,
+    currentTime: Effect.sync(() => options.clock ?? new Date("2026-02-01T12:00:00.000Z")),
     markDistribution: (distributionId, platform, confirmedAt) => {
       if (options.failOn === "mark") {
         return Effect.fail(new DatabaseError({ message: "relation missing" }));
@@ -70,10 +67,9 @@ function fakeUsageStore(
         return true;
       });
     },
-    loadPreferences: () =>
-      Effect.sync(() =>
-        options.preferences === undefined ? enabledPreferences : options.preferences,
-      ),
+    loadPreferences: Effect.sync(() =>
+      options.preferences === undefined ? enabledPreferences : options.preferences,
+    ),
     hasPostMark: (postId) => Effect.sync(() => postMarks.has(postId)),
     findPriorPublishedDistribution: () =>
       Effect.sync(() => options.priorPublished ?? { found: false, publishedAt: null }),

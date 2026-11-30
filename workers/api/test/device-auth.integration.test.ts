@@ -196,12 +196,12 @@ function authPostJson(
   body: Record<string, unknown>,
   options: { cookie?: string; ip?: string; origin?: string | null } = {},
 ): Promise<Response> {
-  const headers: Record<string, string> = {
+  const headers = {
     "CF-Connecting-IP": options.ip ?? randomIp(),
     "Content-Type": "application/json",
+    ...(options.cookie ? { Cookie: options.cookie } : {}),
+    ...(options.origin !== null ? { Origin: options.origin ?? appOrigin } : {}),
   };
-  if (options.cookie) headers.Cookie = options.cookie;
-  if (options.origin !== null) headers.Origin = options.origin ?? appOrigin;
   return authRequest(path, { body: JSON.stringify(body), headers, method: "POST" });
 }
 
@@ -214,12 +214,12 @@ function verificationPostJson(
   body: Record<string, unknown>,
   options: { cookie?: string; ip?: string } = {},
 ): Promise<Response> {
-  const headers: Record<string, string> = {
+  const headers = {
     "CF-Connecting-IP": options.ip ?? randomIp(),
     "Content-Type": "application/json",
     Origin: verificationAppOrigin,
+    ...(options.cookie ? { Cookie: options.cookie } : {}),
   };
-  if (options.cookie) headers.Cookie = options.cookie;
   return Promise.resolve(
     verificationApp.request(
       `${verificationOrigin}${path}`,
@@ -288,8 +288,10 @@ async function issueDeviceCode(
 }
 
 function verifyDeviceCode(cookie: string | undefined, userCode: string, ip = randomIp()) {
-  const headers: Record<string, string> = { "CF-Connecting-IP": ip };
-  if (cookie) headers.Cookie = cookie;
+  const headers = {
+    "CF-Connecting-IP": ip,
+    ...(cookie ? { Cookie: cookie } : {}),
+  };
   return authRequest(`/api/auth/device?user_code=${encodeURIComponent(userCode)}`, { headers });
 }
 

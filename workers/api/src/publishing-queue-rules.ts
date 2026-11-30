@@ -105,7 +105,7 @@ export function queuePage(
   const items = rows.slice(0, limit);
   return {
     items,
-    next_cursor: rows.length > limit ? items[items.length - 1]!.id : null,
+    next_cursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null,
   };
 }
 

@@ -1,7 +1,7 @@
 import { Data, Effect } from "effect";
 import type { DatabaseError } from "@meltiply/domain";
 import { errorDiagnostic, log } from "@meltiply/observability";
-import { createObjectStoreFromEnv, type ConfiguredObjectStore } from "@meltiply/storage";
+import { createObjectStoreFromEnv } from "@meltiply/storage";
 
 import { classifyJobError, type AutomationJobError } from "./effect/index";
 import type { AutomationEnv } from "./env";
@@ -44,17 +44,14 @@ const purgeDueBrandProfiles: RetentionCleanup = (env, repository, batchSize) =>
 
     const claimed = yield* repository.claimBrandProfileObjects(profileIds);
     if (claimed.length > 0) {
-      let store: ConfiguredObjectStore;
-      try {
-        store = createObjectStoreFromEnv(env);
-      } catch (cause) {
-        return yield* Effect.fail(
+      const store = yield* Effect.try({
+        catch: (cause) =>
           new RetentionStorageError({
             cause,
             message: "object storage is unavailable for brand profile purge",
           }),
-        );
-      }
+        try: () => createObjectStoreFromEnv(env),
+      });
       const cleanup = yield* deleteStorageObjectsEffect(store, claimed);
       if (cleanup.deletedIds.length > 0) {
         yield* repository.settleDeletedObjects(cleanup.deletedIds);

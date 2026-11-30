@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import type { components } from "@meltiply/contracts/schema";
 import { codePointLength, isPlatform, isUuid, type Platform } from "@meltiply/domain";
 import { parseProviderWireOptions, type ParsedPostProviderOptions } from "@meltiply/providers";
@@ -14,6 +15,15 @@ const integerPattern = /^\d+$/;
 const nonBlankTextPattern = /^(?=.*\S)[^\x00-\x1F\x7F]+$/;
 
 type Schemas = components["schemas"];
+
+function keyOf<T extends string>(values: Record<T, true>, value: string): value is T {
+  return Object.hasOwn(values, value);
+}
+
+export function memberOf<T extends string>(values: ReadonlySet<T>, value: string): value is T {
+  const set: ReadonlySet<string> = values;
+  return set.has(value);
+}
 type ReplyStatus = Schemas["ReplyStatus"];
 type AssetStatus = Schemas["AssetStatus"];
 type BrandProfileColor = Schemas["BrandProfileColor"];
@@ -65,10 +75,13 @@ export function uuidArrayField(
 ): string[] | null | undefined {
   const value = body[name];
   if (value === undefined || value === null) return value;
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !isUuid(item))) {
+  if (
+    !Array.isArray(value) ||
+    !value.every((item): item is string => Predicate.isString(item) && isUuid(item))
+  ) {
     throw new CoreApiError(400, "validation_error", `${name} must be an array of valid UUIDs.`);
   }
-  const ids = value as string[];
+  const ids = value;
   if (new Set(ids).size !== ids.length) {
     throw new CoreApiError(400, "validation_error", `${name} must not repeat an asset.`);
   }
@@ -140,75 +153,76 @@ const ANALYTICS_METRICS: Record<AnalyticsMetric, true> = {
 
 export function analyticsMetricParam(value: string | undefined): AnalyticsMetric {
   if (value === undefined || value === "") return "views";
-  if (!Object.hasOwn(ANALYTICS_METRICS, value)) {
+  if (!keyOf(ANALYTICS_METRICS, value)) {
     throw new CoreApiError(400, "invalid_request", "metric is invalid.");
   }
-  return value as AnalyticsMetric;
+  return value;
 }
 
 export function analyticsFormatParam(
   value: string | undefined,
 ): Schemas["AnalyticsFormat"] | undefined {
   if (value === undefined || value === "") return undefined;
-  if (!Object.hasOwn(ANALYTICS_FORMATS, value)) {
+  if (!keyOf(ANALYTICS_FORMATS, value)) {
     throw new CoreApiError(400, "invalid_request", "format is invalid.");
   }
-  return value as Schemas["AnalyticsFormat"];
+  return value;
 }
 
-const BRAND_PROFILE_COLOR_VALUES: ReadonlySet<BrandProfileColor> = new Set<BrandProfileColor>([
-  "#b91c1c",
-  "#991b1b",
-  "#7f1d1d",
-  "#c2410c",
-  "#9a3412",
-  "#7c2d12",
-  "#b45309",
-  "#92400e",
-  "#78350f",
-  "#a16207",
-  "#854d0e",
-  "#713f12",
-  "#4d7c0f",
-  "#3f6212",
-  "#365314",
-  "#15803d",
-  "#166534",
-  "#14532d",
-  "#0f766e",
-  "#115e59",
-  "#134e4a",
-  "#0e7490",
-  "#155e75",
-  "#164e63",
-  "#0369a1",
-  "#075985",
-  "#0c4a6e",
-  "#1d4ed8",
-  "#1e40af",
-  "#1e3a8a",
-  "#4338ca",
-  "#3730a3",
-  "#312e81",
-  "#6d28d9",
-  "#5b21b6",
-  "#4c1d95",
-  "#7e22ce",
-  "#6b21a8",
-  "#581c87",
-  "#a21caf",
-  "#86198f",
-  "#701a75",
-  "#be185d",
-  "#9d174d",
-  "#831843",
-  "#be123c",
-  "#9f1239",
-  "#881337",
-  "#374151",
-  "#1f2937",
-  "#111827",
-]);
+export const BRAND_PROFILE_COLOR_VALUES: ReadonlySet<BrandProfileColor> =
+  new Set<BrandProfileColor>([
+    "#b91c1c",
+    "#991b1b",
+    "#7f1d1d",
+    "#c2410c",
+    "#9a3412",
+    "#7c2d12",
+    "#b45309",
+    "#92400e",
+    "#78350f",
+    "#a16207",
+    "#854d0e",
+    "#713f12",
+    "#4d7c0f",
+    "#3f6212",
+    "#365314",
+    "#15803d",
+    "#166534",
+    "#14532d",
+    "#0f766e",
+    "#115e59",
+    "#134e4a",
+    "#0e7490",
+    "#155e75",
+    "#164e63",
+    "#0369a1",
+    "#075985",
+    "#0c4a6e",
+    "#1d4ed8",
+    "#1e40af",
+    "#1e3a8a",
+    "#4338ca",
+    "#3730a3",
+    "#312e81",
+    "#6d28d9",
+    "#5b21b6",
+    "#4c1d95",
+    "#7e22ce",
+    "#6b21a8",
+    "#581c87",
+    "#a21caf",
+    "#86198f",
+    "#701a75",
+    "#be185d",
+    "#9d174d",
+    "#831843",
+    "#be123c",
+    "#9f1239",
+    "#881337",
+    "#374151",
+    "#1f2937",
+    "#111827",
+  ]);
 
 export const DISTRIBUTION_STATUS_VALUES: ReadonlySet<Schemas["DistributionStatus"]> = new Set([
   "scheduled",
@@ -312,7 +326,7 @@ export function dateRange(
   startValue: string | undefined,
   endValue: string | undefined,
   maximumDays: number,
-): { end: Date; start: Date } {
+) {
   const start = dateParam(startValue, "start");
   const end = dateParam(endValue, "end");
   validateDateSpan(start, end, maximumDays);
@@ -381,10 +395,10 @@ export async function jsonBody(
   try {
     if (optional && !raw.trim()) return {};
     const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
+    if (!Predicate.isObject(value)) {
       throw new TypeError("body is not an object");
     }
-    return value as Record<string, unknown>;
+    return value;
   } catch {
     throw new CoreApiError(400, "invalid_request", "The request body must be valid JSON.");
   }
@@ -437,10 +451,10 @@ export function brandProfileColorField(
   name: string,
 ): BrandProfileColor {
   const value = stringField(body, name);
-  if (!BRAND_PROFILE_COLOR_VALUES.has(value as BrandProfileColor)) {
+  if (!memberOf(BRAND_PROFILE_COLOR_VALUES, value)) {
     throw new CoreApiError(400, "validation_error", `${name} is invalid.`);
   }
-  return value as BrandProfileColor;
+  return value;
 }
 
 export function workspaceNameValue(value: unknown, field: string): string {
@@ -476,7 +490,7 @@ export function stringArrayField(
 ): string[] | undefined {
   const value = body[name];
   if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+  if (!Array.isArray(value) || !value.every((item): item is string => Predicate.isString(item))) {
     throw new CoreApiError(400, "validation_error", `${name} must be an array of strings.`);
   }
   return value;
@@ -514,23 +528,26 @@ export function completedPartsField(
     throw new CoreApiError(400, "validation_error", "parts must be an array.");
   }
   return value.map((part) => {
-    if (
-      !part ||
-      typeof part !== "object" ||
-      Array.isArray(part) ||
-      !Number.isInteger((part as Record<string, unknown>).part_number) ||
-      typeof (part as Record<string, unknown>).etag !== "string"
-    ) {
+    if (!Predicate.isObject(part)) {
       throw new CoreApiError(
         400,
         "validation_error",
         "Every completed part requires an integer part_number and string etag.",
       );
     }
-    onlyKeys(part as Record<string, unknown>, ["part_number", "etag"]);
+    const etag = part.etag;
+    const partNumber = part.part_number;
+    if (!Number.isInteger(partNumber) || !Predicate.isString(etag)) {
+      throw new CoreApiError(
+        400,
+        "validation_error",
+        "Every completed part requires an integer part_number and string etag.",
+      );
+    }
+    onlyKeys(part, ["part_number", "etag"]);
     return {
-      etag: (part as Record<string, unknown>).etag as string,
-      part_number: Number((part as Record<string, unknown>).part_number),
+      etag,
+      part_number: Number(partNumber),
     };
   });
 }
@@ -541,10 +558,10 @@ export function enumParam<T extends string>(
   allowed: ReadonlySet<T>,
 ): T | undefined {
   if (value === undefined || value === "") return undefined;
-  if (!allowed.has(value as T)) {
+  if (!memberOf(allowed, value)) {
     throw new CoreApiError(400, "invalid_request", `${name} is invalid.`);
   }
-  return value as T;
+  return value;
 }
 
 export function textParam(

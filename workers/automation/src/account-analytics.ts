@@ -3,10 +3,10 @@ import { PLATFORM_IDS } from "@meltiply/domain";
 import { errorDiagnostic, log } from "@meltiply/observability";
 import {
   cachedProviderRegistryFromEnvironment,
-  createProviderServiceLive,
   type ProviderAccountAnalytics,
   type ProviderRegistry,
   type ProviderRequestContext,
+  type ProviderService,
 } from "@meltiply/providers";
 
 import { classifyJobError, type AutomationJobError } from "./effect/index";
@@ -33,7 +33,7 @@ export function sweepAccountAnalytics(
     providerRegistry?: ProviderRegistry;
     repository?: AccountAnalyticsRepository;
   } = {},
-): Effect.Effect<AccountAnalyticsSweepResult, AutomationJobError> {
+): Effect.Effect<AccountAnalyticsSweepResult, AutomationJobError, ProviderService> {
   return Effect.gen(function* () {
     const registry = dependencies.providerRegistry ?? cachedProviderRegistryFromEnvironment(env);
     const repository = dependencies.repository ?? createPostgresAccountAnalyticsRepository(env);
@@ -66,7 +66,7 @@ export function sweepAccountAnalytics(
               tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
             },
             { decryptToken },
-          ).pipe(Effect.provide(createProviderServiceLive(registry)));
+          );
           if (execution.outcome === "failure") return "failed" as const;
           const account: ProviderAccountAnalytics = execution.account;
           yield* repository.recordSnapshot({

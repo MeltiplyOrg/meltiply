@@ -1,0 +1,26 @@
+version: 1
+engines:
+  format: false
+  lint: false
+  code-quality: true
+  ai-slop: true
+  architecture: false
+  security: true
+quality:
+  knip: off
+security:
+  audit: true
+rules:
+  ai-slop/hardcoded-id: "off"
+  ai-slop/hardcoded-url: "off"
+  ai-slop/narrative-comment: "off"
+  ai-slop/trivial-comment: "off"
+  ai-slop/ts-directive: "off"
+  complexity/deep-nesting: "off"
+  complexity/file-too-large: "off"
+  complexity/function-too-long: "off"
+  security/hardcoded-secret: "off"
+ci:
+  failBelow: 100
+telemetry:
+  enabled: false

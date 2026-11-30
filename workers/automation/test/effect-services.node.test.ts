@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { makeJobContext } from "../src/effect/job-context";
+import type { JobContextData } from "../src/effect/job-context";
 import { jobScope } from "../src/effect/scope";
 import {
   createReplyWorkflowDispatcherLive,
@@ -32,7 +32,7 @@ function enqueueProgram(body: OutboxMessage) {
 describe("createReplyWorkflowDispatcherTest", () => {
   it("fails explicitly when enqueue is not configured", async () => {
     const error = await Effect.runPromise(
-      Effect.flip(Effect.provide(enqueueProgram(message), createReplyWorkflowDispatcherTest())),
+      Effect.provide(Effect.flip(enqueueProgram(message)), createReplyWorkflowDispatcherTest()),
     );
 
     expect(error.message).toEqual("ReplyWorkflowDispatcher.enqueue is not configured");
@@ -90,11 +90,9 @@ describe("createReplyWorkflowDispatcherLive", () => {
 
   it("fails when REPLY_WORKFLOW is unbound", async () => {
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
-          enqueueProgram(message),
-          createReplyWorkflowDispatcherLive({ ENVIRONMENT: "test", VERSION: "1" }),
-        ),
+      Effect.provide(
+        Effect.flip(enqueueProgram(message)),
+        createReplyWorkflowDispatcherLive({ ENVIRONMENT: "test", VERSION: "1" }),
       ),
     );
 
@@ -121,10 +119,8 @@ describe("jobScope", () => {
       VERSION: "1",
     };
 
-    const scope = jobScope(
-      scopeEnv,
-      makeJobContext({ jobId: "job-1", source: "queue", traceId: "trace-1" }),
-    );
+    const job: JobContextData = { jobId: "job-1", source: "queue", traceId: "trace-1" };
+    const scope = jobScope(scopeEnv, job);
 
     const result = await Effect.runPromise(
       Effect.provide(

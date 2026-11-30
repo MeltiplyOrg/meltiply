@@ -15,7 +15,11 @@ const workspace = vi.hoisted(() => ({
 
 const mutations = vi.hoisted(() => ({
   create: { error: null as Error | null, isPending: false, mutate: vi.fn() },
-  delete: { error: null as Error | null, isPending: false, mutate: vi.fn() },
+  delete: {
+    error: null as Error | null,
+    isPending: false,
+    mutate: vi.fn<(profileId: string, options?: { onSuccess?: () => void }) => void>(),
+  },
   update: { error: null as Error | null, isPending: false, mutate: vi.fn() },
 }));
 
@@ -151,7 +155,7 @@ describe("Brand Profile dialog failure surface", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Create profile" }));
 
     expect(mutations.create.mutate).toHaveBeenCalledTimes(1);
-    const [, options] = mutations.create.mutate.mock.calls[0]!;
+    const [, options] = mutations.create.mutate.mock.calls[0];
     expect(options.onSuccess).toEqual(expect.any(Function));
 
     mutations.create.error = new Error("Create failed");
@@ -171,7 +175,7 @@ describe("Brand Profile dialog failure surface", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Update profile" }));
 
     expect(mutations.update.mutate).toHaveBeenCalledTimes(1);
-    const [, options] = mutations.update.mutate.mock.calls[0]!;
+    const [, options] = mutations.update.mutate.mock.calls[0];
     expect(options.onSuccess).toEqual(expect.any(Function));
 
     mutations.update.error = new Error("Update failed");
@@ -189,7 +193,9 @@ describe("Brand Profile dialog deletion selection", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete profile" }));
     const confirmation = screen.getByRole("alertdialog", { name: "Delete Brand Profile" });
     fireEvent.click(within(confirmation).getByRole("button", { name: "Delete profile" }));
-    return mutations.delete.mutate.mock.calls.at(-1)!;
+    const call = mutations.delete.mutate.mock.lastCall;
+    if (!call) throw new Error("The profile deletion was not requested");
+    return call;
   }
 
   it("clears the workspace selection when the deleted profile is selected", () => {
@@ -207,7 +213,7 @@ describe("Brand Profile dialog deletion selection", () => {
 
     const [profileId, options] = confirmDelete(dialog);
     expect(profileId).toBe(profile.id);
-    options.onSuccess();
+    options?.onSuccess?.();
 
     expect(workspace.setSelectedBrandProfileId).toHaveBeenCalledWith(null);
     expect(onDeleteSuccess).toHaveBeenCalledWith(profile.id);
@@ -220,7 +226,7 @@ describe("Brand Profile dialog deletion selection", () => {
     const dialog = screen.getByRole("dialog", { name: "Update Brand Profile" });
 
     const [, options] = confirmDelete(dialog);
-    options.onSuccess();
+    options?.onSuccess?.();
 
     expect(workspace.setSelectedBrandProfileId).not.toHaveBeenCalled();
   });

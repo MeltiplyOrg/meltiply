@@ -17,8 +17,8 @@ export function monthDayEntries(
       const row = postById.get(slot.postId);
       return row ? [{ instant: slot.instant, row }] : [];
     }),
-    ...dayPosts
-      .filter((row) => !daySlots.some((slot) => slot.postId === row.id))
-      .map((row) => ({ instant: row.date, row })),
+    ...dayPosts.flatMap((row) =>
+      daySlots.some((slot) => slot.postId === row.id) ? [] : [{ instant: row.date, row }],
+    ),
   ].sort((a, b) => Date.parse(a.instant) - Date.parse(b.instant));
 }

@@ -12,8 +12,11 @@ import {
 } from "../idempotency";
 
 export interface TenantTransaction extends IdempotencyLedger {
-  activeOrganizationId(): Effect.Effect<string, ActiveOrganizationRequiredError | DatabaseError>;
-  activeRole(): Effect.Effect<string | null, DatabaseError>;
+  readonly activeOrganizationId: Effect.Effect<
+    string,
+    ActiveOrganizationRequiredError | DatabaseError
+  >;
+  readonly activeRole: Effect.Effect<string | null, DatabaseError>;
   lockOrganization(organizationId: string): Effect.Effect<void, DatabaseError>;
   requireActiveBrandProfile(
     organizationId: string,
@@ -60,7 +63,7 @@ export function tenantIdempotentMutation<Transaction extends TenantTransaction, 
     const requestHash = yield* hashIdempotencyRequestEffect(requestPayload);
     return yield* repository.transaction(session, (tx) =>
       Effect.gen(function* () {
-        const organizationId = yield* tx.activeOrganizationId();
+        const organizationId = yield* tx.activeOrganizationId;
         return yield* idempotentMutation(
           tx,
           organizationId,

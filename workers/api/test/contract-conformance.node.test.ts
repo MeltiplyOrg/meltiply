@@ -793,24 +793,26 @@ const bearerAuthorization = "Bearer test-only.jwt";
 let contractFailureStatus: number | undefined;
 
 function authOperationId(request: Request): string {
-  const operationByPath: Record<string, string> = {
-    "/api/auth/setup-status": "getSetupStatus",
-    "/api/auth/send-verification-email": "resendVerification",
-    "/api/auth/two-factor/enable": "enableTwoFactor",
-    "/api/auth/two-factor/disable": "disableTwoFactor",
-    "/api/auth/two-factor/generate-backup-codes": "generateBackupCodes",
-    "/api/auth/two-factor/verify-totp": "verifyTotp",
-    "/api/auth/two-factor/verify-backup-code": "verifyBackupCode",
-    "/api/auth/change-password": "changePassword",
-    "/api/auth/get-session": "getAuthSession",
-    "/api/auth/request-password-reset": "requestPasswordReset",
-    "/api/auth/reset-password": "resetPassword",
-    "/api/auth/sign-in/email": "signInWithEmail",
-    "/api/auth/sign-out": "signOut",
-    "/api/auth/sign-up/email": "signUpWithEmail",
-    "/api/auth/verify-email": "verifyEmail",
-  };
-  const operation = operationByPath[new URL(request.url).pathname];
+  const operationByPath = new Map(
+    Object.entries({
+      "/api/auth/setup-status": "getSetupStatus",
+      "/api/auth/send-verification-email": "resendVerification",
+      "/api/auth/two-factor/enable": "enableTwoFactor",
+      "/api/auth/two-factor/disable": "disableTwoFactor",
+      "/api/auth/two-factor/generate-backup-codes": "generateBackupCodes",
+      "/api/auth/two-factor/verify-totp": "verifyTotp",
+      "/api/auth/two-factor/verify-backup-code": "verifyBackupCode",
+      "/api/auth/change-password": "changePassword",
+      "/api/auth/get-session": "getAuthSession",
+      "/api/auth/request-password-reset": "requestPasswordReset",
+      "/api/auth/reset-password": "resetPassword",
+      "/api/auth/sign-in/email": "signInWithEmail",
+      "/api/auth/sign-out": "signOut",
+      "/api/auth/sign-up/email": "signUpWithEmail",
+      "/api/auth/verify-email": "verifyEmail",
+    }),
+  );
+  const operation = operationByPath.get(new URL(request.url).pathname);
   if (operation === undefined) {
     throw new Error(`Unexpected Better Auth route: ${request.url}`);
   }
@@ -1046,16 +1048,49 @@ function errorApp(status: number) {
   });
 }
 
-const errorPathOverrides: Record<string, string> = {
-  getAnalyticsSummary:
-    "/api/v1/analytics?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
-  getAnalyticsPosts:
-    "/api/v1/analytics/posts?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
-  getReadiness: "/api/v1/ready",
-  listCalendarEvents:
-    "/api/v1/calendar?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
-  startPlatformOAuth: "/api/v1/platforms/tiktok/connect",
-};
+const errorPathOverrides = new Map(
+  Object.entries({
+    getAnalyticsSummary:
+      "/api/v1/analytics?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
+    getAnalyticsPosts:
+      "/api/v1/analytics/posts?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
+    getReadiness: "/api/v1/ready",
+    listCalendarEvents:
+      "/api/v1/calendar?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
+    startPlatformOAuth: "/api/v1/platforms/tiktok/connect",
+  }),
+);
+
+const volatileSuccessBodies = new Set(["getHealth", "getReadiness"]);
+
+function locationView(operationId: string, location: string) {
+  const url = new URL(location);
+  if (operationId !== "completePlatformOAuth") {
+    return { origin: url.origin, pathname: url.pathname };
+  }
+  const params = new URLSearchParams(url.search);
+  const ticket = params.get("selection_id");
+  params.delete("selection_id");
+  return { origin: url.origin, pathname: url.pathname, query: params.toString(), ticket };
+}
+
+function expectedLocationView(testCase: ConformanceCase, location: string) {
+  const url = new URL(location);
+  if (testCase.operationId !== "completePlatformOAuth") {
+    return { origin: url.origin, pathname: url.pathname };
+  }
+  const params = new URLSearchParams(url.search);
+  params.delete("selection_id");
+  const platform = new URL(testCase.path, url.origin).pathname.split("/")[4];
+  if (!platform) throw new Error("The callback fixture must name a Platform");
+  params.set("provider", platform);
+  return {
+    origin: url.origin,
+    pathname: "/channels/connect",
+    query: params.toString(),
+    ticket: expect.stringMatching(/^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/),
+  };
+}
 
 describe("API Worker OpenAPI conformance", () => {
   beforeEach(() => {
@@ -1100,10 +1135,10 @@ describe("API Worker OpenAPI conformance", () => {
         Effect.succeed({ rows: [], rowCount: 0, command: "UPDATE", fields: [], oid: 0 }),
       );
     withTenantTransactionEffect.mockImplementation(
-      (
+      <A, E>(
         _env: ApiWorkerEnv,
         _session: typeof actorFixture.claims,
-        operation: (client: { query: typeof query }) => Effect.Effect<unknown, unknown>,
+        operation: (client: { query: typeof query }) => Effect.Effect<A, E>,
       ) => operation({ query }),
     );
   });
@@ -1117,16 +1152,14 @@ describe("API Worker OpenAPI conformance", () => {
     it(`${testCase.method} ${testCase.path} implements ${testCase.operationId}`, async () => {
       const example = catalog.operations[testCase.operationId]!;
       const requestId = `conformance-${testCase.operationId}`;
-      const headers: Record<string, string> = {
+      const headers = {
         Authorization: bearerAuthorization,
         "Idempotency-Key": `worker-conformance-${testCase.operationId}`,
         "X-Request-ID": requestId,
+        ...(example.request === undefined ? {} : { "Content-Type": "application/json" }),
       };
-      let requestBody: string | undefined;
-      if (example.request !== undefined) {
-        headers["Content-Type"] = "application/json";
-        requestBody = JSON.stringify(example.request);
-      }
+      const requestBody =
+        example.request === undefined ? undefined : JSON.stringify(example.request);
 
       const response = await app.request(
         testCase.path,
@@ -1144,44 +1177,21 @@ describe("API Worker OpenAPI conformance", () => {
         testCase.operationId,
       ).toBeUndefined();
 
-      if (!new Set(["getHealth", "getReadiness"]).has(testCase.operationId)) {
-        expect(responseBody, `${testCase.operationId} golden response`).toEqual(
-          example.success.body,
-        );
+      expect(responseBody, `${testCase.operationId} golden response`).toEqual(
+        volatileSuccessBodies.has(testCase.operationId) ? expect.any(Object) : example.success.body,
+      );
+      const successHeaders = Object.entries(example.success.headers ?? {});
+      for (const [headerName] of successHeaders) {
+        expect(
+          response.headers.get(headerName),
+          `${testCase.operationId} ${headerName}`,
+        ).toBeTruthy();
       }
-      for (const headerName of Object.keys(example.success.headers ?? {})) {
-        const actual = response.headers.get(headerName);
-        expect(actual, `${testCase.operationId} ${headerName}`).toBeTruthy();
-        if (headerName.toLowerCase() === "location") {
-          const expected = example.success.headers![headerName]!;
-          const actualUrl = new URL(actual!);
-          const expectedUrl = new URL(expected);
-          expect(actualUrl.origin, `${testCase.operationId} Location origin`).toBe(
-            expectedUrl.origin,
-          );
-          if (testCase.operationId === "completePlatformOAuth") {
-            expect(actualUrl.pathname, `${testCase.operationId} Location path`).toBe(
-              "/channels/connect",
-            );
-            const expectedParams = new URLSearchParams(expectedUrl.search);
-            expectedParams.delete("selection_id");
-            const platform = new URL(testCase.path, expectedUrl.origin).pathname.split("/")[4];
-            if (!platform) throw new Error("The callback fixture must name a Platform");
-            expectedParams.set("provider", platform);
-            const actualParams = new URLSearchParams(actualUrl.search);
-            const actualTicket = actualParams.get("selection_id");
-            expect(actualTicket).toMatch(/^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/);
-            actualParams.delete("selection_id");
-            expect(actualParams.toString(), `${testCase.operationId} Location query`).toBe(
-              expectedParams.toString(),
-            );
-          } else {
-            expect(actualUrl.pathname, `${testCase.operationId} Location path`).toBe(
-              expectedUrl.pathname,
-            );
-          }
-        }
-      }
+      const location = successHeaders.find(([name]) => name.toLowerCase() === "location");
+      expect(
+        location && locationView(testCase.operationId, response.headers.get(location[0]) ?? ""),
+        `${testCase.operationId} Location`,
+      ).toEqual(location && expectedLocationView(testCase, location[1]));
     });
   }
 
@@ -1195,18 +1205,14 @@ describe("API Worker OpenAPI conformance", () => {
     const example = catalog.operations[testCase.operationId]!;
     for (const [errorIndex, errorExample] of example.errors.entries()) {
       it(`${testCase.operationId} implements its documented ${errorExample.status} error fixture`, async () => {
-        const errorRequest = errorPathOverrides[testCase.operationId] ?? testCase.path;
-        const headers: Record<string, string> = {
+        const errorRequest = errorPathOverrides.get(testCase.operationId) ?? testCase.path;
+        const headers = {
           "Idempotency-Key": `worker-error-${testCase.operationId}-${errorIndex}`,
+          ...(errorExample.status === 401 ? {} : { Authorization: bearerAuthorization }),
+          ...(example.request === undefined ? {} : { "Content-Type": "application/json" }),
         };
-        if (errorExample.status !== 401) {
-          headers.Authorization = bearerAuthorization;
-        }
-        let requestBody: string | undefined;
-        if (example.request !== undefined) {
-          headers["Content-Type"] = "application/json";
-          requestBody = JSON.stringify(example.request);
-        }
+        const requestBody =
+          example.request === undefined ? undefined : JSON.stringify(example.request);
 
         const errorEnvironment =
           testCase.operationId === "getReadiness"
@@ -1247,10 +1253,13 @@ describe("runtime contract cases", () => {
       const response = await app.request(parity.path, { method: parity.method }, env);
       expect(response.status).toBe(parity.expected_status);
       expect(response.headers.get("content-type")).toContain(parity.expected_content_type);
-
-      if (parity.json_subset) {
-        await expect(response.json()).resolves.toMatchObject(parity.json_subset);
-      }
     });
+    const jsonSubset = parity.json_subset;
+    if (jsonSubset) {
+      it(`${parity.method} ${parity.path} preserves the ${parity.name} body`, async () => {
+        const response = await app.request(parity.path, { method: parity.method }, env);
+        await expect(response.json()).resolves.toMatchObject(jsonSubset);
+      });
+    }
   }
 });

@@ -89,7 +89,9 @@ export function collectLinkFailures(root, markdownFiles) {
   let localLinks = 0;
   const anchorCache = new Map();
 
-  for (const file of [...markdownFiles].sort()) {
+  for (const file of [...markdownFiles].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  )) {
     const absoluteFile = resolve(absoluteRoot, file);
     const content = readFileSync(absoluteFile, "utf8");
     const lines = markdownLines(content);

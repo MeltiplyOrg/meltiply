@@ -120,7 +120,7 @@ export function createStorageServiceTest(
       impl?.createMultipartUpload ??
       ((key) =>
         Effect.succeed({
-          abort: () => Effect.void,
+          abort: Effect.void,
           complete: (parts) =>
             Effect.succeed({
               contentType: "application/octet-stream",
@@ -163,7 +163,7 @@ export function createStorageServiceTest(
       impl?.resumeMultipartUpload ??
       ((key, uploadId) =>
         Effect.succeed({
-          abort: () => Effect.void,
+          abort: Effect.void,
           complete: () =>
             Effect.succeed({
               contentType: "application/octet-stream",

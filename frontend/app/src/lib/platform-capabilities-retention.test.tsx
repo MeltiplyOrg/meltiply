@@ -49,7 +49,7 @@ const accounts = contractSuccessBody<PlatformAccountsResponse>("listPlatformAcco
 const requirements = contractSuccessBody<PublishingRequirements>(
   "getPlatformPublishingRequirements",
 );
-const accountId = accounts.accounts[0]!.id;
+const accountId = accounts.accounts[0].id;
 const scope: SessionScope = {
   isSignedIn: true,
   workspaceId: "workspace-alpha",

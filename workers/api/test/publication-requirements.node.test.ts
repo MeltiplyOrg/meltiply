@@ -122,8 +122,8 @@ function fakeOptions(
   return { options, waitForDecryption };
 }
 
-function runRequirements(
-  program: Effect.Effect<ProviderPublicationRequirements, unknown, ProviderService>,
+function runRequirements<E>(
+  program: Effect.Effect<ProviderPublicationRequirements, E, ProviderService>,
   currentRegistry: ProviderRegistry,
   options?: { signal?: AbortSignal },
 ) {
@@ -159,8 +159,8 @@ describe("getPublicationRequirementsEffect", () => {
     const currentRegistry = registry(adapter());
 
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
+      Effect.provide(
+        Effect.flip(
           getPublicationRequirementsEffect(
             env,
             session,
@@ -170,8 +170,8 @@ describe("getPublicationRequirementsEffect", () => {
             now,
             options,
           ),
-          createProviderServiceLive(currentRegistry),
         ),
+        createProviderServiceLive(currentRegistry),
       ),
     );
 
@@ -189,8 +189,8 @@ describe("getPublicationRequirementsEffect", () => {
     const currentRegistry = registry(adapter());
 
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
+      Effect.provide(
+        Effect.flip(
           getPublicationRequirementsEffect(
             env,
             session,
@@ -200,8 +200,8 @@ describe("getPublicationRequirementsEffect", () => {
             now,
             options,
           ),
-          createProviderServiceLive(currentRegistry),
         ),
+        createProviderServiceLive(currentRegistry),
       ),
     );
 
@@ -258,8 +258,8 @@ describe("getPublicationRequirementsEffect", () => {
     );
 
     const error = await Effect.runPromise(
-      Effect.flip(
-        Effect.provide(
+      Effect.provide(
+        Effect.flip(
           getPublicationRequirementsEffect(
             env,
             session,
@@ -269,8 +269,8 @@ describe("getPublicationRequirementsEffect", () => {
             now,
             options,
           ),
-          createProviderServiceLive(customRegistry),
         ),
+        createProviderServiceLive(customRegistry),
       ),
     );
 

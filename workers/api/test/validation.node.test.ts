@@ -36,11 +36,12 @@ import {
 const UUID_1 = "00000000-0000-4000-8000-000000000001";
 const UUID_2 = "00000000-0000-4000-8000-000000000002";
 
-function thrownBy(call: () => unknown): unknown {
+function thrownBy(call: () => void): Error | undefined {
   try {
     call();
   } catch (error) {
-    return error;
+    if (error instanceof Error) return error;
+    throw error;
   }
   return undefined;
 }

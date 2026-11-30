@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 import type { Platform } from "@meltiply/domain";
 import type { AutomationEnv } from "../env";
+import { AutomationError, automationError } from "../errors";
 import { replyWorkflowPayload, type OutboxMessage, type ProviderSyncMessage } from "../messages";
 
 interface QueuePublisherShape {
@@ -8,14 +9,14 @@ interface QueuePublisherShape {
     queue: Queue<unknown>,
     message: OutboxMessage | ProviderSyncMessage,
     options?: { delaySeconds?: number },
-  ) => Effect.Effect<void, Error>;
+  ) => Effect.Effect<void, AutomationError>;
   readonly sendBatch: (
     queue: Queue<unknown>,
     messages: ReadonlyArray<{
       body: OutboxMessage | ProviderSyncMessage;
       delaySeconds?: number;
     }>,
-  ) => Effect.Effect<void, Error>;
+  ) => Effect.Effect<void, AutomationError>;
 }
 
 export class QueuePublisher extends Context.Service<QueuePublisher, QueuePublisherShape>()(
@@ -23,7 +24,7 @@ export class QueuePublisher extends Context.Service<QueuePublisher, QueuePublish
 ) {}
 
 interface PublishQueueResolverShape {
-  readonly queueFor: (platform: Platform) => Effect.Effect<Queue<unknown>, Error>;
+  readonly queueFor: (platform: Platform) => Effect.Effect<Queue<unknown>, AutomationError>;
 }
 
 export class PublishQueueResolver extends Context.Service<
@@ -32,7 +33,7 @@ export class PublishQueueResolver extends Context.Service<
 >()("PublishQueueResolver") {}
 
 interface ReplyWorkflowDispatcherShape {
-  readonly enqueue: (message: OutboxMessage) => Effect.Effect<"enqueued", Error>;
+  readonly enqueue: (message: OutboxMessage) => Effect.Effect<"enqueued", AutomationError>;
 }
 
 export class ReplyWorkflowDispatcher extends Context.Service<
@@ -40,33 +41,31 @@ export class ReplyWorkflowDispatcher extends Context.Service<
   ReplyWorkflowDispatcherShape
 >()("ReplyWorkflowDispatcher") {}
 
-export function createQueuePublisherLive(): Layer.Layer<QueuePublisher> {
-  return Layer.succeed(QueuePublisher, {
-    send: (queue, message, options) =>
-      Effect.tryPromise({
-        catch: (cause) => (cause instanceof Error ? cause : new Error("queue send failed")),
-        try: () =>
-          options?.delaySeconds !== undefined && options.delaySeconds !== null
-            ? queue.send(message, { delaySeconds: options.delaySeconds })
-            : queue.send(message),
-      }),
-    sendBatch: (queue, messages) =>
-      Effect.tryPromise({
-        catch: (cause) => (cause instanceof Error ? cause : new Error("queue send batch failed")),
-        try: () =>
-          queue.sendBatch(
-            messages.map((entry) =>
-              entry.delaySeconds !== undefined && entry.delaySeconds !== null
-                ? {
-                    body: entry.body,
-                    delaySeconds: entry.delaySeconds,
-                  }
-                : { body: entry.body },
-            ),
+export const queuePublisherLive: Layer.Layer<QueuePublisher> = Layer.succeed(QueuePublisher, {
+  send: (queue, message, options) =>
+    Effect.tryPromise({
+      catch: automationError("queue send failed"),
+      try: () =>
+        options?.delaySeconds !== undefined && options.delaySeconds !== null
+          ? queue.send(message, { delaySeconds: options.delaySeconds })
+          : queue.send(message),
+    }),
+  sendBatch: (queue, messages) =>
+    Effect.tryPromise({
+      catch: automationError("queue send batch failed"),
+      try: () =>
+        queue.sendBatch(
+          messages.map((entry) =>
+            entry.delaySeconds !== undefined && entry.delaySeconds !== null
+              ? {
+                  body: entry.body,
+                  delaySeconds: entry.delaySeconds,
+                }
+              : { body: entry.body },
           ),
-      }),
-  });
-}
+        ),
+    }),
+});
 
 export function createPublishQueueResolverLive(
   queueFor: (platform: Platform) => Queue<unknown>,
@@ -74,7 +73,11 @@ export function createPublishQueueResolverLive(
   return Layer.succeed(PublishQueueResolver, {
     queueFor: (platform) =>
       Effect.try({
-        catch: () => new Error(`${platform} publish Queue binding is unavailable`),
+        catch: (cause) =>
+          new AutomationError({
+            cause,
+            message: `${platform} publish Queue binding is unavailable`,
+          }),
         try: () => queueFor(platform),
       }),
   });
@@ -87,12 +90,13 @@ export function createReplyWorkflowDispatcherLive(
     enqueue: (message) => {
       const workflow = env.REPLY_WORKFLOW;
       if (!workflow) {
-        return Effect.fail(new Error("reply Workflow binding is unavailable"));
+        return Effect.fail(
+          new AutomationError({ message: "reply Workflow binding is unavailable" }),
+        );
       }
       return Effect.map(
         Effect.tryPromise({
-          catch: (cause) =>
-            cause instanceof Error ? cause : new Error("reply Workflow createBatch failed"),
+          catch: automationError("reply Workflow createBatch failed"),
           try: () =>
             workflow.createBatch([
               {
@@ -115,10 +119,16 @@ export function createQueuePublisherTest(
   impl?: Partial<QueuePublisherShape>,
 ): Layer.Layer<QueuePublisher> {
   return Layer.succeed(QueuePublisher, {
-    send: impl?.send ?? (() => Effect.fail(new Error("QueuePublisher.send is not configured"))),
+    send:
+      impl?.send ??
+      (() =>
+        Effect.fail(new AutomationError({ message: "QueuePublisher.send is not configured" }))),
     sendBatch:
       impl?.sendBatch ??
-      (() => Effect.fail(new Error("QueuePublisher.sendBatch is not configured"))),
+      (() =>
+        Effect.fail(
+          new AutomationError({ message: "QueuePublisher.sendBatch is not configured" }),
+        )),
   });
 }
 
@@ -128,7 +138,10 @@ export function createPublishQueueResolverTest(
   return Layer.succeed(PublishQueueResolver, {
     queueFor:
       impl?.queueFor ??
-      (() => Effect.fail(new Error("PublishQueueResolver.queueFor is not configured"))),
+      (() =>
+        Effect.fail(
+          new AutomationError({ message: "PublishQueueResolver.queueFor is not configured" }),
+        )),
   });
 }
 
@@ -138,6 +151,9 @@ export function createReplyWorkflowDispatcherTest(
   return Layer.succeed(ReplyWorkflowDispatcher, {
     enqueue:
       impl?.enqueue ??
-      (() => Effect.fail(new Error("ReplyWorkflowDispatcher.enqueue is not configured"))),
+      (() =>
+        Effect.fail(
+          new AutomationError({ message: "ReplyWorkflowDispatcher.enqueue is not configured" }),
+        )),
   });
 }

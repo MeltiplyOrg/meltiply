@@ -35,9 +35,10 @@ export type PublicEnv = {
 export type PublicEnvSource = Partial<Record<keyof PublicEnv, string | undefined>>;
 
 export function getPublicEnv(source?: PublicEnvSource): PublicEnv {
-  const rawValue = source === undefined ? import.meta.env.APP_URL : source.APP_URL;
   return {
-    APP_URL: validateAndNormalizeApiBaseUrl(rawValue),
+    APP_URL: validateAndNormalizeApiBaseUrl(
+      source === undefined ? import.meta.env.APP_URL : source.APP_URL,
+    ),
   };
 }
 

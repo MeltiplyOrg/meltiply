@@ -18,9 +18,9 @@ async function isolateLocalAuthClient(page: Page) {
   const apiOrigin = new URL(
     process.env.MELTIPLY_E2E_API_BASE_URL?.trim() || "http://127.0.0.1:8787",
   );
-  const origins = [apiOrigin, new URL(frontendOrigin)]
-    .filter((origin) => ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname))
-    .map((origin) => origin.origin);
+  const origins = [apiOrigin, new URL(frontendOrigin)].flatMap((origin) =>
+    ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname) ? [origin.origin] : [],
+  );
   if (origins.length === 0) return;
   const identifier = randomUUID().replaceAll("-", "").slice(0, 24);
   const address = `2001:db8:${Array.from({ length: 6 }, (_, index) => identifier.slice(index * 4, index * 4 + 4)).join(":")}`;

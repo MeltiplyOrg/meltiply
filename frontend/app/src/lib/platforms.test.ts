@@ -11,9 +11,9 @@ import { contractSuccessBody } from "@/test/contract-fixtures";
 import type { Asset, PlatformAccount, PlatformAccountsResponse } from "@/types";
 
 const fixtureAsset = contractSuccessBody<{ attachments: { asset: Asset }[] }>("getPost")
-  .attachments[0]!.asset;
+  .attachments[0].asset;
 const fixtureAccount =
-  contractSuccessBody<PlatformAccountsResponse>("listPlatformAccounts").accounts[0]!;
+  contractSuccessBody<PlatformAccountsResponse>("listPlatformAccounts").accounts[0];
 
 const capabilities: PlatformAccount["capabilities"] = {
   ...fixtureAccount.capabilities,

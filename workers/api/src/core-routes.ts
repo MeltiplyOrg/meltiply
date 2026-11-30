@@ -5,6 +5,7 @@ import { Effect, type Layer } from "effect";
 import type { Hono } from "hono";
 
 import { CoreApiError } from "./api-errors";
+import { createStorageServiceLiveFromEnv } from "./effect/services/storage";
 import type { AssetApiService } from "./asset-types";
 import type { BrandProfileApiService } from "./brand-profile-service";
 import type { CoreApiService } from "./core-types";
@@ -117,7 +118,7 @@ export function registerCoreRoutes(
         )),
     registry,
     resolveStorageLayer: (env) => {
-      if (!dependencies.storageServiceLayer) return undefined;
+      if (!dependencies.storageServiceLayer) return createStorageServiceLiveFromEnv(env);
       return typeof dependencies.storageServiceLayer === "function"
         ? dependencies.storageServiceLayer(env)
         : dependencies.storageServiceLayer;
@@ -125,7 +126,14 @@ export function registerCoreRoutes(
     revokeConnection:
       dependencies.revokeOAuthConnection ??
       ((env, session, accountId, activeRegistry) =>
-        Effect.tryPromise(() => import("./oauth-revoke")).pipe(
+        Effect.tryPromise({
+          catch: (cause) =>
+            new DatabaseError({
+              cause,
+              message: "The OAuth connection could not be revoked.",
+            }),
+          try: () => import("./oauth-revoke"),
+        }).pipe(
           Effect.flatMap((module) =>
             module.revokeOAuthConnectionEffect(env, session, accountId, activeRegistry),
           ),

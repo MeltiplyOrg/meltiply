@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fromDate } from "@internationalized/date";
 import { Button } from "@meltiply/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@meltiply/ui/tooltip";
@@ -172,11 +172,9 @@ export function CalendarTimeGrid({
                   aria-label={fullDate.format(day.date)}
                   aria-current={isToday ? "date" : undefined}
                   data-calendar-date=""
-                  style={
-                    {
-                      "--calendar-date-name": `calendar-date-${toLocalDateKey(day.date)}`,
-                    } as CSSProperties
-                  }
+                  style={{
+                    "--calendar-date-name": `calendar-date-${toLocalDateKey(day.date)}`,
+                  }}
                   className="text-xl font-semibold tabular-nums"
                 >
                   {day.dayNumber}
@@ -223,7 +221,7 @@ export function CalendarTimeGrid({
                     role="img"
                     aria-label={t("Current time: {time}", { time: timeLabel.format(now) })}
                     className="pointer-events-none absolute inset-x-0 top-(--current-time-top) z-20 -translate-y-1/2 border-t border-red text-red"
-                    style={{ "--current-time-top": `${(minute / 1440) * 100}%` } as CSSProperties}
+                    style={{ "--current-time-top": `${(minute / 1440) * 100}%` }}
                   >
                     <span className="absolute -left-1 -top-1 size-2 rounded-full bg-red" />
                     <time
@@ -247,13 +245,11 @@ export function CalendarTimeGrid({
                             "absolute top-(--event-top) left-(--event-left) h-12 w-(--event-width) min-w-0 overflow-hidden rounded-control border border-dashed border-line-strong bg-surface px-1.5 py-1 text-xs text-ink-3",
                             elapsed && "opacity-60",
                           )}
-                          style={
-                            {
-                              "--event-top": `min(${(at / 1440) * 100}%, calc(100% - 3rem))`,
-                              "--event-left": `calc(${(lane / lanes) * 100}% + var(--spacing) / 2)`,
-                              "--event-width": `calc(${100 / lanes}% - var(--spacing))`,
-                            } as CSSProperties
-                          }
+                          style={{
+                            "--event-top": `min(${(at / 1440) * 100}%, calc(100% - 3rem))`,
+                            "--event-left": `calc(${(lane / lanes) * 100}% + var(--spacing) / 2)`,
+                            "--event-width": `calc(${100 / lanes}% - var(--spacing))`,
+                          }}
                         >
                           <time dateTime={slot.instant} className="block truncate tabular-nums">
                             {slot.time}
@@ -282,13 +278,11 @@ export function CalendarTimeGrid({
                               "absolute top-(--event-top) left-(--event-left) z-10 h-12 w-(--event-width) min-w-0 flex-col items-start justify-start gap-0.5 overflow-hidden rounded-control border px-1.5 py-1 text-left text-xs hover:brightness-95 focus-visible:z-30",
                               CANVAS_CHIP_TONE_CLASS,
                             )}
-                            style={
-                              {
-                                "--event-top": `min(${(at / 1440) * 100}%, calc(100% - 3rem))`,
-                                "--event-left": `calc(${(lane / lanes) * 100}% + var(--spacing) / 2)`,
-                                "--event-width": `calc(${100 / lanes}% - var(--spacing))`,
-                              } as CSSProperties
-                            }
+                            style={{
+                              "--event-top": `min(${(at / 1440) * 100}%, calc(100% - 3rem))`,
+                              "--event-left": `calc(${(lane / lanes) * 100}% + var(--spacing) / 2)`,
+                              "--event-width": `calc(${100 / lanes}% - var(--spacing))`,
+                            }}
                           >
                             <span className="w-full truncate font-medium">{caption}</span>
                             <span className="flex w-full min-w-0 items-center gap-1 text-(length:--font-size-micro)">

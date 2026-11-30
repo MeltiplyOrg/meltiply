@@ -27,7 +27,7 @@ import {
   type AutomationJobError,
 } from "./effect/index";
 import type { AutomationEnv } from "./env";
-import { toError as asError } from "./errors";
+import { AutomationError, automationError, toError as asError } from "./errors";
 
 const imageProfile: NativeProcessorProfile = {
   allowed_content_types: ["image/jpeg", "image/png", "image/webp"],
@@ -412,7 +412,9 @@ function reserveProtectedCopy(
       const row = held.rows[0];
       if (!row) {
         return yield* Effect.fail(
-          new Error("the reserved protected object could not be inventoried"),
+          new AutomationError({
+            message: "the reserved protected object could not be inventoried",
+          }),
         );
       }
       return { objectId: row.id };
@@ -448,7 +450,9 @@ function settleProtectedCopy(
         [objectId, measured.bytes, measured.etag, measured.sha256, measured.contentType, profile],
       );
       if (!settled.rows[0]) {
-        return yield* Effect.fail(new Error("the pending protected copy was already settled"));
+        return yield* Effect.fail(
+          new AutomationError({ message: "the pending protected copy was already settled" }),
+        );
       }
     }),
   ).pipe(Effect.mapError(asError));
@@ -598,7 +602,7 @@ function resolveSource(
 
     const promoted =
       (yield* Effect.tryPromise({
-        catch: asError,
+        catch: automationError("asset processing operation failed"),
         try: () =>
           copy(sourceRow.r2_key, originalKey, {
             contentType: sourceRow.content_type ?? undefined,
@@ -607,7 +611,7 @@ function resolveSource(
           }),
       })) ??
       (yield* Effect.tryPromise({
-        catch: asError,
+        catch: automationError("asset processing operation failed"),
         try: () => objectStore.head(originalKey),
       }));
     if (!promoted) {
@@ -743,7 +747,9 @@ function reserveOutputs(
       const objectRow = object.rows[0];
       if (!objectRow) {
         return yield* Effect.fail(
-          new Error("the reserved rendition object could not be inventoried"),
+          new AutomationError({
+            message: "the reserved rendition object could not be inventoried",
+          }),
         );
       }
       if (objectRow.status !== "writing") {
@@ -785,12 +791,16 @@ function reserveOutputs(
           [asset.id, profile.name],
         )).rows[0]?.id;
       if (!renditionId) {
-        return yield* Effect.fail(new Error("the rendition row could not be inventoried"));
+        return yield* Effect.fail(
+          new AutomationError({ message: "the rendition row could not be inventoried" }),
+        );
       }
       const hold = held.rows[0]?.write_hold_until;
       if (!(hold instanceof Date)) {
         return yield* Effect.fail(
-          new Error("the reserved rendition's write hold could not be read"),
+          new AutomationError({
+            message: "the reserved rendition's write hold could not be read",
+          }),
         );
       }
       return {
@@ -851,7 +861,7 @@ function adoptInterruptedOutput(
       width: row.width,
     };
     const live = yield* Effect.tryPromise({
-      catch: asError,
+      catch: automationError("asset processing operation failed"),
       try: () => objectStore.head(reservation.stagingKey),
     });
     if (
@@ -1039,7 +1049,9 @@ function produceRendition(
       const producedOutput = verdict.output;
       if (!producedOutput) {
         return yield* Effect.fail(
-          new Error("the processor reported an optimized result without an output"),
+          new AutomationError({
+            message: "the processor reported an optimized result without an output",
+          }),
         );
       }
       output = yield* verifyProducedOutput(objectStore, reservation, {
@@ -1072,7 +1084,7 @@ function verifyProducedOutput(
 ): Effect.Effect<ProcessedOutput, Error> {
   return Effect.gen(function* () {
     const live = yield* Effect.tryPromise({
-      catch: asError,
+      catch: automationError("asset processing operation failed"),
       try: () => objectStore.head(reservation.stagingKey),
     });
     if (!live) {
@@ -1222,7 +1234,7 @@ function promoteAndCommit(
       );
     }
     const staged = yield* Effect.tryPromise({
-      catch: asError,
+      catch: automationError("asset processing operation failed"),
       try: () => objectStore.head(reservation.stagingKey),
     });
     if (!staged || staged.size !== output.bytes) {
@@ -1247,7 +1259,7 @@ function promoteAndCommit(
 
     const promoted =
       (yield* Effect.tryPromise({
-        catch: asError,
+        catch: automationError("asset processing operation failed"),
         try: () =>
           copy(reservation.stagingKey, reservation.readyKey, {
             contentType: output.contentType,
@@ -1256,7 +1268,7 @@ function promoteAndCommit(
           }),
       })) ??
       (yield* Effect.tryPromise({
-        catch: asError,
+        catch: automationError("asset processing operation failed"),
         try: () => objectStore.head(reservation.readyKey),
       }));
     if (!promoted) {
@@ -1311,7 +1323,9 @@ function promoteAndCommit(
         );
         const readyObjectId = readyObject.rows[0]?.id;
         if (!readyObjectId) {
-          return yield* Effect.fail(new Error("the promoted rendition could not be inventoried"));
+          return yield* Effect.fail(
+            new AutomationError({ message: "the promoted rendition could not be inventoried" }),
+          );
         }
         yield* client.query(
           `UPDATE asset_renditions

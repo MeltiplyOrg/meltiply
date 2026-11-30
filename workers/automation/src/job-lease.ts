@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Data, Effect } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import type { DatabaseError } from "@meltiply/domain";
 
@@ -11,10 +11,11 @@ export interface JobLeaseInput {
   orgId: string | null;
 }
 
-export class JobInProgressError extends Error {
-  constructor(message = "job is already being processed") {
-    super(message);
-    this.name = "JobInProgressError";
+export class JobInProgressError extends Data.TaggedError("JobInProgressError")<{
+  readonly message: string;
+}> {
+  constructor() {
+    super({ message: "job is already being processed" });
   }
 }
 

@@ -279,7 +279,8 @@ export function createFakeOAuthConnectionRepository(
           (row) => row.platform === input.platform && row.platformUserId === input.platformUserId,
         );
         if (existingIndex >= 0) {
-          const existing = store.accounts[existingIndex]!;
+          const existing = store.accounts[existingIndex];
+          if (!existing) return false;
           if (existing.brandProfileId !== input.brandProfileId) return false;
           store.accounts[existingIndex] = {
             ...input,

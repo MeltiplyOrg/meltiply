@@ -11,7 +11,6 @@ import { errorDiagnostic, log } from "@meltiply/observability";
 import {
   cachedProviderRegistryFromEnvironment,
   classifyProviderFailure,
-  createProviderServiceLive,
   type ProviderAnalyticsRecord,
   type ProviderCommentRecord,
   type ProviderFailure,
@@ -129,6 +128,7 @@ function eligiblePlatforms(registry: ProviderRegistry, workload: ProviderSyncWor
       case "token_refresh":
         return Boolean(adapter?.refreshAccessToken);
     }
+    return false;
   });
 }
 
@@ -760,7 +760,7 @@ function processDistributionSync<T>(
   message: ProviderSyncMessage,
   dependencies: ProviderSyncProcessingDependencies,
   operation: DistributionSyncOperation<T>,
-): Effect.Effect<"processed" | "skipped", AutomationJobError, QueuePublisher> {
+): Effect.Effect<"processed" | "skipped", AutomationJobError, ProviderService | QueuePublisher> {
   return Effect.gen(function* () {
     const transaction = dependencies.transaction ?? withSystemTransactionEffect;
     const row = yield* loadDistributionTarget(env, message, transaction).pipe(
@@ -769,24 +769,21 @@ function processDistributionSync<T>(
     if (!row) return "skipped" as const;
     const registry = dependencies.providerRegistry ?? cachedProviderRegistryFromEnvironment(env);
     const now = dependencies.now?.() ?? new Date();
-    const execution = yield* Effect.provide(
-      operation.execute(
-        registry,
-        { operationId: message.event_id, requestId: message.request_id },
-        {
-          connectionStatus: row.connection_status ?? "unavailable",
-          cursor: row.cursor,
-          platform: row.platform,
-          providerAccountId: row.platform_user_id ?? undefined,
-          providerPostId: row.platform_post_id,
-          providerOperationId: row.provider_operation_id ?? undefined,
-          storedAccessToken: row.access_token ?? "",
-          tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
-        },
-        { decryptToken: dependencies.decryptToken ?? decryptStoredToken(env) },
-        now,
-      ),
-      createProviderServiceLive(registry),
+    const execution = yield* operation.execute(
+      registry,
+      { operationId: message.event_id, requestId: message.request_id },
+      {
+        connectionStatus: row.connection_status ?? "unavailable",
+        cursor: row.cursor,
+        platform: row.platform,
+        providerAccountId: row.platform_user_id ?? undefined,
+        providerPostId: row.platform_post_id,
+        providerOperationId: row.provider_operation_id ?? undefined,
+        storedAccessToken: row.access_token ?? "",
+        tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
+      },
+      { decryptToken: dependencies.decryptToken ?? decryptStoredToken(env) },
+      now,
     );
     if (
       execution.outcome === "success" &&
@@ -830,7 +827,7 @@ function processAnalytics(
   env: AutomationEnv,
   message: ProviderSyncMessage,
   dependencies: ProviderSyncProcessingDependencies,
-): Effect.Effect<"processed" | "skipped", AutomationJobError, QueuePublisher> {
+): Effect.Effect<"processed" | "skipped", AutomationJobError, ProviderService | QueuePublisher> {
   return processDistributionSync<ProviderAnalyticsRecord>(env, message, dependencies, {
     execute: executeProviderAnalyticsEffect,
     recordSuccess: recordAnalyticsSuccess,
@@ -843,7 +840,7 @@ function processComments(
   env: AutomationEnv,
   message: ProviderSyncMessage,
   dependencies: ProviderSyncProcessingDependencies,
-): Effect.Effect<"processed" | "skipped", AutomationJobError, QueuePublisher> {
+): Effect.Effect<"processed" | "skipped", AutomationJobError, ProviderService | QueuePublisher> {
   return processDistributionSync<ProviderCommentRecord>(env, message, dependencies, {
     execute: executeProviderCommentsEffect,
     recordSuccess: recordCommentsSuccess,
@@ -984,7 +981,7 @@ function processTokenRefresh(
   env: AutomationEnv,
   message: ProviderSyncMessage,
   dependencies: ProviderSyncProcessingDependencies,
-): Effect.Effect<"processed" | "skipped", AutomationJobError, QueuePublisher> {
+): Effect.Effect<"processed" | "skipped", AutomationJobError, ProviderService | QueuePublisher> {
   return Effect.gen(function* () {
     const transaction = dependencies.transaction ?? withSystemTransactionEffect;
     const row = yield* loadTokenTarget(env, message, transaction).pipe(
@@ -993,19 +990,16 @@ function processTokenRefresh(
     if (!row) return "skipped" as const;
     const registry = dependencies.providerRegistry ?? cachedProviderRegistryFromEnvironment(env);
     const now = dependencies.now?.() ?? new Date();
-    const execution = yield* Effect.provide(
-      executeProviderTokenRefreshEffect(
-        registry,
-        { operationId: message.event_id, requestId: message.request_id },
-        {
-          platform: row.platform,
-          storedAccessToken: row.access_token,
-          storedRefreshToken: row.refresh_token,
-        },
-        { decryptToken: dependencies.decryptToken ?? decryptStoredToken(env) },
-        now,
-      ),
-      createProviderServiceLive(registry),
+    const execution = yield* executeProviderTokenRefreshEffect(
+      registry,
+      { operationId: message.event_id, requestId: message.request_id },
+      {
+        platform: row.platform,
+        storedAccessToken: row.access_token,
+        storedRefreshToken: row.refresh_token,
+      },
+      { decryptToken: dependencies.decryptToken ?? decryptStoredToken(env) },
+      now,
     );
     if (execution.outcome === "failure") {
       yield* recordTokenFailure(
@@ -1028,7 +1022,7 @@ export function processProviderSyncMessage(
   env: AutomationEnv,
   message: ProviderSyncMessage,
   dependencies: ProviderSyncProcessingDependencies = {},
-): Effect.Effect<"processed" | "skipped", AutomationJobError, QueuePublisher> {
+): Effect.Effect<"processed" | "skipped", AutomationJobError, ProviderService | QueuePublisher> {
   if (!isProviderSyncMessage(message)) return Effect.succeed("skipped");
   switch (message.workload) {
     case "analytics":

@@ -45,7 +45,9 @@ function assertLocalTestDatabase(urlString, label) {
 }
 
 const sleep = (milliseconds) =>
-  new Promise((resolveSleep) => setTimeout(resolveSleep, milliseconds));
+  new Promise((resolveSleep) => {
+    setTimeout(resolveSleep, milliseconds);
+  });
 
 async function connectWhenReady(connectionString) {
   const deadlineMs = 45_000;

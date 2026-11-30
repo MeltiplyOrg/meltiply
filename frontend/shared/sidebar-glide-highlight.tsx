@@ -1,18 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   LazyMotion,
   animate,
   domAnimation,
   m,
   useMotionValue,
+  type MotionStyle,
   type MotionValue,
 } from "motion/react";
 import { useLatchedValue } from "./use-latched-value";
@@ -33,6 +26,31 @@ interface ClipInsets {
   right: number;
   bottom: number;
   left: number;
+}
+
+interface GlidePillVars extends MotionStyle {
+  "--glide-top": string;
+  "--glide-left": string;
+  "--glide-width": string;
+  "--glide-height": string;
+  "--glide-radius": string;
+  "--glide-x": MotionValue<number>;
+  "--glide-y": MotionValue<number>;
+  "--glide-scale-x": MotionValue<number>;
+  "--glide-scale-y": MotionValue<number>;
+  "--glide-opacity": MotionValue<number>;
+}
+
+interface GlideClipVars extends MotionStyle {
+  "--glide-clip-top": string;
+  "--glide-clip-right": string;
+  "--glide-clip-bottom": string;
+  "--glide-clip-left": string;
+}
+
+interface GlideScrollVars extends MotionStyle {
+  "--glide-scroll-x": MotionValue<number>;
+  "--glide-scroll-y": MotionValue<number>;
 }
 
 export interface SidebarGlideHighlightProps {
@@ -64,12 +82,7 @@ function useGlideTracking({
   itemSelector = "[data-sidebar-item]",
   snapThreshold = 52,
   viewportSelector,
-}: SidebarGlideHighlightProps): {
-  target: GlideRect | null;
-  clip: ClipInsets | null;
-  scrollOffsetX: MotionValue<number>;
-  scrollOffsetY: MotionValue<number>;
-} {
+}: SidebarGlideHighlightProps) {
   const [target, setTarget] = useState<GlideRect | null>(null);
   const [clip, setClip] = useState<ClipInsets | null>(null);
   const scrollOffsetX = useMotionValue(0);
@@ -309,7 +322,7 @@ export function SidebarGlideHighlight(props: SidebarGlideHighlightProps) {
     animate(opacity, 1, FADE);
   }, [target, prefersReducedMotion, x, y, scaleX, scaleY, opacity]);
 
-  const pillVars = {
+  const pillVars: GlidePillVars = {
     "--glide-top": `${box?.top ?? 0}px`,
     "--glide-left": `${box?.left ?? 0}px`,
     "--glide-width": `${box?.width ?? 0}px`,
@@ -320,7 +333,19 @@ export function SidebarGlideHighlight(props: SidebarGlideHighlightProps) {
     "--glide-scale-x": scaleX,
     "--glide-scale-y": scaleY,
     "--glide-opacity": opacity,
-  } as CSSProperties;
+  };
+
+  const clipVars: GlideClipVars = {
+    "--glide-clip-top": clip ? `${clip.top}px` : "50%",
+    "--glide-clip-right": clip ? `${clip.right}px` : "50%",
+    "--glide-clip-bottom": clip ? `${clip.bottom}px` : "50%",
+    "--glide-clip-left": clip ? `${clip.left}px` : "50%",
+  };
+
+  const scrollVars: GlideScrollVars = {
+    "--glide-scroll-x": scrollOffsetX,
+    "--glide-scroll-y": scrollOffsetY,
+  };
 
   const pill = <m.div aria-hidden data-glide-highlight="" className={className} style={pillVars} />;
 
@@ -334,27 +359,8 @@ export function SidebarGlideHighlight(props: SidebarGlideHighlightProps) {
 
   return (
     <LazyMotion features={domAnimation} strict>
-      <m.div
-        aria-hidden
-        data-glide-clip=""
-        style={
-          {
-            "--glide-clip-top": clip ? `${clip.top}px` : "50%",
-            "--glide-clip-right": clip ? `${clip.right}px` : "50%",
-            "--glide-clip-bottom": clip ? `${clip.bottom}px` : "50%",
-            "--glide-clip-left": clip ? `${clip.left}px` : "50%",
-          } as CSSProperties
-        }
-      >
-        <m.div
-          data-glide-scroll=""
-          style={
-            {
-              "--glide-scroll-x": scrollOffsetX,
-              "--glide-scroll-y": scrollOffsetY,
-            } as CSSProperties
-          }
-        >
+      <m.div aria-hidden data-glide-clip="" style={clipVars}>
+        <m.div data-glide-scroll="" style={scrollVars}>
           {pill}
         </m.div>
       </m.div>

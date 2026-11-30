@@ -1,3 +1,4 @@
+import { reportFrontendError } from "@/lib/frontend-telemetry";
 import { useState, useCallback, useMemo } from "react";
 import { useWorkspace } from "@/context/workspace.context";
 import { Button } from "@meltiply/ui/button";
@@ -524,7 +525,13 @@ export function PostsView({
     setComposerOpen(false);
     setEditingPostId(undefined);
     setSchedulingDate(undefined);
-    refetchActive().catch(() => {});
+    void (async () => {
+      try {
+        await refetchActive();
+      } catch (error) {
+        reportFrontendError(error, "posts-refetch");
+      }
+    })();
   }, [refetchActive]);
 
   const handlePrevMonth = useCallback(() => {
@@ -810,7 +817,7 @@ export function PostsView({
         <Alert variant="destructive" className="items-center">
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <p className="flex-1">{t("An error has occurred.")}</p>
-          <Button size="sm" variant="outline" onClick={() => refetchActive().catch(() => {})}>
+          <Button size="sm" variant="outline" onClick={() => void refetchActive()}>
             {t("Try again")}
           </Button>
         </Alert>

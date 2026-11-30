@@ -106,7 +106,9 @@ export function reserveQueueSlotEffect(
         queue.name,
       ],
     );
-    return new Date(result.rows[0]!.assigned_at);
+    const assigned = result.rows[0];
+    if (!assigned) return yield* Effect.die(new TypeError("queue assignment returned no row"));
+    return new Date(assigned.assigned_at);
   });
 }
 

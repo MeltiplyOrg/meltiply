@@ -6,6 +6,7 @@ import {
   loadPreferences,
   lockReportingMeasurement,
   policySnapshot,
+  reportingConfiguration,
   ReportingService,
   USAGE_ENGAGEMENT_METRICS,
   type UsageEngagement,
@@ -17,7 +18,6 @@ import {
 import { withSystemTransactionEffect } from "./database";
 import { classifyJobError, type AutomationJobError } from "./effect/index";
 import type { AutomationEnv } from "./env";
-import { automationReportingLayer } from "./reporting";
 
 const usageReportLookbackDays = 7;
 
@@ -66,19 +66,22 @@ interface EngagementAccumulator {
 }
 
 function emptyAccumulator(): EngagementAccumulator {
-  const coverage = {} as Record<UsageEngagementMetric, MetricCoverage>;
-  const totals = {} as Record<UsageEngagementMetric, number>;
-  for (const metric of USAGE_ENGAGEMENT_METRICS) {
-    coverage[metric] = { missing: 0, total: 0 };
-    totals[metric] = 0;
-  }
+  const coverage: Record<UsageEngagementMetric, MetricCoverage> = {
+    comments: { missing: 0, total: 0 },
+    reactions: { missing: 0, total: 0 },
+    shares: { missing: 0, total: 0 },
+    views: { missing: 0, total: 0 },
+  };
+  const totals: Record<UsageEngagementMetric, number> = {
+    comments: 0,
+    reactions: 0,
+    shares: 0,
+    views: 0,
+  };
   return { asOf: null, coverage, measured: 0, totals };
 }
 
-function gaugeFor(
-  accumulator: EngagementAccumulator,
-  analyticsSupported: boolean,
-): { gauge: UsageEngagement; missing: number; unsupported: UsageEngagementMetric[] } {
+function gaugeFor(accumulator: EngagementAccumulator, analyticsSupported: boolean) {
   const unsupported: UsageEngagementMetric[] = [];
   const established: Partial<Record<UsageEngagementMetric, number>> = {};
   let missing = 0;
@@ -110,9 +113,9 @@ export function enqueueDailyUsageReport(
     readonly now?: () => Date;
     readonly providerRegistry?: ProviderRegistry;
   } = {},
-): Effect.Effect<UsageReportResult, AutomationJobError> {
+): Effect.Effect<UsageReportResult, AutomationJobError, ReportingService> {
   const now = dependencies.now?.() ?? new Date();
-  const { configuration, layer: service } = automationReportingLayer(env);
+  const configuration = reportingConfiguration(env);
   const registry = dependencies.providerRegistry ?? cachedProviderRegistryFromEnvironment(env);
   const analyticsSupported = new Set<Platform>(
     registry
@@ -307,9 +310,7 @@ export function enqueueDailyUsageReport(
           publications: { distributions, posts: postsByDay.get(day.reportDate) ?? 0 },
           reportDate: day.reportDate,
         };
-        return Effect.flatMap(ReportingService, (reporting) =>
-          reporting.enqueueUsageReport(input),
-        ).pipe(Effect.provide(service));
+        return Effect.flatMap(ReportingService, (reporting) => reporting.enqueueUsageReport(input));
       },
       { concurrency: 1 },
     );

@@ -6,10 +6,10 @@ import { recordPublicationUsage, reportingConfiguration } from "@meltiply/report
 import { CoreApiError } from "./api-errors";
 import { withSystemTransactionEffect } from "./database";
 import { hashIdempotencyRequestEffect } from "./idempotency";
-import type {
-  OperatorDistributionResolution,
-  OperatorReconciliationService,
-  OperatorResolutionInput,
+import {
+  isOperatorDistributionResolution,
+  type OperatorReconciliationService,
+  type OperatorResolutionInput,
 } from "./operator-resolution";
 
 type OperatorAction = "resolve_distribution_reconciliation";
@@ -97,6 +97,11 @@ function lockAndFindReplay(
   });
 }
 
+function requireAuditRow<Row>(row: Row | undefined): Row {
+  if (!row) throw new TypeError("audit insert returned no row");
+  return row;
+}
+
 export function createOperatorReconciliationService(): OperatorReconciliationService {
   return {
     resolveDistribution(env, actor, distributionId, input, idempotencyKey, requestId) {
@@ -114,12 +119,13 @@ export function createOperatorReconciliationService(): OperatorReconciliationSer
               "resolve_distribution_reconciliation",
             );
             if (prior) {
-              return {
-                auditId: prior.id,
-                distributionId: prior.target_id,
-                replayed: true,
-                status: prior.after_state.status as OperatorDistributionResolution,
-              };
+              const status = prior.after_state.status;
+              if (!isOperatorDistributionResolution(status)) {
+                return yield* Effect.die(
+                  new TypeError("stored reconciliation state is not a valid resolution"),
+                );
+              }
+              return { auditId: prior.id, distributionId: prior.target_id, replayed: true, status };
             }
 
             const selected = yield* client.query<DistributionResolutionState>(
@@ -190,7 +196,12 @@ export function createOperatorReconciliationService(): OperatorReconciliationSer
                 input.retryable,
               ],
             );
-            const updatedRow = updated.rows[0]!;
+            const updatedRow = updated.rows[0];
+            if (!updatedRow) {
+              return yield* Effect.fail(
+                new CoreApiError(409, "invalid_state", "The distribution no longer exists."),
+              );
+            }
             if (updatedRow.status === "published" && isPlatform(updatedRow.platform)) {
               yield* recordPublicationUsage(
                 client,
@@ -226,7 +237,7 @@ export function createOperatorReconciliationService(): OperatorReconciliationSer
               ],
             );
             return {
-              auditId: audit.rows[0]!.id,
+              auditId: requireAuditRow(audit.rows[0]).id,
               distributionId,
               replayed: false,
               status: input.resolution,

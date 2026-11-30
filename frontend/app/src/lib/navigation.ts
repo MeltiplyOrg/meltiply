@@ -35,7 +35,7 @@ export function workspaceNavItems(placement: WorkspaceNavPlacement): readonly Wo
 }
 
 export function workspaceNavItem(view: WorkspaceView): WorkspaceNavItem {
-  return WORKSPACE_NAV_ITEMS.find((item) => item.id === view) ?? WORKSPACE_NAV_ITEMS[0]!;
+  return WORKSPACE_NAV_ITEMS.find((item) => item.id === view) ?? WORKSPACE_NAV_ITEMS[0];
 }
 
 export function resolveWorkspaceView(pathname: string): WorkspaceView {

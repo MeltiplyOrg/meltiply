@@ -193,6 +193,27 @@ jobs:
             frontend/app/playwright-report/
           if-no-files-found: warn
 
+  slop-gate:
+    name: slop-gate (${{ matrix.check }})
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.cloudflare == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [rules, deps, "new:code", "new:slop"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+      - name: Run ${{ matrix.check }} audit
+        env:
+          RATCHET_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == github.event.repository.default_branch && github.event.before) || format('origin/{0}', github.event.repository.default_branch) }}
+        run: bun run audit:${{ matrix.check }}
+
   selfhost-images:
     needs: changes
     if: needs.changes.outputs.selfhost == 'true'
@@ -207,6 +228,7 @@ jobs:
         cloudflare-fast,
         cloudflare-tooling,
         frontend-performance,
+        slop-gate,
         selfhost-images,
       ]
     if: always()
@@ -224,6 +246,8 @@ jobs:
           CLOUDFLARE_TOOLING: ${{ needs.cloudflare-tooling.result }}
           PERFORMANCE_SELECTED: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.cloudflare == 'true' }}
           PERFORMANCE: ${{ needs.frontend-performance.result }}
+          SLOP_SELECTED: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.cloudflare == 'true' }}
+          SLOP: ${{ needs.slop-gate.result }}
           SELFHOST_SELECTED: ${{ needs.changes.outputs.selfhost }}
           SELFHOST_IMAGES: ${{ needs.selfhost-images.result }}
         run: |
@@ -238,6 +262,11 @@ jobs:
             test "$PERFORMANCE" = success
           else
             test "$PERFORMANCE" = skipped
+          fi
+          if [ "$SLOP_SELECTED" = true ]; then
+            test "$SLOP" = success
+          else
+            test "$SLOP" = skipped
           fi
           if [ "$FRONTEND_SELECTED" = true ]; then
             test "$FRONTEND" = success

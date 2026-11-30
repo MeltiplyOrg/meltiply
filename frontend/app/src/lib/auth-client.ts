@@ -1,3 +1,5 @@
+import { Option, Schema } from "effect";
+
 import { captureAuthJwt, clearAuthJwt } from "./auth-token";
 import { getApiBaseUrl } from "./env";
 
@@ -28,6 +30,36 @@ interface AuthTokenResult {
   twoFactorRedirect?: boolean;
 }
 
+const authUserSchema = Schema.Struct({
+  email: Schema.String,
+  emailVerified: Schema.optional(Schema.Boolean),
+  id: Schema.String,
+  image: Schema.optional(Schema.NullOr(Schema.String)),
+  name: Schema.optional(Schema.NullOr(Schema.String)),
+  twoFactorEnabled: Schema.optional(Schema.Boolean),
+});
+
+const authSessionResultSchema = Schema.Struct({
+  session: Schema.Struct({
+    expiresAt: Schema.String,
+    id: Schema.String,
+    token: Schema.optional(Schema.String),
+    userId: Schema.String,
+  }),
+  user: authUserSchema,
+});
+
+const authTokenResultSchema = Schema.Struct({
+  token: Schema.optional(Schema.NullOr(Schema.String)),
+  twoFactorRedirect: Schema.optional(Schema.Boolean),
+  user: Schema.optional(authUserSchema),
+});
+
+const authErrorBodySchema = Schema.Struct({
+  error: Schema.optional(Schema.Struct({ message: Schema.optional(Schema.String) })),
+  message: Schema.optional(Schema.String),
+});
+
 interface SignInCredentials {
   email: string;
   password: string;
@@ -41,15 +73,16 @@ interface SignUpCredentials extends SignInCredentials {
 }
 
 async function parseAuthError(response: Response): Promise<Error> {
+  const fallback = `Authentication request failed with status ${response.status}`;
   try {
-    const data = (await response.json()) as { message?: string; error?: { message?: string } };
-    const message =
-      data.message ||
-      data.error?.message ||
-      `Authentication request failed with status ${response.status}`;
-    return new Error(message);
+    const parsed = Schema.decodeUnknownOption(authErrorBodySchema)(await response.json());
+    if (Option.isSome(parsed)) {
+      const message = parsed.value.message || parsed.value.error?.message;
+      if (message) return new Error(message);
+    }
+    return new Error(fallback);
   } catch {
-    return new Error(`Authentication request failed with status ${response.status}`);
+    return new Error(fallback);
   }
 }
 
@@ -79,12 +112,12 @@ async function getSession(): Promise<AuthSessionResult | null> {
     await authFetch("get-session", { headers: { Accept: "application/json" }, method: "GET" }),
   );
   captureAuthJwt(response);
-  const data = (await response.json()) as AuthSessionResult | null;
-  if (!data?.session || !data.user) {
+  const parsed = Schema.decodeUnknownOption(authSessionResultSchema)(await response.json());
+  if (Option.isNone(parsed)) {
     clearAuthJwt();
     return null;
   }
-  return data;
+  return parsed.value;
 }
 
 function requestDeviceAuthorization(
@@ -98,7 +131,7 @@ function requestDeviceAuthorization(
 
 async function signInEmail(credentials: SignInCredentials): Promise<AuthTokenResult> {
   const response = await requireOk(await postAuthJson("sign-in/email", credentials));
-  return (await response.json()) as AuthTokenResult;
+  return Schema.decodeUnknownSync(authTokenResultSchema)(await response.json());
 }
 
 async function signUpEmail({
@@ -124,7 +157,7 @@ async function signUpEmail({
       },
     ),
   );
-  return (await response.json()) as AuthTokenResult;
+  return Schema.decodeUnknownSync(authTokenResultSchema)(await response.json());
 }
 
 async function signOut(): Promise<void> {
@@ -189,6 +222,14 @@ async function verifySecondFactor(code: string, backup = false): Promise<void> {
   await requireOk(await postAuthJson(`two-factor/${path}`, { code, trustDevice: false }));
 }
 
+function validatedTotpUri(value: string): string {
+  const uri = new URL(value);
+  if (uri.protocol !== "otpauth:" || uri.hostname !== "totp" || !uri.searchParams.get("secret")) {
+    throw new Error("Invalid authenticator enrollment.");
+  }
+  return uri.href;
+}
+
 async function manageTwoFactor(
   action: "enable" | "disable" | "generate-backup-codes",
   password: string,
@@ -196,25 +237,24 @@ async function manageTwoFactor(
   const response = await requireOk(await postAuthJson(`two-factor/${action}`, { password }));
   const data: unknown = await response.json();
   if (!data || typeof data !== "object") throw new Error("Invalid security response.");
-  const result: { totpURI?: string; backupCodes?: string[] } = {};
-  if ("totpURI" in data && typeof data.totpURI === "string") {
-    const uri = new URL(data.totpURI);
-    if (uri.protocol !== "otpauth:" || uri.hostname !== "totp" || !uri.searchParams.get("secret")) {
-      throw new Error("Invalid authenticator enrollment.");
-    }
-    result.totpURI = uri.href;
-  }
-  if (
+  const totpURI =
+    "totpURI" in data && typeof data.totpURI === "string"
+      ? validatedTotpUri(data.totpURI)
+      : undefined;
+  const backupCodes =
     "backupCodes" in data &&
     Array.isArray(data.backupCodes) &&
     data.backupCodes.length > 0 &&
     data.backupCodes.every((code: unknown): code is string => typeof code === "string")
-  )
-    result.backupCodes = data.backupCodes;
-  if (action !== "disable" && (!result.backupCodes || (action === "enable" && !result.totpURI))) {
+      ? data.backupCodes
+      : undefined;
+  if (action !== "disable" && (!backupCodes || (action === "enable" && !totpURI))) {
     throw new Error("Incomplete authenticator enrollment.");
   }
-  return result;
+  return {
+    ...(totpURI === undefined ? {} : { totpURI }),
+    ...(backupCodes === undefined ? {} : { backupCodes }),
+  };
 }
 
 export const authClient = {

@@ -1,5 +1,9 @@
 import { Effect } from "effect";
-import { ProviderRegistry, type ProviderAdapter } from "@meltiply/providers";
+import {
+  createProviderServiceLive,
+  ProviderRegistry,
+  type ProviderAdapter,
+} from "@meltiply/providers";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("../src/database", () => ({ withSystemTransactionEffect: vi.fn() }));
@@ -202,24 +206,28 @@ describe("reply reconciliation delayed triggers", () => {
   it("emits a reconciliation entry carrying the first cadence delay when a reply delivery is ambiguous", async () => {
     const { statements, transaction } = recordingTransaction(commentRow(), null);
 
+    const registry = providerRegistry({
+      reply: vi.fn(async () => ({
+        failure: {
+          classification: "ambiguous" as const,
+          code: "provider_unknown",
+          message: "Request timed out on provider side",
+          retryable: false,
+        },
+        outcome: "unknown" as const,
+        providerOperationId: "prov-op-ambiguous-1",
+      })),
+    });
     await expect(
       Effect.runPromise(
-        processReplyMessage(env, replyMessage, {
-          ...dependencies,
-          providerRegistry: providerRegistry({
-            reply: vi.fn(async () => ({
-              failure: {
-                classification: "ambiguous" as const,
-                code: "provider_unknown",
-                message: "Request timed out on provider side",
-                retryable: false,
-              },
-              outcome: "unknown" as const,
-              providerOperationId: "prov-op-ambiguous-1",
-            })),
+        Effect.provide(
+          processReplyMessage(env, replyMessage, {
+            ...dependencies,
+            providerRegistry: registry,
+            transaction,
           }),
-          transaction,
-        }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).rejects.toThrow(RetryableJobError);
 
@@ -250,18 +258,22 @@ describe("reply reconciliation delayed triggers", () => {
       },
     );
 
+    const registry = providerRegistry({
+      lookupPublication: vi.fn(async () => ({
+        providerOperationId: "prov-op-ambiguous-1",
+        state: "processing" as const,
+      })),
+    });
     await expect(
       Effect.runPromise(
-        processReplyMessage(env, replyMessage, {
-          ...dependencies,
-          providerRegistry: providerRegistry({
-            lookupPublication: vi.fn(async () => ({
-              providerOperationId: "prov-op-ambiguous-1",
-              state: "processing" as const,
-            })),
+        Effect.provide(
+          processReplyMessage(env, replyMessage, {
+            ...dependencies,
+            providerRegistry: registry,
+            transaction,
           }),
-          transaction,
-        }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).rejects.toThrow(RetryableJobError);
 
@@ -282,18 +294,22 @@ describe("reply reconciliation delayed triggers", () => {
   it("keeps an operation-only confirmed reply pending and arms delayed reconciliation", async () => {
     const { statements, transaction } = recordingTransaction(commentRow(), null);
 
+    const registry = providerRegistry({
+      reply: vi.fn(async () => ({
+        outcome: "confirmed_success" as const,
+        providerOperationId: "created:reply-container-1",
+      })),
+    });
     await expect(
       Effect.runPromise(
-        processReplyMessage(env, replyMessage, {
-          ...dependencies,
-          providerRegistry: providerRegistry({
-            reply: vi.fn(async () => ({
-              outcome: "confirmed_success" as const,
-              providerOperationId: "created:reply-container-1",
-            })),
+        Effect.provide(
+          processReplyMessage(env, replyMessage, {
+            ...dependencies,
+            providerRegistry: registry,
+            transaction,
           }),
-          transaction,
-        }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).resolves.toBe("processed");
 
@@ -350,14 +366,18 @@ describe("reply reconciliation delayed triggers", () => {
       ...replyMessage,
       event_id: "80000000-0000-4000-8000-000000000102",
     };
+    const registry = providerRegistry({ lookupPublication });
 
     await expect(
       Effect.runPromise(
-        processReplyMessage(env, lookupMessage, {
-          ...dependencies,
-          providerRegistry: providerRegistry({ lookupPublication }),
-          transaction,
-        }),
+        Effect.provide(
+          processReplyMessage(env, lookupMessage, {
+            ...dependencies,
+            providerRegistry: registry,
+            transaction,
+          }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).resolves.toBe("processed");
 
@@ -372,11 +392,14 @@ describe("reply reconciliation delayed triggers", () => {
 
     await expect(
       Effect.runPromise(
-        processReplyMessage(env, lookupMessage, {
-          ...dependencies,
-          providerRegistry: providerRegistry({ lookupPublication }),
-          transaction,
-        }),
+        Effect.provide(
+          processReplyMessage(env, lookupMessage, {
+            ...dependencies,
+            providerRegistry: registry,
+            transaction,
+          }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).resolves.toBe("skipped");
     expect(lookupPublication).toHaveBeenCalledOnce();
@@ -399,33 +422,37 @@ describe("reply reconciliation delayed triggers", () => {
       },
     );
 
+    const registry = providerRegistry({
+      lookupPublication: vi.fn(async () => ({
+        result: {
+          failure: {
+            classification: "deterministic" as const,
+            code: "threads_media_failed",
+            message: "The provider could not process the reply media.",
+            retryable: false,
+          },
+          outcome: "confirmed_failure" as const,
+          providerOperationId: "created:reply-container-1",
+        },
+        state: "failed" as const,
+      })),
+    });
     await expect(
       Effect.runPromise(
-        processReplyMessage(
-          env,
-          {
-            ...replyMessage,
-            event_id: "80000000-0000-4000-8000-000000000103",
-          },
-          {
-            ...dependencies,
-            providerRegistry: providerRegistry({
-              lookupPublication: vi.fn(async () => ({
-                result: {
-                  failure: {
-                    classification: "deterministic" as const,
-                    code: "threads_media_failed",
-                    message: "The provider could not process the reply media.",
-                    retryable: false,
-                  },
-                  outcome: "confirmed_failure" as const,
-                  providerOperationId: "created:reply-container-1",
-                },
-                state: "failed" as const,
-              })),
-            }),
-            transaction,
-          },
+        Effect.provide(
+          processReplyMessage(
+            env,
+            {
+              ...replyMessage,
+              event_id: "80000000-0000-4000-8000-000000000103",
+            },
+            {
+              ...dependencies,
+              providerRegistry: registry,
+              transaction,
+            },
+          ),
+          createProviderServiceLive(registry),
         ),
       ),
     ).resolves.toBe("processed");

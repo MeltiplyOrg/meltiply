@@ -8,11 +8,17 @@ import type { ApiWorkerEnv } from "./env";
 type Schemas = components["schemas"];
 
 const signaturePlaceholderPattern = /\{([^{}]+)\}/g;
-const supportedSignaturePlaceholders: Readonly<Record<string, true>> = {
+const supportedSignaturePlaceholders = {
   brand_profile: true,
   channel: true,
   platform: true,
 };
+
+function isSupportedSignaturePlaceholder(
+  value: string,
+): value is keyof typeof supportedSignaturePlaceholders {
+  return Object.hasOwn(supportedSignaturePlaceholders, value);
+}
 
 export interface PreferenceRow extends Record<string, unknown> {
   notification_preferences: Schemas["NotificationPreferences"];
@@ -67,7 +73,8 @@ export function normalizeSignatureTemplates(
       );
     }
     for (const match of body.matchAll(signaturePlaceholderPattern)) {
-      if (!Object.hasOwn(supportedSignaturePlaceholders, match[1]!)) {
+      const placeholder = match[1];
+      if (placeholder === undefined || !isSupportedSignaturePlaceholder(placeholder)) {
         throw new CoreApiError(
           422,
           "validation_error",
@@ -176,10 +183,7 @@ export function mapPreferences(
 export function validatedPreferences(
   input: Schemas["PublishingPreferencesUpdate"],
   emailAvailable: boolean,
-): {
-  notifications: Schemas["NotificationPreferences"];
-  signatures: Schemas["SignatureTemplate"][];
-} {
+) {
   return {
     notifications: validateNotifications(input.notifications, emailAvailable),
     signatures: normalizeSignatureTemplates(input.signature_templates ?? []),

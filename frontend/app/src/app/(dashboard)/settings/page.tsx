@@ -1,4 +1,4 @@
-import { errorMessage } from "@meltiply/domain";
+import { errorMessage, isWorkspaceRole } from "@meltiply/domain";
 import { useCallback, useMemo, useState } from "react";
 import { Navigate } from "react-router";
 import { Crown, MoreHorizontal, ShieldCheck, UserPlus, Users } from "lucide-react";
@@ -630,7 +630,9 @@ export default function SettingsPage({
               </label>
               <Select
                 value={inviteRole}
-                onValueChange={(value) => setInviteRole(value as WorkspaceRole)}
+                onValueChange={(value) => {
+                  if (isWorkspaceRole(value)) setInviteRole(value);
+                }}
               >
                 <SelectTrigger id="invite-role">
                   <SelectValue />
@@ -904,7 +906,9 @@ function MemberRow({
       <TableCell>
         <Select
           value={member.role}
-          onValueChange={(value) => onRoleChange(value as WorkspaceRole)}
+          onValueChange={(value) => {
+            if (isWorkspaceRole(value)) onRoleChange(value);
+          }}
           disabled={roleLocked}
         >
           <SelectTrigger
@@ -914,12 +918,14 @@ function MemberRow({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {ROLE_ORDER.filter((role) => roles.includes(role) || role === member.role).map(
-              (role) => (
-                <SelectItem key={role} value={role}>
-                  {workspaceRoleLabel(t, role)}
-                </SelectItem>
-              ),
+            {ROLE_ORDER.flatMap((role) =>
+              roles.includes(role) || role === member.role
+                ? [
+                    <SelectItem key={role} value={role}>
+                      {workspaceRoleLabel(t, role)}
+                    </SelectItem>,
+                  ]
+                : [],
             )}
           </SelectContent>
         </Select>

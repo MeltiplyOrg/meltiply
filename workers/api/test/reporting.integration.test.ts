@@ -101,13 +101,18 @@ const env: ApiWorkerEnv = {
   VERSION: "1.0.0-target.0",
 };
 
-const identities: Record<string, JwtIdentity> = {
+const identities = {
   owner: { email: "alpha@meltiply.local", emailVerified: true, subject: "auth_user_local_alpha" },
   viewer: { email: "delta@meltiply.local", emailVerified: true, subject: "auth_user_local_delta" },
-};
+} satisfies Record<string, JwtIdentity>;
+const identityByToken = new Map(Object.entries(identities));
 
 const app = createApiApp({
-  verifyJwtToken: async (_env, token) => identities[token]!,
+  verifyJwtToken: async (_env, token) => {
+    const identity = identityByToken.get(token);
+    if (!identity) throw new Error(`unregistered test token: ${token}`);
+    return identity;
+  },
 });
 
 function request(
@@ -264,13 +269,17 @@ async function pendingRows() {
 }
 
 beforeAll(async () => {
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
   receiverOrigin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
   server.closeAllConnections();
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
   await resetReportingState();
 });
 

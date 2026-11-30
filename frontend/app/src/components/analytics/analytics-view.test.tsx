@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { AnalyticsView } from "./analytics-view";
 import type { AnalyticsSummary, PlatformMetrics } from "@/types";
 
-const navigate = vi.hoisted(() => vi.fn());
+const navigate = vi.hoisted(() => vi.fn<(to: string) => void>());
 const invalidateQueries = vi.hoisted(() => vi.fn());
 const setSelectedBrandProfileId = vi.hoisted(() => vi.fn());
 const refetch = vi.hoisted(() => ({
@@ -23,20 +23,20 @@ const state = vi.hoisted(() => ({
   accounts: { data: [] as unknown[], error: null as Error | null, isPending: false },
   capabilities: { data: [] as unknown[], error: null as Error | null, isPending: false },
   dashboard: {
-    data: undefined as unknown,
+    data: undefined as ReturnType<typeof dashboardFixture> | undefined,
     error: null as Error | null,
     isFetching: false,
     isPending: false,
   },
   posts: {
-    data: undefined as unknown,
+    data: undefined as ReturnType<typeof posts> | undefined,
     error: null as Error | null,
     isFetching: false,
     isPending: false,
   },
   searchParams: new URLSearchParams(),
   summary: {
-    data: undefined as unknown,
+    data: undefined as AnalyticsSummary | undefined,
     error: null as Error | null,
     isFetching: false,
     isPending: false,
@@ -75,7 +75,7 @@ vi.mock("@/lib/queries", () => ({
   useAnalyticsDashboard: () => ({
     ...state.dashboard,
     data: state.dashboard.data
-      ? { ...(state.dashboard.data as Record<string, unknown>), cohort: state.summary.data }
+      ? { ...state.dashboard.data, cohort: state.summary.data }
       : state.dashboard.data,
     refetch: refetch.dashboard,
   }),
@@ -318,7 +318,7 @@ describe("analytics view", () => {
     fireEvent.click(screen.getByTitle("Reset filters"));
     expect(setSelectedBrandProfileId).toHaveBeenCalledWith(null);
     expect(navigate).toHaveBeenCalledOnce();
-    const query = new URL(navigate.mock.calls[0]![0], "https://meltiply.local").searchParams;
+    const query = new URL(navigate.mock.lastCall?.[0] ?? "", "https://meltiply.local").searchParams;
     expect(query.get("metric")).toBe("likes");
     expect(query.get("range")).toBe("30d");
     expect(query.has("account")).toBe(false);

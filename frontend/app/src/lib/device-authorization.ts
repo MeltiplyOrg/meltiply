@@ -45,7 +45,7 @@ export class DeviceAuthorizationError extends Error {
   }
 }
 
-const DEVICE_ERROR_CODES: Record<string, true> = {
+const DEVICE_ERROR_CODES = {
   access_denied: true,
   device_code_already_processed: true,
   expired_token: true,
@@ -54,6 +54,10 @@ const DEVICE_ERROR_CODES: Record<string, true> = {
   rate_limited: true,
   unauthorized: true,
 };
+
+function isDeviceAuthorizationErrorCode(code: string): code is DeviceAuthorizationErrorCode {
+  return Object.hasOwn(DEVICE_ERROR_CODES, code);
+}
 
 export function normalizeDeviceUserCode(value: string): string {
   return value.replace(nonAlphanumericPattern, "").toUpperCase();
@@ -82,8 +86,8 @@ async function deviceAuthorizationError(response: Response): Promise<DeviceAutho
   const retryAfterSeconds = retryAfterSecondsFor(response);
   return new DeviceAuthorizationError({
     code:
-      typeof errorCode === "string" && Object.hasOwn(DEVICE_ERROR_CODES, errorCode)
-        ? (errorCode as DeviceAuthorizationErrorCode)
+      typeof errorCode === "string" && isDeviceAuthorizationErrorCode(errorCode)
+        ? errorCode
         : "unknown",
     ...(typeof description === "string" && description.trim() ? { description } : {}),
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),

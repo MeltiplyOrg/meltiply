@@ -9,13 +9,12 @@ function publishingPreferencesQueries(
   client: EffectTransactionClient,
 ): PublishingPreferencesQueries {
   return {
-    preferences: () =>
-      client
-        .query<PreferenceRow>(
-          `SELECT timezone, signature_templates, notification_preferences, updated_at
+    preferences: client
+      .query<PreferenceRow>(
+        `SELECT timezone, signature_templates, notification_preferences, updated_at
                FROM publishing_preferences WHERE org_id = public.auth_active_org_id()`,
-        )
-        .pipe(Effect.map((result) => result.rows[0])),
+      )
+      .pipe(Effect.map((result) => result.rows[0])),
     savePreferences: (organizationId, preferences) =>
       client
         .query<PreferenceRow>(

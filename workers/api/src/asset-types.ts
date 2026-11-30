@@ -9,6 +9,7 @@ import type {
   NotFoundError,
   StorageUnavailableError,
 } from "@meltiply/domain";
+import type { StorageService } from "@meltiply/storage";
 
 import type { CoreApiError } from "./api-errors";
 import type { ApiWorkerEnv } from "./env";
@@ -114,13 +115,21 @@ export type AssetServiceError =
   | InvalidRequestError
   | NotFoundError;
 
+export type BoundAssetApiService = {
+  [K in keyof AssetApiService]: AssetApiService[K] extends (
+    ...args: infer Args
+  ) => Effect.Effect<infer Value, infer ServiceError, StorageService>
+    ? (...args: Args) => Effect.Effect<Value, ServiceError>
+    : AssetApiService[K];
+};
+
 export interface AssetApiService {
   abortUploadSession(
     env: ApiWorkerEnv,
     session: SessionClaims,
     sessionId: string,
     idempotencyKey: string,
-  ): Effect.Effect<{ replayed: boolean }, AssetServiceError>;
+  ): Effect.Effect<{ replayed: boolean }, AssetServiceError, StorageService>;
   completeUploadSession(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -128,21 +137,21 @@ export interface AssetApiService {
     input: Schemas["CompleteUploadRequest"],
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<AssetResult, AssetServiceError>;
+  ): Effect.Effect<AssetResult, AssetServiceError, StorageService>;
   createUploadPartUrls(
     env: ApiWorkerEnv,
     session: SessionClaims,
     sessionId: string,
     input: Schemas["CreateUploadPartsRequest"],
     idempotencyKey: string,
-  ): Effect.Effect<Schemas["CreateUploadPartsResponse"], AssetServiceError>;
+  ): Effect.Effect<Schemas["CreateUploadPartsResponse"], AssetServiceError, StorageService>;
   createUploadSession(
     env: ApiWorkerEnv,
     session: SessionClaims,
     input: Schemas["CreateUploadSessionRequest"],
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<UploadSessionResult, AssetServiceError>;
+  ): Effect.Effect<UploadSessionResult, AssetServiceError, StorageService>;
   getAsset(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -152,15 +161,15 @@ export interface AssetApiService {
     env: ApiWorkerEnv,
     session: SessionClaims,
     assetId: string,
-  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError>;
+  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError, StorageService>;
   getAssetPreviewUrl(
     env: ApiWorkerEnv,
     session: SessionClaims,
     assetId: string,
-  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError>;
+  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError, StorageService>;
   getUploadSession(
     env: ApiWorkerEnv,
     session: SessionClaims,
     sessionId: string,
-  ): Effect.Effect<Schemas["UploadSessionDetailResponse"], AssetServiceError>;
+  ): Effect.Effect<Schemas["UploadSessionDetailResponse"], AssetServiceError, StorageService>;
 }

@@ -164,14 +164,12 @@ export function AccountSecurity(): React.ReactElement {
               <Button
                 type="button"
                 disabled={busy}
-                onClick={async () => {
-                  try {
-                    await signOut();
-                  } catch {
+                onClick={() => {
+                  signOut().catch(() => {
                     setError(
                       t("Could not confirm server sign-out. Sign in again to check your sessions."),
                     );
-                  }
+                  });
                 }}
               >
                 {t("I saved my codes")}

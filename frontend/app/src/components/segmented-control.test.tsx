@@ -89,7 +89,7 @@ function ThemeMenu() {
               variant="segment"
               onSelect={(event) => event.preventDefault()}
             >
-              {value[0]!.toUpperCase() + value.slice(1)}
+              {value[0].toUpperCase() + value.slice(1)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -245,7 +245,7 @@ describe("menu segment radio group", () => {
       expect(item.matches("[data-dropdown-item]:not([data-segment-item])")).toBe(false);
     });
 
-    fireEvent.click(items[1]!);
+    fireEvent.click(items[1]);
     expect(items[1]).toHaveAttribute("aria-checked", "true");
     expect(items[0]).toHaveAttribute("aria-checked", "false");
     expect(group.firstElementChild).toHaveAttribute("aria-hidden", "true");

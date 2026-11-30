@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@types/pg": "8.20.0",
-    "effect": "4.0.5"
+    "effect": "4.1.7"
   },
   "overrides": {
     "sharp": "0.35.5",

@@ -204,13 +204,13 @@ function matchesSelector(element: Element, selector: string): boolean {
   }
 }
 
-const breakpointMinWidth: Record<string, number> = {
-  sm: 640,
-  md: 768,
-  lg: 1024,
-  xl: 1280,
-  "2xl": 1536,
-};
+const breakpointMinWidth = new Map([
+  ["sm", 640],
+  ["md", 768],
+  ["lg", 1024],
+  ["xl", 1280],
+  ["2xl", 1536],
+]);
 
 function mediaMatches(query: string): boolean {
   try {
@@ -259,10 +259,10 @@ function variantApplies(variant: string, element: Element): boolean {
       break;
   }
   if (variant.startsWith("@")) return true;
-  const minimum = breakpointMinWidth[variant];
+  const minimum = breakpointMinWidth.get(variant);
   if (minimum !== undefined) return mediaMatches(`(min-width: ${minimum}px)`);
   if (variant.startsWith("max-")) {
-    const maximum = breakpointMinWidth[variant.slice("max-".length)];
+    const maximum = breakpointMinWidth.get(variant.slice("max-".length));
     if (maximum !== undefined) return mediaMatches(`(max-width: ${maximum - 0.02}px)`);
   }
   if (variant.startsWith("data-[")) {

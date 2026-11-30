@@ -10,11 +10,10 @@ import type { TenantRepositoryProvider, TenantTransaction } from "./tenant-repos
 function postgresTenantTransaction(client: EffectTransactionClient): TenantTransaction {
   return {
     ...clientIdempotencyLedger(client),
-    activeOrganizationId: () => activeOrganizationIdEffect(client),
-    activeRole: () =>
-      client
-        .query<{ role: string | null }>("SELECT public.auth_active_org_role() AS role")
-        .pipe(Effect.map((result) => result.rows[0]?.role ?? null)),
+    activeOrganizationId: activeOrganizationIdEffect(client),
+    activeRole: client
+      .query<{ role: string | null }>("SELECT public.auth_active_org_role() AS role")
+      .pipe(Effect.map((result) => result.rows[0]?.role ?? null)),
     lockOrganization: (organizationId) => lockOrganizationEffect(client, organizationId),
     requireActiveBrandProfile: (organizationId, brandProfileId) =>
       requireActiveBrandProfileEffect(client, organizationId, brandProfileId),

@@ -1,6 +1,8 @@
 import type { WorkspaceView } from "@/lib/navigation";
 
-const dashboardRouteImports: Record<WorkspaceView, () => Promise<unknown>> = {
+import { reportFrontendError } from "./frontend-telemetry";
+
+const dashboardRouteImports = {
   posts: () => import("@/app/(dashboard)/posts/page"),
   analytics: () => import("@/app/(dashboard)/analytics/page"),
   channels: () => import("@/app/(dashboard)/channels/page"),
@@ -9,5 +11,11 @@ const dashboardRouteImports: Record<WorkspaceView, () => Promise<unknown>> = {
 };
 
 export function preloadDashboardRoute(view: WorkspaceView): void {
-  void dashboardRouteImports[view]().catch(() => undefined);
+  void (async () => {
+    try {
+      await dashboardRouteImports[view]();
+    } catch (error) {
+      reportFrontendError(error, "route-preload");
+    }
+  })();
 }

@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@meltiply/contracts": "workspace:*",
-    "effect": "4.0.5"
+    "@meltiply/domain": "workspace:*",
+    "effect": "4.1.7"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",

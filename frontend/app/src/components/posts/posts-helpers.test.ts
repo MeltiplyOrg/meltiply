@@ -22,8 +22,8 @@ import type { Distribution, Post, PostAttachment } from "@/types";
 const basePost = contractSuccessBody<Post>("getPost");
 const baseDistribution = contractSuccessBody<Distribution>("getDistribution");
 const publication = baseDistribution.publication!;
-const frozenMedia = publication.media[0]!;
-const attachment = basePost.attachments[0]!;
+const frozenMedia = publication.media[0];
+const attachment = basePost.attachments[0];
 const secondAssetId = "00000000-0000-4000-8000-000000000222";
 const detachedAssetId = "00000000-0000-4000-8000-000000000555";
 const second: PostAttachment = {

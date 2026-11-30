@@ -4,6 +4,7 @@ import { isoDateTimeOrNull, type DatabaseError } from "@meltiply/domain";
 import type { ReportingConfiguration } from "./configuration";
 import { reportedAppVersion } from "./configuration";
 import {
+  isDiscoverySource,
   isProviderFailureClass,
   REPORTING_CATEGORIES,
   REPORTING_DELIVERY_BUDGET_MILLISECONDS,
@@ -34,6 +35,7 @@ import {
   lockReportingMeasurement,
   type ReportingFeedbackRow,
   type ReportingRepository,
+  type ReportingTransactionRunner,
 } from "./repository";
 import {
   diagnosticProperties,
@@ -46,33 +48,8 @@ import { CAPTURE_TIMEOUT_MILLISECONDS } from "./transport";
 
 export { loadPreferences, lockReportingMeasurement };
 
-/** Minimal driver result shape; a `pg` QueryResult satisfies it structurally. */
-export interface ReportingQueryResult<Row> {
-  readonly rowCount: number | null;
-  readonly rows: Row[];
-}
-
-/** Minimal Effect-native query client the reporting module needs. */
-export interface ReportingClient {
-  readonly query: <Row extends Record<string, unknown> = Record<string, unknown>>(
-    text: string,
-    values?: readonly unknown[],
-  ) => Effect.Effect<ReportingQueryResult<Row>, DatabaseError>;
-}
-
-/**
- * Runs one operation against a system-scoped transaction.
- *
- * The worker supplies its own adapter, so this package never reads environment
- * bindings, never owns a connection pool and never constructs a driver client.
- * Outbound HTTP happens between transactions, never inside one.
- */
-export type ReportingTransactionRunner = <A, E>(
-  operation: (client: ReportingClient) => Effect.Effect<A, E>,
-) => Effect.Effect<A, E | DatabaseError>;
-
 export interface ReportingServiceShape {
-  readonly policy: () => Effect.Effect<ReportingPolicySnapshot, DatabaseError>;
+  readonly policy: Effect.Effect<ReportingPolicySnapshot, DatabaseError>;
   readonly setPreferences: (input: {
     readonly diagnostics: boolean;
     readonly usage: boolean;
@@ -80,7 +57,7 @@ export interface ReportingServiceShape {
     { readonly changed: boolean; readonly policy: ReportingPolicySnapshot },
     DatabaseError
   >;
-  readonly feedbackState: () => Effect.Effect<ReportingFeedbackState, DatabaseError>;
+  readonly feedbackState: Effect.Effect<ReportingFeedbackState, DatabaseError>;
   readonly submitFeedback: (
     source: DiscoverySource,
   ) => Effect.Effect<ReportingFeedbackState, DatabaseError>;
@@ -111,9 +88,12 @@ export interface ReportingServiceOptions {
   readonly now?: () => Date;
 }
 
+function isStringKeyedRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function payloadRecord(value: unknown): Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
-  return value as Record<string, unknown>;
+  return isStringKeyedRecord(value) ? value : {};
 }
 
 function feedbackStateFrom(
@@ -122,7 +102,7 @@ function feedbackStateFrom(
 ): ReportingFeedbackState {
   return {
     deliveryStatus: row ? deliveryStatus : "not_shared",
-    discoverySource: row ? (row.discovery_source as DiscoverySource) : null,
+    discoverySource: row && isDiscoverySource(row.discovery_source) ? row.discovery_source : null,
     shared: row?.shared === true,
     submittedAt: row ? isoDateTimeOrNull(row.submitted_at) : null,
   };
@@ -182,12 +162,12 @@ export function createReportingServiceLive(
     });
 
   const service: ReportingServiceShape = {
-    policy: () => policyProgram,
+    policy: policyProgram,
 
     setPreferences: (input) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const current = yield* tx.loadPreferences(true);
           const nextUsage = input.usage === true;
           const nextDiagnostics = input.diagnostics === true;
@@ -249,21 +229,20 @@ export function createReportingServiceLive(
         }),
       ),
 
-    feedbackState: () =>
-      repository.transaction((tx) =>
-        Effect.gen(function* () {
-          const row = yield* tx.loadFeedback(false);
-          const deliveryStatus = row
-            ? yield* tx.feedbackDeliveryStatus(row.response_id)
-            : ("not_recorded" as const);
-          return feedbackStateFrom(row, deliveryStatus);
-        }),
-      ),
+    feedbackState: repository.transaction((tx) =>
+      Effect.gen(function* () {
+        const row = yield* tx.loadFeedback(false);
+        const deliveryStatus = row
+          ? yield* tx.feedbackDeliveryStatus(row.response_id)
+          : ("not_recorded" as const);
+        return feedbackStateFrom(row, deliveryStatus);
+      }),
+    ),
 
     submitFeedback: (source) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const existing = yield* tx.loadFeedback(true);
           const shareable = source !== "prefer_not_to_say";
           if (existing) {
@@ -317,7 +296,7 @@ export function createReportingServiceLive(
     enqueueUsageReport: (input) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const row = yield* tx.loadPreferences(false);
           const policy = policySnapshot(row, configuration);
           if (!categoryEffective(policy, "usage")) return "skipped" as const;
@@ -352,7 +331,7 @@ export function createReportingServiceLive(
     enqueueDiagnostic: (input) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const row = yield* tx.loadPreferences(false);
           const policy = policySnapshot(row, configuration);
           if (!categoryEffective(policy, "diagnostics")) return "skipped" as const;
@@ -360,7 +339,7 @@ export function createReportingServiceLive(
           if (!installationId) return "skipped" as const;
           const intervalStartedAt = policy.categories.diagnostics.intervalStartedAt;
           if (!intervalStartedAt) return "skipped" as const;
-          const recent = yield* tx.countRecentDiagnostics();
+          const recent = yield* tx.countRecentDiagnostics;
           if (recent >= REPORTING_MAX_DIAGNOSTICS_PER_HOUR) {
             return "skipped" as const;
           }
@@ -409,7 +388,7 @@ export function createReportingServiceLive(
         );
         const startedAt = now().getTime();
         const elapsed = () => now().getTime() - startedAt;
-        const expired = yield* repository.transaction((tx) => tx.expirePendingReports());
+        const expired = yield* repository.transaction((tx) => tx.expirePendingReports);
         const claimed = yield* repository.transaction((tx) => tx.claimPendingReports(limit));
 
         let delivered = 0;
@@ -431,7 +410,7 @@ export function createReportingServiceLive(
           }
           const decision = yield* repository.transaction((tx) =>
             Effect.gen(function* () {
-              yield* tx.lockMutations();
+              yield* tx.lockMutations;
               const current = yield* tx.loadPendingForUpdate(row.id);
               if (
                 !current ||
@@ -512,7 +491,7 @@ export function createReportingServiceLive(
             ),
           );
         }
-        yield* repository.transaction((tx) => tx.pruneTerminalReports());
+        yield* repository.transaction((tx) => tx.pruneTerminalReports);
         skipped += claimed.length === 0 ? 1 : 0;
         return {
           claimed: claimed.length,
@@ -537,8 +516,8 @@ export function createReportingServiceTest(
     deliverPending: unstubbed,
     enqueueDiagnostic: unstubbed,
     enqueueUsageReport: unstubbed,
-    feedbackState: unstubbed,
-    policy: unstubbed,
+    feedbackState: unstubbed(),
+    policy: unstubbed(),
     setPreferences: unstubbed,
     submitFeedback: unstubbed,
     ...impl,

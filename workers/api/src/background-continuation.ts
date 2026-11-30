@@ -59,7 +59,7 @@ export function runBackgroundContinuation<T>(
           ...rest,
         });
       },
-      (cause) => {
+      (cause: unknown) => {
         log("error", logContext, {
           error_code: operation.errorCode,
           event: operation.event,

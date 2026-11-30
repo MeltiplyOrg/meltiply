@@ -1,4 +1,4 @@
-import type { Platform } from "@meltiply/domain";
+import type { DatabaseError, Platform } from "@meltiply/domain";
 import { Effect } from "effect";
 import {
   classifyProviderFailure,
@@ -105,7 +105,7 @@ export interface DistributionProviderDependencies {
     platformAccountId: string;
     refreshToken?: string;
     scopes: string[];
-  }) => Promise<boolean> | Effect.Effect<boolean, unknown>;
+  }) => Promise<boolean> | Effect.Effect<boolean, DatabaseError>;
 }
 
 export interface DistributionPublishExecution {
@@ -435,17 +435,24 @@ async function resolveMedia(
   dependencies: DistributionProviderDependencies,
 ): Promise<ProviderMedia[]> {
   if (selected.length === 0) return [];
-  const transferMode = preferredTransferMode(adapter)!;
+  const transferMode = preferredTransferMode(adapter);
+  if (transferMode === undefined) {
+    throw new TypeError("provider adapter has no supported transfer mode");
+  }
   if (!dependencies.mediaFor) {
     throw new TypeError("provider media resolver is unavailable");
   }
   const resolved: ProviderMedia[] = [];
   for (let index = 0; index < selected.length; index += 1) {
-    const candidate = selected[index]!;
-    const contentType = candidate.contentType!;
+    const candidate = selected[index];
+    const entry = entries[index];
+    if (!candidate || !entry || candidate.contentType === null) {
+      throw new TypeError("provider media entries are misaligned");
+    }
+    const contentType = candidate.contentType;
     const media = await dependencies.mediaFor({
-      assetId: entries[index]!.assetId,
-      assetType: entries[index]!.assetType,
+      assetId: entry.assetId,
+      assetType: entry.assetType,
       contentType,
       fileSize: candidate.fileSize,
       objectKey: candidate.objectKey,
@@ -532,10 +539,11 @@ export function executeProviderPublishEffect(
   const tokenExpired = target.tokenExpiresAt !== null && target.tokenExpiresAt <= now;
   const storedCredential = target.storedRefreshToken || target.storedAccessToken;
   const persist = dependencies.persistRefreshedTokens;
+  const platformAccountId = target.platformAccountId;
   const refreshable =
     tokenExpired &&
     Boolean(adapter.refreshAccessToken) &&
-    Boolean(target.platformAccountId) &&
+    platformAccountId &&
     storedCredential.trim().length > 0 &&
     persist !== undefined;
   if (tokenExpired && !refreshable) {
@@ -565,7 +573,7 @@ export function executeProviderPublishEffect(
             ...(refreshed.tokens.expiresAt !== undefined
               ? { expiresAt: refreshed.tokens.expiresAt }
               : {}),
-            platformAccountId: target.platformAccountId!,
+            platformAccountId,
             ...(refreshed.tokens.refreshToken
               ? { refreshToken: refreshed.tokens.refreshToken }
               : {}),

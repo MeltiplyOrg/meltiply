@@ -19,7 +19,7 @@ import {
   deleteObjectsAndSettleEffect,
   type ClaimedAssetObject,
 } from "./object-cleanup";
-import { safeErrorMessage, toError as asError } from "./errors";
+import { automationError, safeErrorMessage, toError as asError } from "./errors";
 import { withSystemTransactionEffect, type EffectTransactionClient } from "./database";
 import { classifyJobError, TerminalJobError, type AutomationJobError } from "./effect/index";
 import type { AutomationEnv } from "./env";
@@ -45,7 +45,7 @@ export interface AssetMaintenanceResult {
 
 export interface AssetJobProcessor {
   process(message: OutboxMessage): Effect.Effect<"processed" | "skipped", AutomationJobError>;
-  runMaintenance(): Effect.Effect<AssetMaintenanceResult, AutomationJobError>;
+  runMaintenance: Effect.Effect<AssetMaintenanceResult, AutomationJobError>;
 }
 
 const multipartAbandonGraceSeconds = 3600;
@@ -67,16 +67,7 @@ interface AbandonedMultipartUploadRow extends Record<string, unknown> {
   object_key: string;
 }
 
-function logContext(
-  env: AutomationEnv,
-  eventKey: string,
-): {
-  environment: string;
-  job_id: string;
-  service: string;
-  trace_id: string;
-  version: string;
-} {
+function logContext(env: AutomationEnv, eventKey: string) {
   return {
     environment: env.ENVIRONMENT,
     job_id: eventKey,
@@ -151,6 +142,29 @@ function finishEvent(
   aggregateId?: string,
 ): Effect.Effect<void, DatabaseError> {
   return finishJobLease(client, eventKey, outcome, { aggregateId });
+}
+
+function recordFailedEvent(
+  env: AutomationEnv,
+  event: AssetEventDescriptor,
+  cause: unknown,
+): Effect.Effect<void> {
+  return Effect.catch(failEvent(env, event.eventKey, cause), (failureRecordingError) =>
+    Effect.sync(() =>
+      emitLifecycleEvidence(
+        env,
+        "error",
+        event.eventKey,
+        {
+          error_code: "asset_job_failure_recording_failed",
+          event: "asset_job_failure_recording_failed",
+          outcome: "failed",
+          topic: event.topic,
+        },
+        failureRecordingError,
+      ),
+    ),
+  );
 }
 
 function failEvent(
@@ -469,7 +483,7 @@ export function createAssetJobProcessor(
       for (const row of abandoned) {
         const aborted = yield* Effect.match(
           Effect.tryPromise({
-            catch: asError,
+            catch: automationError("multipart upload abort failed"),
             try: () =>
               storage.resumeMultipartUpload(row.object_key, row.multipart_upload_id).abort(),
           }),
@@ -755,10 +769,7 @@ export function createAssetJobProcessor(
           Effect.gen(function* () {
             const recordFailure: Effect.Effect<never, Error> = Effect.gen(function* () {
               if (!(cause instanceof JobInProgressError)) {
-                yield* Effect.catch(
-                  failEvent(env, event.eventKey, cause).pipe(Effect.mapError(asError)),
-                  () => Effect.void,
-                );
+                yield* recordFailedEvent(env, event, cause);
                 emitLifecycleEvidence(
                   env,
                   "error",
@@ -807,66 +818,60 @@ export function createAssetJobProcessor(
       }).pipe(Effect.mapError((cause) => classifyJobError(cause)));
     },
 
-    runMaintenance() {
-      return Effect.gen(function* () {
-        const orphanAssetsClaimed = yield* claimDueOutboxWork(
-          env,
-          "asset_orphan_sweep",
-          maintenanceBound,
-        );
+    runMaintenance: Effect.gen(function* () {
+      const orphanAssetsClaimed = yield* claimDueOutboxWork(
+        env,
+        "asset_orphan_sweep",
+        maintenanceBound,
+      );
 
-        const multipart = yield* abortAbandonedMultipartUploads();
-        const single = yield* expireAbandonedSingleUploadSessions();
-        const terminal = yield* reclaimTerminalSessionStaging();
-        const stale = yield* reclaimStaleWritingObjects();
-        const releasedStaging = yield* Effect.match(
-          releaseStaleProcessingStaging(env, storage, maintenanceBound),
-          {
-            onFailure: (cause) => {
-              emitLifecycleEvidence(
-                env,
-                "warn",
-                "asset-maintenance",
-                { event: "stale_processing_staging_release_failed", outcome: "failed" },
-                cause,
-              );
-              return { errors: 1, released: 0 };
-            },
-            onSuccess: (released) => ({ errors: 0, released }),
+      const multipart = yield* abortAbandonedMultipartUploads();
+      const single = yield* expireAbandonedSingleUploadSessions();
+      const terminal = yield* reclaimTerminalSessionStaging();
+      const stale = yield* reclaimStaleWritingObjects();
+      const releasedStaging = yield* Effect.match(
+        releaseStaleProcessingStaging(env, storage, maintenanceBound),
+        {
+          onFailure: (cause) => {
+            emitLifecycleEvidence(
+              env,
+              "warn",
+              "asset-maintenance",
+              { event: "stale_processing_staging_release_failed", outcome: "failed" },
+              cause,
+            );
+            return { errors: 1, released: 0 };
           },
-        );
-        const reconciliationEvents = yield* rearmStuckAssetJobs(env);
-        const usage = yield* reconcileDueUsageEffect(env).pipe(Effect.mapError(asError));
+          onSuccess: (released) => ({ errors: 0, released }),
+        },
+      );
+      const reconciliationEvents = yield* rearmStuckAssetJobs(env);
+      const usage = yield* reconcileDueUsageEffect(env).pipe(Effect.mapError(asError));
 
-        const cleanupErrors =
-          multipart.errors +
-          single.errors +
-          terminal.errors +
-          stale.errors +
-          releasedStaging.errors;
-        const expiredSessions = multipart.sessions + single.sessions;
-        emitLifecycleEvidence(env, cleanupErrors > 0 ? "warn" : "info", "asset-maintenance", {
-          cleanup_errors: cleanupErrors,
-          event: "asset_maintenance_completed",
-          expired_sessions: expiredSessions,
-          orphan_assets_claimed: orphanAssetsClaimed,
-          outcome: "swept",
-          reconciliation_events: reconciliationEvents,
-          released_staging_objects: releasedStaging.released,
-          stale_writing_objects_deleted: stale.deleted,
-          terminal_sessions_reclaimed: terminal.sessions,
-        });
+      const cleanupErrors =
+        multipart.errors + single.errors + terminal.errors + stale.errors + releasedStaging.errors;
+      const expiredSessions = multipart.sessions + single.sessions;
+      emitLifecycleEvidence(env, cleanupErrors > 0 ? "warn" : "info", "asset-maintenance", {
+        cleanup_errors: cleanupErrors,
+        event: "asset_maintenance_completed",
+        expired_sessions: expiredSessions,
+        orphan_assets_claimed: orphanAssetsClaimed,
+        outcome: "swept",
+        reconciliation_events: reconciliationEvents,
+        released_staging_objects: releasedStaging.released,
+        stale_writing_objects_deleted: stale.deleted,
+        terminal_sessions_reclaimed: terminal.sessions,
+      });
 
-        return {
-          cleanup_errors: cleanupErrors,
-          expired_sessions: expiredSessions,
-          orphan_assets_claimed: orphanAssetsClaimed,
-          reconciliation_events: reconciliationEvents,
-          stale_writing_objects_deleted: stale.deleted,
-          terminal_sessions_reclaimed: terminal.sessions,
-          usage_rows: usage.reconciled,
-        } satisfies AssetMaintenanceResult;
-      }).pipe(Effect.mapError((cause) => classifyJobError(cause)));
-    },
+      return {
+        cleanup_errors: cleanupErrors,
+        expired_sessions: expiredSessions,
+        orphan_assets_claimed: orphanAssetsClaimed,
+        reconciliation_events: reconciliationEvents,
+        stale_writing_objects_deleted: stale.deleted,
+        terminal_sessions_reclaimed: terminal.sessions,
+        usage_rows: usage.reconciled,
+      } satisfies AssetMaintenanceResult;
+    }).pipe(Effect.mapError((cause) => classifyJobError(cause))),
   };
 }

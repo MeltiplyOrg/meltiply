@@ -1,10 +1,9 @@
 import type { APIRoute } from "astro";
-import type { CollectionEntry } from "astro:content";
 import { getMarkdownPath } from "@/lib/markdown";
-import { source } from "@/lib/source";
+import { source, type DocsEntry } from "@/lib/source";
 
 interface Props {
-  page: CollectionEntry<"docs">;
+  page: DocsEntry;
 }
 
 export function getStaticPaths() {

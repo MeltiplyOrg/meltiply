@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
       email: "owner@meltiply.local",
       id: "user-1",
       name: "Owner",
-    } as { email: string; id: string; name: string } | null,
+    },
   },
   currentUser: {
     data: {
@@ -26,9 +26,6 @@ const state = vi.hoisted(() => ({
         slug: "shared",
       },
       is_installation_owner: false,
-    } as null | {
-      active_organization: { id: string; name: string; role: string; slug: string };
-      is_installation_owner: boolean;
     },
     isPending: false,
   },
@@ -208,7 +205,7 @@ describe("device consent route", () => {
     expect(screen.queryByRole("button", { name: "Approve melti-cli" })).not.toBeInTheDocument();
     const slots = screen.getAllByRole("textbox");
     expect(slots).toHaveLength(6);
-    fireEvent.change(slots[0]!, {
+    fireEvent.change(slots[0], {
       target: { value: "abc 234" },
     });
     expect(screen.getAllByRole("textbox").map((slot) => (slot as HTMLInputElement).value)).toEqual([

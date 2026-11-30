@@ -1,6 +1,7 @@
-import { Cause, Effect, Exit, Option } from "effect";
+import { Cause, Effect, Exit, type Layer, Option } from "effect";
 import { configureLogSampling, errorDiagnostic } from "@meltiply/observability";
 import type { AutomationEnv } from "../env";
+import { toError } from "../errors";
 import { nextDelaySeconds, QUEUE_RETRY_POLICY } from "../retry-policy";
 import {
   AmbiguousJobError,
@@ -11,15 +12,15 @@ import {
   type AutomationJobError,
 } from "./job-errors";
 
-export type JobOutcome = "processed" | "retry" | "rejected" | "ambiguous";
+type JobOutcome = "processed" | "retry" | "rejected" | "ambiguous";
 
-export function exitToJobOutcome<A, E>(
-  exit: Exit.Exit<A, E>,
-): {
-  diagnostic?: Record<string, unknown>;
-  failure?: unknown;
-  outcome: JobOutcome;
-} {
+export interface JobOutcomeMapping {
+  readonly diagnostic?: Record<string, unknown>;
+  readonly failure?: Error;
+  readonly outcome: JobOutcome;
+}
+
+export function exitToJobOutcome<A, E>(exit: Exit.Exit<A, E>): JobOutcomeMapping {
   if (Exit.isSuccess(exit)) return { outcome: "processed" };
   const failure = recoverJobErrorCause(exit.cause);
   if (Cause.hasDies(exit.cause)) {
@@ -73,15 +74,21 @@ export function exitToJobOutcome<A, E>(
   };
 }
 
-export function runJobProgram<A, E>(program: Effect.Effect<A, E>): Promise<Exit.Exit<A, E>> {
-  return Effect.runPromiseExit(program);
+export function runJobProgram<A, E, R>(
+  program: Effect.Effect<A, E, R>,
+  layer: Layer.Layer<R>,
+): Promise<Exit.Exit<A, E>> {
+  return Effect.runPromiseExit(Effect.provide(program, layer));
 }
 
-export function recoverJobErrorCause(cause: Cause.Cause<unknown>): unknown {
+export function recoverJobErrorCause(cause: Cause.Cause<unknown>): Error {
   const recovered = Cause.findErrorOption(cause);
-  return Option.isSome(recovered) && recovered.value instanceof Error
-    ? unwrapJobError(recovered.value as AutomationJobError)
-    : Cause.squash(cause);
+  if (Option.isSome(recovered) && recovered.value instanceof Error) {
+    return recovered.value instanceof RetryableJobError
+      ? unwrapJobError(recovered.value)
+      : recovered.value;
+  }
+  return toError(Cause.squash(cause));
 }
 
 export function queueBackoffDelaySeconds(attempts: number): number {

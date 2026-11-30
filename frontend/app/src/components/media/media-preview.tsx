@@ -13,7 +13,7 @@ interface MediaPreviewSource {
   enabled?: boolean;
 }
 
-function useMediaPreview(source: MediaPreviewSource): { src: string; isVideo: boolean } {
+function useMediaPreview(source: MediaPreviewSource) {
   const scope = useSessionScope();
   const assetQuery = useAsset(scope, source.assetId, source.assetType === undefined);
   const previewQuery = useAssetPreviewUrl(scope, source.assetId, source.enabled ?? true);

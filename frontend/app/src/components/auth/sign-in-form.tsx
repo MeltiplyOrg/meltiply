@@ -335,7 +335,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
           </Button>
         ) : (
           <form
-            onSubmit={submit}
+            onSubmit={(event) => void submit(event)}
             className="space-y-5"
             aria-busy={busy}
             aria-describedby={error ? "auth-error" : undefined}
@@ -490,7 +490,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                   variant="link"
                   className="h-auto p-0 text-xs"
                   disabled={busy}
-                  onClick={resend}
+                  onClick={() => void resend()}
                 >
                   {t("Resend verification")}
                 </Button>

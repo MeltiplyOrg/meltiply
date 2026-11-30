@@ -202,7 +202,7 @@ export function requiredOperation(value: unknown): TikTokOperation {
   return operation;
 }
 
-function failedPublishCode(reason: string | undefined): { code: string; status: number } {
+function failedPublishCode(reason: string | undefined) {
   return {
     code: reason && errorCodePattern.test(reason) ? `tiktok_${reason}` : "tiktok_publish_failed",
     status: retryableFailReasons.includes(reason ?? "")

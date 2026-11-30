@@ -8,19 +8,21 @@ import { StatusBadge } from "./status-badge";
 
 afterEach(cleanup);
 
-const LABELS: Record<string, string> = {
-  awaiting_provider: "Awaiting provider",
-  cancel_requested: "Cancellation requested",
-  cancelled: "Cancelled",
-  draft: "Draft",
-  failed: "Failed",
-  needs_reconciliation: "Needs reconciliation",
-  processing: "Processing",
-  published: "Published",
-  queued: "Queued",
-  scheduled: "Scheduled",
-  unknown: "Unknown",
-};
+const LABELS = new Map(
+  Object.entries({
+    awaiting_provider: "Awaiting provider",
+    cancel_requested: "Cancellation requested",
+    cancelled: "Cancelled",
+    draft: "Draft",
+    failed: "Failed",
+    needs_reconciliation: "Needs reconciliation",
+    processing: "Processing",
+    published: "Published",
+    queued: "Queued",
+    scheduled: "Scheduled",
+    unknown: "Unknown",
+  }),
+);
 
 function renderBadge(status: string) {
   render(
@@ -28,7 +30,7 @@ function renderBadge(status: string) {
       <StatusBadge status={status} />
     </I18nProvider>,
   );
-  return screen.getByText(LABELS[status.toLowerCase()] ?? "Unknown").parentElement!;
+  return screen.getByText(LABELS.get(status.toLowerCase()) ?? "Unknown").parentElement!;
 }
 
 describe("StatusBadge", () => {

@@ -51,9 +51,7 @@ function record(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export function sanitizeNotificationPayload(
-  value: Record<string, unknown>,
-): Record<string, unknown> {
+export function sanitizeNotificationPayload(value: Record<string, unknown>) {
   return {
     ...(typeof value.delivery_key === "string" ? { delivery_key: value.delivery_key } : {}),
     ...(typeof value.kind === "string" ? { kind: value.kind } : {}),

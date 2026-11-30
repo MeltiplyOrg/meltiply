@@ -114,9 +114,13 @@ function translateStatus(language: Language, status: string): string {
   return isDevMode() && isPseudoLocalized() ? pseudoLocalize(label) : label;
 }
 
+function isLanguage(code: string): code is Language {
+  return supportedLanguages.some((language) => language.code === code);
+}
+
 function readStoredLanguage(): Language {
   const stored = readFunctionalStorage(languageStorageKey);
-  return supportedLanguages.some(({ code }) => code === stored) ? (stored as Language) : "en";
+  return stored !== null && isLanguage(stored) ? stored : "en";
 }
 
 type I18nContextValue = {

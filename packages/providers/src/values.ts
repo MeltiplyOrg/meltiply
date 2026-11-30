@@ -121,23 +121,34 @@ export function rtmpsUrl(value: unknown, maximum: number): string | undefined {
   return url.protocol === "rtmps:" && !url.username && !url.password && !url.hash ? raw : undefined;
 }
 
-export function optionalSecureUrl(value: unknown): { valid: boolean; href?: string } {
+export interface SecureUrlValidation {
+  readonly valid: boolean;
+  readonly href?: string;
+}
+
+export function optionalSecureUrl(value: unknown): SecureUrlValidation {
   if (value === undefined) return { valid: true };
   const href = secureUrl(value)?.href;
   return href ? { valid: true, href } : { valid: false };
 }
 
-export function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+function isStringKeyedRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export function bearer(accessToken: string): Record<string, string> {
+export function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
+export function record(value: unknown): Record<string, unknown> | undefined {
+  return isStringKeyedRecord(value) ? value : undefined;
+}
+
+export function bearer(accessToken: string) {
   return { Authorization: `Bearer ${required("accessToken", accessToken)}` };
 }
 
-export function jsonHeaders(accessToken: string): Record<string, string> {
+export function jsonHeaders(accessToken: string) {
   return { ...bearer(accessToken), "Content-Type": "application/json" };
 }
 

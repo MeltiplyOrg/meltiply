@@ -57,7 +57,7 @@ Use unique string IDs. Shape example lives in `packages/secrets/src/index.ts`; r
 Build the object graph once, provide it once at the boundary:
 
 - `Layer.succeed` for a ready value, `Layer.effect` for construction needing services, `Layer.scoped` / `Effect.acquireRelease` for lifecycle.
-- Compose with `Layer.mergeAll(...layers)` (parallel) and `Layer.provide` (sequential); run with a single `Effect.provide(program, appLayer)`. Override one service in a composed graph with `Effect.provideService(program, Service, value)`, as `runFrontendEffect` does for `WorkspaceService`.
+- Compose with `Layer.mergeAll(...layers)` (parallel) and `Layer.provide` (sequential); run with a single `Effect.provide(program, appLayer)`. Override one service in a composed graph with `Effect.provideService(program, Service, value)`, as `runFrontendEffect` does for `ApiClientService`.
 - Layer memoization in v4: nested `Effect.provide` calls reuse already-built layers from the ambient `MemoMap` (each call forks the map); sibling `provide` calls build independent copies. Use `Layer.fresh(layer)` or `Effect.provide(layer, { local: true })` to build a fresh subtree without reusing enclosing layers.
 - Ship `createXServiceLive` plus `createXServiceTest` (see `packages/secrets`, `packages/storage`, `packages/auth`, `packages/database`). Tests provide the test Layer per test; unstubbed frontend operations die loudly (see `frontend/app/src/lib/effect/api-client.ts`).
 - Store parameterized Layers in a `const`; inlining the constructor twice builds two pools.

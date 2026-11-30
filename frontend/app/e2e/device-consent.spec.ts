@@ -38,7 +38,7 @@ function clientIp(): string {
   return `2001:db8:${randomUUID().slice(0, 4)}::${Math.floor(Math.random() * 0xffff)}`;
 }
 
-function authHeaders(ip: string, extra: Record<string, string> = {}): Record<string, string> {
+function authHeaders(ip: string, extra: Record<string, string> = {}) {
   return { Origin: frontendOrigin, "cf-connecting-ip": ip, ...extra };
 }
 
@@ -220,7 +220,7 @@ function totpCode(uri: string): string {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
   const digest = createHmac("sha1", key).update(counter).digest();
-  const offset = digest[digest.length - 1]! & 15;
+  const offset = digest[digest.length - 1] & 15;
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 

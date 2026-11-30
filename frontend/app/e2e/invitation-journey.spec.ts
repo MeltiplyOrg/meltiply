@@ -86,6 +86,6 @@ test("Admin invites an address and the invitee joins through the link as an Edit
   } finally {
     await inviteeContext.close();
     await adminContext.close();
-    await cleanupInvitee(email);
+    cleanupInvitee(email);
   }
 });

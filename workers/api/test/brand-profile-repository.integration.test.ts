@@ -25,10 +25,15 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
+interface ChannelRevocation {
+  readonly dedupeKey: string;
+  readonly payload: object;
+}
+
 interface Harness {
   distributionStatus(id: string): Promise<string | undefined>;
   repository: ReturnType<BrandProfileRepositoryProvider>;
-  revocations(organizationId: string): Promise<unknown[]>;
+  revocations(organizationId: string): Promise<ChannelRevocation[]>;
   seedChannel(tenant: Tenant, profileId: string): Promise<DisconnectableAccountRow>;
   seedDeletedProfile(tenant: Tenant, name: string, deletedAt: string): Promise<string>;
   seedDistribution(
@@ -52,7 +57,7 @@ function postgresHarness(): Harness {
     },
     repository: postgresBrandProfileRepository(databaseEnv),
     async revocations(organizationId) {
-      const result = await database().query(
+      const result = await database().query<ChannelRevocation>(
         `SELECT dedupe_key AS "dedupeKey", payload FROM outbox_events
           WHERE org_id = $1 AND topic = 'channel.revocation.requested'`,
         [organizationId],
@@ -240,7 +245,7 @@ describe("BrandProfileRepository", () => {
 
     describe("activeBrandProfiles", () => {
       const listed = (tenant: Tenant) =>
-        inTransaction(repository, tenant.viewer, (tx) => tx.activeBrandProfiles());
+        inTransaction(repository, tenant.viewer, (tx) => tx.activeBrandProfiles);
 
       it("profiles in name order, without deleted or foreign ones", async () => {
         const tenant = await harness.tenant();
@@ -264,8 +269,10 @@ describe("BrandProfileRepository", () => {
         const older = await harness.seedDeletedProfile(tenant, "Older", "2026-01-02T00:00:00.000Z");
         const newer = await harness.seedDeletedProfile(tenant, "Newer", "2026-01-03T00:00:00.000Z");
 
-        const deleted = await inTransaction(repository, tenant.admin, (tx) =>
-          tx.deletedBrandProfiles(),
+        const deleted = await inTransaction(
+          repository,
+          tenant.admin,
+          (tx) => tx.deletedBrandProfiles,
         );
 
         expect(deleted.map((row) => row.id)).toEqual([newer, older]);
@@ -276,7 +283,7 @@ describe("BrandProfileRepository", () => {
         await harness.seedDeletedProfile(tenant, "Gone", "2026-01-02T00:00:00.000Z");
 
         expect(
-          await inTransaction(repository, tenant.editor, (tx) => tx.deletedBrandProfiles()),
+          await inTransaction(repository, tenant.editor, (tx) => tx.deletedBrandProfiles),
         ).toEqual([]);
       });
     });

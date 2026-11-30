@@ -1,4 +1,14 @@
 import { errorMessage } from "@meltiply/domain";
+import { Data } from "effect";
+
+export class AutomationError extends Data.TaggedError("AutomationError")<{
+  readonly cause?: unknown;
+  readonly message: string;
+}> {}
+
+export function automationError(message: string): (cause: unknown) => AutomationError {
+  return (cause) => new AutomationError({ cause, message: errorMessage(cause, message) });
+}
 
 const urlPattern = /https?:\/\/\S+/gi;
 const credentialPattern = /(token|secret|password)=\S+/gi;

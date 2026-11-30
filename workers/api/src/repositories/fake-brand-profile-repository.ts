@@ -88,21 +88,17 @@ class FakeBrandProfileTransaction extends FakeTenantTransaction implements Brand
     );
   }
 
-  activeBrandProfiles() {
-    return Effect.sync(() =>
-      this.listed(false)
-        .toSorted((a, b) => compare(a.name, b.name) || compare(a.id, b.id))
-        .map((row) => mapBrandProfile({ ...row })),
-    );
-  }
+  readonly activeBrandProfiles = Effect.sync(() =>
+    this.listed(false)
+      .toSorted((a, b) => compare(a.name, b.name) || compare(a.id, b.id))
+      .map((row) => mapBrandProfile({ ...row })),
+  );
 
-  deletedBrandProfiles() {
-    return Effect.sync(() =>
-      this.listed(true)
-        .toSorted((a, b) => compare(b.deleted_at!, a.deleted_at!) || compare(a.id, b.id))
-        .map((row) => mapBrandProfile({ ...row })),
-    );
-  }
+  readonly deletedBrandProfiles = Effect.sync(() =>
+    this.listed(true)
+      .toSorted((a, b) => compare(b.deleted_at ?? "", a.deleted_at ?? "") || compare(a.id, b.id))
+      .map((row) => mapBrandProfile({ ...row })),
+  );
 
   brandProfile(profileId: string) {
     return Effect.sync(() => {
@@ -197,7 +193,8 @@ class FakeBrandProfileTransaction extends FakeTenantTransaction implements Brand
 
   deleteBrandProfile(profileId: string, organizationId: string) {
     return Effect.sync(() => {
-      const row = this.owned(profileId, organizationId)!;
+      const row = this.owned(profileId, organizationId);
+      if (!row) throw new TypeError("brand profile is missing");
       this.remove(this.store.brandProfiles, row);
       return mapBrandProfile({ ...row });
     });
@@ -205,7 +202,8 @@ class FakeBrandProfileTransaction extends FakeTenantTransaction implements Brand
 
   restoreBrandProfile(profileId: string, organizationId: string) {
     return Effect.sync(() => {
-      const row = this.owned(profileId, organizationId)!;
+      const row = this.owned(profileId, organizationId);
+      if (!row) throw new TypeError("brand profile is missing");
       this.change(row, {
         deleted_at: null,
         purge_at: null,

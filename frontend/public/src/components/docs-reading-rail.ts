@@ -71,11 +71,11 @@ export function initializeReadingRail(root: HTMLElement, beforeHydration = false
     let previous: { x: number; y: number } | undefined;
     stops = [];
     links.forEach((link, index) => {
-      const depth = Number(link.parentElement?.dataset.depth);
+      const row = link.parentElement;
       const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
-      if (!heading) return;
+      if (!row || !heading) return;
+      const depth = Number(row.dataset.depth);
       const x = 8 + Math.max(0, depth - minDepth) * 12;
-      const row = link.parentElement!;
       const y = row.offsetTop + row.offsetHeight / 2;
       if (!previous) {
         path = `M ${x} ${y}`;

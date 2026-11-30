@@ -1,10 +1,10 @@
 import type { EffectTransactionClient, Pool, TransactionClient } from "@meltiply/database";
 import type { DatabaseError } from "@meltiply/domain";
-import type { StorageServiceShape } from "@meltiply/storage";
-import type { Effect } from "effect";
+import { StorageService, type StorageServiceShape } from "@meltiply/storage";
+import { Context, Effect, Layer } from "effect";
 
 import type { BrandProfileApiService } from "../src/brand-profile-service";
-import type { CoreApiService } from "../src/core-types";
+import type { CoreApiService, IdempotentResult } from "../src/core-types";
 import type { runWorkerEffect } from "../src/effect/runtime";
 import type { ApiWorkerEnv, OAuthStateStub } from "../src/env";
 
@@ -12,6 +12,11 @@ function unimplemented(name: string): () => never {
   return () => {
     throw new Error(`unexpected test double call: ${name}`);
   };
+}
+
+export function unreplayed<T>(result: IdempotentResult<T>): T {
+  if (result.replayed) throw new Error("expected the mutation to execute rather than replay");
+  return result.value;
 }
 
 export function fakeEnv(overrides: Partial<ApiWorkerEnv> = {}): ApiWorkerEnv {
@@ -74,6 +79,13 @@ export function fakeStorageService(
     signUpload: unimplemented("signUpload"),
     ...overrides,
   };
+}
+
+export function storageShapeFromLayer(
+  layer: Layer.Layer<StorageService, never, never>,
+): StorageServiceShape {
+  const context = Effect.runSync(Effect.scoped(Layer.build(layer)));
+  return Context.get(context, StorageService);
 }
 
 type QueryOutput = Effect.Success<ReturnType<EffectTransactionClient["query"]>>;
@@ -163,14 +175,17 @@ export function fakeHonoContext(options: {
   ]);
   if (options.actor !== undefined) store.set("actor", options.actor);
   if (options.session !== undefined) store.set("session", options.session);
-  const context: unknown = {
+  return workerContext({
     env: fakeEnv(options.env),
     executionCtx: options.executionCtx,
     get: (key: string) => store.get(key),
     req: { path: options.path, raw: { signal: options.signal } },
     set: (key: string, value: unknown) => store.set(key, value),
-  };
-  return context as Parameters<typeof runWorkerEffect>[0];
+  });
+}
+
+function workerContext(partial: object): Parameters<typeof runWorkerEffect>[0] {
+  return partial as Parameters<typeof runWorkerEffect>[0];
 }
 
 export function wrapPoolConnect(

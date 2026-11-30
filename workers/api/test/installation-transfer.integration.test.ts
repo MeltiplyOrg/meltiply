@@ -1,4 +1,5 @@
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
+import { Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import type { JwtIdentity } from "@meltiply/auth";
 
@@ -74,7 +75,7 @@ const adminId = "10000000-0000-4000-8000-000000000002";
 const editorId = "10000000-0000-4000-8000-000000000003";
 const idempotencyPrefix = "ownership-transfer-test-";
 
-const identities: Record<string, JwtIdentity> = {
+const identities = {
   admin: {
     email: "beta@meltiply.local",
     emailVerified: true,
@@ -87,10 +88,15 @@ const identities: Record<string, JwtIdentity> = {
     name: "Alpha Creator",
     subject: "auth_user_local_alpha",
   },
-};
+} satisfies Record<string, JwtIdentity>;
+const identityByToken = new Map(Object.entries(identities));
 
 const app = createApiApp({
-  verifyJwtToken: async (_env, token) => identities[token]!,
+  verifyJwtToken: async (_env, token) => {
+    const identity = identityByToken.get(token);
+    if (!identity) throw new Error(`unregistered test token: ${token}`);
+    return identity;
+  },
 });
 
 function request(
@@ -147,23 +153,20 @@ afterAll(async () => {
   await systemPoolFor(env).end();
 });
 
-interface AuditEntry {
-  action: string;
-  after: { owner_user_id: string } | null;
-  before: { owner_user_id: string } | null;
-  target_id: string;
-}
+const OwnerState = Schema.Unknown;
+const AuditEntries = Schema.Struct({
+  entries: Schema.Array(
+    Schema.Struct({
+      action: Schema.String,
+      after: OwnerState,
+      before: OwnerState,
+      target_id: Schema.String,
+    }),
+  ),
+});
 
-function auditEntries(value: unknown): AuditEntry[] {
-  if (
-    value !== null &&
-    typeof value === "object" &&
-    "entries" in value &&
-    Array.isArray(value.entries)
-  ) {
-    return value.entries;
-  }
-  throw new Error("Audit response must include an entries array");
+function auditEntries(value: unknown) {
+  return Schema.decodeUnknownSync(AuditEntries)(value).entries;
 }
 
 describe("installation ownership transfer", () => {

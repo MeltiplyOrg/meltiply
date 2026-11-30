@@ -112,6 +112,9 @@ export async function assertFrontendReleaseEvidence({ iac, outDir, spec }) {
     }
     return { candidate, deployment };
   } catch (error) {
-    throw new TypeError(`frontend deploy step evidence is missing or mismatched: ${error.message}`);
+    throw new TypeError(
+      `frontend deploy step evidence is missing or mismatched: ${error.message}`,
+      { cause: error },
+    );
   }
 }

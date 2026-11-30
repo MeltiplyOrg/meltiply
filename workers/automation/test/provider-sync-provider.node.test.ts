@@ -1,8 +1,9 @@
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { runProviderProgram } from "./provider-program";
 
 import {
   classifyProviderFailure,
+  createProviderServiceLive,
   type ProviderAdapter,
   ProviderAdapterError,
   ProviderRegistry,
@@ -371,7 +372,7 @@ function refreshMessage() {
   } as const;
 }
 
-function tokenRefreshRow(): Record<string, unknown> {
+function tokenRefreshRow() {
   return {
     access_token: "encrypted-access",
     attempt_count: 0,
@@ -387,6 +388,10 @@ function tokenRefreshRow(): Record<string, unknown> {
 const queuePublisherLayer = createQueuePublisherTest({
   sendBatch: () => Effect.void,
 });
+
+function syncTestLayers(registry: ProviderRegistry) {
+  return Layer.mergeAll(queuePublisherLayer, createProviderServiceLive(registry));
+}
 
 function tokenRefreshHarness() {
   let claim: Record<string, unknown> | undefined = tokenRefreshRow();
@@ -419,10 +424,11 @@ describe("redelivered provider sync messages", () => {
       scopes: ["threads_basic"],
     }));
     const { env, transaction, updates } = tokenRefreshHarness();
+    const providerRegistry = registry(adapter({ refreshAccessToken }));
     const dependencies = {
       decryptToken: async (value: string) => `decrypted:${value}`,
       now: () => now,
-      providerRegistry: registry(adapter({ refreshAccessToken })),
+      providerRegistry,
       transaction,
     };
 
@@ -430,7 +436,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -438,7 +444,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("skipped");
@@ -457,10 +463,11 @@ describe("redelivered provider sync messages", () => {
       );
     });
     const { env, transaction, updates } = tokenRefreshHarness();
+    const providerRegistry = registry(adapter({ refreshAccessToken }));
     const dependencies = {
       decryptToken: async (value: string) => `decrypted:${value}`,
       now: () => now,
-      providerRegistry: registry(adapter({ refreshAccessToken })),
+      providerRegistry,
       transaction,
     };
 
@@ -468,7 +475,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -476,7 +483,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("skipped");
@@ -491,10 +498,11 @@ describe("redelivered provider sync messages", () => {
     });
     const { env, transaction, updates } = tokenRefreshHarness();
     const sendTrigger = vi.fn(async () => {});
+    const providerRegistry = registry(adapter({ refreshAccessToken }));
     const dependencies = {
       decryptToken: async (value: string) => `decrypted:${value}`,
       now: () => now,
-      providerRegistry: registry(adapter({ refreshAccessToken })),
+      providerRegistry,
       sendTrigger,
       transaction,
     };
@@ -503,7 +511,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -531,10 +539,11 @@ describe("redelivered provider sync messages", () => {
     }));
     const { env, transaction, updates } = tokenRefreshHarness();
     const sendTrigger = vi.fn(async () => {});
+    const providerRegistry = registry(adapter({ refreshAccessToken }));
     const dependencies = {
       decryptToken: async (value: string) => `decrypted:${value}`,
       now: () => now,
-      providerRegistry: registry(adapter({ refreshAccessToken })),
+      providerRegistry,
       sendTrigger,
       transaction,
     };
@@ -543,7 +552,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -570,10 +579,11 @@ describe("redelivered provider sync messages", () => {
     }));
     const { env, transaction, updates } = tokenRefreshHarness();
     const sendTrigger = vi.fn(async () => {});
+    const providerRegistry = registry(adapter({ refreshAccessToken }));
     const dependencies = {
       decryptToken: async (value: string) => `decrypted:${value}`,
       now: () => now,
-      providerRegistry: registry(adapter({ refreshAccessToken })),
+      providerRegistry,
       sendTrigger,
       transaction,
     };
@@ -582,7 +592,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -606,10 +616,11 @@ describe("redelivered provider sync messages", () => {
     }));
     const { env, transaction, updates } = tokenRefreshHarness();
     const sendTrigger = vi.fn(async () => {});
+    const providerRegistry = registry(adapter({ refreshAccessToken }));
     const dependencies = {
       decryptToken: async (value: string) => `decrypted:${value}`,
       now: () => now,
-      providerRegistry: registry(adapter({ refreshAccessToken })),
+      providerRegistry,
       sendTrigger,
       transaction,
     };
@@ -618,7 +629,7 @@ describe("redelivered provider sync messages", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(env, refreshMessage(), dependencies),
-          queuePublisherLayer,
+          syncTestLayers(providerRegistry),
         ),
       ),
     ).resolves.toBe("processed");

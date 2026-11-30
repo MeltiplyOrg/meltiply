@@ -5,7 +5,7 @@ import { contractSuccessBody } from "@/test/contract-fixtures";
 import type { Post } from "@/types";
 
 const post = contractSuccessBody<Post>("getPost");
-const target = post.targets[0]!;
+const target = post.targets[0];
 
 describe("clampCaption", () => {
   it.each([

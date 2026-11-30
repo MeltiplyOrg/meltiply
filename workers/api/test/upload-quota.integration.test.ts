@@ -26,18 +26,25 @@ import type { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type * as Domain from "@meltiply/domain";
 
-vi.mock("@meltiply/domain", async (importOriginal) => ({
-  ...(await importOriginal<typeof Domain>()),
-  COMMUNITY_LIMITS: {
+const communityLimits = vi.hoisted(() => ({
+  current: {
     max_distributions: 30,
     max_platforms: 2,
     max_storage_bytes: 1024 * 1024 * 1024,
     max_uploads: 10,
+  } satisfies typeof Domain.COMMUNITY_LIMITS as typeof Domain.COMMUNITY_LIMITS,
+}));
+
+vi.mock("@meltiply/domain", async (importOriginal) => ({
+  ...(await importOriginal<typeof Domain>()),
+  get COMMUNITY_LIMITS() {
+    return communityLimits.current;
   },
 }));
 
 import { createApiApp } from "../src/app";
 import { createAssetApiService } from "../src/asset-service";
+import { storageShapeFromLayer } from "../test-support/fakes";
 import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../src/env";
@@ -105,10 +112,13 @@ const capabilities = new ProviderRegistry()
     capability.platform === "threads" ? { ...capability, publish: true } : capability,
   );
 
+let signerClockSkewMilliseconds = 0;
+
 const uploadSigner = new R2SigV4Signer({
   accessKeyId: "quota-test-access-key",
   accountId: "quota-test-account",
   bucket: r2BucketName,
+  now: () => new Date(Date.now() + signerClockSkewMilliseconds),
   secretAccessKey: "quota-test-secret-key",
 });
 
@@ -165,10 +175,18 @@ function signedUploadCall<A>(operation: () => Promise<A>) {
   });
 }
 
-function platformDelay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
+function grantDeadlineViolations(
+  grant: { readonly expires_at: string; readonly url: string },
+  latestRecordedDeadline: number,
+  writeHoldUntil: number,
+) {
+  const signedDeadline = signedUrlDeadlineMs(grant.url);
+  const recordedDeadline = Date.parse(grant.expires_at);
+  return [
+    ...(signedDeadline <= recordedDeadline ? [] : ["signed past its recorded expiry"]),
+    ...(recordedDeadline < latestRecordedDeadline ? [] : ["recorded past the session window"]),
+    ...(signedDeadline <= writeHoldUntil ? [] : ["signed past the staging write hold"]),
+  ];
 }
 
 function signedUrlDeadlineMs(url: string): number {
@@ -209,7 +227,7 @@ const storageServiceLayer = createStorageServiceTest({
     Effect.sync(() => {
       const uploadId = `upload-${key}`;
       return {
-        abort: () => bucketOperation(() => multipartUpload(key, uploadId).abort()),
+        abort: bucketOperation(() => multipartUpload(key, uploadId).abort()),
         complete: (parts) =>
           bucketOperation(() => multipartUpload(key, uploadId, contentType).complete(parts)),
         uploadId,
@@ -246,7 +264,7 @@ const storageServiceLayer = createStorageServiceTest({
     }),
   resumeMultipartUpload: (key, uploadId) =>
     Effect.sync(() => ({
-      abort: () => bucketOperation(() => multipartUpload(key, uploadId).abort()),
+      abort: bucketOperation(() => multipartUpload(key, uploadId).abort()),
       complete: (parts) => bucketOperation(() => multipartUpload(key, uploadId).complete(parts)),
       uploadId,
       uploadPart: (partNumber, value) =>
@@ -257,7 +275,9 @@ const storageServiceLayer = createStorageServiceTest({
   signUpload: (request) => signedUploadCall(() => uploadSigner.signUpload(request)),
 });
 
-const assetService = createAssetApiService({ storageServiceLayer });
+const assetService = createAssetApiService({
+  storageService: storageShapeFromLayer(storageServiceLayer),
+});
 const coreService = createCoreApiService(capabilities);
 const postService = createPostApiService(capabilities);
 
@@ -571,13 +591,11 @@ const lifecycleStudio = createStudio({
 function systemTransaction<T>(operation: (client: Queryable) => Promise<T>): Promise<T> {
   return Effect.runPromise(
     withSystemTransactionEffect(apiEnv, (client) =>
-      Effect.tryPromise({
-        catch: (cause) => cause,
-        try: () =>
-          operation({
-            query: (text, values) => Effect.runPromise(client.query(text, values)),
-          }),
-      }),
+      Effect.promise(() =>
+        operation({
+          query: (text, values) => Effect.runPromise(client.query(text, values)),
+        }),
+      ),
     ),
   );
 }
@@ -600,11 +618,11 @@ async function api(
   path: string,
   init: { body?: unknown; idempotencyKey?: string; method?: string } = {},
 ): Promise<ApiResponse> {
-  const headers: Record<string, string> = {
+  const headers = {
     Authorization: "Bearer upload-quota.jwt",
+    ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+    ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
   };
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
-  if (init.idempotencyKey) headers["Idempotency-Key"] = init.idempotencyKey;
   const response = await studio.app.request(
     path,
     {
@@ -621,7 +639,7 @@ async function api(
   };
 }
 
-function errorOf(body: unknown): { code: string; message: string } {
+function errorOf(body: unknown) {
   if (!body || typeof body !== "object" || !("error" in body)) {
     throw new Error("response body carries no error envelope");
   }
@@ -885,7 +903,7 @@ async function deliverDeletion(studio: Studio, assetId: string) {
 }
 
 function runMaintenance() {
-  return Effect.runPromise(assetProcessor.runMaintenance());
+  return Effect.runPromise(assetProcessor.runMaintenance);
 }
 
 interface ResidentInventory {
@@ -1193,7 +1211,7 @@ describeIntegration("workspace storage Entitlements with PostgreSQL", () => {
         title: "Concurrent right",
       }),
     ]);
-    const statuses = attempts.map((attempt) => attempt.status).sort();
+    const statuses = attempts.map((attempt) => attempt.status).sort((a, b) => a - b);
     expect(statuses).toEqual([201, 422]);
     const refusedAttempt = attempts.find((attempt) => attempt.status === 422)!;
     expect(errorOf(refusedAttempt.body).code).toBe("quota_exceeded");
@@ -1576,30 +1594,21 @@ describeIntegration("workspace storage Entitlements with PostgreSQL", () => {
       method: "DELETE",
     });
     expect(abort.status).toBe(204);
-    await platformDelay(1_200);
+    signerClockSkewMilliseconds = 1_200;
     gate.release();
-
     const detail = (await read).body as Schemas["UploadSessionDetailResponse"];
+    signerClockSkewMilliseconds = 0;
     const refreshed = detail.upload_session.single_upload;
-    if (detail.upload_session.status === "aborted") {
-      expect(refreshed).toBeNull();
-    } else {
-      expect(refreshed).not.toBeNull();
-      expect(signedUrlDeadlineMs(refreshed!.url)).toBeLessThanOrEqual(
-        Date.parse(refreshed!.expires_at),
-      );
-      expect(Date.parse(refreshed!.expires_at)).toBeLessThan(sessionEnds.getTime() - 60_000);
-    }
 
     const stagedRow = (await objectRows(upload.assetId))[0]!;
     expect(stagedRow.status).toBe("deleting");
     expect(stagedRow.write_hold_until).not.toBeNull();
-    expect(stagedRow.write_hold_until!.getTime()).toBeLessThan(sessionEnds.getTime() - 60_000);
-    if (refreshed) {
-      expect(signedUrlDeadlineMs(refreshed.url)).toBeLessThanOrEqual(
-        stagedRow.write_hold_until!.getTime(),
-      );
-    }
+    const writeHoldUntil = stagedRow.write_hold_until!.getTime();
+    expect(writeHoldUntil).toBeLessThan(sessionEnds.getTime() - 60_000);
+    expect(
+      refreshed &&
+        grantDeadlineViolations(refreshed, sessionEnds.getTime() - 60_000, writeHoldUntil),
+    ).toEqual(detail.upload_session.status === "aborted" ? null : []);
     expect(await chargedBytes(lifecycleStudio.organizationId)).toBe(BigInt(probeBytes));
 
     await closeGrantWindow(upload.assetId);
@@ -1804,10 +1813,10 @@ describeIntegration("workspace storage Entitlements with PostgreSQL", () => {
     expect(afterRollover).toBe(storageCap - probeBytes);
   });
   it("accepts community uploads and processing beyond finite-policy allowances", async () => {
-    const boundedPolicy = { ...COMMUNITY_LIMITS };
+    const boundedPolicy = communityLimits.current;
     try {
       const community = await vi.importActual<typeof Domain>("@meltiply/domain");
-      Object.assign(COMMUNITY_LIMITS, community.COMMUNITY_LIMITS);
+      communityLimits.current = community.COMMUNITY_LIMITS;
       const residentBytes = 2 * 1024 * 1024 * 1024;
       await resetStudio(reservationStudio, residentBytes);
       await systemTransaction(async (client) => {
@@ -1841,7 +1850,7 @@ describeIntegration("workspace storage Entitlements with PostgreSQL", () => {
         BigInt(residentBytes + 13 * probeBytes + imageCeilingBytes),
       );
     } finally {
-      Object.assign(COMMUNITY_LIMITS, boundedPolicy);
+      communityLimits.current = boundedPolicy;
     }
   });
 });

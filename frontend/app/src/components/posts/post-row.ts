@@ -58,7 +58,7 @@ export function toPostRow(post: Post, integrationById: IntegrationById): PostRow
       post.status === "draft"
         ? "draft"
         : summarizePublicationStatuses(
-            channels.filter((c) => c.distribution !== undefined).map((c) => c.status),
+            channels.flatMap((c) => (c.distribution !== undefined ? [c.status] : [])),
             "scheduled",
           ),
     channels,

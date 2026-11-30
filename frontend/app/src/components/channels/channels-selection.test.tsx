@@ -37,7 +37,7 @@ const workspace = vi.hoisted(() => ({
 const queryMutations = vi.hoisted(() => ({
   create: { error: null, mutate: vi.fn() },
   delete: { error: null as Error | null, mutate: vi.fn() },
-  disconnect: { isPending: false, mutateAsync: vi.fn() },
+  disconnect: { isPending: false, mutateAsync: vi.fn<(id: string) => Promise<void>>() },
   oauth: { mutateAsync: vi.fn() },
   update: { error: null, mutate: vi.fn() },
 }));

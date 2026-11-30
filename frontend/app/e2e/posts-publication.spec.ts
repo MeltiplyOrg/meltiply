@@ -9,6 +9,7 @@ import {
   type Locator,
   type Page,
   type Response,
+  type TestInfo,
 } from "@playwright/test";
 
 import {
@@ -395,20 +396,20 @@ test("publishes one Post to multiple Channels with independent outcomes, media, 
   await waitForLiveCopyCount(request, channels.instagram.providerUserId, 1);
   const instagramCopy = (
     await readLiveControlledCopies(request, channels.instagram.providerUserId)
-  )[0]!;
+  )[0];
   expect(instagramCopy.caption).toBe(sharedCaption);
   expect(instagramCopy.media).toHaveLength(1);
-  expect(instagramCopy.media[0]!.contentType).toBe("video/mp4");
-  expect(instagramCopy.media[0]!.fileSize).toBeGreaterThan(0);
+  expect(instagramCopy.media[0].contentType).toBe("video/mp4");
+  expect(instagramCopy.media[0].fileSize).toBeGreaterThan(0);
 
   const instagramMedia = await readControlledMedia(request, {
     accountId: channels.instagram.providerUserId,
     index: 0,
     publicationId: instagramCopy.publicationId,
   });
-  expect(instagramMedia.bytes.byteLength).toBe(instagramCopy.media[0]!.fileSize);
-  expect(instagramMedia.computedChecksum).toBe(instagramCopy.media[0]!.checksum);
-  expect(instagramMedia.recordedChecksum).toBe(instagramCopy.media[0]!.checksum);
+  expect(instagramMedia.bytes.byteLength).toBe(instagramCopy.media[0].fileSize);
+  expect(instagramMedia.computedChecksum).toBe(instagramCopy.media[0].checksum);
+  expect(instagramMedia.recordedChecksum).toBe(instagramCopy.media[0].checksum);
 
   expect(await readControlledPublications(request, channels.threads.providerUserId)).toEqual([]);
 
@@ -436,18 +437,16 @@ test("publishes one Post to multiple Channels with independent outcomes, media, 
   await closePostDetails(page);
 
   await waitForLiveCopyCount(request, channels.threads.providerUserId, 1);
-  const threadsCopy = (
-    await readLiveControlledCopies(request, channels.threads.providerUserId)
-  )[0]!;
+  const threadsCopy = (await readLiveControlledCopies(request, channels.threads.providerUserId))[0];
   expect(threadsCopy.caption).toBe(threadsCaption);
   expect(threadsCopy.media).toHaveLength(1);
-  expect(threadsCopy.media[0]!.contentType).toMatch(/^image\/(?:jpeg|png)$/);
+  expect(threadsCopy.media[0].contentType).toMatch(/^image\/(?:jpeg|png)$/);
   const threadsMedia = await readControlledMedia(request, {
     accountId: channels.threads.providerUserId,
     index: 0,
     publicationId: threadsCopy.publicationId,
   });
-  expect(threadsMedia.computedChecksum).toBe(threadsCopy.media[0]!.checksum);
+  expect(threadsMedia.computedChecksum).toBe(threadsCopy.media[0].checksum);
 
   expect(await readLiveControlledCopies(request, channels.instagram.providerUserId)).toEqual([
     instagramCopy,
@@ -497,7 +496,7 @@ test("shows the same Post and order in Table, Grid, Calendar, and Details", asyn
     await returnToPosts(page);
   }
 
-  await expect(page.getByText(captions[0]!, { exact: true })).toBeVisible({
+  await expect(page.getByText(captions[0], { exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await page.getByRole("button", { name: /^sort:/i }).click();
@@ -505,13 +504,13 @@ test("shows the same Post and order in Table, Grid, Calendar, and Details", asyn
   expect(await captionsInReadingOrder(page, captions)).toEqual(captions);
 
   await page.getByRole("radio", { name: /^grid$/i }).click();
-  await expect(page.getByText(captions[0]!, { exact: true })).toBeVisible();
+  await expect(page.getByText(captions[0], { exact: true })).toBeVisible();
   expect(await captionsInReadingOrder(page, captions)).toEqual(captions);
 
   await page.getByRole("radio", { name: /^calendar$/i }).click();
   await page
     .getByRole("group")
-    .filter({ has: page.getByText(captions[0]!, { exact: true }) })
+    .filter({ has: page.getByText(captions[0], { exact: true }) })
     .getByRole("button", { name: /^View posts on / })
     .click();
   const calendarDay = page.getByRole("dialog");
@@ -523,15 +522,15 @@ test("shows the same Post and order in Table, Grid, Calendar, and Details", asyn
     .getByRole("radiogroup", { name: "Post view", exact: true })
     .getByRole("radio", { name: /^table$/i })
     .click();
-  await expect(page.getByText(captions[0]!, { exact: true })).toBeVisible();
+  await expect(page.getByText(captions[0], { exact: true })).toBeVisible();
   expect(await captionsInReadingOrder(page, captions)).toEqual(captions);
 
-  const detail = await openPostDetails(page, captions[1]!);
-  await expect(detail.getByText(captions[1]!, { exact: true })).toBeVisible();
+  const detail = await openPostDetails(page, captions[1]);
+  await expect(detail.getByText(captions[1], { exact: true })).toBeVisible();
   await closePostDetails(page);
 
-  const reopened = await openPostDetails(page, captions[1]!);
-  await expect(reopened.getByText(captions[1]!, { exact: true })).toBeVisible();
+  const reopened = await openPostDetails(page, captions[1]);
+  await expect(reopened.getByText(captions[1], { exact: true })).toBeVisible();
 });
 
 test("keeps separately created identical Posts distinct and publishes only the one that was asked", async ({
@@ -576,8 +575,8 @@ test("keeps separately created identical Posts distinct and publishes only the o
   await waitForLiveCopyCount(request, channels.instagram.providerUserId, 0);
   const [, threadsLive] = await readChannelLiveCopies(request, channels);
   expect(threadsLive).toHaveLength(1);
-  expect(threadsLive[0]!.caption).toBe(caption);
-  expect(threadsLive[0]!.media).toEqual([]);
+  expect(threadsLive[0].caption).toBe(caption);
+  expect(threadsLive[0].media).toEqual([]);
 
   await filterPostsByStatus(page, /^drafts$/i);
   await expect(page.getByRole("row").filter({ hasText: caption })).toHaveCount(1, {
@@ -608,8 +607,8 @@ test("edits a scheduled target without publishing it and preserves prior platfor
   await waitForLiveCopyCount(request, channels.instagram.providerUserId, 1);
   await waitForLiveCopyCount(request, channels.threads.providerUserId, 0);
   const historyBefore = await readChannelLiveCopies(request, channels);
-  expect(historyBefore[0][0]!.caption).toBe(publishedCaption);
-  expect(historyBefore[0][0]!.media).toHaveLength(1);
+  expect(historyBefore[0][0].caption).toBe(publishedCaption);
+  expect(historyBefore[0][0].media).toHaveLength(1);
 
   const pendingCaption = `Pending caption ${Date.now()}`;
   const pendingEditCaption = `Pending caption edited ${Date.now()}`;
@@ -822,10 +821,10 @@ test("preserves provider choices through drafts and publishes photo and video ta
   await waitForLiveCopyCount(request, tiktok.providerUserId, 1);
   const [videoCopy] = await readLiveControlledCopies(request, youtube.providerUserId);
   const [photoCopy] = await readLiveControlledCopies(request, tiktok.providerUserId);
-  expect(videoCopy!.providerOptions).toMatchObject({
+  expect(videoCopy.providerOptions).toMatchObject({
     youtube: { madeForKids: false, privacyStatus: "unlisted" },
   });
-  expect(photoCopy!.providerOptions).toMatchObject({
+  expect(photoCopy.providerOptions).toMatchObject({
     tiktok: {
       privacyLevel: "PUBLIC_TO_EVERYONE",
       brandContent: true,
@@ -834,11 +833,142 @@ test("preserves provider choices through drafts and publishes photo and video ta
       allowStitch: false,
     },
   });
-  expect(photoCopy!.providerOptions).not.toHaveProperty("tiktok.discloseCommercialContent");
-  expect(videoCopy!.media.map((item) => item.contentType)).toEqual(["video/mp4"]);
-  expect(photoCopy!.media).toHaveLength(1);
-  expect(photoCopy!.media[0]!.contentType).toMatch(/^image\/(?:jpeg|webp)$/);
+  expect(photoCopy.providerOptions).not.toHaveProperty("tiktok.discloseCommercialContent");
+  expect(videoCopy.media.map((item) => item.contentType)).toEqual(["video/mp4"]);
+  expect(photoCopy.media).toHaveLength(1);
+  expect(photoCopy.media[0].contentType).toMatch(/^image\/(?:jpeg|webp)$/);
 });
+
+type PublicationPost = components["schemas"]["Post"];
+
+const expectedVideoProviderOptions = new Map<
+  string,
+  Record<string, Record<string, boolean | string>>
+>([
+  ["youtube", { youtube: { madeForKids: false, privacyStatus: "unlisted" } }],
+  [
+    "tiktok",
+    {
+      tiktok: {
+        privacyLevel: "PUBLIC_TO_EVERYONE",
+        allowComment: true,
+        allowDuet: true,
+        allowStitch: false,
+        musicUsageConfirmed: true,
+      },
+    },
+  ],
+]);
+
+async function tickScheduledDispatcher(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+): Promise<void> {
+  const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
+    headers,
+    timeout: 120_000,
+  });
+  expect(tick.status(), await tick.text()).toBe(204);
+}
+
+async function allowStitchOnStoredDraft(
+  request: APIRequestContext,
+  draftResponse: Response,
+  draft: PublicationPost,
+): Promise<void> {
+  const restored = await request.patch(
+    `${new URL(draftResponse.url()).origin}/api/v1/posts/${draft.id}`,
+    {
+      headers: {
+        Authorization: (await draftResponse.request().allHeaders())["authorization"],
+        "Idempotency-Key": `acceptance-retain-interactions-${draft.id}`,
+      },
+      data: {
+        brand_profile_id: draft.brand_profile_id,
+        targets: draft.targets.map((target) => ({
+          ...target,
+          provider_options: target.provider_options?.tiktok
+            ? { tiktok: { ...target.provider_options.tiktok, allow_stitch: true } }
+            : (target.provider_options ?? {}),
+        })),
+      },
+    },
+  );
+  expect(restored.status(), await restored.text()).toBe(200);
+}
+
+async function retainStitchThroughComposerSave(
+  page: Page,
+  tiktokPanel: Locator,
+  draft: PublicationPost,
+  caption: string,
+): Promise<void> {
+  await expect(tiktokPanel.getByRole("switch", { name: "Stitch", exact: true })).toBeDisabled();
+  await expect(tiktokPanel.getByRole("switch", { name: "Stitch", exact: true })).not.toBeChecked();
+  const retained = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/posts/${draft.id}`) && response.request().method() === "PATCH",
+  );
+  await saveDraftAndLeave(page);
+  const retainedResponse = await retained;
+  expect(retainedResponse.status(), await retainedResponse.text()).toBe(200);
+  const retainedDraft: PublicationPost = await retainedResponse.json();
+  expect(
+    retainedDraft.targets.find((target) => target.provider_options?.tiktok)?.provider_options
+      ?.tiktok?.allow_stitch,
+  ).toBe(true);
+  await reloadPostsWorkspace(page);
+  await editPostFromRow(page, page.getByRole("row").filter({ hasText: caption }));
+}
+
+async function captureVideoControls(
+  page: Page,
+  facebookPanel: Locator,
+  testInfo: TestInfo,
+): Promise<void> {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await facebookPanel
+        .getByRole("combobox", { name: "Visibility", exact: true })
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(`video-controls-${width}-${colorScheme}.png`),
+        fullPage: true,
+      });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+async function rescheduleKeepsInstants(
+  page: Page,
+  post: PublicationPost,
+  caption: string,
+): Promise<PublicationPost> {
+  const instants = post.distributions.map((distribution) => distribution.scheduled_at);
+  await reloadPostsWorkspace(page);
+  await editPostFromRow(page, page.getByRole("row").filter({ hasText: caption }));
+  await expect(page.getByRole("radio", { name: "Schedule", exact: true })).toBeChecked();
+  await composerTextarea(page).fill(`${caption} edited`);
+  const edited = page.waitForResponse(
+    (result) =>
+      result.url().endsWith(`/posts/${post.id}/schedule`) && result.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Schedule Post", exact: true }).click();
+  const result = await edited;
+  expect(result.status(), await result.text()).toBe(200);
+  const rescheduled: PublicationPost = await result.json();
+  expect(rescheduled.distributions.map((distribution) => distribution.scheduled_at)).toEqual(
+    instants,
+  );
+  await returnToPosts(page);
+  return rescheduled;
+}
 
 test("delivers video to every Platform through Now, Schedule, and Queue", async ({
   page,
@@ -912,27 +1042,7 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
     const draftResponse = await draftSaved;
     expect(draftResponse.status(), await draftResponse.text()).toBeLessThan(300);
     const draft: Post = await draftResponse.json();
-    if (mode === "Now") {
-      const restored = await request.patch(
-        `${new URL(draftResponse.url()).origin}/api/v1/posts/${draft.id}`,
-        {
-          headers: {
-            Authorization: (await draftResponse.request().allHeaders())["authorization"]!,
-            "Idempotency-Key": `acceptance-retain-interactions-${draft.id}`,
-          },
-          data: {
-            brand_profile_id: draft.brand_profile_id,
-            targets: draft.targets.map((target) => ({
-              ...target,
-              provider_options: target.provider_options?.tiktok
-                ? { tiktok: { ...target.provider_options.tiktok, allow_stitch: true } }
-                : (target.provider_options ?? {}),
-            })),
-          },
-        },
-      );
-      expect(restored.status(), await restored.text()).toBe(200);
-    }
+    if (mode === "Now") await allowStitchOnStoredDraft(request, draftResponse, draft);
     await reloadPostsWorkspace(page);
     await editPostFromRow(page, page.getByRole("row").filter({ hasText: caption }));
     await expect(
@@ -940,45 +1050,8 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
     ).toContainText("Unlisted");
     await expect(tiktokPanel.getByRole("switch", { name: "Comments", exact: true })).toBeChecked();
     await expect(tiktokPanel.getByRole("switch", { name: "Duet", exact: true })).toBeChecked();
-    if (mode === "Now") {
-      await expect(tiktokPanel.getByRole("switch", { name: "Stitch", exact: true })).toBeDisabled();
-      await expect(
-        tiktokPanel.getByRole("switch", { name: "Stitch", exact: true }),
-      ).not.toBeChecked();
-      const retained = page.waitForResponse(
-        (response) =>
-          response.url().endsWith(`/posts/${draft.id}`) && response.request().method() === "PATCH",
-      );
-      await saveDraftAndLeave(page);
-      const retainedResponse = await retained;
-      expect(retainedResponse.status(), await retainedResponse.text()).toBe(200);
-      const retainedDraft: Post = await retainedResponse.json();
-      expect(
-        retainedDraft.targets.find((target) => target.provider_options?.tiktok)?.provider_options
-          ?.tiktok?.allow_stitch,
-      ).toBe(true);
-      await reloadPostsWorkspace(page);
-      await editPostFromRow(page, page.getByRole("row").filter({ hasText: caption }));
-    }
-    if (mode === "Now") {
-      for (const width of [1440, 390]) {
-        await page.setViewportSize({ width, height: 900 });
-        for (const colorScheme of ["light", "dark"] as const) {
-          await page.emulateMedia({ colorScheme });
-          await facebookPanel
-            .getByRole("combobox", { name: "Visibility", exact: true })
-            .scrollIntoViewIfNeeded();
-          await page.screenshot({
-            path: testInfo.outputPath(`video-controls-${width}-${colorScheme}.png`),
-            fullPage: true,
-          });
-          expect(
-            await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-          ).toBe(true);
-        }
-      }
-      await page.setViewportSize({ width: 1440, height: 900 });
-    }
+    if (mode === "Now") await retainStitchThroughComposerSave(page, tiktokPanel, draft, caption);
+    if (mode === "Now") await captureVideoControls(page, facebookPanel, testInfo);
     if (mode === "Schedule") await scheduleInMinutes(page, 2);
     else {
       await page
@@ -1009,30 +1082,13 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
     expect(post.distributions.map((distribution) => distribution.platform).sort()).toEqual(
       [...PLATFORM_IDS].sort(),
     );
-    if (queueInstant) expect(post.queue_membership?.assigned_at).toBe(queueInstant.toISOString());
-    if (mode === "Schedule") {
-      const instants = post.distributions.map((distribution) => distribution.scheduled_at);
-      await reloadPostsWorkspace(page);
-      await editPostFromRow(page, page.getByRole("row").filter({ hasText: caption }));
-      await expect(page.getByRole("radio", { name: "Schedule", exact: true })).toBeChecked();
-      await composerTextarea(page).fill(`${caption} edited`);
-      const edited = page.waitForResponse(
-        (result) =>
-          result.url().endsWith(`/posts/${post.id}/schedule`) &&
-          result.request().method() === "POST",
-      );
-      await page.getByRole("button", { name: "Schedule Post", exact: true }).click();
-      const result = await edited;
-      expect(result.status(), await result.text()).toBe(200);
-      post = await result.json();
-      expect(post.distributions.map((distribution) => distribution.scheduled_at)).toEqual(instants);
-      await returnToPosts(page);
-    }
+    expect(post.queue_membership?.assigned_at ?? null).toBe(queueInstant?.toISOString() ?? null);
+    if (mode === "Schedule") post = await rescheduleKeepsInstants(page, post, caption);
     submissions.push({ mode, post, caption, response });
   }
-  const firstResponse = submissions[0]!.response;
+  const firstResponse = submissions[0].response;
   const apiOrigin = new URL(firstResponse.url()).origin;
-  const headers = { Authorization: (await firstResponse.request().allHeaders())["authorization"]! };
+  const headers = { Authorization: (await firstResponse.request().allHeaders())["authorization"] };
 
   for (const channel of channels) {
     await expect
@@ -1041,7 +1097,7 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
           (copy) => copy.caption,
         ),
       )
-      .toEqual([submissions[0]!.caption]);
+      .toEqual([submissions[0].caption]);
   }
   const dueInstants = submissions
     .filter(({ mode }) => mode !== "Now")
@@ -1051,17 +1107,14 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
   await expect
     .poll(
       async () => {
-        if (Date.now() >= Math.min(...dueInstants)) {
-          const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
-            headers,
-            timeout: 120_000,
-          });
-          expect(tick.status(), await tick.text()).toBe(204);
-        }
+        if (Date.now() >= Math.min(...dueInstants)) await tickScheduledDispatcher(request, headers);
         const states: string[] = [];
         for (const { post } of submissions) {
           const response = await request.get(`${apiOrigin}/api/v1/posts/${post.id}`, { headers });
-          expect(response.status()).toBe(200);
+          if (!response.ok()) {
+            states.push(`http ${response.status()}`);
+            continue;
+          }
           const current: Post = await response.json();
           states.push(...current.distributions.map((distribution) => distribution.status));
         }
@@ -1100,26 +1153,14 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
         index: 0,
         publicationId: copy.publicationId,
       });
-      expect(media.computedChecksum).toBe(copy.media[0]!.checksum);
-      expect(media.bytes.byteLength).toBe(copy.media[0]!.fileSize);
-      if (mode !== "Now")
-        expect(Date.parse(copy.publishedAt)).toBeGreaterThanOrEqual(
-          Date.parse(post.distributions[0]!.scheduled_at!),
-        );
-      if (channel.platform === "youtube")
-        expect(copy.providerOptions).toMatchObject({
-          youtube: { madeForKids: false, privacyStatus: "unlisted" },
-        });
-      if (channel.platform === "tiktok")
-        expect(copy.providerOptions).toMatchObject({
-          tiktok: {
-            privacyLevel: "PUBLIC_TO_EVERYONE",
-            allowComment: true,
-            allowDuet: true,
-            allowStitch: false,
-            musicUsageConfirmed: true,
-          },
-        });
+      expect(media.computedChecksum).toBe(copy.media[0].checksum);
+      expect(media.bytes.byteLength).toBe(copy.media[0].fileSize);
+      expect(Date.parse(copy.publishedAt)).toBeGreaterThanOrEqual(
+        mode === "Now" ? 0 : Date.parse(post.distributions[0].scheduled_at!),
+      );
+      expect(copy.providerOptions ?? {}).toMatchObject(
+        expectedVideoProviderOptions.get(channel.platform) ?? {},
+      );
     }
   }
 });

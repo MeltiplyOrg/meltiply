@@ -19,7 +19,6 @@ import {
   type ApiClientError,
   type ApiClientServiceShape,
   type SessionScope,
-  type WorkspaceService,
 } from "./effect";
 import { mutationFingerprint, useMutationKeyTracker } from "./mutation-idempotency";
 import { analyticsRangeWindow } from "./analytics-range";
@@ -63,15 +62,13 @@ function normalizeParams<T extends object>(params: T | undefined) {
 
 function withBrandProfile<T extends object>(
   scope: SessionScope,
-  params?: T,
+  params?: T & { brand_profile_id?: string },
 ): (T & { brand_profile_id?: string }) | undefined {
-  const brandProfileId =
-    (params as { brand_profile_id?: string } | undefined)?.brand_profile_id ??
-    scope.brandProfileId ??
-    undefined;
-  const merged = (
-    brandProfileId === undefined ? { ...params } : { ...params, brand_profile_id: brandProfileId }
-  ) as T & { brand_profile_id?: string };
+  const brandProfileId = params?.brand_profile_id ?? scope.brandProfileId ?? undefined;
+  const merged =
+    brandProfileId === undefined
+      ? Object.assign({}, params)
+      : Object.assign({}, params, { brand_profile_id: brandProfileId });
   return Object.values(merged).some((value) => value !== undefined) ? merged : undefined;
 }
 
@@ -127,7 +124,7 @@ export const queryKeys = {
 
 function runApiQuery<A>(
   scope: SessionScope,
-  operation: (api: ApiClientServiceShape) => Effect.Effect<A, ApiClientError, WorkspaceService>,
+  operation: (api: ApiClientServiceShape) => Effect.Effect<A, ApiClientError>,
   signal?: AbortSignal,
 ): Promise<A> {
   return runFrontendEffect(
@@ -222,7 +219,7 @@ function useIdempotentMutation<TVariables, TData>(
     api: ApiClientServiceShape,
     variables: TVariables,
     idempotencyKey: string,
-  ) => Effect.Effect<TData, ApiClientError, WorkspaceService>,
+  ) => Effect.Effect<TData, ApiClientError>,
   invalidate?: (variables: TVariables) => QueryKey[],
 ) {
   const queryClient = useQueryClient();
@@ -323,7 +320,7 @@ function useDueWorkClock(hasScheduled: boolean): number {
 
 function readProgressDetails<A>(
   ids: readonly string[],
-  read: (id: string) => Effect.Effect<A, ApiClientError, WorkspaceService>,
+  read: (id: string) => Effect.Effect<A, ApiClientError>,
 ) {
   return Effect.gen(function* () {
     const exits = yield* Effect.forEach(ids, (id) => Effect.exit(read(id)), { concurrency: 4 });
@@ -335,7 +332,7 @@ function readProgressDetails<A>(
       else {
         if (Cause.hasInterrupts(exit.cause)) return yield* Effect.failCause(exit.cause);
         const failure = Cause.squash(exit.cause);
-        if (failure instanceof ApiError && failure.status === 404) missing.add(ids[index]!);
+        if (failure instanceof ApiError && failure.status === 404) missing.add(ids[index]);
         else error ??= failure instanceof Error ? failure : new Error("Progress read failed");
       }
     }
@@ -379,12 +376,12 @@ function usePostProgress(scope: SessionScope, posts: readonly Post[], collection
   );
   const now = useDueWorkClock(hasScheduled);
   const ids = posts
-    .filter(
-      (post) =>
-        pollingInterval(post) !== false ||
-        post.distributions.some((distribution) => isDueScheduled(distribution, now)),
+    .flatMap((post) =>
+      pollingInterval(post) !== false ||
+      post.distributions.some((distribution) => isDueScheduled(distribution, now))
+        ? [post.id]
+        : [],
     )
-    .map((post) => post.id)
     .sort();
   const progress = useQuery({
     queryKey: ["post-progress", collectionKey],
@@ -624,10 +621,10 @@ export function runBulkDelete(
   deleteOne: (
     target: DeletePostTarget,
     idempotencyKey: string,
-  ) => Effect.Effect<unknown, ApiClientError, WorkspaceService>,
+  ) => Effect.Effect<unknown, ApiClientError>,
   targets: readonly DeletePostTarget[],
   idempotencyKey: string,
-): Effect.Effect<BulkDeleteOutcome, never, WorkspaceService> {
+): Effect.Effect<BulkDeleteOutcome, never> {
   return Effect.forEach(
     targets,
     (target, index) => Effect.exit(deleteOne(target, `${idempotencyKey}:${index}`)),
@@ -637,7 +634,7 @@ export function runBulkDelete(
       const deletedIds: string[] = [];
       const failed: BulkDeleteFailure[] = [];
       exits.forEach((exit, index) => {
-        const target = targets[index]!;
+        const target = targets[index];
         if (Exit.isSuccess(exit)) {
           deletedIds.push(target.id);
         } else {
@@ -930,8 +927,9 @@ function useCalendarProgress(
   const queryClient = useQueryClient();
   const now = useDueWorkClock(events.some((event) => event.status === "scheduled"));
   const ids = events
-    .filter((event) => pollingInterval(event) !== false || isDueScheduled(event, now))
-    .map((event) => event.id)
+    .flatMap((event) =>
+      pollingInterval(event) !== false || isDueScheduled(event, now) ? [event.id] : [],
+    )
     .sort();
   const progress = useQuery({
     queryKey: ["calendar-progress", collectionKey],

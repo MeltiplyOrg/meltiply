@@ -23,7 +23,7 @@ import {
   classifyJobError,
   createPublishQueueResolverLive,
   createPublishQueueResolverTest,
-  createQueuePublisherLive,
+  queuePublisherLive,
   createQueuePublisherTest,
   PublishQueueResolver,
   QueuePublisher,
@@ -36,6 +36,9 @@ import { sweepDueProviderJobs } from "../src/provider-sync";
 import { logRecords } from "./log-records";
 import { fakeQueue, fakeReplyWorkflow, fakeTransactionClient } from "./test-doubles";
 
+function servicesOf<ROut>(layer: Layer.Layer<ROut>) {
+  return Effect.runSync(Effect.scoped(Layer.build(layer)));
+}
 const worker = createAutomationHandler();
 
 beforeEach(() => {
@@ -130,7 +133,7 @@ describe("Automation Worker foundation", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process,
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
     });
     const body = {
@@ -242,7 +245,7 @@ describe("Automation Worker foundation", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process,
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
     });
     const body = {
@@ -333,10 +336,10 @@ describe("Automation Worker foundation", () => {
   it("logs safe diagnostics when scheduled work fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     withSystemTransactionEffect.mockImplementation(
-      <T>(
+      <T, E>(
         _env: AutomationEnv,
-        operation: (client: EffectTransactionClient) => Effect.Effect<T, unknown>,
-      ): Effect.Effect<T, unknown> =>
+        operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
+      ): Effect.Effect<T, E> =>
         operation(
           fakeTransactionClient(() =>
             Effect.succeed({
@@ -349,7 +352,7 @@ describe("Automation Worker foundation", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process: vi.fn(() => Effect.succeed("processed" as const)),
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
       relay: () => Effect.fail(classifyJobError(new TypeError("password=private-cron-value"))),
     });
@@ -387,10 +390,10 @@ describe("Automation Worker foundation", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const calls: string[] = [];
     withSystemTransactionEffect.mockImplementation(
-      <T>(
+      <T, E>(
         _env: AutomationEnv,
-        operation: (client: EffectTransactionClient) => Effect.Effect<T, unknown>,
-      ): Effect.Effect<T, unknown> =>
+        operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
+      ): Effect.Effect<T, E> =>
         operation(
           fakeTransactionClient(() =>
             Effect.succeed({
@@ -403,20 +406,18 @@ describe("Automation Worker foundation", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process: vi.fn(() => Effect.succeed("processed" as const)),
-        runMaintenance: vi.fn(() =>
-          Effect.sync(() => {
-            calls.push("asset-maintenance");
-            return {
-              cleanup_errors: 0,
-              expired_sessions: 0,
-              orphan_assets_claimed: 0,
-              reconciliation_events: 0,
-              stale_writing_objects_deleted: 0,
-              terminal_sessions_reclaimed: 0,
-              usage_rows: 0,
-            };
-          }),
-        ),
+        runMaintenance: Effect.sync(() => {
+          calls.push("asset-maintenance");
+          return {
+            cleanup_errors: 0,
+            expired_sessions: 0,
+            orphan_assets_claimed: 0,
+            reconciliation_events: 0,
+            stale_writing_objects_deleted: 0,
+            terminal_sessions_reclaimed: 0,
+            usage_rows: 0,
+          };
+        }),
       }),
       enqueueDue: () =>
         Effect.suspend(() => {
@@ -443,15 +444,14 @@ describe("Automation Worker foundation", () => {
           calls.push("retention");
           return { deleted: 0, errors: 0 };
         }),
-      deliverImprovementReports: () =>
-        Effect.succeed({
-          claimed: 0,
-          delivered: 0,
-          discarded: 0,
-          failed: 0,
-          released: 0,
-          skipped: 0,
-        }),
+      deliverImprovementReports: Effect.succeed({
+        claimed: 0,
+        delivered: 0,
+        discarded: 0,
+        failed: 0,
+        released: 0,
+        skipped: 0,
+      }),
       enqueueDailyUsageReport: () => Effect.succeed({ considered: 0, queued: 0 }),
     });
 
@@ -485,10 +485,10 @@ describe("Automation Worker foundation", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const runRetention = vi.fn(() => Effect.succeed({ deleted: 2, errors: 0 }));
     withSystemTransactionEffect.mockImplementation(
-      <T>(
+      <T, E>(
         _env: AutomationEnv,
-        operation: (client: EffectTransactionClient) => Effect.Effect<T, unknown>,
-      ): Effect.Effect<T, unknown> =>
+        operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
+      ): Effect.Effect<T, E> =>
         operation(
           fakeTransactionClient(() =>
             Effect.succeed({
@@ -501,7 +501,7 @@ describe("Automation Worker foundation", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process: vi.fn(() => Effect.succeed("processed" as const)),
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
       enqueueDue: () => Effect.fail(classifyJobError(new TypeError("distribution scan failed"))),
       enqueueDueReplyReconciliations: vi.fn(() => Effect.succeed(0)),
@@ -515,15 +515,14 @@ describe("Automation Worker foundation", () => {
         }),
       ),
       runRetention,
-      deliverImprovementReports: () =>
-        Effect.succeed({
-          claimed: 0,
-          delivered: 0,
-          discarded: 0,
-          failed: 0,
-          released: 0,
-          skipped: 0,
-        }),
+      deliverImprovementReports: Effect.succeed({
+        claimed: 0,
+        delivered: 0,
+        discarded: 0,
+        failed: 0,
+        released: 0,
+        skipped: 0,
+      }),
       enqueueDailyUsageReport: () => Effect.succeed({ considered: 0, queued: 0 }),
     });
     const ctx = createExecutionContext();
@@ -567,7 +566,7 @@ describe("Due work scheduled claim protocol", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process: vi.fn(() => Effect.succeed("processed" as const)),
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
       relay: vi.fn(() =>
         Effect.succeed({
@@ -579,11 +578,11 @@ describe("Due work scheduled claim protocol", () => {
       ),
       runRetention: vi.fn(() => Effect.succeed({ deleted: 0, errors: 0 })),
       sweepProviderDue: (automationEnv) =>
-        Effect.provide(
+        Effect.provideContext(
           sweepDueProviderJobs(automationEnv, {
             providerRegistry: engagementRegistry(),
           }),
-          createQueuePublisherLive(),
+          servicesOf(queuePublisherLive),
         ),
     });
 
@@ -701,7 +700,7 @@ describe("Scheduled entry delayed delivery", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process: vi.fn(() => Effect.succeed("processed" as const)),
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
       enqueueDue: vi.fn(() => Effect.succeed(0)),
       enqueueDueReplyReconciliations: vi.fn(() => Effect.succeed(0)),
@@ -887,7 +886,7 @@ describe("automation queue duplicate delivery", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process,
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
     });
 
@@ -916,7 +915,7 @@ describe("automation queue duplicate delivery", () => {
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process,
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
     });
 
@@ -946,15 +945,17 @@ describe("automation queue duplicate delivery", () => {
         .mockResolvedValueOnce(undefined),
       sendBatch: vi.fn(),
     } satisfies Queue<unknown>;
-    const layers = Layer.merge(
-      createPublishQueueResolverLive(() => destination),
-      createQueuePublisherLive(),
+    const services = servicesOf(
+      Layer.merge(
+        createPublishQueueResolverLive(() => destination),
+        queuePublisherLive,
+      ),
     );
     const handler = createAutomationHandler({
       assetProcessorFor: () => ({
         process: () =>
           Effect.mapError(
-            Effect.provide(
+            Effect.provideContext(
               Effect.gen(function* () {
                 const resolver = yield* PublishQueueResolver;
                 const publisher = yield* QueuePublisher;
@@ -962,11 +963,11 @@ describe("automation queue duplicate delivery", () => {
                 yield* publisher.send(queue, body);
                 return "processed" as const;
               }),
-              layers,
+              services,
             ),
             classifyJobError,
           ),
-        runMaintenance: vi.fn(idleAssetMaintenance),
+        runMaintenance: idleAssetMaintenance(),
       }),
     });
 
@@ -995,23 +996,25 @@ describe("automation queue duplicate delivery", () => {
         send: vi.fn(),
         sendBatch: vi.fn(),
       } satisfies Queue<unknown>;
-      const layers = Layer.merge(
-        createPublishQueueResolverTest(
-          missing === "routing"
-            ? undefined
-            : {
-                queueFor: () => Effect.succeed(destination),
-              },
-        ),
-        createQueuePublisherTest(
-          missing === "send" ? { sendBatch: () => Effect.void } : { send: () => Effect.void },
+      const services = servicesOf(
+        Layer.merge(
+          createPublishQueueResolverTest(
+            missing === "routing"
+              ? undefined
+              : {
+                  queueFor: () => Effect.succeed(destination),
+                },
+          ),
+          createQueuePublisherTest(
+            missing === "send" ? { sendBatch: () => Effect.void } : { send: () => Effect.void },
+          ),
         ),
       );
       const handler = createAutomationHandler({
         assetProcessorFor: () => ({
           process: () =>
             Effect.mapError(
-              Effect.provide(
+              Effect.provideContext(
                 Effect.gen(function* () {
                   const resolver = yield* PublishQueueResolver;
                   const publisher = yield* QueuePublisher;
@@ -1023,11 +1026,11 @@ describe("automation queue duplicate delivery", () => {
                   }
                   return "processed" as const;
                 }),
-                layers,
+                services,
               ),
               classifyJobError,
             ),
-          runMaintenance: vi.fn(idleAssetMaintenance),
+          runMaintenance: idleAssetMaintenance(),
         }),
       });
       const delivery = batch("unconfigured");

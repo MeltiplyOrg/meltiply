@@ -382,23 +382,25 @@ function TikTokEditor({
             </Select>
           </div>
           <div className="grid grid-cols-1 gap-x-6 @sm:grid-cols-2">
-            {toggles
-              .filter((toggle) => toggle.visible)
-              .map((toggle) => (
-                <label
-                  key={toggle.field}
-                  htmlFor={`${fieldId}-${toggle.field}`}
-                  className="flex min-h-12 min-w-0 cursor-pointer items-center justify-between gap-3 py-2 has-[:disabled]:cursor-not-allowed"
-                >
-                  <span className="min-w-0 text-xs font-medium text-ink">{toggle.label}</span>
-                  <Switch
-                    id={`${fieldId}-${toggle.field}`}
-                    checked={toggle.checked && !toggle.disabled}
-                    disabled={toggle.disabled}
-                    onCheckedChange={(checked) => update(toggle.field, checked)}
-                  />
-                </label>
-              ))}
+            {toggles.flatMap((toggle) =>
+              !toggle.visible
+                ? []
+                : [
+                    <label
+                      key={toggle.field}
+                      htmlFor={`${fieldId}-${toggle.field}`}
+                      className="flex min-h-12 min-w-0 cursor-pointer items-center justify-between gap-3 py-2 has-[:disabled]:cursor-not-allowed"
+                    >
+                      <span className="min-w-0 text-xs font-medium text-ink">{toggle.label}</span>
+                      <Switch
+                        id={`${fieldId}-${toggle.field}`}
+                        checked={toggle.checked && !toggle.disabled}
+                        disabled={toggle.disabled}
+                        onCheckedChange={(checked) => update(toggle.field, checked)}
+                      />
+                    </label>,
+                  ],
+            )}
           </div>
           {photo && (
             <label
@@ -852,7 +854,7 @@ function ThreadsEditor(props: ProviderEditorProps<ThreadsComposerSettings>): Rea
 const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   defineProviderDescriptor<YouTubeComposerSettings>({
     providers: ["youtube"],
-    read: (settings) => settings as Partial<YouTubeComposerSettings>,
+    read: (settings) => settings,
     Editor: YoutubeEditor,
     applyTarget: (target, yt) => {
       const title = yt.title?.trim();
@@ -922,7 +924,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
     providers: ["tiktok", "tiktok-business"],
     usesRequirements: true,
 
-    read: (settings) => settings as Partial<TikTokComposerSettings>,
+    read: (settings) => settings,
     Editor: TikTokEditor,
     applyTarget: (target, tt, mediaKinds, requirements, purpose) => {
       const title = tt.title?.trim();
@@ -1001,7 +1003,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   }),
   defineProviderDescriptor<InstagramComposerSettings>({
     providers: ["instagram"],
-    read: (settings) => settings as Partial<InstagramComposerSettings>,
+    read: (settings) => settings,
     Editor: InstagramEditor,
     applyTarget: (target, instagram) => {
       if (instagram.post_type === "story") target.title_override = "";
@@ -1048,7 +1050,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   }),
   defineProviderDescriptor<FacebookComposerSettings>({
     providers: ["facebook"],
-    read: (settings) => settings as Partial<FacebookComposerSettings>,
+    read: (settings) => settings,
     Editor: FacebookEditor,
     applyTarget: (target, settings) => {
       const method = settings.post_type;
@@ -1076,7 +1078,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   }),
   defineProviderDescriptor<ThreadsComposerSettings>({
     providers: ["threads"],
-    read: (settings) => settings as Partial<ThreadsComposerSettings>,
+    read: (settings) => settings,
     Editor: ThreadsEditor,
     applyTarget: (target, settings, mediaKinds, _requirements, purpose) => {
       target.provider_options = { threads: threadsTargetOptions(settings, mediaKinds, purpose) };
@@ -1108,7 +1110,7 @@ interface PlatformSettingsProps {
 export function settingsForAttachmentOrder(
   settings: Record<string, unknown>,
   assetIds: readonly string[],
-): Record<string, unknown> {
+) {
   const content = settings.content;
   if (
     !Array.isArray(settings.media_options) &&

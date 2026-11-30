@@ -412,7 +412,8 @@ describe("payloadViolation", () => {
   const listOf = (...entries: unknown[]) => ({ $exception_list: entries });
   const framed = (frames: unknown) =>
     listOf({ stacktrace: { frames, type: "raw" }, type: "TypeError" });
-  const nested = (depth: number): unknown => (depth === 0 ? "x" : [nested(depth - 1)]);
+  type NestedPayload = string | readonly NestedPayload[];
+  const nested = (depth: number): NestedPayload => (depth === 0 ? "x" : [nested(depth - 1)]);
 
   it.each([
     ["an empty payload", {}],

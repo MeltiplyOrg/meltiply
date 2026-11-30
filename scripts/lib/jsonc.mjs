@@ -75,6 +75,6 @@ export function parseJsonc(source, name = "JSONC input") {
       stripTrailingCommas(stripJsonComments(source.replace(byteOrderMarkPattern, ""))),
     );
   } catch (error) {
-    throw new TypeError(`${name} is invalid: ${error.message}`);
+    throw new TypeError(`${name} is invalid: ${error.message}`, { cause: error });
   }
 }

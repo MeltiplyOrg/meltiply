@@ -55,7 +55,7 @@ function actorFor(claims: typeof alpha): ResolvedActor {
 let server: Server;
 let fakeOrigin = "";
 let nextStatus = 200;
-let nextBody: unknown = {};
+let nextBodyJson = "{}";
 const receivedRequests: Array<{ authorization: string | undefined; method: string; url: string }> =
   [];
 
@@ -91,7 +91,7 @@ beforeAll(async () => {
       url: req.url ?? "",
     });
     res.writeHead(nextStatus, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(nextBody));
+    res.end(nextBodyJson);
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", () => resolve());
@@ -124,7 +124,7 @@ beforeAll(async () => {
 beforeEach(() => {
   receivedRequests.length = 0;
   nextStatus = 200;
-  nextBody = {
+  nextBodyJson = JSON.stringify({
     data: {
       comment_disabled: false,
       creator_avatar_url: "https://cdn.example.com/avatar.png",
@@ -136,7 +136,7 @@ beforeEach(() => {
       stitch_disabled: false,
     },
     error: { code: "ok", log_id: "log-1", message: "" },
-  };
+  });
 });
 
 afterAll(async () => {
@@ -202,7 +202,7 @@ describe("publishing requirements HTTP route with local provider server", () => 
 
   it("maps an upstream provider outage without leaking credentials or origin URLs", async () => {
     nextStatus = 503;
-    nextBody = { error: { code: "internal_error", message: "provider down" } };
+    nextBodyJson = JSON.stringify({ error: { code: "internal_error", message: "provider down" } });
 
     const response = await appFor(alpha).request(
       `/api/v1/platforms/${accountId}/publishing-requirements`,

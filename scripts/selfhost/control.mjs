@@ -24,7 +24,7 @@ const commandSchema = z.discriminatedUnion("action", [
 export async function startControl(runtime, jobs, queuePolicies, secret, systemDatabaseUrl) {
   const socket = "/tmp/meltiply-admin.sock";
   await rm(socket, { force: true });
-  const server = createServer(async (request, response) => {
+  const handleCommand = async (request, response) => {
     try {
       let text = "";
       for await (const chunk of request) {
@@ -196,6 +196,9 @@ export async function startControl(runtime, jobs, queuePolicies, secret, systemD
           JSON.stringify({ error: error instanceof Error ? error.message : "Operation failed" }),
         );
     }
+  };
+  const server = createServer((request, response) => {
+    void handleCommand(request, response);
   });
   await new Promise((resolve, reject) => {
     server.once("error", reject);

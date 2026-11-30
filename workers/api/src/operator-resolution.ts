@@ -5,7 +5,15 @@ import { isUuid, type DatabaseError } from "@meltiply/domain";
 import { CoreApiError } from "./api-errors";
 import type { ApiWorkerEnv } from "./env";
 
-export type OperatorDistributionResolution = "cancelled" | "delivered" | "failed" | "published";
+const resolutions = ["cancelled", "delivered", "failed", "published"] as const;
+
+export type OperatorDistributionResolution = (typeof resolutions)[number];
+
+export function isOperatorDistributionResolution(
+  value: unknown,
+): value is OperatorDistributionResolution {
+  return resolutions.some((resolution) => resolution === value);
+}
 
 export interface OperatorResolutionInput {
   failureCode: string | null;
@@ -112,12 +120,7 @@ export function parseOperatorResolution(
     );
   }
   const resolution = value.resolution;
-  if (
-    resolution !== "cancelled" &&
-    resolution !== "delivered" &&
-    resolution !== "failed" &&
-    resolution !== "published"
-  ) {
+  if (!isOperatorDistributionResolution(resolution)) {
     throw new CoreApiError(
       400,
       "invalid_operator_resolution",

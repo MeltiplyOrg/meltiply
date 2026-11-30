@@ -1,4 +1,4 @@
-import { Effect, Layer, Tracer } from "effect";
+import { Effect, Tracer } from "effect";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { effectTracerLayer, type EffectTracerOptions } from "../src/effect-tracer";
@@ -100,7 +100,7 @@ describe("effectTracerLayer", () => {
   it("spans suppressed by the minimum trace level", async () => {
     const exporter = new FakeExporter();
 
-    await run(work.pipe(Effect.provide(Layer.succeed(Tracer.MinimumTraceLevel, "None"))), {
+    await run(Effect.provideService(work, Tracer.MinimumTraceLevel, "None"), {
       exporter: exporter.export,
     });
 

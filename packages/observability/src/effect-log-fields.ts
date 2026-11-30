@@ -1,6 +1,6 @@
 import type { LogLevel } from "effect";
 
-import type { LogFields, RetryClass } from "./log";
+import { RETRY_CLASSES, type LogFields, type RetryClass } from "./log";
 
 const levels: Readonly<Record<LogLevel.LogLevel, "debug" | "error" | "info" | "warn">> = {
   All: "info",
@@ -13,18 +13,29 @@ const levels: Readonly<Record<LogLevel.LogLevel, "debug" | "error" | "info" | "w
   Warn: "warn",
 };
 
+const retryClasses: ReadonlySet<string> = new Set(RETRY_CLASSES);
+
 function isThrown(item: object): boolean {
   return item instanceof Error || "_tag" in item;
+}
+
+function isRetryClass(value: unknown): value is RetryClass {
+  return typeof value === "string" && retryClasses.has(value);
+}
+
+function isOutcome(value: unknown): value is number | string {
+  return typeof value === "number" || typeof value === "string";
 }
 
 export function effectLogEntry(
   message: unknown,
   annotations: Readonly<Record<string, unknown>>,
   logLevel: LogLevel.LogLevel,
-): { level: "debug" | "error" | "info" | "warn"; fields: LogFields } {
-  const extraFields: Record<string, unknown> = { ...annotations };
+) {
+  const extraFields = { ...annotations };
   let event: string | undefined;
-  for (const item of Array.isArray(message) ? message : [message]) {
+  const items: unknown[] = Array.isArray(message) ? message : [message];
+  for (const item of items) {
     if (typeof item === "string") {
       event ??= item;
     } else if (item !== null && typeof item === "object") {
@@ -36,13 +47,13 @@ export function effectLogEntry(
     }
   }
   const level = levels[logLevel];
+  const outcome = extraFields.outcome;
+  const retryClass = extraFields.retry_class;
   const fields: LogFields = {
     event: event ?? "effect_log",
-    outcome:
-      (extraFields.outcome as number | string | undefined) ??
-      (level === "error" ? "failure" : "success"),
-    retry_class: (extraFields.retry_class as RetryClass | undefined) ?? "none",
     ...extraFields,
+    outcome: isOutcome(outcome) ? outcome : level === "error" ? "failure" : "success",
+    retry_class: isRetryClass(retryClass) ? retryClass : "none",
   };
   return { level, fields };
 }

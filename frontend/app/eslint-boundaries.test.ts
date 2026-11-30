@@ -4,14 +4,9 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { RuleTester } from "vite-plus/lint/plugins-dev";
 import boundariesPlugin from "../../lint/boundaries-plugin.mjs";
 import { checkAstroSource } from "../../lint/astro-ui-contract.mjs";
-
-// Oxlint's RuleTester drives the same rule objects the linter loads via
-// runs — the suite the old ESLint-based test verified. RuleTester delegates
-RuleTester.describe = describe;
-RuleTester.it = it;
+import { RuleTester } from "./rule-tester";
 
 const appRoot = dirname(fileURLToPath(import.meta.url));
 const ruleTester = new RuleTester({ cwd: appRoot });

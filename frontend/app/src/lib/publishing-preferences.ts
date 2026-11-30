@@ -10,13 +10,13 @@ export interface SignatureValues {
 }
 
 export function resolveSignature(body: string, values: SignatureValues): string {
-  const replacements: Readonly<Record<string, string>> = {
-    brand_profile: values.brandProfileName,
-    channel: values.channelName,
-    platform: platformDisplayName(values.platform),
-  };
+  const replacements = new Map([
+    ["brand_profile", values.brandProfileName],
+    ["channel", values.channelName],
+    ["platform", platformDisplayName(values.platform)],
+  ]);
   return body.replace(/\{(brand_profile|platform|channel)\}/g, (_match, key: string) =>
-    (replacements[key] ?? "").trim(),
+    (replacements.get(key) ?? "").trim(),
   );
 }
 

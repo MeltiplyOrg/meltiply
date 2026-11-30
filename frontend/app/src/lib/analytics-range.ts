@@ -13,10 +13,15 @@ export function isAnalyticsRangePreset(
   return value === "7d" || value === "30d" || value === "90d" || value === "366d";
 }
 
+export interface AnalyticsRangeWindow {
+  end: string;
+  start: string;
+}
+
 export function analyticsRangeWindow(
   range: AnalyticsRangePreset,
   now: Date = new Date(),
-): { end: string; start: string } {
+): AnalyticsRangeWindow {
   const end = now.getTime();
   return {
     end: new Date(end).toISOString(),

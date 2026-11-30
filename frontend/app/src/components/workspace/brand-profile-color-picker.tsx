@@ -90,7 +90,7 @@ export function BrandProfileColorPicker({
     }
 
     if (nextIndex !== currentIndex) {
-      const nextColor = BRAND_PROFILE_COLORS[nextIndex]!;
+      const nextColor = BRAND_PROFILE_COLORS[nextIndex];
       onChange(nextColor);
       swatchRefs.current.get(nextColor)?.focus();
     }

@@ -225,7 +225,10 @@ test.describe("production publishing journeys", () => {
         banner.style.background = "red";
         document.body.prepend(banner);
       });
-      await delayedPage.waitForTimeout(500);
+      await delayedPage.waitForFunction((budget) => {
+        const target = window as Window & { __meltiplyPerf?: { cls: number } };
+        return (target.__meltiplyPerf?.cls ?? 0) > budget;
+      }, budgets.warmPosts.cls);
     });
     expect(shifted.cls).toBeGreaterThan(budgets.warmPosts.cls);
     await delayedContext.close();

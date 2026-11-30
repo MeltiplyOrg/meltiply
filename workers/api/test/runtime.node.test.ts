@@ -1,4 +1,3 @@
-import type { EffectTransactionClient } from "@meltiply/database";
 import {
   ActiveOrganizationRequiredError,
   DatabaseError,
@@ -74,8 +73,7 @@ describe("runWorkerEffect", () => {
       Effect.scoped(
         Effect.gen(function* () {
           yield* Effect.addFinalizer(() => Effect.die(new Error("Finalizer crashed")));
-          yield* new NotFoundError({ message: "Requested item not found" });
-          return null;
+          return yield* new NotFoundError({ message: "Requested item not found" });
         }),
       ),
     );
@@ -134,7 +132,15 @@ describe("runWorkerEffect", () => {
     await expect(waited[0]).resolves.toEqual(undefined);
   });
 
-  it.each<readonly [string, Effect.Effect<never, unknown>, number, string, string]>([
+  type MappedFailure =
+    | ActiveOrganizationRequiredError
+    | CoreApiError
+    | DatabaseError
+    | NotFoundError
+    | ProviderAdapterError
+    | StorageUnavailableError;
+
+  it.each<readonly [string, Effect.Effect<never, MappedFailure>, number, string, string]>([
     [
       "ActiveOrganizationRequiredError",
       Effect.fail(
@@ -253,7 +259,7 @@ describe("reserveIdempotencyEffect", () => {
   function scriptedClient(script: {
     readonly insertRowCounts: readonly number[];
     readonly selectRows: readonly (readonly IdempotencyRecord[])[];
-  }): { client: EffectTransactionClient; queries: string[] } {
+  }) {
     const queries: string[] = [];
     let insertIndex = 0;
     let selectIndex = 0;

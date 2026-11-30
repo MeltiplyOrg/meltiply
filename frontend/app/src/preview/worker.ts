@@ -1,8 +1,12 @@
 const apiPathPattern = /^\/api(?:\/|$)/;
 
+interface PreviewAssetsBinding {
+  fetch(request: Request): Promise<Response>;
+}
+
 async function fetchPreview(
   request: Request,
-  env: Pick<CloudflareEnv, "ASSETS">,
+  env: { ASSETS: PreviewAssetsBinding },
 ): Promise<Response> {
   const path = new URL(request.url).pathname;
   const response =

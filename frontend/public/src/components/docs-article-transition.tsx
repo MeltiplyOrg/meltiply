@@ -17,8 +17,10 @@ function articleSections(article: HTMLElement): HTMLElement[][] {
         visit(child);
         continue;
       }
-      if (child.matches("h2, h3, h4, h5, h6") && sections.at(-1)!.length) sections.push([]);
-      sections.at(-1)!.push(child);
+      const current = sections.at(-1);
+      if (!current) continue;
+      if (child.matches("h2, h3, h4, h5, h6") && current.length) sections.push([child]);
+      else current.push(child);
     }
   };
   visit(article);

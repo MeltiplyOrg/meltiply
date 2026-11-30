@@ -142,7 +142,9 @@ describe("exchangeAuthorizationCodeForm", () => {
     const { http } = setup();
 
     expect(
-      thrownBy(() => exchangeAuthorizationCodeForm(http, context, { ...request, code: " " })),
+      thrownBy(() => {
+        void exchangeAuthorizationCodeForm(http, context, { ...request, code: " " });
+      }),
     ).toEqual(new TypeError("authorizationCode is invalid"));
   });
 });

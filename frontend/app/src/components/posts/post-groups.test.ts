@@ -36,17 +36,17 @@ describe("groupPostRows", () => {
     ];
 
     expect(groupPostRows(rows, "status", [])).toEqual([
-      group("draft", rows[1]!, rows[5]!),
-      group("scheduled", rows[10]!),
-      group("queued", rows[7]!),
-      group("processing", rows[3]!),
-      group("awaiting_provider", rows[9]!),
-      group("published", rows[0]!, rows[4]!),
-      group("failed", rows[8]!),
-      group("needs_reconciliation", rows[6]!),
-      group("cancel_requested", rows[11]!),
-      group("cancelled", rows[12]!),
-      group("unknown", rows[2]!, rows[13]!),
+      group("draft", rows[1], rows[5]),
+      group("scheduled", rows[10]),
+      group("queued", rows[7]),
+      group("processing", rows[3]),
+      group("awaiting_provider", rows[9]),
+      group("published", rows[0], rows[4]),
+      group("failed", rows[8]),
+      group("needs_reconciliation", rows[6]),
+      group("cancel_requested", rows[11]),
+      group("cancelled", rows[12]),
+      group("unknown", rows[2], rows[13]),
     ]);
   });
 

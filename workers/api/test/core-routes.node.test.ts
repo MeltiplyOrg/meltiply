@@ -437,13 +437,11 @@ describe("core API routes", () => {
       postService: postService(),
     });
     for (const key of [undefined, "x".repeat(201)]) {
-      const headers: Record<string, string> = { ...bearerHeaders };
-      if (testCase.body !== undefined) {
-        headers["Content-Type"] = "application/json";
-      }
-      if (key !== undefined) {
-        headers["Idempotency-Key"] = key;
-      }
+      const headers = {
+        ...bearerHeaders,
+        ...(testCase.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(key === undefined ? {} : { "Idempotency-Key": key }),
+      };
 
       const response = await app.request(
         testCase.path,
@@ -2167,52 +2165,61 @@ describe("core API routes", () => {
     });
   });
 
+  function requestThreadsConnect(ENVIRONMENT: string, origin: string) {
+    const { authorizationUrl, registry } = oauthRegistry();
+    const create = vi.fn(async () => undefined);
+    const app = authenticatedApp(service({ platformCapabilities: () => registry.capabilities() }), {
+      brandProfileService: brandProfileService(),
+      providerRegistry: registry,
+    });
+    const response = app.request(
+      "/api/v1/platforms/threads/connect",
+      { headers: bearerHeaders },
+      {
+        ...env,
+        ENVIRONMENT,
+        APP_URL: origin,
+        OAUTH_STATE: fakeOAuthStateNamespace({ create }),
+      },
+    );
+    return { authorizationUrl, create, response };
+  }
+
   it.each([
-    { ENVIRONMENT: "staging", origin: "http://localhost:3000", status: 307 },
-    { ENVIRONMENT: "production", origin: "http://localhost:3000", status: 307 },
-    { ENVIRONMENT: "production", origin: "http://127.0.0.1:3000", status: 307 },
-    { ENVIRONMENT: "production", origin: "http://app.example.test", status: 503 },
-    { ENVIRONMENT: "local", origin: "http://app.example.test", status: 503 },
-    { ENVIRONMENT: "staging", origin: "https://app.example.test", status: 307 },
-    { ENVIRONMENT: "production", origin: "https://app.example.test", status: 307 },
-    { ENVIRONMENT: "local", origin: "http://localhost:3000", status: 307 },
-    { ENVIRONMENT: "test", origin: "http://localhost:3000", status: 307 },
+    { ENVIRONMENT: "staging", origin: "http://localhost:3000" },
+    { ENVIRONMENT: "production", origin: "http://localhost:3000" },
+    { ENVIRONMENT: "production", origin: "http://127.0.0.1:3000" },
+    { ENVIRONMENT: "staging", origin: "https://app.example.test" },
+    { ENVIRONMENT: "production", origin: "https://app.example.test" },
+    { ENVIRONMENT: "local", origin: "http://localhost:3000" },
+    { ENVIRONMENT: "test", origin: "http://localhost:3000" },
   ] as const)(
-    "enforces OAuth callback security in $ENVIRONMENT at $origin",
-    async ({ ENVIRONMENT, origin, status }) => {
-      const { authorizationUrl, registry } = oauthRegistry();
-      const create = vi.fn(async () => undefined);
-      const app = authenticatedApp(
-        service({ platformCapabilities: () => registry.capabilities() }),
-        {
-          brandProfileService: brandProfileService(),
-          providerRegistry: registry,
-        },
+    "accepts the OAuth callback origin in $ENVIRONMENT at $origin",
+    async ({ ENVIRONMENT, origin }) => {
+      const response = await requestThreadsConnect(ENVIRONMENT, origin).response;
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get("Location") ?? "");
+      expect(location.searchParams.get("redirect_uri")).toBe(
+        `${origin}/api/v1/platforms/threads/callback`,
       );
-      const response = await app.request(
-        "/api/v1/platforms/threads/connect",
-        { headers: bearerHeaders },
-        {
-          ...env,
-          ENVIRONMENT,
-          APP_URL: origin,
-          OAUTH_STATE: fakeOAuthStateNamespace({ create }),
-        },
-      );
-      expect(response.status).toBe(status);
-      if (status === 307) {
-        const location = new URL(response.headers.get("Location")!);
-        expect(location.searchParams.get("redirect_uri")).toBe(
-          `${origin}/api/v1/platforms/threads/callback`,
-        );
-      } else {
-        expect(response.headers.get("Location")).toBeNull();
-        expect(create).not.toHaveBeenCalled();
-        expect(authorizationUrl).not.toHaveBeenCalled();
-        await expect(response.json()).resolves.toMatchObject({
-          error: { code: "service_unavailable" },
-        });
-      }
+    },
+  );
+
+  it.each([
+    { ENVIRONMENT: "production", origin: "http://app.example.test" },
+    { ENVIRONMENT: "local", origin: "http://app.example.test" },
+  ] as const)(
+    "rejects the insecure OAuth callback origin in $ENVIRONMENT at $origin",
+    async ({ ENVIRONMENT, origin }) => {
+      const request = requestThreadsConnect(ENVIRONMENT, origin);
+      const response = await request.response;
+      expect(response.status).toBe(503);
+      expect(response.headers.get("Location")).toBeNull();
+      expect(request.create).not.toHaveBeenCalled();
+      expect(request.authorizationUrl).not.toHaveBeenCalled();
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: "service_unavailable" },
+      });
     },
   );
 
@@ -2647,7 +2654,13 @@ describe("core API routes", () => {
 
   it("invalidates a local connection even when remote revocation fails", async () => {
     const accountId = "00000000-0000-4000-8000-000000000401";
-    const revokeOAuthConnection = vi.fn(() => Effect.fail(new Error("provider unavailable")));
+    const revokeOAuthConnection = vi.fn(() =>
+      Effect.fail(
+        new ProviderAdapterError(
+          classifyProviderFailure({ code: "provider_unexpected", status: 503 }),
+        ),
+      ),
+    );
     const disconnectPlatform = vi.fn(() =>
       Effect.succeed({
         replayed: false,
@@ -3172,11 +3185,9 @@ describe("OAuth Page selection flow", () => {
       expect(response.status).toBe(500);
       expect(await response.text()).not.toContain("Internal database details");
       expect(completeSelection).not.toHaveBeenCalled();
-      if (release) {
-        expect(releaseSelectionClaim).toHaveBeenCalledWith(selectionId, "claim-database");
-      } else {
-        expect(releaseSelectionClaim).not.toHaveBeenCalled();
-      }
+      expect(releaseSelectionClaim.mock.calls).toEqual(
+        release ? [[selectionId, "claim-database"]] : [],
+      );
     },
   );
 
@@ -3309,7 +3320,7 @@ describe("provider media delivery route", () => {
     return `/api/v1/provider-media/${path}?expires=${expiresAt}&signature=${signature}`;
   }
 
-  function providerMediaEnv(get: (key: string) => Promise<unknown>): ApiWorkerEnv {
+  function providerMediaEnv(get: (key: string) => Promise<object | null>): ApiWorkerEnv {
     return {
       ...env,
       ASSETS: fakeR2Bucket({ get }),

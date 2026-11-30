@@ -1,6 +1,6 @@
 import { MailSubmissionError } from "@meltiply/domain";
 import { effectTracerLayer, type LogContext, type OtlpSpanInput } from "@meltiply/observability";
-import { Effect, type Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -62,11 +62,9 @@ function serviceFailure(
   mail: MailMessage = message,
 ): Promise<MailSubmissionError> {
   return Effect.runPromise(
-    Effect.flip(
-      Effect.provide(
-        Effect.flatMap(MailService, (service) => service.send(mail)),
-        layer,
-      ),
+    Effect.provide(
+      Effect.flip(Effect.flatMap(MailService, (service) => service.send(mail))),
+      layer,
     ),
   );
 }
@@ -239,13 +237,15 @@ describe("MailService", () => {
 
     await Effect.runPromise(
       Effect.flatMap(MailService, (service) => service.send(message)).pipe(
-        Effect.provide(layer),
         Effect.provide(
-          effectTracerLayer(context, {
-            exporter: async (_env, span) => {
-              exportedSpans.push(span);
-            },
-          }),
+          Layer.provideMerge(
+            layer,
+            effectTracerLayer(context, {
+              exporter: async (_env, span) => {
+                exportedSpans.push(span);
+              },
+            }),
+          ),
         ),
       ),
     );

@@ -2,14 +2,11 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { describe, it } from "node:test";
+import { it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import landmines from "@interfere/landmines";
-import { RuleTester } from "vite-plus/lint/plugins-dev";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
+import { RuleTester } from "./rule-tester.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 const ruleTester = new RuleTester({ cwd: repositoryRoot });

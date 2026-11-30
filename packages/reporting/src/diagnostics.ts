@@ -3,6 +3,7 @@ import type { Platform } from "@meltiply/domain";
 import {
   isProviderFailureClass,
   type DiagnosticCategory,
+  type DiagnosticErrorShape,
   type DiagnosticReportInput,
   type OperationCategory,
   type ProviderFailureClass,
@@ -20,7 +21,7 @@ export interface DiagnosticBoundaryInput {
   readonly platform?: Platform;
 }
 
-function errorShape(cause: unknown): { name: string; stack?: string } {
+function errorShape(cause: unknown): DiagnosticErrorShape {
   if (!(cause instanceof Error)) return { name: "Error" };
   const stack = typeof cause.stack === "string" ? cause.stack : undefined;
   return {

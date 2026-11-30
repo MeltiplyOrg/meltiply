@@ -193,9 +193,9 @@ describe("frontend Worker", () => {
       expect(errors).toHaveLength(1);
       expect(api.requests).toHaveLength(1);
       expect({
-        authorization: api.requests[0]!.headers.get("Authorization"),
-        body: JSON.parse(await api.requests[0]!.text()),
-        pathname: new URL(api.requests[0]!.url).pathname,
+        authorization: api.requests[0].headers.get("Authorization"),
+        body: JSON.parse(await api.requests[0].text()),
+        pathname: new URL(api.requests[0].url).pathname,
       }).toEqual({
         authorization: "Bearer session-jwt",
         body: {
@@ -225,7 +225,7 @@ describe("frontend Worker", () => {
         );
         await Promise.all(pending);
 
-        expect(JSON.parse(await api.requests[0]!.text())).toEqual({
+        expect(JSON.parse(await api.requests[0].text())).toEqual({
           category: "client_exception",
           error_name: "TypeError",
           operation: "other",
@@ -299,9 +299,9 @@ describe("frontend Worker", () => {
       expect(response.status).toEqual(200);
       expect(api.requests).toHaveLength(1);
       expect({
-        authorization: api.requests[0]!.headers.get("Authorization"),
-        redirect: api.requests[0]!.redirect,
-        url: api.requests[0]!.url,
+        authorization: api.requests[0].headers.get("Authorization"),
+        redirect: api.requests[0].redirect,
+        url: api.requests[0].url,
       }).toEqual({
         authorization: "Bearer test.jwt.token",
         redirect: "manual",
@@ -323,7 +323,7 @@ describe("frontend Worker", () => {
         env,
       );
 
-      expect(api.requests[0]!.headers.get("Cookie")).toEqual(
+      expect(api.requests[0].headers.get("Cookie")).toEqual(
         "cf_clearance=access; better-auth.session_token_extra=kept",
       );
     });
@@ -339,7 +339,7 @@ describe("frontend Worker", () => {
         env,
       );
 
-      expect(api.requests[0]!.headers.get("Cookie")).toEqual(null);
+      expect(api.requests[0].headers.get("Cookie")).toEqual(null);
     });
 
     it("200: forwards cookies unchanged for /api/auth onto API_ORIGIN, preferring it over API binding", async () => {
@@ -361,8 +361,8 @@ describe("frontend Worker", () => {
       expect(response.status).toEqual(200);
       expect(api.requests).toEqual([]);
       expect({
-        cookie: upstream[0]!.headers.get("Cookie"),
-        url: upstream[0]!.url,
+        cookie: upstream[0].headers.get("Cookie"),
+        url: upstream[0].url,
       }).toEqual({
         cookie: "better-auth.session_token=secret",
         url: "http://127.0.0.1:8787/api/auth/get-session?x=1",

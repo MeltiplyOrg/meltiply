@@ -189,9 +189,9 @@ function loadPostCollectionsEffect(
     const collections: PostCollections = {
       analytics: new Map(),
       analyticsByDistribution: new Map(),
-      attachments: preloads.attachments ?? new Map(),
-      distributions: preloads.distributions ?? new Map(),
-      targets: preloads.targets ?? new Map(),
+      attachments: preloads.attachments ?? new Map<string, Schemas["PostAttachment"][]>(),
+      distributions: preloads.distributions ?? new Map<string, Schemas["Distribution"][]>(),
+      targets: preloads.targets ?? new Map<string, Schemas["PostTarget"][]>(),
     };
     if (postIds.length === 0) return collections;
     if (!preloads.attachments) {
@@ -223,7 +223,8 @@ function loadPostCollectionsEffect(
         [postIds],
       );
       for (const row of targetRows.rows) {
-        const postId = row.post_id!;
+        const postId = row.post_id;
+        if (!postId) continue;
         const bucket = collections.targets.get(postId) ?? [];
         bucket.push(mapTarget(row));
         collections.targets.set(postId, bucket);
@@ -458,7 +459,8 @@ function lockAttachmentAssetsEffect(
     }
     const byId = new Map(locked.rows.map((row) => [row.id, row]));
     for (const assetId of attachmentIds) {
-      const asset = byId.get(assetId)!;
+      const asset = byId.get(assetId);
+      if (!asset) return yield* Effect.die(new TypeError("locked assets omit an attachment"));
       if (asset.brand_profile_id !== brandProfileId) {
         return yield* Effect.fail(
           new CoreApiError(
@@ -919,7 +921,7 @@ function updatePostRowEffect(
     defaultText?: string;
     title?: string;
   },
-): Effect.Effect<PostRow, DatabaseError> {
+): Effect.Effect<PostRow, DatabaseError | CoreApiError> {
   return client
     .query<PostRow>(
       `UPDATE posts SET
@@ -939,7 +941,14 @@ function updatePostRowEffect(
         patch.activate === true,
       ],
     )
-    .pipe(Effect.map((result) => result.rows[0]!));
+    .pipe(
+      Effect.flatMap((result) => {
+        const updated = result.rows[0];
+        return updated
+          ? Effect.succeed(updated)
+          : Effect.fail(new CoreApiError(404, "not_found", "The Post was not found."));
+      }),
+    );
 }
 
 function loadPostAttachmentIdsEffect(
@@ -1138,7 +1147,12 @@ export function createPostApiService(
                RETURNING ${postColumns}`,
               [organizationId, input.brandProfileId, input.title ?? "", input.defaultText ?? ""],
             );
-            const post = inserted.rows[0]!;
+            const post = inserted.rows[0];
+            if (!post) {
+              return yield* Effect.fail(
+                new CoreApiError(500, "internal_error", "The Post could not be created."),
+              );
+            }
             if (attachmentIds.length > 0)
               yield* replaceAttachmentsEffect(client, post, attachmentIds, []);
             if (targets.length > 0) yield* replaceTargetsEffect(client, post, targets);
@@ -1331,12 +1345,16 @@ export function createPostApiService(
                 ),
               );
             }
-            const saved = input.targets ? undefined : yield* loadSavedTargetsEffect(client, postId);
-            const targets = input.targets ?? saved!.inputs;
-            const preloadTargets =
-              saved === undefined
-                ? undefined
-                : new Map([[postId, saved.rows.map((row) => mapTarget(row))]]);
+            let targets: readonly PostTargetInput[];
+            let preloadTargets: Map<string, Schemas["PostTarget"][]> | undefined;
+            if (input.targets) {
+              targets = input.targets;
+              preloadTargets = undefined;
+            } else {
+              const saved = yield* loadSavedTargetsEffect(client, postId);
+              targets = saved.inputs;
+              preloadTargets = new Map([[postId, saved.rows.map((row) => mapTarget(row))]]);
+            }
             if (targets.length === 0) {
               return yield* Effect.fail(
                 new CoreApiError(
@@ -1578,7 +1596,13 @@ export function createPostApiService(
                 RETURNING ${postColumns}`,
               [postId],
             );
-            return yield* assembleSinglePostEffect(client, deleted.rows[0]!, {
+            const deletedRow = deleted.rows[0];
+            if (!deletedRow) {
+              return yield* Effect.fail(
+                new CoreApiError(404, "not_found", "The Post was not found."),
+              );
+            }
+            return yield* assembleSinglePostEffect(client, deletedRow, {
               attachments: new Map<string, Schemas["PostAttachment"][]>([[postId, []]]),
               targets: new Map<string, Schemas["PostTarget"][]>([[postId, []]]),
             });

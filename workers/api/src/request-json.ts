@@ -1,11 +1,10 @@
+import { Predicate } from "effect";
 export async function clonedJsonRecord(
   message: Request | Response,
 ): Promise<Record<string, unknown> | undefined> {
   try {
     const value: unknown = await message.clone().json();
-    return value !== null && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : undefined;
+    return Predicate.isObject(value) ? value : undefined;
   } catch {
     return undefined;
   }

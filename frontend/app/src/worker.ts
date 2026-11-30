@@ -33,6 +33,10 @@ type TelemetryPayload = {
   valueType?: unknown;
 };
 
+function isTelemetryPayload(value: unknown): value is TelemetryPayload {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 const maximumRelayStackCharacters = 1_500;
 
 const operationByField = new Map([
@@ -254,10 +258,10 @@ async function handleTelemetry(
   let payload: TelemetryPayload;
   try {
     const parsed: unknown = JSON.parse(body);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!isTelemetryPayload(parsed)) {
       return invalidTelemetryResponse(400);
     }
-    payload = parsed as TelemetryPayload;
+    payload = parsed;
   } catch {
     return invalidTelemetryResponse(400);
   }
@@ -285,7 +289,7 @@ async function handleTelemetry(
 
   const requestId = createRequestId();
   const traceId = createTraceId();
-  const retryClass = payload.retryable === true ? "client_retry" : "none";
+  const retryClass: "client_retry" | "none" = payload.retryable === true ? "client_retry" : "none";
   const errorCode = safeField(payload.code) ?? payload.kind.replaceAll("-", "_");
   const status = safeStatus(payload.status);
   const field = safeField(payload.field);
@@ -299,7 +303,7 @@ async function handleTelemetry(
     error_code: errorCode,
     event: "frontend_client_error",
     outcome: "error",
-    retry_class: retryClass as "client_retry" | "none",
+    retry_class: retryClass,
     ...(status !== undefined ? { status } : {}),
     ...(field ? { field } : {}),
     ...(hash ? { hash } : {}),

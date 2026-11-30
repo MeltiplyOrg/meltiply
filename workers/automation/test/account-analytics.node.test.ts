@@ -1,6 +1,7 @@
 import { DatabaseError } from "@meltiply/domain";
 import {
   classifyProviderFailure,
+  createProviderServiceLive,
   ProviderAdapterError,
   ProviderRegistry,
   type ProviderAdapter,
@@ -40,11 +41,14 @@ describe("sweepAccountAnalytics", () => {
     }));
 
     const error = await Effect.runPromise(
-      Effect.flip(
-        sweepAccountAnalytics(env, {
-          providerRegistry: registry,
-          repository: createFakeAccountAnalyticsRepository(store),
-        }),
+      Effect.provide(
+        Effect.flip(
+          sweepAccountAnalytics(env, {
+            providerRegistry: registry,
+            repository: createFakeAccountAnalyticsRepository(store),
+          }),
+        ),
+        createProviderServiceLive(registry),
       ),
     );
 
@@ -55,12 +59,16 @@ describe("sweepAccountAnalytics", () => {
   it("returns zeroes when no platform supports account analytics", async () => {
     const store = new FakeAccountAnalyticsStore();
 
+    const registry = new ProviderRegistry();
     expect(
       await Effect.runPromise(
-        sweepAccountAnalytics(env, {
-          providerRegistry: new ProviderRegistry(),
-          repository: createFakeAccountAnalyticsRepository(store),
-        }),
+        Effect.provide(
+          sweepAccountAnalytics(env, {
+            providerRegistry: registry,
+            repository: createFakeAccountAnalyticsRepository(store),
+          }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).toEqual({ failed: 0, recorded: 0, scanned: 0 });
   });
@@ -74,10 +82,13 @@ describe("sweepAccountAnalytics", () => {
 
     expect(
       await Effect.runPromise(
-        sweepAccountAnalytics(env, {
-          providerRegistry: registry,
-          repository: createFakeAccountAnalyticsRepository(store),
-        }),
+        Effect.provide(
+          sweepAccountAnalytics(env, {
+            providerRegistry: registry,
+            repository: createFakeAccountAnalyticsRepository(store),
+          }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).toEqual({ failed: 0, recorded: 0, scanned: 0 });
   });
@@ -116,10 +127,13 @@ describe("sweepAccountAnalytics", () => {
 
     expect(
       await Effect.runPromise(
-        sweepAccountAnalytics(env, {
-          providerRegistry: registry,
-          repository: createFakeAccountAnalyticsRepository(store),
-        }),
+        Effect.provide(
+          sweepAccountAnalytics(env, {
+            providerRegistry: registry,
+            repository: createFakeAccountAnalyticsRepository(store),
+          }),
+          createProviderServiceLive(registry),
+        ),
       ),
     ).toEqual({ failed: 1, recorded: 1, scanned: 2 });
     expect(store.snapshots).toEqual([

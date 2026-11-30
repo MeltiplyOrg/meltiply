@@ -1,4 +1,4 @@
-import { Effect, Layer, Option } from "effect";
+import { Effect, Predicate } from "effect";
 import type { SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 import {
@@ -26,6 +26,7 @@ import {
   mapAsset,
   type AssetApiService,
   type AssetRow,
+  type BoundAssetApiService,
   type AssetServiceError,
 } from "./asset-types";
 import {
@@ -39,10 +40,7 @@ import {
   withTenantTransactionEffect,
   type EffectTransactionClient,
 } from "./database";
-import {
-  createStorageServiceLiveFromEnv,
-  StorageConfigurationError,
-} from "./effect/services/storage";
+import { StorageConfigurationError } from "./effect/services/storage";
 import type { ApiWorkerEnv } from "./env";
 import {
   completeIdempotencyEffect,
@@ -91,7 +89,6 @@ interface AssetServiceOptions {
   now?: () => Date;
   randomUUID?: () => string;
   storageService?: StorageServiceShape;
-  storageServiceLayer?: Layer.Layer<StorageService, never, never>;
 }
 
 const assetColumns = assetSelectColumns();
@@ -176,10 +173,10 @@ function mapUploadSession(
     file_size: Number(row.file_size),
     id: row.id,
     multipart:
-      row.strategy === "multipart"
+      row.strategy === "multipart" && row.max_parallel_parts !== null && row.part_count !== null
         ? {
-            max_parallel_parts: row.max_parallel_parts!,
-            part_count: row.part_count!,
+            max_parallel_parts: row.max_parallel_parts,
+            part_count: row.part_count,
             part_size: Number(row.part_size),
           }
         : null,
@@ -625,8 +622,7 @@ function validateCompletedParts(
     );
   }
   const sorted = [...parts].sort((left, right) => left.part_number - right.part_number);
-  for (let index = 0; index < sorted.length; index += 1) {
-    const part = sorted[index]!;
+  for (const [index, part] of sorted.entries()) {
     if (
       part.part_number !== index + 1 ||
       !part.etag.trim() ||
@@ -672,12 +668,9 @@ function failMetadataMismatchEffect(
 function verifyMetadataEffect(
   client: EffectTransactionClient,
   row: UploadSessionRow,
-  metadata: ObjectMetadata | null,
+  metadata: ObjectMetadata,
 ): Effect.Effect<CoreApiError | null, DatabaseError> {
   return Effect.gen(function* () {
-    if (!metadata) {
-      return new CoreApiError(422, "missing_object", "The uploaded object was not found.");
-    }
     if (metadata.size !== Number(row.file_size)) {
       yield* failMetadataMismatchEffect(
         client,
@@ -708,25 +701,18 @@ function verifyMetadataEffect(
   });
 }
 
+export function createAssetApiService(
+  options: AssetServiceOptions & { storageService: StorageServiceShape },
+): BoundAssetApiService;
+export function createAssetApiService(options?: AssetServiceOptions): AssetApiService;
 export function createAssetApiService(options: AssetServiceOptions = {}): AssetApiService {
   const now = options.now ?? (() => new Date());
   const randomUUID = options.randomUUID ?? (() => crypto.randomUUID());
-  const optionsStorageLayer =
-    options.storageServiceLayer ??
-    (options.storageService ? Layer.succeed(StorageService, options.storageService) : undefined);
 
   function withStorage<A, E>(
-    env: ApiWorkerEnv,
     program: Effect.Effect<A, E, StorageService>,
-  ): Effect.Effect<A, E | CoreApiError, never> {
-    return Effect.serviceOption(StorageService).pipe(
-      Effect.flatMap((maybeStorage) => {
-        if (Option.isSome(maybeStorage)) {
-          return Effect.provideService(program, StorageService, maybeStorage.value);
-        }
-        const layer = optionsStorageLayer ?? createStorageServiceLiveFromEnv(env);
-        return program.pipe(Effect.provide(layer));
-      }),
+  ): Effect.Effect<A, E | CoreApiError, StorageService> {
+    const mapped = program.pipe(
       Effect.catch((cause) =>
         Effect.fail(
           cause instanceof StorageConfigurationError
@@ -735,6 +721,9 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
         ),
       ),
     );
+    return options.storageService
+      ? mapped.pipe(Effect.provideService(StorageService, options.storageService))
+      : mapped;
   }
 
   function signReadyMediaAssetUrlEffect(
@@ -831,7 +820,6 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
 
     createUploadSession(env, session, input, idempotencyKey, _requestId) {
       return withStorage(
-        env,
         Effect.gen(function* () {
           const normalized = yield* Effect.try({
             try: () => {
@@ -847,7 +835,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                 policyError(cause);
               }
               return {
-                ...validated!,
+                ...validated,
                 title: requiredText(input.title, "title", 200),
               };
             },
@@ -896,7 +884,11 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                   requestHash,
                 );
                 if (replay) {
-                  const sessionId = (replay.response_body as { session_id?: string }).session_id;
+                  const replayBody = replay.response_body;
+                  const sessionId =
+                    Predicate.isObject(replayBody) && Predicate.isString(replayBody.session_id)
+                      ? replayBody.session_id
+                      : undefined;
                   if (!sessionId) {
                     return yield* Effect.fail(
                       new CoreApiError(
@@ -1024,8 +1016,14 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                   current,
                   sessionResult.rows[0],
                 );
+                const finalizedAsset = assetResult.rows[0];
+                if (!finalizedAsset) {
+                  return yield* Effect.fail(
+                    new CoreApiError(500, "internal_error", "The asset could not be finalized."),
+                  );
+                }
                 return {
-                  asset: mapAsset(assetResult.rows[0]!),
+                  asset: mapAsset(finalizedAsset),
                   grantDeadline: plan.grantDeadline,
                   replayed: false,
                   row: plan.row,
@@ -1033,7 +1031,15 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
               }),
             );
             if (created.replayed && nativeUpload) {
-              yield* nativeUpload.abort().pipe(Effect.catch(() => Effect.void));
+              yield* nativeUpload
+                .abort()
+                .pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning("asset_upload_abort_failed", cause).pipe(
+                      Effect.as(undefined),
+                    ),
+                  ),
+                );
               nativeUpload = undefined;
             }
             const uploadSessionResponse = yield* materializeUploadEffect(
@@ -1051,7 +1057,11 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
             Effect.catch((err) => {
               if (nativeUpload) {
                 return nativeUpload.abort().pipe(
-                  Effect.catch(() => Effect.void),
+                  Effect.catch((cause) =>
+                    Effect.logWarning("asset_upload_abort_failed", cause).pipe(
+                      Effect.as(undefined),
+                    ),
+                  ),
                   Effect.flatMap(() => Effect.fail(err)),
                 );
               }
@@ -1059,7 +1069,15 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
             }),
             Effect.onInterrupt(() => {
               if (nativeUpload) {
-                return nativeUpload.abort().pipe(Effect.catch(() => Effect.void));
+                return nativeUpload
+                  .abort()
+                  .pipe(
+                    Effect.catch((cause) =>
+                      Effect.logWarning("asset_upload_abort_failed", cause).pipe(
+                        Effect.as(undefined),
+                      ),
+                    ),
+                  );
               }
               return Effect.void;
             }),
@@ -1070,7 +1088,6 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
 
     getUploadSession(env, session, sessionId) {
       return withStorage(
-        env,
         Effect.gen(function* () {
           const result = yield* withTenantTransactionEffect(env, session, (client) =>
             Effect.gen(function* () {
@@ -1124,7 +1141,6 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
 
     createUploadPartUrls(env, session, sessionId, input, idempotencyKey) {
       return withStorage(
-        env,
         Effect.gen(function* () {
           const requested = [...input.part_numbers].sort((left, right) => left - right);
           if (
@@ -1151,14 +1167,14 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                 try: () => ensureActiveSession(upload, current),
                 catch: toCoreApiErrorOrRethrow,
               });
+              const uploadPartCount = upload.part_count;
               if (
                 upload.strategy !== "multipart" ||
                 !upload.multipart_upload_id ||
+                uploadPartCount === null ||
                 requested.some(
                   (partNumber) =>
-                    !Number.isInteger(partNumber) ||
-                    partNumber < 1 ||
-                    partNumber > upload.part_count!,
+                    !Number.isInteger(partNumber) || partNumber < 1 || partNumber > uploadPartCount,
                 )
               ) {
                 return yield* Effect.fail(
@@ -1218,6 +1234,16 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
             }),
           );
           const row = planned.row;
+          const multipartUploadId = row.multipart_upload_id;
+          if (multipartUploadId === null) {
+            return yield* Effect.fail(
+              new CoreApiError(
+                422,
+                "invalid_part_list",
+                "The requested parts are not valid for this multipart session.",
+              ),
+            );
+          }
           const expiresAt = planned.grantDeadline;
           const signer = yield* StorageService;
           const parts = yield* Effect.all(
@@ -1230,7 +1256,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                   expiresInSeconds: ASSET_UPLOAD_POLICY.signedUrlTtlSeconds,
                   key: row.object_key,
                   partNumber,
-                  uploadId: row.multipart_upload_id!,
+                  uploadId: multipartUploadId,
                 });
                 return {
                   expires_at: expiresAt.toISOString(),
@@ -1249,7 +1275,6 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
 
     completeUploadSession(env, session, sessionId, input, idempotencyKey, requestId) {
       return withStorage(
-        env,
         Effect.gen(function* () {
           const requestHash = yield* hashIdempotencyRequestEffect(
             JSON.stringify({
@@ -1270,25 +1295,32 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                 requestHash,
               );
               if (replay) {
-                const response = replay.response_body as {
-                  asset_id?: string;
-                  error?: { code: string; message: string; status: number };
-                };
-                if (response.error) {
+                const response = replay.response_body;
+                const responseError =
+                  Predicate.isObject(response) && Predicate.isObject(response.error)
+                    ? response.error
+                    : undefined;
+                if (
+                  responseError &&
+                  Predicate.isNumber(responseError.status) &&
+                  Predicate.isString(responseError.code) &&
+                  Predicate.isString(responseError.message)
+                ) {
                   return {
                     asset: null,
                     error: new CoreApiError(
-                      response.error.status,
-                      response.error.code,
-                      response.error.message,
+                      responseError.status,
+                      responseError.code,
+                      responseError.message,
                     ),
                     replayed: true as const,
                   };
                 }
-                const assetRow = yield* getAssetRowEffect(
-                  client,
-                  response.asset_id ?? row.asset_id,
-                );
+                const replayedAssetId =
+                  Predicate.isObject(response) && Predicate.isString(response.asset_id)
+                    ? response.asset_id
+                    : row.asset_id;
+                const assetRow = yield* getAssetRowEffect(client, replayedAssetId);
                 return {
                   asset: mapAsset(assetRow),
                   error: null,
@@ -1333,23 +1365,28 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
 
           const storage = yield* StorageService;
 
+          const multipartUploadId = preparation.row.multipart_upload_id;
+          if (preparation.row.strategy === "multipart" && multipartUploadId === null) {
+            return yield* Effect.fail(
+              new CoreApiError(
+                409,
+                "invalid_state",
+                "The multipart upload session is no longer resumable.",
+              ),
+            );
+          }
           const storageOperation =
-            preparation.row.strategy === "multipart"
-              ? storage
-                  .resumeMultipartUpload(
-                    preparation.row.object_key,
-                    preparation.row.multipart_upload_id!,
-                  )
-                  .pipe(
-                    Effect.flatMap((upload) =>
-                      upload.complete(
-                        preparation.parts.map((part) => ({
-                          etag: part.etag,
-                          partNumber: part.part_number,
-                        })),
-                      ),
+            preparation.row.strategy === "multipart" && multipartUploadId !== null
+              ? storage.resumeMultipartUpload(preparation.row.object_key, multipartUploadId).pipe(
+                  Effect.flatMap((upload) =>
+                    upload.complete(
+                      preparation.parts.map((part) => ({
+                        etag: part.etag,
+                        partNumber: part.part_number,
+                      })),
                     ),
-                  )
+                  ),
+                )
               : storage.head(preparation.row.object_key);
 
           const metadata = yield* storageOperation.pipe(
@@ -1394,23 +1431,32 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
           const outcome = yield* withTenantTransactionEffect(env, session, (client) =>
             Effect.gen(function* () {
               const row = yield* getSessionRowEffect(client, sessionId);
+              if (!metadata) {
+                yield* client.query(
+                  `UPDATE asset_upload_sessions
+                   SET status = 'uploading', updated_at = now()
+                   WHERE id = $1`,
+                  [row.id],
+                );
+                return {
+                  asset: null,
+                  error: new CoreApiError(
+                    422,
+                    "missing_object",
+                    "The uploaded object was not found.",
+                  ),
+                  replayed: false,
+                  retryable: true,
+                };
+              }
               const metadataError = yield* verifyMetadataEffect(client, row, metadata);
               if (metadataError) {
-                if (metadataError.code === "missing_object") {
-                  yield* client.query(
-                    `UPDATE asset_upload_sessions
-                     SET status = 'uploading', updated_at = now()
-                     WHERE id = $1`,
-                    [row.id],
-                  );
-                } else {
-                  yield* recordCompletionFailureEffect(client, row, idempotencyKey, metadataError);
-                }
+                yield* recordCompletionFailureEffect(client, row, idempotencyKey, metadataError);
                 return {
                   asset: null,
                   error: metadataError,
                   replayed: false,
-                  retryable: metadataError.code === "missing_object",
+                  retryable: false,
                 };
               }
               const assetResult = yield* client.query<AssetRow>(
@@ -1439,10 +1485,10 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                  RETURNING ${assetColumns}`,
                 [
                   row.asset_id,
-                  metadata!.size,
-                  metadata!.contentType,
-                  metadata!.etag,
-                  metadata!.sha256 ?? null,
+                  metadata.size,
+                  metadata.contentType,
+                  metadata.etag,
+                  metadata.sha256 ?? null,
                   orphanGraceDays,
                 ],
               );
@@ -1492,11 +1538,11 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                    AND status = 'writing'
                    AND bytes IS NULL`,
                 [
-                  metadata!.size,
-                  metadata!.etag,
-                  metadata!.version ?? null,
-                  metadata!.sha256 ?? null,
-                  metadata!.contentType,
+                  metadata.size,
+                  metadata.etag,
+                  metadata.version ?? null,
+                  metadata.sha256 ?? null,
+                  metadata.contentType,
                   row.asset_id,
                   row.strategy === "multipart",
                 ],
@@ -1543,7 +1589,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                  SET uploads = usage_records.uploads + 1,
                      storage_bytes = usage_records.storage_bytes + EXCLUDED.storage_bytes,
                      updated_at = now()`,
-                [row.org_id, isoPeriodKey(preparation.completionTime), metadata!.size],
+                [row.org_id, isoPeriodKey(preparation.completionTime), metadata.size],
               );
               yield* client.query(
                 `INSERT INTO outbox_events
@@ -1569,8 +1615,14 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                 202,
                 { asset_id: row.asset_id },
               );
+              const finalizedAsset = assetResult.rows[0];
+              if (!finalizedAsset) {
+                return yield* Effect.fail(
+                  new CoreApiError(500, "internal_error", "The asset could not be finalized."),
+                );
+              }
               return {
-                asset: mapAsset(assetResult.rows[0]!),
+                asset: mapAsset(finalizedAsset),
                 error: null,
                 replayed: false,
                 retryable: false,
@@ -1598,7 +1650,6 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
 
     abortUploadSession(env, session, sessionId, idempotencyKey) {
       return withStorage(
-        env,
         Effect.gen(function* () {
           const requestHash = yield* hashIdempotencyRequestEffect(sessionId);
           const preparation = yield* withTenantTransactionEffect(env, session, (client) =>
@@ -1693,11 +1744,11 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
     },
 
     getAssetDownloadUrl(env, session, assetId) {
-      return withStorage(env, signReadyMediaAssetUrlEffect(env, session, assetId, true));
+      return withStorage(signReadyMediaAssetUrlEffect(env, session, assetId, true));
     },
 
     getAssetPreviewUrl(env, session, assetId) {
-      return withStorage(env, signReadyMediaAssetUrlEffect(env, session, assetId, false));
+      return withStorage(signReadyMediaAssetUrlEffect(env, session, assetId, false));
     },
   };
   return service;

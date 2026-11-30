@@ -1,4 +1,4 @@
-export { makeJobContext } from "./job-context";
+export type { JobContextData } from "./job-context";
 export {
   AmbiguousJobError,
   classifyJobError,
@@ -19,9 +19,9 @@ export {
 export {
   createPublishQueueResolverLive,
   createPublishQueueResolverTest,
-  createQueuePublisherLive,
   createQueuePublisherTest,
   PublishQueueResolver,
   QueuePublisher,
+  queuePublisherLive,
   ReplyWorkflowDispatcher,
 } from "./services";

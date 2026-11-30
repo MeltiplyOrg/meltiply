@@ -382,23 +382,25 @@ function TikTokEditor({
             </Select>
           </div>
           <div className="grid grid-cols-1 gap-x-6 @sm:grid-cols-2">
-            {toggles
-              .filter((toggle) => toggle.visible)
-              .map((toggle) => (
-                <label
-                  key={toggle.field}
-                  htmlFor={`${fieldId}-${toggle.field}`}
-                  className="flex min-h-12 min-w-0 cursor-pointer items-center justify-between gap-3 py-2 has-[:disabled]:cursor-not-allowed"
-                >
-                  <span className="min-w-0 text-xs font-medium text-ink">{toggle.label}</span>
-                  <Switch
-                    id={`${fieldId}-${toggle.field}`}
-                    checked={toggle.checked && !toggle.disabled}
-                    disabled={toggle.disabled}
-                    onCheckedChange={(checked) => update(toggle.field, checked)}
-                  />
-                </label>
-              ))}
+            {toggles.flatMap((toggle) =>
+              !toggle.visible
+                ? []
+                : [
+                    <label
+                      key={toggle.field}
+                      htmlFor={`${fieldId}-${toggle.field}`}
+                      className="flex min-h-12 min-w-0 cursor-pointer items-center justify-between gap-3 py-2 has-[:disabled]:cursor-not-allowed"
+                    >
+                      <span className="min-w-0 text-xs font-medium text-ink">{toggle.label}</span>
+                      <Switch
+                        id={`${fieldId}-${toggle.field}`}
+                        checked={toggle.checked && !toggle.disabled}
+                        disabled={toggle.disabled}
+                        onCheckedChange={(checked) => update(toggle.field, checked)}
+                      />
+                    </label>,
+                  ],
+            )}
           </div>
           {photo && (
             <label

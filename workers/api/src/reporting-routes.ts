@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Context as EffectContext, Effect, Layer } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import { isPlatform } from "@meltiply/domain";
 import {
@@ -97,9 +97,11 @@ function withReporting<A, E>(
   program: (service: ReportingServiceShape) => Effect.Effect<A, E>,
   client?: EffectTransactionClient,
 ): Effect.Effect<A, E> {
-  return Effect.flatMap(ReportingService, program).pipe(
-    Effect.provide(reportingLayer(env, dependencies, client)),
+  const service = EffectContext.get(
+    Effect.runSync(Effect.scoped(Layer.build(reportingLayer(env, dependencies, client)))),
+    ReportingService,
   );
+  return program(service);
 }
 
 function booleanField(body: Record<string, unknown>, name: string): boolean {

@@ -85,7 +85,7 @@ function setup(
   const run = <A, E>(fn: (service: ReportingService["Service"]) => Effect.Effect<A, E>) =>
     Effect.runPromise(Effect.provide(Effect.flatMap(ReportingService, fn), layer));
   const fail = <A, E>(fn: (service: ReportingService["Service"]) => Effect.Effect<A, E>) =>
-    Effect.runPromise(Effect.flip(Effect.provide(Effect.flatMap(ReportingService, fn), layer)));
+    Effect.runPromise(Effect.provide(Effect.flip(Effect.flatMap(ReportingService, fn)), layer));
   const advanceMs = (ms: number) => {
     currentTime = new Date(currentTime.getTime() + ms);
   };

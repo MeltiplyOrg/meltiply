@@ -69,7 +69,35 @@ async function loadEncodedAsset(assetPath, mtimeMs, extension, acceptEncoding) {
   return { body: entry.body, encoding: null };
 }
 
-const server = createServer(async (req, res) => {
+async function serveAsset(req, res, pathname) {
+  try {
+    const asset = await resolveAsset(decodeURIComponent(pathname));
+    const extension = extname(asset.path).toLowerCase();
+    const contentType = contentTypes.get(extension) ?? "application/octet-stream";
+    const { body, encoding } = await loadEncodedAsset(
+      asset.path,
+      asset.mtimeMs,
+      extension,
+      req.headers["accept-encoding"] ?? "",
+    );
+    const headers = {
+      "cache-control": asset.fallback ? "no-cache" : "public,max-age=31536000,immutable",
+      "content-length": String(body.byteLength),
+      "content-type": contentType,
+      vary: "accept-encoding",
+    };
+    if (encoding) {
+      headers["content-encoding"] = encoding;
+    }
+    res.writeHead(200, headers);
+    res.end(req.method === "HEAD" ? undefined : body);
+  } catch {
+    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+    res.end("Not found");
+  }
+}
+
+const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
   if (url.pathname === "/health" || url.pathname.startsWith("/api/")) {
     const upstream = request(
@@ -98,31 +126,7 @@ const server = createServer(async (req, res) => {
     res.end();
     return;
   }
-  try {
-    const asset = await resolveAsset(decodeURIComponent(url.pathname));
-    const extension = extname(asset.path).toLowerCase();
-    const contentType = contentTypes.get(extension) ?? "application/octet-stream";
-    const { body, encoding } = await loadEncodedAsset(
-      asset.path,
-      asset.mtimeMs,
-      extension,
-      req.headers["accept-encoding"] ?? "",
-    );
-    const headers = {
-      "cache-control": asset.fallback ? "no-cache" : "public,max-age=31536000,immutable",
-      "content-length": String(body.byteLength),
-      "content-type": contentType,
-      vary: "accept-encoding",
-    };
-    if (encoding) {
-      headers["content-encoding"] = encoding;
-    }
-    res.writeHead(200, headers);
-    res.end(req.method === "HEAD" ? undefined : body);
-  } catch {
-    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    res.end("Not found");
-  }
+  void serveAsset(req, res, url.pathname);
 });
 
 server.listen(port, "127.0.0.1", () => {

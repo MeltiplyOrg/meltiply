@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { requireActor } from "./authorization";
 import type { EffectTransactionClient } from "@meltiply/database";
 import { isoDateTime, isoDateTimeOrNull, isUuid } from "@meltiply/domain";
@@ -180,8 +180,8 @@ function numberOrNull(value: string | number | null): number | null {
 }
 
 function metadataObject(value: unknown): Record<string, unknown> {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    return value as Record<string, unknown>;
+  if (Predicate.isObject(value)) {
+    return value;
   }
   return {};
 }

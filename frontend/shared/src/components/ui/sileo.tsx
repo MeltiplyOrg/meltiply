@@ -482,7 +482,8 @@ export const Sileo = memo(function Sileo({
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (exiting || !onDismiss || pinned) return;
-      const target = e.target as HTMLElement;
+      const target = e.target;
+      if (!(target instanceof Element)) return;
       if (target.closest("button, a, input, label, [data-sileo-button]")) return;
       pointerStartRef.current = e.clientY;
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -556,7 +557,8 @@ export const Sileo = memo(function Sileo({
       onClick={
         !pinned && onDismiss
           ? (e) => {
-              const target = e.target as HTMLElement;
+              const target = e.target;
+              if (!(target instanceof Element)) return;
               if (target.closest("button, a, input, label, [data-sileo-button]")) return;
               onDismiss();
             }

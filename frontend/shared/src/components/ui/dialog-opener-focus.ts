@@ -5,7 +5,7 @@ type FocusEventHandler = (event: Event) => void;
 export function useDialogOpenerFocus(
   onOpenAutoFocus?: FocusEventHandler,
   onCloseAutoFocus?: FocusEventHandler,
-): { onOpenAutoFocus: FocusEventHandler; onCloseAutoFocus: FocusEventHandler } {
+) {
   const openerRef = React.useRef<HTMLElement | null>(null);
 
   const handleOpenAutoFocus = React.useCallback<FocusEventHandler>(

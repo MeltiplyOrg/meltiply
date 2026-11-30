@@ -333,6 +333,7 @@
       "version": "1.0.0-target.0",
       "dependencies": {
         "@meltiply/contracts": "workspace:*",
+        "@meltiply/domain": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {

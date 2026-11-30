@@ -437,13 +437,11 @@ describe("core API routes", () => {
       postService: postService(),
     });
     for (const key of [undefined, "x".repeat(201)]) {
-      const headers: Record<string, string> = { ...bearerHeaders };
-      if (testCase.body !== undefined) {
-        headers["Content-Type"] = "application/json";
-      }
-      if (key !== undefined) {
-        headers["Idempotency-Key"] = key;
-      }
+      const headers = {
+        ...bearerHeaders,
+        ...(testCase.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(key === undefined ? {} : { "Idempotency-Key": key }),
+      };
 
       const response = await app.request(
         testCase.path,
@@ -2647,7 +2645,13 @@ describe("core API routes", () => {
 
   it("invalidates a local connection even when remote revocation fails", async () => {
     const accountId = "00000000-0000-4000-8000-000000000401";
-    const revokeOAuthConnection = vi.fn(() => Effect.fail(new Error("provider unavailable")));
+    const revokeOAuthConnection = vi.fn(() =>
+      Effect.fail(
+        new ProviderAdapterError(
+          classifyProviderFailure({ code: "provider_unexpected", status: 503 }),
+        ),
+      ),
+    );
     const disconnectPlatform = vi.fn(() =>
       Effect.succeed({
         replayed: false,

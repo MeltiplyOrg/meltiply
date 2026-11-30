@@ -262,7 +262,7 @@ export function validateReleaseSpec(input) {
         httpsUrl(origin, `allowed_origins[${index}]`, { originOnly: true }),
       ),
     ]),
-  ].sort();
+  ].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 
   const acceptance = plainObject(spec.provider_acceptance, "provider_acceptance");
   exactKeys(acceptance, exactAcceptanceKeys, "provider_acceptance", { allowMissing: true });

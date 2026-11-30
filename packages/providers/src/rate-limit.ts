@@ -31,7 +31,7 @@ function integerHeader(value: string | null, maximum: number): number | null {
   return parsed <= maximum ? parsed : null;
 }
 
-function usageJson(value: string | null): unknown {
+function usageJson(value: string | null) {
   if (!value || value.length > maxUsageHeaderCharacters) return undefined;
   try {
     return JSON.parse(value) as unknown;

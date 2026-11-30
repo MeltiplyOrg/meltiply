@@ -23,10 +23,11 @@ const env = {
 } satisfies ApiWorkerEnv;
 
 const organizationId = "2f000000-0000-4000-8000-000000000001";
-const identities: Record<string, JwtIdentity> = {
+const identities = {
   admin: { email: "alpha@meltiply.local", emailVerified: true, subject: "auth_user_local_alpha" },
   editor: { email: "gamma@meltiply.local", emailVerified: true, subject: "auth_user_local_gamma" },
-};
+} satisfies Record<string, JwtIdentity>;
+const identityByToken = new Map(Object.entries(identities));
 const members = {
   admin: { role: "admin" as const, userId: "10000000-0000-4000-8000-000000000001" },
   editor: { role: "editor" as const, userId: "10000000-0000-4000-8000-000000000003" },
@@ -34,7 +35,7 @@ const members = {
 
 const app = createApiApp({
   resolveActor: async (_env, identity) => {
-    const member = members[identity.subject === identities.admin!.subject ? "admin" : "editor"];
+    const member = members[identity.subject === identities.admin.subject ? "admin" : "editor"];
     return {
       authUserId: identity.subject,
       claims: {
@@ -55,7 +56,11 @@ const app = createApiApp({
       },
     };
   },
-  verifyJwtToken: async (_env, token) => identities[token]!,
+  verifyJwtToken: async (_env, token) => {
+    const identity = identityByToken.get(token);
+    if (!identity) throw new Error(`unregistered test token: ${token}`);
+    return identity;
+  },
 });
 
 function request(method: string, body?: unknown, key = randomUUID(), role = "admin") {

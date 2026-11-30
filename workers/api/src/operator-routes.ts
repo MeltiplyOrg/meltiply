@@ -1,5 +1,5 @@
 import { errorMessage } from "@meltiply/domain";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import type { Context, Hono } from "hono";
 
 import { CoreApiError } from "./api-errors";
@@ -37,10 +37,10 @@ async function jsonBody(c: Context<ApiWorkerEnvironment>): Promise<Record<string
   }
   try {
     const value: unknown = await c.req.json();
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
+    if (!Predicate.isObject(value)) {
       throw new TypeError("body is not an object");
     }
-    return value as Record<string, unknown>;
+    return value;
   } catch (cause) {
     if (cause instanceof CoreApiError) throw cause;
     throw new CoreApiError(400, "invalid_operator_resolution", "A JSON object is required.");

@@ -869,7 +869,8 @@ export function createAnalyticsMethods(
             const baseline = [...account.points]
               .reverse()
               .find((point) => new Date(point.captured_at).getTime() <= startTime);
-            const current = account.points.at(-1)!;
+            const current = account.points.at(-1);
+            if (!current) continue;
             const aggregateEntry = platformFollowers.get(account.platform) ?? {
               complete: true,
               followers: 0,
@@ -1039,21 +1040,29 @@ export function createAnalyticsMethods(
             );
           }
           return result.rows.flatMap((row) =>
-            row.id === null
+            row.id === null ||
+            row.comments === null ||
+            row.impressions === null ||
+            row.likes === null ||
+            row.reach === null ||
+            row.shares === null ||
+            row.snapshot_at === null ||
+            row.views === null ||
+            row.watch_time_sec === null
               ? []
               : [
                   mapSnapshot({
-                    comments: row.comments!,
+                    comments: row.comments,
                     distribution_id: row.distribution_id,
                     id: row.id,
-                    impressions: row.impressions!,
-                    likes: row.likes!,
+                    impressions: row.impressions,
+                    likes: row.likes,
                     post_id: row.post_id,
-                    reach: row.reach!,
-                    shares: row.shares!,
-                    snapshot_at: row.snapshot_at!,
-                    views: row.views!,
-                    watch_time_sec: row.watch_time_sec!,
+                    reach: row.reach,
+                    shares: row.shares,
+                    snapshot_at: row.snapshot_at,
+                    views: row.views,
+                    watch_time_sec: row.watch_time_sec,
                   }),
                 ],
           );

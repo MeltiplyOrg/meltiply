@@ -2,12 +2,13 @@ import type { SessionClaims } from "@meltiply/auth";
 import type { DatabaseError, Platform } from "@meltiply/domain";
 import type {
   OAuthConnection,
+  ProviderAdapterError,
   ProviderPublicationRequirements,
   ProviderRegistry,
   ProviderService,
 } from "@meltiply/providers";
 import type { StorageService } from "@meltiply/storage";
-import { Effect, type Layer } from "effect";
+import type { Effect, Layer } from "effect";
 import type { Context } from "hono";
 
 import type { CoreApiError } from "../api-errors";
@@ -25,7 +26,7 @@ export type OAuthConnectionRevoker = (
   session: SessionClaims,
   accountId: string,
   registry: ProviderRegistry,
-) => Effect.Effect<void, unknown, ProviderService>;
+) => Effect.Effect<void, DatabaseError | ProviderAdapterError, ProviderService>;
 
 export type OAuthConnectionSaver = (
   env: ApiWorkerEnv,
@@ -49,9 +50,7 @@ export interface CoreRouteServices {
   preferences: () => Promise<PublishingPreferencesApiService>;
   readPublicationRequirements: PublicationRequirementsReader;
   registry: () => ProviderRegistry;
-  resolveStorageLayer: (
-    env: ApiWorkerEnv,
-  ) => Layer.Layer<StorageService, unknown, never> | undefined;
+  resolveStorageLayer: (env: ApiWorkerEnv) => Layer.Layer<StorageService, never, never>;
   revokeConnection: OAuthConnectionRevoker;
   saveConnection: OAuthConnectionSaver;
   service: () => Promise<CoreApiService>;
@@ -60,11 +59,4 @@ export interface CoreRouteServices {
 export function optionalBrandProfileParam(c: Context<ApiWorkerEnvironment>): string | undefined {
   const value = c.req.query("brand_profile_id");
   return value ? uuidParam(value, "brand_profile_id") : undefined;
-}
-
-export function withStorageLayer<A, E, R>(
-  program: Effect.Effect<A, E, R>,
-  layer: Layer.Layer<StorageService, unknown, never> | undefined,
-): Effect.Effect<A, E, R> {
-  return layer ? (program.pipe(Effect.provide(layer)) as Effect.Effect<A, E, R>) : program;
 }

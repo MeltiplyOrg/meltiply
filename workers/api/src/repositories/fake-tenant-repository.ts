@@ -93,7 +93,9 @@ export class FakeTenantTransaction implements TenantTransaction {
     return Effect.promise(async () => {
       if (this.held.has(key)) return;
       const previous = this.tenant.locks.get(key) ?? Promise.resolve();
-      const released = new Promise<void>((resolve) => this.held.set(key, resolve));
+      const released = new Promise<void>((resolve) => {
+        this.held.set(key, resolve);
+      });
       this.tenant.locks.set(
         key,
         previous.then(() => released),
@@ -133,8 +135,8 @@ export class FakeTenantTransaction implements TenantTransaction {
     this.held.clear();
   }
 
-  activeOrganizationId(): Effect.Effect<string, ActiveOrganizationRequiredError> {
-    return Effect.suspend(() => {
+  readonly activeOrganizationId: Effect.Effect<string, ActiveOrganizationRequiredError> =
+    Effect.suspend(() => {
       const member = this.member;
       return member
         ? Effect.succeed(member.organizationId)
@@ -144,11 +146,8 @@ export class FakeTenantTransaction implements TenantTransaction {
             }),
           );
     });
-  }
 
-  activeRole(): Effect.Effect<string | null> {
-    return Effect.sync(() => this.member?.role ?? null);
-  }
+  readonly activeRole: Effect.Effect<string | null> = Effect.sync(() => this.member?.role ?? null);
 
   lockOrganization(organizationId: string): Effect.Effect<void> {
     return this.lock(`organization:${organizationId}`);

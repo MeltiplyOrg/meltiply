@@ -13,12 +13,16 @@ import type {
   UploadSessionResponse,
 } from "@/types";
 import type { ApiRequestOptions } from "./api";
-import { listResumableUploads, uploadAssetFile, type UploadApi } from "./upload";
+import { listResumableUploads, uploadAssetFile, UploadApiError, type UploadApi } from "./upload";
 
 const completedAsset = { id: "asset-1" } as Asset;
 const BRAND_PROFILE_ID = "00000000-0000-4000-8000-000000000111";
 const OTHER_PROFILE_ID = "00000000-0000-4000-8000-000000000222";
 const CREATE_KEY = /^upload-create-/;
+
+interface FakeXhrUploadChannel {
+  onprogress: ((event: ProgressEvent) => void) | null;
+}
 
 class FakeXMLHttpRequest {
   static statusByUrl = new Map<string, number>();
@@ -28,7 +32,7 @@ class FakeXMLHttpRequest {
   static readonly abortedUrls: string[] = [];
   static readonly DONE = 4;
 
-  readonly upload: { onprogress: ((event: ProgressEvent) => void) | null } = {
+  readonly upload: FakeXhrUploadChannel = {
     onprogress: null,
   };
   onabort: (() => void) | null = null;
@@ -137,7 +141,7 @@ class FakeUploadApi implements UploadApi {
     sessionId: string;
     workspaceId: string | null;
   }[] = [];
-  nextCreateFailures: unknown[] = [];
+  nextCreateFailures: UploadApiError[] = [];
   partResponse: CreateUploadPartsResponse = { parts: [] };
 
   constructor(private readonly session: UploadSessionResponse) {}
@@ -146,7 +150,7 @@ class FakeUploadApi implements UploadApi {
     workspaceId: string | null,
     sessionId: string,
     options?: ApiRequestOptions,
-  ): Effect.Effect<void, unknown> {
+  ): Effect.Effect<void, UploadApiError> {
     this.aborts.push({ options, sessionId, workspaceId });
     return Effect.succeed(undefined);
   }
@@ -156,7 +160,7 @@ class FakeUploadApi implements UploadApi {
     sessionId: string,
     input?: CompleteUploadInput,
     options?: ApiRequestOptions,
-  ): Effect.Effect<Asset, unknown> {
+  ): Effect.Effect<Asset, UploadApiError> {
     this.completions.push({ input, options, sessionId, workspaceId });
     return Effect.succeed(completedAsset);
   }
@@ -166,7 +170,7 @@ class FakeUploadApi implements UploadApi {
     sessionId: string,
     input: CreateUploadPartsInput,
     options?: ApiRequestOptions,
-  ): Effect.Effect<CreateUploadPartsResponse, unknown> {
+  ): Effect.Effect<CreateUploadPartsResponse, UploadApiError> {
     this.partRequests.push({ input, options, sessionId, workspaceId });
     return Effect.succeed(this.partResponse);
   }
@@ -175,15 +179,19 @@ class FakeUploadApi implements UploadApi {
     workspaceId: string | null,
     input: CreateUploadSessionInput,
     options?: ApiRequestOptions,
-  ): Effect.Effect<UploadSessionResponse, unknown> {
+  ): Effect.Effect<UploadSessionResponse, UploadApiError> {
     this.creations.push({ input, options, workspaceId });
-    if (this.nextCreateFailures.length > 0) {
-      return Effect.fail(this.nextCreateFailures.shift());
+    const failure = this.nextCreateFailures.shift();
+    if (failure !== undefined) {
+      return Effect.fail(failure);
     }
     return Effect.succeed(this.session);
   }
 
-  getUploadSession(): Effect.Effect<UploadSessionResponse & { uploaded_parts: [] }, unknown> {
+  getUploadSession(): Effect.Effect<
+    UploadSessionResponse & { uploaded_parts: [] },
+    UploadApiError
+  > {
     return Effect.succeed({ ...this.session, uploaded_parts: [] });
   }
 }
@@ -372,7 +380,7 @@ describe("uploadAssetFile", () => {
     const api = new FakeUploadApi(
       singleSession("session-response-loss", "https://upload.example.test/retry-create"),
     );
-    api.nextCreateFailures = [new Error("response lost after acceptance")];
+    api.nextCreateFailures = [new UploadApiError("response lost after acceptance")];
 
     await expect(
       uploadAssetFile({
@@ -406,7 +414,7 @@ describe("uploadAssetFile", () => {
     const api = new FakeUploadApi(
       singleSession("session-other-profile", "https://upload.example.test/other-profile"),
     );
-    api.nextCreateFailures = [new Error("response lost after acceptance")];
+    api.nextCreateFailures = [new UploadApiError("response lost after acceptance")];
 
     await expect(
       uploadAssetFile({

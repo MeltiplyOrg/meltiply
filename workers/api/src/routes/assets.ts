@@ -25,7 +25,7 @@ import {
   stringField,
   uuidParam,
 } from "../validation";
-import { withStorageLayer, type CoreRouteServices } from "./shared";
+import type { CoreRouteServices } from "./shared";
 
 const expiryPattern = /^\d{1,15}$/;
 
@@ -109,54 +109,52 @@ export function registerAssetRoutes(
     const storageLayer = services.resolveStorageLayer(c.env);
     return runRouteEffect(
       c,
-      withStorageLayer(
-        Effect.gen(function* () {
-          const body = yield* fromPromise(() => jsonBody(c));
-          yield* fromPromise(() =>
-            onlyKeys(body, [
-              "asset_type",
-              "brand_profile_id",
-              "filename",
-              "content_type",
-              "file_size",
-              "title",
-            ]),
+      Effect.gen(function* () {
+        const body = yield* fromPromise(() => jsonBody(c));
+        yield* fromPromise(() =>
+          onlyKeys(body, [
+            "asset_type",
+            "brand_profile_id",
+            "filename",
+            "content_type",
+            "file_size",
+            "title",
+          ]),
+        );
+        if (body.asset_type !== "image" && body.asset_type !== "video") {
+          return yield* Effect.fail(
+            new CoreApiError(400, "validation_error", "asset_type must be image or video."),
           );
-          if (body.asset_type !== "image" && body.asset_type !== "video") {
-            return yield* Effect.fail(
-              new CoreApiError(400, "validation_error", "asset_type must be image or video."),
-            );
-          }
-          const key = yield* fromPromise(() => idempotencyKey(c));
-          const assetService = yield* fromPromise(services.assets);
-          const assetType = body.asset_type;
-          const input = yield* fromPromise(
-            () =>
-              ({
-                asset_type: assetType,
-                brand_profile_id: uuidParam(
-                  stringField(body, "brand_profile_id"),
-                  "brand_profile_id",
-                ),
-                content_type: stringField(body, "content_type"),
-                file_size: positiveIntegerField(body, "file_size"),
-                filename: stringField(body, "filename"),
-                title: stringField(body, "title"),
-              }) satisfies Parameters<AssetApiService["createUploadSession"]>[2],
-          );
-          const result = yield* assetService.createUploadSession(
-            c.env,
-            requireActor(c).claims,
-            input,
-            key,
-            c.get("requestId"),
-          );
-          return jsonResponse(result.value, 201, c.get("requestId"), {
-            ...idempotencyHeaders(result.replayed),
-          });
-        }),
-        storageLayer,
-      ),
+        }
+        const key = yield* fromPromise(() => idempotencyKey(c));
+        const assetService = yield* fromPromise(services.assets);
+        const assetType = body.asset_type;
+        const input = yield* fromPromise(
+          () =>
+            ({
+              asset_type: assetType,
+              brand_profile_id: uuidParam(
+                stringField(body, "brand_profile_id"),
+                "brand_profile_id",
+              ),
+              content_type: stringField(body, "content_type"),
+              file_size: positiveIntegerField(body, "file_size"),
+              filename: stringField(body, "filename"),
+              title: stringField(body, "title"),
+            }) satisfies Parameters<AssetApiService["createUploadSession"]>[2],
+        );
+        const result = yield* assetService.createUploadSession(
+          c.env,
+          requireActor(c).claims,
+          input,
+          key,
+          c.get("requestId"),
+        );
+        return jsonResponse(result.value, 201, c.get("requestId"), {
+          ...idempotencyHeaders(result.replayed),
+        });
+      }),
+      storageLayer,
     );
   });
 
@@ -164,21 +162,19 @@ export function registerAssetRoutes(
     const storageLayer = services.resolveStorageLayer(c.env);
     return runRouteEffect(
       c,
-      withStorageLayer(
-        Effect.gen(function* () {
-          const sessionId = yield* fromPromise(() =>
-            uuidParam(c.req.param("sessionId"), "session_id"),
-          );
-          const assetService = yield* fromPromise(services.assets);
-          const sessionResult = yield* assetService.getUploadSession(
-            c.env,
-            requireActor(c).claims,
-            sessionId,
-          );
-          return jsonResponse(sessionResult, 200, c.get("requestId"));
-        }),
-        storageLayer,
-      ),
+      Effect.gen(function* () {
+        const sessionId = yield* fromPromise(() =>
+          uuidParam(c.req.param("sessionId"), "session_id"),
+        );
+        const assetService = yield* fromPromise(services.assets);
+        const sessionResult = yield* assetService.getUploadSession(
+          c.env,
+          requireActor(c).claims,
+          sessionId,
+        );
+        return jsonResponse(sessionResult, 200, c.get("requestId"));
+      }),
+      storageLayer,
     );
   });
 
@@ -186,23 +182,21 @@ export function registerAssetRoutes(
     const storageLayer = services.resolveStorageLayer(c.env);
     return runRouteEffect(
       c,
-      withStorageLayer(
-        Effect.gen(function* () {
-          const sessionId = yield* fromPromise(() =>
-            uuidParam(c.req.param("sessionId"), "session_id"),
-          );
-          const key = yield* fromPromise(() => idempotencyKey(c));
-          const assetService = yield* fromPromise(services.assets);
-          const result = yield* assetService.abortUploadSession(
-            c.env,
-            requireActor(c).claims,
-            sessionId,
-            key,
-          );
-          return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
-        }),
-        storageLayer,
-      ),
+      Effect.gen(function* () {
+        const sessionId = yield* fromPromise(() =>
+          uuidParam(c.req.param("sessionId"), "session_id"),
+        );
+        const key = yield* fromPromise(() => idempotencyKey(c));
+        const assetService = yield* fromPromise(services.assets);
+        const result = yield* assetService.abortUploadSession(
+          c.env,
+          requireActor(c).claims,
+          sessionId,
+          key,
+        );
+        return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
+      }),
+      storageLayer,
     );
   });
 
@@ -210,27 +204,25 @@ export function registerAssetRoutes(
     const storageLayer = services.resolveStorageLayer(c.env);
     return runRouteEffect(
       c,
-      withStorageLayer(
-        Effect.gen(function* () {
-          const body = yield* fromPromise(() => jsonBody(c));
-          yield* fromPromise(() => onlyKeys(body, ["part_numbers"]));
-          const sessionId = yield* fromPromise(() =>
-            uuidParam(c.req.param("sessionId"), "session_id"),
-          );
-          const partNumbers = yield* fromPromise(() => partNumbersField(body));
-          const key = yield* fromPromise(() => idempotencyKey(c));
-          const assetService = yield* fromPromise(services.assets);
-          const urls = yield* assetService.createUploadPartUrls(
-            c.env,
-            requireActor(c).claims,
-            sessionId,
-            { part_numbers: partNumbers },
-            key,
-          );
-          return jsonResponse(urls, 200, c.get("requestId"));
-        }),
-        storageLayer,
-      ),
+      Effect.gen(function* () {
+        const body = yield* fromPromise(() => jsonBody(c));
+        yield* fromPromise(() => onlyKeys(body, ["part_numbers"]));
+        const sessionId = yield* fromPromise(() =>
+          uuidParam(c.req.param("sessionId"), "session_id"),
+        );
+        const partNumbers = yield* fromPromise(() => partNumbersField(body));
+        const key = yield* fromPromise(() => idempotencyKey(c));
+        const assetService = yield* fromPromise(services.assets);
+        const urls = yield* assetService.createUploadPartUrls(
+          c.env,
+          requireActor(c).claims,
+          sessionId,
+          { part_numbers: partNumbers },
+          key,
+        );
+        return jsonResponse(urls, 200, c.get("requestId"));
+      }),
+      storageLayer,
     );
   });
 
@@ -238,30 +230,28 @@ export function registerAssetRoutes(
     const storageLayer = services.resolveStorageLayer(c.env);
     return runRouteEffect(
       c,
-      withStorageLayer(
-        Effect.gen(function* () {
-          const body = yield* fromPromise(() => jsonBody(c, true));
-          yield* fromPromise(() => onlyKeys(body, ["parts"]));
-          const sessionId = yield* fromPromise(() =>
-            uuidParam(c.req.param("sessionId"), "session_id"),
-          );
-          const parts = yield* fromPromise(() => completedPartsField(body));
-          const key = yield* fromPromise(() => idempotencyKey(c));
-          const assetService = yield* fromPromise(services.assets);
-          const result = yield* assetService.completeUploadSession(
-            c.env,
-            requireActor(c).claims,
-            sessionId,
-            { parts },
-            key,
-            c.get("requestId"),
-          );
-          return jsonResponse(result.value, 202, c.get("requestId"), {
-            ...idempotencyHeaders(result.replayed),
-          });
-        }),
-        storageLayer,
-      ),
+      Effect.gen(function* () {
+        const body = yield* fromPromise(() => jsonBody(c, true));
+        yield* fromPromise(() => onlyKeys(body, ["parts"]));
+        const sessionId = yield* fromPromise(() =>
+          uuidParam(c.req.param("sessionId"), "session_id"),
+        );
+        const parts = yield* fromPromise(() => completedPartsField(body));
+        const key = yield* fromPromise(() => idempotencyKey(c));
+        const assetService = yield* fromPromise(services.assets);
+        const result = yield* assetService.completeUploadSession(
+          c.env,
+          requireActor(c).claims,
+          sessionId,
+          { parts },
+          key,
+          c.get("requestId"),
+        );
+        return jsonResponse(result.value, 202, c.get("requestId"), {
+          ...idempotencyHeaders(result.replayed),
+        });
+      }),
+      storageLayer,
     );
   });
 
@@ -269,19 +259,17 @@ export function registerAssetRoutes(
     const storageLayer = services.resolveStorageLayer(c.env);
     return runRouteEffect(
       c,
-      withStorageLayer(
-        Effect.gen(function* () {
-          const assetId = yield* fromPromise(() => uuidParam(c.req.param("assetId"), "asset_id"));
-          const assetService = yield* fromPromise(services.assets);
-          const result = yield* assetService.getAssetDownloadUrl(
-            c.env,
-            requireActor(c).claims,
-            assetId,
-          );
-          return jsonResponse(result, 200, c.get("requestId"));
-        }),
-        storageLayer,
-      ),
+      Effect.gen(function* () {
+        const assetId = yield* fromPromise(() => uuidParam(c.req.param("assetId"), "asset_id"));
+        const assetService = yield* fromPromise(services.assets);
+        const result = yield* assetService.getAssetDownloadUrl(
+          c.env,
+          requireActor(c).claims,
+          assetId,
+        );
+        return jsonResponse(result, 200, c.get("requestId"));
+      }),
+      storageLayer,
     );
   });
 
@@ -289,19 +277,17 @@ export function registerAssetRoutes(
     const storageLayer = services.resolveStorageLayer(c.env);
     return runRouteEffect(
       c,
-      withStorageLayer(
-        Effect.gen(function* () {
-          const assetId = yield* fromPromise(() => uuidParam(c.req.param("assetId"), "asset_id"));
-          const assetService = yield* fromPromise(services.assets);
-          const result = yield* assetService.getAssetPreviewUrl(
-            c.env,
-            requireActor(c).claims,
-            assetId,
-          );
-          return jsonResponse(result, 200, c.get("requestId"));
-        }),
-        storageLayer,
-      ),
+      Effect.gen(function* () {
+        const assetId = yield* fromPromise(() => uuidParam(c.req.param("assetId"), "asset_id"));
+        const assetService = yield* fromPromise(services.assets);
+        const result = yield* assetService.getAssetPreviewUrl(
+          c.env,
+          requireActor(c).claims,
+          assetId,
+        );
+        return jsonResponse(result, 200, c.get("requestId"));
+      }),
+      storageLayer,
     );
   });
 

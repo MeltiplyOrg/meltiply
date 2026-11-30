@@ -21,7 +21,7 @@ export interface MailSender {
   readonly send: (message: MailMessage) => Promise<MailReceipt>;
 }
 
-const cloudflareSendErrorClassifications: Readonly<Record<string, MailSubmissionClassification>> = {
+const cloudflareSendErrorClassifications = {
   E_CONTENT_TOO_LARGE: "rejected",
   E_DELIVERY_FAILED: "rejected",
   E_FIELD_MISSING: "rejected",
@@ -42,7 +42,7 @@ const cloudflareSendErrorClassifications: Readonly<Record<string, MailSubmission
   E_RATE_LIMIT_EXCEEDED: "rate_limit",
   E_DAILY_LIMIT_EXCEEDED: "quota",
   E_INTERNAL_SERVER_ERROR: "infrastructure",
-};
+} as const satisfies Record<string, MailSubmissionClassification>;
 
 const classificationMessages: Readonly<Record<MailSubmissionClassification, string>> = {
   unavailable:
@@ -55,6 +55,12 @@ const classificationMessages: Readonly<Record<MailSubmissionClassification, stri
     "The mail submission outcome is uncertain; the message may already have been accepted.",
 };
 
+function isCloudflareSendErrorCode(
+  code: string,
+): code is keyof typeof cloudflareSendErrorClassifications {
+  return Object.hasOwn(cloudflareSendErrorClassifications, code);
+}
+
 function classifySendFailure(cause: unknown): MailSubmissionError {
   if (cause instanceof MailSubmissionError) {
     return cause;
@@ -64,7 +70,7 @@ function classifySendFailure(cause: unknown): MailSubmissionError {
       ? cause.code
       : undefined;
   const classification =
-    code !== undefined && Object.hasOwn(cloudflareSendErrorClassifications, code)
+    code !== undefined && isCloudflareSendErrorCode(code)
       ? cloudflareSendErrorClassifications[code]
       : undefined;
   if (classification === undefined) {

@@ -18,7 +18,7 @@ export function clampCaption(text: string, limit: number | null): string {
   return [...text].slice(0, limit).join("");
 }
 
-export function attachmentOverridesFromPost(post: Post): Record<string, string[]> {
+export function attachmentOverridesFromPost(post: Post) {
   const overrides: Record<string, string[]> = {};
   for (const target of post.targets) {
     if (target.attachment_ids !== null)

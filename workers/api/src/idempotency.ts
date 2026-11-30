@@ -81,7 +81,7 @@ export function idempotentMutation<T, E = CoreApiError | DatabaseError>(
     if (prior) {
       return {
         replayed: true,
-        value: prior.response_body as T,
+        value: prior.response_body,
       };
     }
     const value = yield* run();

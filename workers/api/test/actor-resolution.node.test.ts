@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { JwtIdentity } from "@meltiply/auth";
+import { DatabaseError } from "@meltiply/domain";
 
 const { withSystemTransactionEffect } = vi.hoisted(() => ({
   withSystemTransactionEffect: vi.fn(),
@@ -64,7 +65,7 @@ function effectClient(options: {
   return {
     query: vi.fn((sql: string, _params?: unknown[]) =>
       Effect.tryPromise({
-        catch: (cause) => (cause instanceof Error ? cause : new Error("Query failed")),
+        catch: (cause) => new DatabaseError({ cause, message: "Query failed" }),
         try: async () => {
           if (sql.includes("FROM workspace_invitations")) {
             return {
@@ -139,6 +140,10 @@ function effectClient(options: {
   };
 }
 
+function implementationFor(client: ReturnType<typeof effectClient>) {
+  return (...args: unknown[]) => (args.at(-1) as (tx: typeof client) => unknown)(client);
+}
+
 const sharedWorkspace = {
   id: workspaceId,
   name: "Alpha's workspace",
@@ -148,8 +153,8 @@ const sharedWorkspace = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  withSystemTransactionEffect.mockImplementation((_env, operation) =>
-    operation(effectClient({ workspace: sharedWorkspace })),
+  withSystemTransactionEffect.mockImplementation(
+    implementationFor(effectClient({ workspace: sharedWorkspace })),
   );
 });
 
@@ -178,17 +183,17 @@ describe("resolveActor", () => {
   });
 
   it("rejects email collisions with 409 instead of attaching identity", async () => {
-    withSystemTransactionEffect.mockImplementation((_env, operation) =>
-      operation(effectClient({ collision: true, workspace: sharedWorkspace })),
+    withSystemTransactionEffect.mockImplementation(
+      implementationFor(effectClient({ collision: true, workspace: sharedWorkspace })),
     );
-    const error = await resolveActor(env, identity, request()).catch((cause) => cause);
+    const error = await resolveActor(env, identity, request()).catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(CoreApiError);
     expect(error).toMatchObject({ code: "identity_conflict", status: 409 });
   });
 
   it("rejects inaccessible workspace selections with 403", async () => {
-    withSystemTransactionEffect.mockImplementation((_env, operation) =>
-      operation(effectClient({ workspace: null })),
+    withSystemTransactionEffect.mockImplementation(
+      implementationFor(effectClient({ workspace: null })),
     );
     await expect(
       resolveActor(env, identity, request({ "x-workspace-id": teamWorkspaceId })),
@@ -196,8 +201,8 @@ describe("resolveActor", () => {
   });
 
   it("requires a workspace membership for an authenticated account", async () => {
-    withSystemTransactionEffect.mockImplementation((_env, operation) =>
-      operation(effectClient({ workspace: null })),
+    withSystemTransactionEffect.mockImplementation(
+      implementationFor(effectClient({ workspace: null })),
     );
     await expect(resolveActor(env, identity, request())).rejects.toMatchObject({
       code: "workspace_membership_required",
@@ -207,7 +212,7 @@ describe("resolveActor", () => {
 
   it("binds the verified JWT identity to the internal user upsert", async () => {
     const client = effectClient({ workspace: sharedWorkspace });
-    withSystemTransactionEffect.mockImplementation((_env, operation) => operation(client));
+    withSystemTransactionEffect.mockImplementation(implementationFor(client));
     await resolveActor(env, identity, request());
     const upsert = client.query.mock.calls.find(([sql]) =>
       String(sql).includes("INSERT INTO users"),
@@ -239,16 +244,16 @@ describe("resolveActor", () => {
   });
 
   it("returns a Viewer role without upgrading it", async () => {
-    withSystemTransactionEffect.mockImplementation((_env, operation) =>
-      operation(effectClient({ workspace: { ...sharedWorkspace, role: "viewer" } })),
+    withSystemTransactionEffect.mockImplementation(
+      implementationFor(effectClient({ workspace: { ...sharedWorkspace, role: "viewer" } })),
     );
     const actor = await resolveActor(env, identity, request());
     expect(actor.role).toBe("viewer");
   });
 
   it("repairs the owner membership to Admin and reports ownership", async () => {
-    withSystemTransactionEffect.mockImplementation((_env, operation) =>
-      operation(
+    withSystemTransactionEffect.mockImplementation(
+      implementationFor(
         effectClient({
           user: { installation_owner: true },
           workspace: { ...sharedWorkspace, role: "viewer" },
@@ -261,8 +266,8 @@ describe("resolveActor", () => {
   });
 
   it("rejects a suspended account", async () => {
-    withSystemTransactionEffect.mockImplementation((_env, operation) =>
-      operation(
+    withSystemTransactionEffect.mockImplementation(
+      implementationFor(
         effectClient({
           user: { installation_owner: false, suspended_at: new Date().toISOString() },
           workspace: sharedWorkspace,
@@ -277,7 +282,7 @@ describe("resolveActor", () => {
 
   it("accepts a pending invitation for the verified email", async () => {
     const client = effectClient({ invitation: true, workspace: sharedWorkspace });
-    withSystemTransactionEffect.mockImplementation((_env, operation) => operation(client));
+    withSystemTransactionEffect.mockImplementation(implementationFor(client));
     await resolveActor(env, identity, request());
     const membership = client.query.mock.calls.find(
       ([sql, params]) =>
@@ -298,7 +303,7 @@ describe("resolveActor", () => {
 
   it("reads the user row back when the profile upsert changes nothing", async () => {
     const client = effectClient({ upsertReturnsRow: false, workspace: sharedWorkspace });
-    withSystemTransactionEffect.mockImplementation((_env, operation) => operation(client));
+    withSystemTransactionEffect.mockImplementation(implementationFor(client));
     const actor = await resolveActor(env, identity, request());
     expect(actor.userId).toBe(userId);
     const selects = client.query.mock.calls.filter(([sql]) =>

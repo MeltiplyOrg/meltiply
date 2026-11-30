@@ -996,7 +996,7 @@ function safeError(error, environment) {
 }
 
 function sorted(values) {
-  return [...values].sort();
+  return [...values].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
 
 function safeResources(resources) {
@@ -1060,7 +1060,10 @@ export async function runR2Acceptance(options, injected = {}) {
     runCommand: injected.runCommand ?? runCommand,
     sleep:
       injected.sleep ??
-      ((milliseconds) => new Promise((resolveSleep) => setTimeout(resolveSleep, milliseconds))),
+      ((milliseconds) =>
+        new Promise((resolveSleep) => {
+          setTimeout(resolveSleep, milliseconds);
+        })),
   };
   await rm(options.outputPath, { force: true });
   const probeId = dependencies.randomUUID();
@@ -1145,14 +1148,15 @@ export async function runR2Acceptance(options, injected = {}) {
       throw new AggregateError(
         [error, ...cleanupErrors, evidenceError],
         `${message}; failed to write private failure evidence`,
+        { cause: evidenceError },
       );
     }
     const cleanupSuffix =
       cleanupErrors.length === 0
         ? ""
         : `; ${cleanupErrors.length} staging cleanup operation(s) also failed`;
-    throw new Error(`${message}${cleanupSuffix}`, {
-      cause: new AggregateError([error, ...cleanupErrors]),
+    throw new AggregateError([error, ...cleanupErrors], `${message}${cleanupSuffix}`, {
+      cause: error,
     });
   }
 }
@@ -1170,10 +1174,12 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch((error) => {
+  try {
+    await main();
+  } catch (error) {
     console.error(safeError(error, process.env));
     process.exitCode = 1;
-  });
+  }
 }
 
 export const r2AcceptanceInternals = {

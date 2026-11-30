@@ -31,6 +31,12 @@ function boxOf(rect: DOMRect): RestingBox {
   };
 }
 
+function cloneAsElement(element: HTMLElement): HTMLElement {
+  const clone = element.cloneNode(true);
+  if (!(clone instanceof HTMLElement)) throw new TypeError("cloneNode returned a non-element");
+  return clone;
+}
+
 function measureBox(element: HTMLElement): RestingBox | null {
   const isAnimating =
     typeof element.getAnimations === "function" && element.getAnimations().length > 0;
@@ -42,7 +48,7 @@ function measureBox(element: HTMLElement): RestingBox | null {
 }
 
 function stripAnimation(element: HTMLElement): HTMLElement {
-  const clone = element.cloneNode(true) as HTMLElement;
+  const clone = cloneAsElement(element);
   clone.style.animation = "none";
   clone.style.transition = "none";
   clone.style.pointerEvents = "none";
@@ -99,7 +105,7 @@ function coverSurface(surface: DialogSurface, covered: boolean): void {
 }
 
 function snapshotContent(element: HTMLElement, box: RestingBox): HTMLElement {
-  const clone = element.cloneNode(true) as HTMLElement;
+  const clone = cloneAsElement(element);
   clone.removeAttribute("data-dialog-surface");
   clone.removeAttribute("data-dialog-covered");
   clone.removeAttribute("data-dialog-motion");

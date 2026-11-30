@@ -24,17 +24,20 @@ export function queryRetryDelay(attempt: number, error: unknown): number {
   return Math.min(1000 * 2 ** attempt, maxRetryDelayMs);
 }
 
+function isStringKeyedObject(value: unknown): value is { [key: string]: unknown } {
+  return typeof value === "object" && value !== null;
+}
+
 function containsActiveState(value: unknown): boolean {
   if (Array.isArray(value)) return value.some(containsActiveState);
-  if (!value || typeof value !== "object") return false;
+  if (!isStringKeyedObject(value)) return false;
 
-  const record = value as Record<string, unknown>;
-  if (typeof record.status === "string") {
-    if (activeAssetStatuses.has(record.status) || isInFlightPublicationStatus(record.status)) {
+  if (typeof value.status === "string") {
+    if (activeAssetStatuses.has(value.status) || isInFlightPublicationStatus(value.status)) {
       return true;
     }
   }
-  return Object.values(record).some(containsActiveState);
+  return Object.values(value).some(containsActiveState);
 }
 
 export function pollingInterval(data: unknown): number | false {

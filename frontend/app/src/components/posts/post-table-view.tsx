@@ -332,9 +332,7 @@ export const PostTableView = React.memo(function PostTableView({
       <Table
         variant="spreadsheet"
         className="min-w-[calc(47.75rem+var(--post-metrics-width))] sm:min-w-[calc(55.25rem+var(--post-metrics-width))]"
-        style={
-          { "--post-metrics-width": `${analyticsColumns.length * 72}px` } as React.CSSProperties
-        }
+        style={{ "--post-metrics-width": `${analyticsColumns.length * 72}px` }}
         aria-label={t("Posts table")}
       >
         <colgroup>

@@ -107,16 +107,15 @@ function animateContents(
     const outline = plane.querySelector<SVGPathElement>("[data-toc-plane-outline]");
     const fold = plane.querySelector<SVGPathElement>("[data-toc-plane-fold]");
     const morphOptions = { duration: 160, easing, fill: "both" as const };
-    if (outline) {
+    const planeSvg = plane.querySelector("svg");
+    if (outline && planeSvg) {
       const style = getComputedStyle(outline);
       animations.push(
         outline.animate(
           [
             { d: style.d, strokeDasharray: style.strokeDasharray },
             {
-              d: getComputedStyle(plane.querySelector("svg")!).getPropertyValue(
-                "--docs-toc-circle-shape",
-              ),
+              d: getComputedStyle(planeSvg).getPropertyValue("--docs-toc-circle-shape"),
               strokeDasharray: "78 22",
             },
           ],

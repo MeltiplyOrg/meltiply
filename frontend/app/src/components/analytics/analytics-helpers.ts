@@ -33,16 +33,18 @@ const ANALYTICS_STALE_AFTER_MS = 26 * 60 * 60 * 1_000;
 
 export type AnalyticsMetricState = "measured" | "partial" | "unsupported" | "awaiting-sync";
 
-export function parseAnalyticsSearchParams(
-  searchParams: URLSearchParams,
-  availablePlatforms: readonly Platform[],
-): {
+export interface AnalyticsSearchParams {
   accountId: string | undefined;
   format: AnalyticsFormat | undefined;
   metric: AnalyticsMetric;
   platform: Platform | undefined;
   range: AnalyticsRangePreset;
-} {
+}
+
+export function parseAnalyticsSearchParams(
+  searchParams: URLSearchParams,
+  availablePlatforms: readonly Platform[],
+): AnalyticsSearchParams {
   const rangeValue = searchParams.get("range");
   const metricValue = searchParams.get("metric");
   const platformValue = searchParams.get("platform");

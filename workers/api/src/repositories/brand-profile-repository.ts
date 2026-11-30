@@ -11,8 +11,8 @@ import type {
 import type { TenantRepositoryProvider, TenantTransaction } from "./tenant-repository";
 
 export interface BrandProfileQueries {
-  activeBrandProfiles(): Effect.Effect<BrandProfile[], DatabaseError>;
-  deletedBrandProfiles(): Effect.Effect<BrandProfile[], DatabaseError>;
+  readonly activeBrandProfiles: Effect.Effect<BrandProfile[], DatabaseError>;
+  readonly deletedBrandProfiles: Effect.Effect<BrandProfile[], DatabaseError>;
   brandProfile(profileId: string): Effect.Effect<BrandProfile | null, DatabaseError>;
   insertBrandProfile(
     organizationId: string,

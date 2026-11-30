@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
+import { reportFrontendError } from "@/lib/frontend-telemetry";
+
 import { elementSelector } from "./dom";
 import { setSkeletonHold } from "./network-throttle";
 
@@ -11,7 +13,13 @@ export interface LayoutShiftWatch {
 export function forceSkeletons(queryClient: QueryClient): number {
   setSkeletonHold(true);
   const count = queryClient.getQueryCache().getAll().length;
-  void queryClient.resetQueries().catch(() => undefined);
+  void (async () => {
+    try {
+      await queryClient.resetQueries();
+    } catch (error) {
+      reportFrontendError(error, "skeleton-reset");
+    }
+  })();
   return count;
 }
 

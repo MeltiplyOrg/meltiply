@@ -11,12 +11,12 @@ export interface FlowLedgerClient {
   readonly query: <Row extends Record<string, unknown> = Record<string, unknown>>(
     text: string,
     values?: readonly unknown[],
-  ) => Effect.Effect<FlowLedgerQueryResult<Row>, unknown>;
+  ) => Effect.Effect<FlowLedgerQueryResult<Row>, Error>;
 }
 
-export type FlowLedgerTransactionRunner = <T>(
-  operation: (client: FlowLedgerClient) => Effect.Effect<T, unknown>,
-) => Promise<T>;
+export type FlowLedgerTransactionRunner = <A, E>(
+  operation: (client: FlowLedgerClient) => Effect.Effect<A, E>,
+) => Promise<A>;
 
 export interface FlowLedgerEnvironment {
   readonly DB_SYSTEM?: { readonly connectionString?: string };
@@ -66,7 +66,11 @@ export interface FlowLedgerRecorder {
   }): Promise<string | null>;
 }
 
-const FLOW_NODE_KINDS: Readonly<Record<string, string>> = {
+interface FlowNodeKinds {
+  readonly [nodeKey: string]: string;
+}
+
+const FLOW_NODE_KINDS: FlowNodeKinds = {
   api: "api",
   auth: "auth",
   automation: "workflow",
@@ -107,7 +111,7 @@ export function createFlowLedgerRecorder(options: {
   const { env, runTransaction, service } = options;
 
   async function bestEffort<T>(
-    operation: (client: FlowLedgerClient) => Effect.Effect<T, unknown>,
+    operation: (client: FlowLedgerClient) => Effect.Effect<T, Error>,
   ): Promise<T | null> {
     try {
       return await runTransaction(operation);

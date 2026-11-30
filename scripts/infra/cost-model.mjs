@@ -32,7 +32,7 @@ function actualUnknownInputs(profile) {
     ...collectNullPaths(profile.business_units_1x, "business_units_1x"),
     ...collectNullPaths(profile.observed_metrics_1x, "observed_metrics_1x"),
     ...collectNullPaths(profile.external_costs, "external_costs"),
-  ].sort();
+  ].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
 
 function validateNumericRecord(failures, value, name) {
@@ -190,7 +190,9 @@ export function validateCostProfile(profile) {
     failures.push("expected_unknown_inputs must be an array");
   } else {
     const expected = [...profile.expected_unknown_inputs];
-    const sorted = [...new Set(expected)].sort();
+    const sorted = [...new Set(expected)].sort((left, right) =>
+      left < right ? -1 : left > right ? 1 : 0,
+    );
     if (JSON.stringify(expected) !== JSON.stringify(sorted)) {
       failures.push("expected_unknown_inputs must be sorted and unique");
     } else if (
@@ -353,7 +355,9 @@ export function validateNeonEndpointConfig(config) {
   if (!Array.isArray(config.unmeasured)) {
     failures.push("unmeasured must be an array");
   } else {
-    const sorted = [...config.unmeasured].sort();
+    const sorted = [...config.unmeasured].sort((left, right) =>
+      left < right ? -1 : left > right ? 1 : 0,
+    );
     if (
       config.unmeasured.some((name, index) => name !== sorted[index]) ||
       new Set(config.unmeasured).size !== config.unmeasured.length

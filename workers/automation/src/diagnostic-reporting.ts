@@ -7,10 +7,11 @@ import {
   type OperationCategory,
 } from "@meltiply/reporting";
 import { errorDiagnostic, log, type LogContext } from "@meltiply/observability";
+import { isPlatform, type DatabaseError } from "@meltiply/domain";
 
 import { runJobProgram } from "./effect/boundary";
 import type { AutomationEnv } from "./env";
-import { automationReportingLayer } from "./reporting";
+import { automationReportingLayer } from "./effect/scope";
 
 const topicOperations: readonly (readonly [string, OperationCategory])[] = [
   ["distribution.", "publish"],
@@ -58,9 +59,9 @@ export function queueDiagnosticReport(
     ...(failureClass ? { category: "provider_failure" as const, failureClass } : {}),
     handled: true,
     operation: operationForTopic(context.topic),
-    ...(context.provider === undefined
-      ? {}
-      : { platform: context.provider as DiagnosticReportInput["platform"] }),
+    ...(context.provider !== undefined && isPlatform(context.provider)
+      ? { platform: context.provider }
+      : {}),
   });
 }
 
@@ -75,21 +76,18 @@ export function scheduledDiagnosticReport(cause: unknown, unit: string): Diagnos
 }
 
 function enqueueDiagnosticEffect(
-  env: AutomationEnv,
   input: DiagnosticReportInput,
-): Effect.Effect<boolean, unknown> {
+): Effect.Effect<boolean, DatabaseError, ReportingService> {
   if (input.operation === "reporting") return Effect.succeed(false);
-  const { layer } = automationReportingLayer(env);
   return Effect.flatMap(ReportingService, (service) =>
     Effect.map(service.enqueueDiagnostic(input), (decision) => decision !== "skipped"),
-  ).pipe(Effect.provide(layer));
+  );
 }
 
 export function recordDiagnostic(
-  env: AutomationEnv,
   input: DiagnosticReportInput,
-): Effect.Effect<boolean> {
-  return enqueueDiagnosticEffect(env, input).pipe(Effect.catchCause(() => Effect.succeed(false)));
+): Effect.Effect<boolean, never, ReportingService> {
+  return enqueueDiagnosticEffect(input).pipe(Effect.catchCause(() => Effect.succeed(false)));
 }
 
 async function recordDiagnosticSafely(
@@ -97,7 +95,10 @@ async function recordDiagnosticSafely(
   input: DiagnosticReportInput,
   context: LogContext,
 ): Promise<void> {
-  const exit = await runJobProgram(enqueueDiagnosticEffect(env, input));
+  const exit = await runJobProgram(
+    enqueueDiagnosticEffect(input),
+    automationReportingLayer(env).layer,
+  );
   if (Exit.isFailure(exit)) {
     log("warn", context, {
       error_code: "diagnostic_report_failed",

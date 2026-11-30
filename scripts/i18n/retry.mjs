@@ -10,7 +10,9 @@ function isRetryable(error) {
 }
 
 function defaultSleep(milliseconds) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 }
 
 export function withRetry(provider, { retries = 3, baseDelayMs = 500, sleep = defaultSleep } = {}) {

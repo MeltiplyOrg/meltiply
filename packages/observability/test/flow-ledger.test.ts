@@ -63,20 +63,23 @@ function logged() {
   return lines;
 }
 
-const failureLine = (environment: string, version: string) =>
-  expect.objectContaining({
-    context: {
-      error_code: "flow_ledger_write_failed",
-      event: "flow_ledger_write_failed",
-      outcome: "internal_error",
-      retry_class: "none",
-    },
-    environment,
-    error: expect.objectContaining({ message: "db unavailable", name: "Error" }),
-    service: "automation",
-    trace_id: "flow-observability",
-    version,
-  });
+function expectFailureLine(lines: unknown[], environment: string, version: string): void {
+  expect(lines).toEqual([
+    expect.objectContaining({
+      context: {
+        error_code: "flow_ledger_write_failed",
+        event: "flow_ledger_write_failed",
+        outcome: "internal_error",
+        retry_class: "none",
+      },
+      environment,
+      error: expect.objectContaining({ message: "db unavailable", name: "Error" }),
+      service: "automation",
+      trace_id: "flow-observability",
+      version,
+    }),
+  ]);
+}
 
 beforeAll(async () => {
   logged();
@@ -159,7 +162,7 @@ describe("createFlowLedgerRecorder", () => {
       ledger.failure = new Error("db unavailable");
 
       expect(await recorder.startRunForRequest(run)).toEqual(null);
-      expect(lines).toEqual([failureLine("test", "1.0.0")]);
+      expectFailureLine(lines, "test", "1.0.0");
     });
 
     it("a ledger that is down with no environment", async () => {
@@ -169,7 +172,7 @@ describe("createFlowLedgerRecorder", () => {
 
       await recorder.startRunForRequest(run);
 
-      expect(lines).toEqual([failureLine("unknown", "unknown")]);
+      expectFailureLine(lines, "unknown", "unknown");
     });
   });
 
@@ -241,7 +244,7 @@ describe("createFlowLedgerRecorder", () => {
       ledger.failure = new Error("db unavailable");
 
       expect(await recorder.recordStep(step)).toEqual(null);
-      expect(lines).toEqual([failureLine("test", "1.0.0")]);
+      expectFailureLine(lines, "test", "1.0.0");
     });
   });
 
@@ -280,7 +283,7 @@ describe("createFlowLedgerRecorder", () => {
 
       await recorder[method]("id-1", { status: "succeeded" });
 
-      expect(lines).toEqual([failureLine("test", "1.0.0")]);
+      expectFailureLine(lines, "test", "1.0.0");
     });
   });
 });

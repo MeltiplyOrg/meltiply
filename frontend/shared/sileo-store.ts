@@ -88,10 +88,12 @@ export function dismissToast(item: SileoItem): void {
   );
 }
 
-function resolveAutopilot(
-  opts: InternalSileoOptions,
-  duration: number | null,
-): { expandDelayMs?: number; collapseDelayMs?: number } {
+interface AutopilotDelays {
+  expandDelayMs?: number;
+  collapseDelayMs?: number;
+}
+
+function resolveAutopilot(opts: InternalSileoOptions, duration: number | null): AutopilotDelays {
   if (opts.autopilot === false || !duration || duration <= 0) return {};
   const cfg = typeof opts.autopilot === "object" ? opts.autopilot : undefined;
   const clamp = (v: number) => Math.min(duration, Math.max(0, v));
@@ -113,10 +115,12 @@ function buildSileoItem(merged: InternalSileoOptions, id: string): SileoItem {
   };
 }
 
-function createToast(options: InternalSileoOptions): {
+interface ToastHandle {
   id: string;
   duration: number | null;
-} {
+}
+
+function createToast(options: InternalSileoOptions): ToastHandle {
   const live = store.toasts.filter((t) => !t.exiting);
   const merged: InternalSileoOptions = {
     ...store.options,

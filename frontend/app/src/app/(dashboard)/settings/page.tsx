@@ -67,6 +67,10 @@ import type { WorkspaceMember, WorkspaceRole } from "@/types";
 
 const ROLE_ORDER: readonly WorkspaceRole[] = ["admin", "editor", "viewer"];
 
+function isWorkspaceRole(value: string): value is WorkspaceRole {
+  return ROLE_ORDER.some((role) => role === value);
+}
+
 function assignableRoles(installationOwner: boolean): readonly WorkspaceRole[] {
   return installationOwner ? ROLE_ORDER : (["editor", "viewer"] as const);
 }
@@ -630,7 +634,9 @@ export default function SettingsPage({
               </label>
               <Select
                 value={inviteRole}
-                onValueChange={(value) => setInviteRole(value as WorkspaceRole)}
+                onValueChange={(value) => {
+                  if (isWorkspaceRole(value)) setInviteRole(value);
+                }}
               >
                 <SelectTrigger id="invite-role">
                   <SelectValue />
@@ -904,7 +910,9 @@ function MemberRow({
       <TableCell>
         <Select
           value={member.role}
-          onValueChange={(value) => onRoleChange(value as WorkspaceRole)}
+          onValueChange={(value) => {
+            if (isWorkspaceRole(value)) onRoleChange(value);
+          }}
           disabled={roleLocked}
         >
           <SelectTrigger
@@ -914,12 +922,14 @@ function MemberRow({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {ROLE_ORDER.filter((role) => roles.includes(role) || role === member.role).map(
-              (role) => (
-                <SelectItem key={role} value={role}>
-                  {workspaceRoleLabel(t, role)}
-                </SelectItem>
-              ),
+            {ROLE_ORDER.flatMap((role) =>
+              roles.includes(role) || role === member.role
+                ? [
+                    <SelectItem key={role} value={role}>
+                      {workspaceRoleLabel(t, role)}
+                    </SelectItem>,
+                  ]
+                : [],
             )}
           </SelectContent>
         </Select>

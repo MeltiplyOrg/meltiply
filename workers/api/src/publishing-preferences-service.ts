@@ -42,7 +42,7 @@ export function createPublishingPreferencesApiService({
   return {
     get(env, session) {
       return repository(env).transaction(session, (tx) =>
-        Effect.map(tx.preferences(), (row) => mapPreferences(row, emailDeliveryAvailable(env))),
+        Effect.map(tx.preferences, (row) => mapPreferences(row, emailDeliveryAvailable(env))),
       );
     },
 
@@ -51,8 +51,8 @@ export function createPublishingPreferencesApiService({
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify(input));
         return yield* repository(env).transaction(session, (tx) =>
           Effect.gen(function* () {
-            const organizationId = yield* tx.activeOrganizationId();
-            if ((yield* tx.activeRole()) !== "admin") {
+            const organizationId = yield* tx.activeOrganizationId;
+            if ((yield* tx.activeRole) !== "admin") {
               return yield* Effect.fail(
                 new CoreApiError(
                   403,

@@ -15,6 +15,11 @@ export class MediaProcessorContainer extends DurableObject<{ PROCESSOR_JOB_TOKEN
   }
 }
 
+interface RetryBatch {
+  retry: boolean;
+  delaySeconds?: number;
+}
+
 type Delivery = {
   id: string;
   body: unknown;
@@ -68,7 +73,7 @@ export default class SelfhostAutomation extends AutomationEntrypoint {
   async deliver(queue: string, rows: Delivery[], metrics: MessageBatchMetrics) {
     const explicitAcks: string[] = [];
     const retryMessages: { msgId: string; delaySeconds?: number }[] = [];
-    let retryBatch: { retry: boolean; delaySeconds?: number } = { retry: false };
+    let retryBatch: RetryBatch = { retry: false };
     let ackAll = false;
     const messages = rows.map((row) => ({
       id: row.id,

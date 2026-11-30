@@ -57,19 +57,21 @@ export function registerBrandProfileRoutes(
           key,
         );
         const actor = requireActor(c);
-        yield* recordWorkspaceAuditOnceBestEffort(
-          c.env,
-          {
-            action: "brand_profile.created",
-            actor: auditActorFromResolved(actor),
-            after: result.value,
-            orgId: actor.workspace.id,
-            targetId: result.value.id,
-            targetType: "brand_profile",
-          },
-          "brand-profile.create",
-          key,
-        );
+        if (!result.replayed) {
+          yield* recordWorkspaceAuditOnceBestEffort(
+            c.env,
+            {
+              action: "brand_profile.created",
+              actor: auditActorFromResolved(actor),
+              after: result.value,
+              orgId: actor.workspace.id,
+              targetId: result.value.id,
+              targetType: "brand_profile",
+            },
+            "brand-profile.create",
+            key,
+          );
+        }
         return jsonResponse(result.value, 201, c.get("requestId"), {
           ...idempotencyHeaders(result.replayed),
         });

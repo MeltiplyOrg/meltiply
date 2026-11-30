@@ -108,7 +108,10 @@ describe("sanitizeRecord", () => {
   });
 
   it("a record that contains itself", () => {
-    const record: Record<string, unknown> = { safe: "ok" };
+    interface SelfReference {
+      [key: string]: unknown;
+    }
+    const record: SelfReference = { safe: "ok" };
     record.self = record;
 
     expect(sanitizeRecord(record)).toEqual({ safe: "ok", self: "[Circular]" });

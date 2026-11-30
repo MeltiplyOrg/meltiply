@@ -1,5 +1,5 @@
 import type { Platform } from "@meltiply/domain";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import {
   classifyProviderFailure,
   normalizeProviderFailure,
@@ -223,12 +223,16 @@ function normalizeAnalytics(
 }
 
 function normalizeAccountAnalytics(value: unknown): ProviderAccountAnalytics | undefined {
-  const body = value as Partial<ProviderAccountAnalytics> | null | undefined;
-  const followers = metric(body?.followers);
-  const recordedAt = timestamp(body?.recordedAt);
+  if (!Predicate.isObject(value)) return undefined;
+  const rawFollowers = "followers" in value ? value.followers : undefined;
+  const rawRecordedAt = "recordedAt" in value ? value.recordedAt : undefined;
+  const followers = metric(rawFollowers);
+  const recordedAt = timestamp(rawRecordedAt);
   if (followers === undefined || !recordedAt) return undefined;
-  const following = body?.following === undefined ? undefined : metric(body.following);
-  const posts = body?.posts === undefined ? undefined : metric(body.posts);
+  const rawFollowing = "following" in value ? value.following : undefined;
+  const rawPosts = "posts" in value ? value.posts : undefined;
+  const following = rawFollowing === undefined ? undefined : metric(rawFollowing);
+  const posts = rawPosts === undefined ? undefined : metric(rawPosts);
   return {
     followers,
     ...(following === undefined ? {} : { following }),
@@ -524,7 +528,7 @@ export function executeProviderTokenRefreshEffect(
           accessToken,
           ...(expiresAt !== undefined ? { expiresAt } : {}),
           ...(refreshToken ? { refreshToken } : {}),
-          scopes: scopes as string[],
+          scopes: scopes.filter((scope): scope is string => Boolean(scope)),
         },
       };
     }),

@@ -1,6 +1,6 @@
 import type { OAuthSelectionCandidate } from "@meltiply/contracts";
 import type { components } from "@meltiply/contracts/schema";
-import { DatabaseError, oauthCallbackPath, type Platform } from "@meltiply/domain";
+import { DatabaseError, isPlatform, oauthCallbackPath, type Platform } from "@meltiply/domain";
 import { errorDiagnostic, log } from "@meltiply/observability";
 import {
   createProviderServiceLive,
@@ -11,7 +11,7 @@ import {
   type OAuthExchangeResult,
   type ProviderPublicationRequirements,
 } from "@meltiply/providers";
-import { Cause, Effect } from "effect";
+import { Cause, Effect, Predicate } from "effect";
 import type { Hono } from "hono";
 
 import { CoreApiError } from "../api-errors";
@@ -57,6 +57,52 @@ function base64Url(bytes: Uint8Array): string {
 
 function randomBase64Url(length: number): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(length)));
+}
+
+function parseOAuthConnectionPayload(plaintext: string, accountId: string): OAuthConnection {
+  const parsed: unknown = JSON.parse(plaintext);
+  if (!Predicate.isObject(parsed)) {
+    throw new TypeError("Invalid connection credentials payload.");
+  }
+  const accessToken = parsed.accessToken;
+  const account = parsed.account;
+  const scopes = parsed.scopes;
+  const expiresAt = parsed.expiresAt;
+  const refreshToken = parsed.refreshToken;
+  if (
+    !Predicate.isString(accessToken) ||
+    !accessToken ||
+    !Predicate.isObject(account) ||
+    account.id !== accountId ||
+    !Array.isArray(scopes) ||
+    !scopes.every((scope): scope is string => Predicate.isString(scope)) ||
+    (expiresAt !== undefined && !Predicate.isString(expiresAt)) ||
+    (refreshToken !== undefined && !Predicate.isString(refreshToken))
+  ) {
+    throw new TypeError("Invalid connection credentials payload.");
+  }
+  const avatarUrl = account.avatarUrl;
+  const displayName = account.displayName;
+  const username = account.username;
+  if (
+    (avatarUrl !== undefined && !Predicate.isString(avatarUrl)) ||
+    (displayName !== undefined && !Predicate.isString(displayName)) ||
+    (username !== undefined && !Predicate.isString(username))
+  ) {
+    throw new TypeError("Invalid connection credentials payload.");
+  }
+  return {
+    accessToken,
+    account: {
+      avatarUrl,
+      displayName,
+      id: accountId,
+      username,
+    },
+    expiresAt,
+    refreshToken,
+    scopes,
+  };
 }
 
 export async function oauthStateRoutingKey(organizationId: string): Promise<string> {
@@ -212,7 +258,8 @@ export function registerPlatformRoutes(
           services.registry(),
         );
         return jsonResponse(publishingRequirementsBody(requirements), 200, c.get("requestId"));
-      }).pipe(Effect.provide(createProviderServiceLive(services.registry()))),
+      }),
+      createProviderServiceLive(services.registry()),
     );
     scheduleBackgroundWork(
       c,
@@ -460,7 +507,8 @@ export function registerPlatformRoutes(
             302,
           ),
         );
-      }).pipe(Effect.provide(createProviderServiceLive(services.registry()))),
+      }),
+      createProviderServiceLive(services.registry()),
     ),
   );
 
@@ -519,7 +567,8 @@ export function registerPlatformRoutes(
           disconnectKey,
         );
         return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
-      }).pipe(Effect.provide(createProviderServiceLive(services.registry()))),
+      }),
+      createProviderServiceLive(services.registry()),
     ),
   );
 
@@ -624,29 +673,21 @@ export function registerPlatformRoutes(
         const connection: OAuthConnection = yield* Effect.try({
           catch: () =>
             new CoreApiError(500, "internal_error", "Invalid connection credentials payload."),
-          try: () => {
-            const parsed: unknown = JSON.parse(plaintext);
-            if (
-              typeof parsed !== "object" ||
-              parsed === null ||
-              !("accessToken" in parsed) ||
-              typeof parsed.accessToken !== "string" ||
-              !parsed.accessToken ||
-              !("account" in parsed) ||
-              typeof parsed.account !== "object" ||
-              parsed.account === null ||
-              !("id" in parsed.account) ||
-              parsed.account.id !== accountId
-            ) {
-              throw new TypeError("Invalid connection credentials payload.");
-            }
-            return parsed as OAuthConnection;
-          },
+          try: () => parseOAuthConnectionPayload(plaintext, accountId),
         });
+        if (!isPlatform(claim.platform)) {
+          return yield* Effect.fail(
+            new CoreApiError(
+              500,
+              "internal_error",
+              "The authorization state carries an unsupported platform.",
+            ),
+          );
+        }
         yield* services
           .saveConnection(
             c.env,
-            claim.platform as Platform,
+            claim.platform,
             {
               brandProfileId,
               organizationId: claim.organizationId,

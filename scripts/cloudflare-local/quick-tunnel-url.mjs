@@ -98,7 +98,9 @@ async function awaitQuickTunnelOrigin(options) {
         `cloudflared published no quick tunnel URL within ${options.timeoutSeconds}s\n${logTail(options.logPath)}`,
       );
     }
-    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+    await new Promise((resolve) => {
+      setTimeout(resolve, pollIntervalMs);
+    });
   }
 }
 

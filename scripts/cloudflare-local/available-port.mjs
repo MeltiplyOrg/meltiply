@@ -49,7 +49,9 @@ async function main() {
   throw new Error(`no available port found after ${searchLimit} attempts from ${preferredPort}`);
 }
 
-main().catch((error) => {
+try {
+  await main();
+} catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
-});
+}

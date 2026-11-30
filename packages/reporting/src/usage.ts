@@ -56,12 +56,12 @@ export function recordPublicationUsage(
   return Effect.suspend(() => {
     let savepointActive = false;
     return Effect.gen(function* () {
-      yield* repository.beginSavepoint();
+      yield* repository.beginSavepoint;
       savepointActive = true;
-      yield* repository.lockMeasurement();
-      const observedAt = options.now ? options.now() : yield* repository.currentTime();
+      yield* repository.lockMeasurement;
+      const observedAt = options.now ? options.now() : yield* repository.currentTime;
       if (Number.isNaN(observedAt.getTime())) {
-        yield* repository.releaseSavepoint();
+        yield* repository.releaseSavepoint;
         savepointActive = false;
         return "not_counted" as const;
       }
@@ -73,11 +73,11 @@ export function recordPublicationUsage(
         observedInstant,
       );
       if (!marked) {
-        yield* repository.releaseSavepoint();
+        yield* repository.releaseSavepoint;
         savepointActive = false;
         return "already_counted" as const;
       }
-      const policy = categoryStatus(yield* repository.loadPreferences(), "usage", configuration);
+      const policy = categoryStatus(yield* repository.loadPreferences, "usage", configuration);
       const intervalStartedAt = policy.intervalStartedAt;
       const insideEnabledInterval =
         policy.effective &&
@@ -100,7 +100,7 @@ export function recordPublicationUsage(
         );
       }
       if (!insideEnabledInterval) {
-        yield* repository.releaseSavepoint();
+        yield* repository.releaseSavepoint;
         savepointActive = false;
         return "not_counted" as const;
       }
@@ -109,13 +109,13 @@ export function recordPublicationUsage(
         observedDay,
         confirmation.platform,
       );
-      yield* repository.releaseSavepoint();
+      yield* repository.releaseSavepoint;
       savepointActive = false;
       return "counted" as const;
     }).pipe(
       Effect.catch((measurementError) => {
         if (!savepointActive) return Effect.fail(measurementError);
-        return Effect.as(repository.rollbackSavepoint(), "unavailable" as const);
+        return Effect.as(repository.rollbackSavepoint, "unavailable" as const);
       }),
     );
   });

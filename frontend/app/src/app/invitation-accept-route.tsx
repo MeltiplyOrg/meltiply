@@ -61,9 +61,9 @@ function InvitationAcceptance(): React.ReactElement {
           setError(userFacingErrorMessage(cause, language));
         }
       },
-      onSuccess: async () => {
+      onSuccess: () => {
         setAccepted(true);
-        await refreshSession();
+        void refreshSession();
       },
     });
   }, [acceptInvitation, isSignedIn, language, pending, refreshSession, t, token]);
@@ -147,7 +147,7 @@ function InvitationAcceptance(): React.ReactElement {
                 <Button
                   type="button"
                   className="w-full"
-                  onClick={() => navigate("/posts", { replace: true })}
+                  onClick={() => void navigate("/posts", { replace: true })}
                 >
                   {t("Open the workspace")}
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -170,7 +170,7 @@ function InvitationAcceptance(): React.ReactElement {
                 )}
               </div>
             ) : (
-              <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
+              <form onSubmit={(event) => void submit(event)} className="space-y-4" aria-busy={busy}>
                 {error && <Alert variant="destructive">{error}</Alert>}
                 {notice && (
                   <p role="status" className="text-sm leading-relaxed text-ink-2">

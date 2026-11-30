@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { makeJobContext } from "../src/effect/job-context";
+import type { JobContextData } from "../src/effect/job-context";
 import { jobScope } from "../src/effect/scope";
 import {
   createReplyWorkflowDispatcherLive,
@@ -121,10 +121,8 @@ describe("jobScope", () => {
       VERSION: "1",
     };
 
-    const scope = jobScope(
-      scopeEnv,
-      makeJobContext({ jobId: "job-1", source: "queue", traceId: "trace-1" }),
-    );
+    const job: JobContextData = { jobId: "job-1", source: "queue", traceId: "trace-1" };
+    const scope = jobScope(scopeEnv, job);
 
     const result = await Effect.runPromise(
       Effect.provide(

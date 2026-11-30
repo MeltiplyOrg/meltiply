@@ -112,11 +112,13 @@ const PUBLICATION_STATUSES = {
   },
 } as const satisfies Record<PublicationStatus, PublicationStatusDefinition>;
 
+function isPublicationStatusKey(status: string): status is PublicationStatus {
+  return Object.hasOwn(PUBLICATION_STATUSES, status);
+}
+
 export function resolvePublicationStatus(value: string | null | undefined): PublicationStatus {
   const status = value?.trim().toLowerCase();
-  return status && Object.hasOwn(PUBLICATION_STATUSES, status)
-    ? (status as PublicationStatus)
-    : "unknown";
+  return status && isPublicationStatusKey(status) ? status : "unknown";
 }
 
 export function isCancellablePublicationStatus(status: string): boolean {

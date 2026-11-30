@@ -36,7 +36,7 @@ export function useIconLoop(active: boolean, restMs: number = 2000) {
         window.clearTimeout(timerRef.current);
         timerRef.current = null;
       }
-      controls.start("normal").catch(() => {});
+      controls.start("normal").catch(reportError);
       return;
     }
 
@@ -54,7 +54,7 @@ export function useIconLoop(active: boolean, restMs: number = 2000) {
       const runCycle = () => {
         if (!isCurrent()) return;
         if (!activeRef.current) {
-          controls.start("normal").catch(() => {});
+          controls.start("normal").catch(reportError);
           runningRef.current = false;
           return;
         }

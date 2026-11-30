@@ -8,7 +8,7 @@ import type { ApiWorkerEnv } from "../../env";
 type UserProfile = components["schemas"]["UserProfile"];
 
 interface CurrentUserServiceShape {
-  readonly getCurrentUser: () => Effect.Effect<
+  readonly getCurrentUser: Effect.Effect<
     UserProfile,
     ActiveOrganizationRequiredError | DatabaseError,
     never
@@ -26,12 +26,11 @@ export function createCurrentUserServiceTest(
   const service: CurrentUserServiceShape = {
     getCurrentUser:
       impl?.getCurrentUser ??
-      (() =>
-        Effect.fail(
-          new ActiveOrganizationRequiredError({
-            message: "The authenticated identity is not an active organization member.",
-          }),
-        )),
+      Effect.fail(
+        new ActiveOrganizationRequiredError({
+          message: "The authenticated identity is not an active organization member.",
+        }),
+      ),
   };
 
   return Layer.succeed(CurrentUserService, service);
@@ -43,7 +42,7 @@ export function createCurrentUserServiceLive(
   loader?: (env: ApiWorkerEnv, claims: SessionClaims) => Promise<UserProfile | null>,
 ): Layer.Layer<CurrentUserService, never, never> {
   const service: CurrentUserServiceShape = {
-    getCurrentUser: () => {
+    getCurrentUser: (() => {
       const loadEffect: Effect.Effect<
         UserProfile | null,
         ActiveOrganizationRequiredError | DatabaseError
@@ -83,7 +82,7 @@ export function createCurrentUserServiceLive(
           },
         }),
       );
-    },
+    })(),
   };
 
   return Layer.succeed(CurrentUserService, service);

@@ -1,4 +1,4 @@
-import { InvalidRequestError, StorageUnavailableError } from "@meltiply/domain";
+import { InvalidRequestError, StorageUnavailableError, type NotFoundError } from "@meltiply/domain";
 import { Effect, type Layer } from "effect";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -39,17 +39,18 @@ function setup(options: CreateStorageServiceLiveOptions = {}) {
   return { store, signer, layer };
 }
 
-type Operation = (storage: StorageServiceShape) => Effect.Effect<unknown, unknown>;
+type OperationError = InvalidRequestError | NotFoundError | StorageUnavailableError;
+type Operation = (storage: StorageServiceShape) => Effect.Effect<unknown, OperationError>;
 
-const run = (layer: Layer.Layer<StorageService>, operation: Operation) =>
-  Effect.runPromise(
-    StorageService.pipe(Effect.flatMap(operation), Effect.provide(layer)) as Effect.Effect<unknown>,
-  );
+const run = <A, E>(
+  layer: Layer.Layer<StorageService>,
+  operation: (storage: StorageServiceShape) => Effect.Effect<A, E>,
+) => Effect.runPromise(Effect.provide(Effect.flatMap(StorageService, operation), layer));
 
 const failureOf = (layer: Layer.Layer<StorageService>, operation: Operation) =>
-  run(layer, (storage) => Effect.flip(operation(storage)));
+  run(layer, (storage) => Effect.flip(Effect.asVoid(operation(storage))));
 
-const uploadId = (effect: Effect.Effect<{ uploadId: string }, unknown>) =>
+const uploadId = <E>(effect: Effect.Effect<{ uploadId: string }, E>) =>
   effect.pipe(Effect.map((result) => result.uploadId));
 
 const storeOperations: [string, Operation, unknown, unknown[]][] = [

@@ -1,4 +1,23 @@
+import { Layer } from "effect";
+import {
+  cachedProviderRegistryFromEnvironment,
+  createProviderServiceLive,
+  type ProviderRegistry,
+} from "@meltiply/providers";
+
+import { automationReportingLayer } from "../src/effect/scope";
+import { queuePublisherLive } from "../src/effect/services";
 import type { AutomationEnv, MediaProcessorStub } from "../src/env";
+
+export function integrationJobLayer(env: AutomationEnv, registry?: ProviderRegistry) {
+  return Layer.mergeAll(
+    createProviderServiceLive({
+      get: (platform) => (registry ?? cachedProviderRegistryFromEnvironment(env)).get(platform),
+    }),
+    queuePublisherLive,
+    automationReportingLayer(env).layer,
+  );
+}
 
 export function fakeSendEmail(
   send: (message: EmailMessage | EmailMessageBuilder) => Promise<unknown>,

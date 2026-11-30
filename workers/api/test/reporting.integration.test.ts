@@ -101,13 +101,18 @@ const env: ApiWorkerEnv = {
   VERSION: "1.0.0-target.0",
 };
 
-const identities: Record<string, JwtIdentity> = {
+const identities = {
   owner: { email: "alpha@meltiply.local", emailVerified: true, subject: "auth_user_local_alpha" },
   viewer: { email: "delta@meltiply.local", emailVerified: true, subject: "auth_user_local_delta" },
-};
+} satisfies Record<string, JwtIdentity>;
+const identityByToken = new Map(Object.entries(identities));
 
 const app = createApiApp({
-  verifyJwtToken: async (_env, token) => identities[token]!,
+  verifyJwtToken: async (_env, token) => {
+    const identity = identityByToken.get(token);
+    if (!identity) throw new Error(`unregistered test token: ${token}`);
+    return identity;
+  },
 });
 
 function request(

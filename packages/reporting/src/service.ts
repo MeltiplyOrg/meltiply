@@ -4,6 +4,7 @@ import { isoDateTimeOrNull, type DatabaseError } from "@meltiply/domain";
 import type { ReportingConfiguration } from "./configuration";
 import { reportedAppVersion } from "./configuration";
 import {
+  isDiscoverySource,
   isProviderFailureClass,
   REPORTING_CATEGORIES,
   REPORTING_DELIVERY_BUDGET_MILLISECONDS,
@@ -87,9 +88,12 @@ export interface ReportingServiceOptions {
   readonly now?: () => Date;
 }
 
+function isStringKeyedRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 function payloadRecord(value: unknown): Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
-  return value as Record<string, unknown>;
+  return isStringKeyedRecord(value) ? value : {};
 }
 
 function feedbackStateFrom(
@@ -98,7 +102,7 @@ function feedbackStateFrom(
 ): ReportingFeedbackState {
   return {
     deliveryStatus: row ? deliveryStatus : "not_shared",
-    discoverySource: row ? (row.discovery_source as DiscoverySource) : null,
+    discoverySource: row && isDiscoverySource(row.discovery_source) ? row.discovery_source : null,
     shared: row?.shared === true,
     submittedAt: row ? isoDateTimeOrNull(row.submitted_at) : null,
   };
@@ -163,7 +167,7 @@ export function createReportingServiceLive(
     setPreferences: (input) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const current = yield* tx.loadPreferences(true);
           const nextUsage = input.usage === true;
           const nextDiagnostics = input.diagnostics === true;
@@ -239,7 +243,7 @@ export function createReportingServiceLive(
     submitFeedback: (source) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const existing = yield* tx.loadFeedback(true);
           const shareable = source !== "prefer_not_to_say";
           if (existing) {
@@ -293,7 +297,7 @@ export function createReportingServiceLive(
     enqueueUsageReport: (input) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const row = yield* tx.loadPreferences(false);
           const policy = policySnapshot(row, configuration);
           if (!categoryEffective(policy, "usage")) return "skipped" as const;
@@ -328,7 +332,7 @@ export function createReportingServiceLive(
     enqueueDiagnostic: (input) =>
       repository.transaction((tx) =>
         Effect.gen(function* () {
-          yield* tx.lockMutations();
+          yield* tx.lockMutations;
           const row = yield* tx.loadPreferences(false);
           const policy = policySnapshot(row, configuration);
           if (!categoryEffective(policy, "diagnostics")) return "skipped" as const;
@@ -336,7 +340,7 @@ export function createReportingServiceLive(
           if (!installationId) return "skipped" as const;
           const intervalStartedAt = policy.categories.diagnostics.intervalStartedAt;
           if (!intervalStartedAt) return "skipped" as const;
-          const recent = yield* tx.countRecentDiagnostics();
+          const recent = yield* tx.countRecentDiagnostics;
           if (recent >= REPORTING_MAX_DIAGNOSTICS_PER_HOUR) {
             return "skipped" as const;
           }
@@ -385,7 +389,7 @@ export function createReportingServiceLive(
         );
         const startedAt = now().getTime();
         const elapsed = () => now().getTime() - startedAt;
-        const expired = yield* repository.transaction((tx) => tx.expirePendingReports());
+        const expired = yield* repository.transaction((tx) => tx.expirePendingReports);
         const claimed = yield* repository.transaction((tx) => tx.claimPendingReports(limit));
 
         let delivered = 0;
@@ -407,7 +411,7 @@ export function createReportingServiceLive(
           }
           const decision = yield* repository.transaction((tx) =>
             Effect.gen(function* () {
-              yield* tx.lockMutations();
+              yield* tx.lockMutations;
               const current = yield* tx.loadPendingForUpdate(row.id);
               if (
                 !current ||
@@ -488,7 +492,7 @@ export function createReportingServiceLive(
             ),
           );
         }
-        yield* repository.transaction((tx) => tx.pruneTerminalReports());
+        yield* repository.transaction((tx) => tx.pruneTerminalReports);
         skipped += claimed.length === 0 ? 1 : 0;
         return {
           claimed: claimed.length,

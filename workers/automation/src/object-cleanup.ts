@@ -4,7 +4,7 @@ import type { ObjectStore } from "@meltiply/storage";
 
 import { withSystemTransactionEffect } from "./database";
 import type { AutomationEnv } from "./env";
-import { toError } from "./errors";
+import { automationError, toError } from "./errors";
 
 export interface ClaimedAssetObject extends Record<string, unknown> {
   asset_id: string;
@@ -121,13 +121,16 @@ export function deleteStorageObjectEffect(
   return Effect.gen(function* () {
     if (options?.checkBeforeDelete) {
       const present = yield* Effect.match(
-        Effect.tryPromise({ catch: toError, try: () => storage.head(key) }),
+        Effect.tryPromise({
+          catch: automationError("storage object head failed"),
+          try: () => storage.head(key),
+        }),
         { onFailure: () => true, onSuccess: (object) => object !== null },
       );
       if (!present) return;
     }
     yield* Effect.tryPromise({
-      catch: toError,
+      catch: automationError("storage object delete failed"),
       try: () => storage.delete(key),
     });
   });

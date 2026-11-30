@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { ApiError } from "@/lib/api";
 import type { Asset, CreatePostInput, Post, SchedulePostInput, UpdatePostInput } from "@/types";
 import { persistProfileCopies, type ProfileCopy, type ProfileCopyProgress } from "./profile-copies";
 
@@ -25,7 +26,7 @@ const saved: Post = {
 function setup(
   options: {
     mode?: "draft" | "now" | "schedule";
-    readAsset?: (workspaceId: string | null, assetId: string) => Effect.Effect<Asset, unknown>;
+    readAsset?: (workspaceId: string | null, assetId: string) => Effect.Effect<Asset, ApiError>;
     readinessTimeoutMs?: number;
   } = {},
 ) {

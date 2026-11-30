@@ -22,6 +22,20 @@ const accepted: CookieConsent = { functional: true };
 const confirmationDurationMs = 1800;
 const confirmationExitMs = 400;
 
+function isCookieConsent(value: unknown): value is CookieConsent {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "functional" in value &&
+    typeof value.functional === "boolean"
+  );
+}
+
+function parseConsentSnapshot(snapshot: string): CookieConsent | null {
+  const value: unknown = JSON.parse(snapshot);
+  return isCookieConsent(value) ? value : null;
+}
+
 function consentSnapshot(): string {
   return JSON.stringify(readCookieConsent());
 }
@@ -40,7 +54,7 @@ export function CookieNotice({
     consentSnapshot,
     serverConsentSnapshot,
   );
-  const consent: CookieConsent | null = JSON.parse(snapshot);
+  const consent = parseConsentSnapshot(snapshot);
   const [managing, setManaging] = useState(false);
   const [draft, setDraft] = useState<CookieConsent>(denied);
   const [message, setMessage] = useState("");

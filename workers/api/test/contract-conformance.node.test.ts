@@ -793,24 +793,26 @@ const bearerAuthorization = "Bearer test-only.jwt";
 let contractFailureStatus: number | undefined;
 
 function authOperationId(request: Request): string {
-  const operationByPath: Record<string, string> = {
-    "/api/auth/setup-status": "getSetupStatus",
-    "/api/auth/send-verification-email": "resendVerification",
-    "/api/auth/two-factor/enable": "enableTwoFactor",
-    "/api/auth/two-factor/disable": "disableTwoFactor",
-    "/api/auth/two-factor/generate-backup-codes": "generateBackupCodes",
-    "/api/auth/two-factor/verify-totp": "verifyTotp",
-    "/api/auth/two-factor/verify-backup-code": "verifyBackupCode",
-    "/api/auth/change-password": "changePassword",
-    "/api/auth/get-session": "getAuthSession",
-    "/api/auth/request-password-reset": "requestPasswordReset",
-    "/api/auth/reset-password": "resetPassword",
-    "/api/auth/sign-in/email": "signInWithEmail",
-    "/api/auth/sign-out": "signOut",
-    "/api/auth/sign-up/email": "signUpWithEmail",
-    "/api/auth/verify-email": "verifyEmail",
-  };
-  const operation = operationByPath[new URL(request.url).pathname];
+  const operationByPath = new Map(
+    Object.entries({
+      "/api/auth/setup-status": "getSetupStatus",
+      "/api/auth/send-verification-email": "resendVerification",
+      "/api/auth/two-factor/enable": "enableTwoFactor",
+      "/api/auth/two-factor/disable": "disableTwoFactor",
+      "/api/auth/two-factor/generate-backup-codes": "generateBackupCodes",
+      "/api/auth/two-factor/verify-totp": "verifyTotp",
+      "/api/auth/two-factor/verify-backup-code": "verifyBackupCode",
+      "/api/auth/change-password": "changePassword",
+      "/api/auth/get-session": "getAuthSession",
+      "/api/auth/request-password-reset": "requestPasswordReset",
+      "/api/auth/reset-password": "resetPassword",
+      "/api/auth/sign-in/email": "signInWithEmail",
+      "/api/auth/sign-out": "signOut",
+      "/api/auth/sign-up/email": "signUpWithEmail",
+      "/api/auth/verify-email": "verifyEmail",
+    }),
+  );
+  const operation = operationByPath.get(new URL(request.url).pathname);
   if (operation === undefined) {
     throw new Error(`Unexpected Better Auth route: ${request.url}`);
   }
@@ -1046,16 +1048,18 @@ function errorApp(status: number) {
   });
 }
 
-const errorPathOverrides: Record<string, string> = {
-  getAnalyticsSummary:
-    "/api/v1/analytics?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
-  getAnalyticsPosts:
-    "/api/v1/analytics/posts?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
-  getReadiness: "/api/v1/ready",
-  listCalendarEvents:
-    "/api/v1/calendar?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
-  startPlatformOAuth: "/api/v1/platforms/tiktok/connect",
-};
+const errorPathOverrides = new Map(
+  Object.entries({
+    getAnalyticsSummary:
+      "/api/v1/analytics?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
+    getAnalyticsPosts:
+      "/api/v1/analytics/posts?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
+    getReadiness: "/api/v1/ready",
+    listCalendarEvents:
+      "/api/v1/calendar?start=2026-02-01T00%3A00%3A00Z&end=2026-01-01T00%3A00%3A00Z",
+    startPlatformOAuth: "/api/v1/platforms/tiktok/connect",
+  }),
+);
 
 describe("API Worker OpenAPI conformance", () => {
   beforeEach(() => {
@@ -1117,16 +1121,14 @@ describe("API Worker OpenAPI conformance", () => {
     it(`${testCase.method} ${testCase.path} implements ${testCase.operationId}`, async () => {
       const example = catalog.operations[testCase.operationId]!;
       const requestId = `conformance-${testCase.operationId}`;
-      const headers: Record<string, string> = {
+      const headers = {
         Authorization: bearerAuthorization,
         "Idempotency-Key": `worker-conformance-${testCase.operationId}`,
         "X-Request-ID": requestId,
+        ...(example.request === undefined ? {} : { "Content-Type": "application/json" }),
       };
-      let requestBody: string | undefined;
-      if (example.request !== undefined) {
-        headers["Content-Type"] = "application/json";
-        requestBody = JSON.stringify(example.request);
-      }
+      const requestBody =
+        example.request === undefined ? undefined : JSON.stringify(example.request);
 
       const response = await app.request(
         testCase.path,
@@ -1195,18 +1197,14 @@ describe("API Worker OpenAPI conformance", () => {
     const example = catalog.operations[testCase.operationId]!;
     for (const [errorIndex, errorExample] of example.errors.entries()) {
       it(`${testCase.operationId} implements its documented ${errorExample.status} error fixture`, async () => {
-        const errorRequest = errorPathOverrides[testCase.operationId] ?? testCase.path;
-        const headers: Record<string, string> = {
+        const errorRequest = errorPathOverrides.get(testCase.operationId) ?? testCase.path;
+        const headers = {
           "Idempotency-Key": `worker-error-${testCase.operationId}-${errorIndex}`,
+          ...(errorExample.status === 401 ? {} : { Authorization: bearerAuthorization }),
+          ...(example.request === undefined ? {} : { "Content-Type": "application/json" }),
         };
-        if (errorExample.status !== 401) {
-          headers.Authorization = bearerAuthorization;
-        }
-        let requestBody: string | undefined;
-        if (example.request !== undefined) {
-          headers["Content-Type"] = "application/json";
-          requestBody = JSON.stringify(example.request);
-        }
+        const requestBody =
+          example.request === undefined ? undefined : JSON.stringify(example.request);
 
         const errorEnvironment =
           testCase.operationId === "getReadiness"

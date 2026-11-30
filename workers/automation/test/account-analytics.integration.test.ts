@@ -2,6 +2,7 @@ import { integrationDatabaseUrl } from "../../../scripts/lib/integration-databas
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
+  createProviderServiceLive,
   classifyProviderFailure,
   ProviderAdapterError,
   ProviderRegistry,
@@ -112,14 +113,31 @@ describe("account analytics sweep with PostgreSQL", () => {
       transferModes: [],
     });
     const dependencies = { providerRegistry: registry };
-    expect(await Effect.runPromise(sweepAccountAnalytics(env, dependencies))).toEqual({
+    expect(
+      await Effect.runPromise(
+        Effect.provide(
+          sweepAccountAnalytics(env, dependencies),
+          createProviderServiceLive(dependencies.providerRegistry),
+        ),
+      ),
+    ).toEqual({
       failed: 25,
       recorded: 0,
       scanned: 25,
     });
-    const next = await Effect.runPromise(sweepAccountAnalytics(env, dependencies));
+    const next = await Effect.runPromise(
+      Effect.provide(
+        sweepAccountAnalytics(env, dependencies),
+        createProviderServiceLive(dependencies.providerRegistry),
+      ),
+    );
     expect(next.recorded).toBe(1);
-    await Effect.runPromise(sweepAccountAnalytics(env, dependencies));
+    await Effect.runPromise(
+      Effect.provide(
+        sweepAccountAnalytics(env, dependencies),
+        createProviderServiceLive(dependencies.providerRegistry),
+      ),
+    );
     expect(reads.filter((id) => id.startsWith("account-analytics-review-")).sort()).toEqual(
       Array.from({ length: 26 }, (_, index) => `account-analytics-review-${index + 1}`).sort(),
     );

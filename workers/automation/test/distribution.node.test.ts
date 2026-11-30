@@ -1,10 +1,11 @@
 import type { EffectTransactionClient } from "@meltiply/database";
 import {
+  createProviderServiceLive,
   ProviderRegistry,
   type ProviderAdapter,
   type ProviderOperationResult,
 } from "@meltiply/providers";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { withSystemTransactionEffect } = vi.hoisted(() => ({
@@ -20,11 +21,21 @@ import {
   sweepDueDistributions,
   type DistributionProcessingDependencies,
 } from "../src/distribution";
+import { createReportingServiceTest } from "@meltiply/reporting";
 import { maximumDelayedDeliverySeconds, overdueRecoveryGraceSeconds } from "../src/due-work";
+import { createQueuePublisherTest } from "../src/effect/services";
 import type { AutomationEnv } from "../src/env";
 import { fakeProviderAdapter, fakeProviderRegistry, fakeTransactionClient } from "./test-doubles";
 
 const env: AutomationEnv = { ENVIRONMENT: "test", VERSION: "test" };
+
+function distributionTestLayers(registry: ProviderRegistry) {
+  return Layer.mergeAll(
+    createProviderServiceLive(registry),
+    createQueuePublisherTest(),
+    createReportingServiceTest(),
+  );
+}
 
 beforeEach(() => {
   withSystemTransactionEffect.mockReturnValue(Effect.succeed({ rows: [] }));
@@ -203,14 +214,18 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     };
     const query = vi.fn(respond);
+    const syncRegistry = threadsRegistry(publish);
     const outcome = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        decryptToken,
-        mediaFor: frozenMediaResolver(),
-        now: () => now,
-        providerRegistry: threadsRegistry(publish),
-        transaction: recordingTransaction(query),
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          decryptToken,
+          mediaFor: frozenMediaResolver(),
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction: recordingTransaction(query),
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
     return { decryptToken, outcome, publish, query };
   }
@@ -251,22 +266,26 @@ describe("Distribution message processing", () => {
     const transactionCalls = vi.fn();
     const transaction = recordingTransaction(query, transactionCalls);
 
+    const syncRegistry = new ProviderRegistry();
     const result = await Effect.runPromise(
-      processDistributionMessage(
-        env,
-        {
-          aggregate_id: distributionId,
-          event_id: "00000000-0000-4000-8000-000000000103",
-          organization_id: organizationId,
-          payload: {},
-          topic: "distribution.cancel.requested",
-          type: "outbox.event" as const,
-          version: 1 as const,
-        },
-        {
-          providerRegistry: new ProviderRegistry(),
-          transaction,
-        },
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          {
+            aggregate_id: distributionId,
+            event_id: "00000000-0000-4000-8000-000000000103",
+            organization_id: organizationId,
+            payload: {},
+            topic: "distribution.cancel.requested",
+            type: "outbox.event" as const,
+            version: 1 as const,
+          },
+          {
+            providerRegistry: syncRegistry,
+            transaction,
+          },
+        ),
+        distributionTestLayers(syncRegistry),
       ),
     );
 
@@ -494,17 +513,20 @@ describe("Distribution message processing", () => {
 
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, initialMessage, {
-          decryptToken: async () => "token",
-          mediaFor: async () => ({
-            contentType: "video/mp4",
-            fileSize: 1024,
-            mode: "remote_ingest" as const,
-            url: "https://r2.example/video.mp4",
+        Effect.provide(
+          processDistributionMessage(env, initialMessage, {
+            decryptToken: async () => "token",
+            mediaFor: async () => ({
+              contentType: "video/mp4",
+              fileSize: 1024,
+              mode: "remote_ingest" as const,
+              url: "https://r2.example/video.mp4",
+            }),
+            providerRegistry: mockProviderRegistry,
+            transaction,
           }),
-          providerRegistry: mockProviderRegistry,
-          transaction,
-        }),
+          distributionTestLayers(mockProviderRegistry),
+        ),
       ),
     ).rejects.toThrow("simulated queue handler crash");
 
@@ -532,11 +554,14 @@ describe("Distribution message processing", () => {
     };
 
     const outcome = await Effect.runPromise(
-      processDistributionMessage(env, reconcileMessage, {
-        decryptToken: async () => "token",
-        providerRegistry: mockProviderRegistry,
-        transaction,
-      }),
+      Effect.provide(
+        processDistributionMessage(env, reconcileMessage, {
+          decryptToken: async () => "token",
+          providerRegistry: mockProviderRegistry,
+          transaction,
+        }),
+        distributionTestLayers(mockProviderRegistry),
+      ),
     );
 
     expect(outcome).toBe("processed");
@@ -615,31 +640,35 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     });
 
+    const syncRegistry = fakeProviderRegistry({
+      threads: fakeProviderAdapter("threads", {
+        retryPolicy: {
+          baseDelaySeconds: 60,
+          maxAttempts: 5,
+          maxDelaySeconds: 3_600,
+        },
+      }),
+    });
     const outcome = await Effect.runPromise(
-      processDistributionMessage(
-        env,
-        {
-          aggregate_id: distributionId,
-          event_id: "00000000-0000-4000-8000-000000000105",
-          organization_id: organizationId,
-          payload: { distribution_id: distributionId },
-          topic: "distribution.reconcile.requested",
-          type: "outbox.event" as const,
-          version: 1 as const,
-        },
-        {
-          decryptToken: async () => "token",
-          providerRegistry: fakeProviderRegistry({
-            threads: fakeProviderAdapter("threads", {
-              retryPolicy: {
-                baseDelaySeconds: 60,
-                maxAttempts: 5,
-                maxDelaySeconds: 3_600,
-              },
-            }),
-          }),
-          transaction: recordingTransaction(query),
-        },
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          {
+            aggregate_id: distributionId,
+            event_id: "00000000-0000-4000-8000-000000000105",
+            organization_id: organizationId,
+            payload: { distribution_id: distributionId },
+            topic: "distribution.reconcile.requested",
+            type: "outbox.event" as const,
+            version: 1 as const,
+          },
+          {
+            decryptToken: async () => "token",
+            providerRegistry: syncRegistry,
+            transaction: recordingTransaction(query),
+          },
+        ),
+        distributionTestLayers(syncRegistry),
       ),
     );
 
@@ -741,23 +770,26 @@ describe("Distribution message processing", () => {
     });
 
     const outcome = await Effect.runPromise(
-      processDistributionMessage(
-        env,
-        {
-          aggregate_id: distributionId,
-          event_id: "00000000-0000-4000-8000-000000000106",
-          organization_id: organizationId,
-          payload: { distribution_id: distributionId },
-          topic: "distribution.reconcile.requested",
-          type: "outbox.event" as const,
-          version: 1 as const,
-        },
-        {
-          decryptToken: async () => "token",
-          providerRegistry: registry,
-          random: () => 0.5,
-          transaction: recordingTransaction(query),
-        },
+      Effect.provide(
+        processDistributionMessage(
+          env,
+          {
+            aggregate_id: distributionId,
+            event_id: "00000000-0000-4000-8000-000000000106",
+            organization_id: organizationId,
+            payload: { distribution_id: distributionId },
+            topic: "distribution.reconcile.requested",
+            type: "outbox.event" as const,
+            version: 1 as const,
+          },
+          {
+            decryptToken: async () => "token",
+            providerRegistry: registry,
+            random: () => 0.5,
+            transaction: recordingTransaction(query),
+          },
+        ),
+        distributionTestLayers(registry),
       ),
     );
 
@@ -804,14 +836,18 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     });
 
+    const syncRegistry = threadsRegistry(publish);
     const result = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        decryptToken: async () => "token",
-        mediaFor: frozenMediaResolver(),
-        now: () => now,
-        providerRegistry: threadsRegistry(publish),
-        transaction: recordingTransaction(query),
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          decryptToken: async () => "token",
+          mediaFor: frozenMediaResolver(),
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction: recordingTransaction(query),
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
 
     expect(result).toBe("processed");
@@ -921,12 +957,16 @@ describe("Distribution message processing", () => {
     const transactionCalls = vi.fn();
     const transaction = recordingTransaction(query, transactionCalls);
 
+    const syncRegistry = new ProviderRegistry();
     const result = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        now: () => now,
-        providerRegistry: new ProviderRegistry(),
-        transaction,
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction,
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
 
     expect(result).toBe("skipped");
@@ -955,12 +995,16 @@ describe("Distribution message processing", () => {
       return Effect.succeed({ rowCount: 1, rows: [] });
     });
 
+    const syncRegistry = new ProviderRegistry();
     const result = await Effect.runPromise(
-      processDistributionMessage(env, publishMessage(), {
-        now: () => now,
-        providerRegistry: new ProviderRegistry(),
-        transaction: recordingTransaction(query),
-      }),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage(), {
+          now: () => now,
+          providerRegistry: syncRegistry,
+          transaction: recordingTransaction(query),
+        }),
+        distributionTestLayers(syncRegistry),
+      ),
     );
 
     expect(result).toBe("skipped");

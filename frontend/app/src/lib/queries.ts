@@ -63,15 +63,13 @@ function normalizeParams<T extends object>(params: T | undefined) {
 
 function withBrandProfile<T extends object>(
   scope: SessionScope,
-  params?: T,
+  params?: T & { brand_profile_id?: string },
 ): (T & { brand_profile_id?: string }) | undefined {
-  const brandProfileId =
-    (params as { brand_profile_id?: string } | undefined)?.brand_profile_id ??
-    scope.brandProfileId ??
-    undefined;
-  const merged = (
-    brandProfileId === undefined ? { ...params } : { ...params, brand_profile_id: brandProfileId }
-  ) as T & { brand_profile_id?: string };
+  const brandProfileId = params?.brand_profile_id ?? scope.brandProfileId ?? undefined;
+  const merged =
+    brandProfileId === undefined
+      ? Object.assign({}, params)
+      : Object.assign({}, params, { brand_profile_id: brandProfileId });
   return Object.values(merged).some((value) => value !== undefined) ? merged : undefined;
 }
 
@@ -379,12 +377,12 @@ function usePostProgress(scope: SessionScope, posts: readonly Post[], collection
   );
   const now = useDueWorkClock(hasScheduled);
   const ids = posts
-    .filter(
-      (post) =>
-        pollingInterval(post) !== false ||
-        post.distributions.some((distribution) => isDueScheduled(distribution, now)),
+    .flatMap((post) =>
+      pollingInterval(post) !== false ||
+      post.distributions.some((distribution) => isDueScheduled(distribution, now))
+        ? [post.id]
+        : [],
     )
-    .map((post) => post.id)
     .sort();
   const progress = useQuery({
     queryKey: ["post-progress", collectionKey],
@@ -930,8 +928,9 @@ function useCalendarProgress(
   const queryClient = useQueryClient();
   const now = useDueWorkClock(events.some((event) => event.status === "scheduled"));
   const ids = events
-    .filter((event) => pollingInterval(event) !== false || isDueScheduled(event, now))
-    .map((event) => event.id)
+    .flatMap((event) =>
+      pollingInterval(event) !== false || isDueScheduled(event, now) ? [event.id] : [],
+    )
     .sort();
   const progress = useQuery({
     queryKey: ["calendar-progress", collectionKey],

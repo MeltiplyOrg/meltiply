@@ -8,6 +8,7 @@ import { integrationDatabaseUrl } from "../../../scripts/lib/integration-databas
 import type { AutomationEnv } from "../src/env";
 import { deliverImprovementReports } from "../src/reporting";
 import { recordDiagnostic } from "../src/diagnostic-reporting";
+import { automationReportingLayer } from "../src/effect/scope";
 import { runSystemTransaction } from "./system-transaction";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -60,7 +61,12 @@ const env: AutomationEnv = {
 };
 
 function runDelivery() {
-  return Effect.runPromise(deliverImprovementReports(env));
+  return Effect.runPromise(
+    Effect.provide(
+      deliverImprovementReports,
+      automationReportingLayer(env, { withTransport: true }).layer,
+    ),
+  );
 }
 
 async function seedPendingReport(input: {
@@ -167,13 +173,16 @@ describe("scheduled improvement reporting with PostgreSQL", () => {
 
     expect(
       await Effect.runPromise(
-        recordDiagnostic(env, {
-          category: "request_failure",
-          error: { name: "TypeError" },
-          handled: true,
-          occurredAt: new Date().toISOString(),
-          operation: "publish",
-        }),
+        Effect.provide(
+          recordDiagnostic({
+            category: "request_failure",
+            error: { name: "TypeError" },
+            handled: true,
+            occurredAt: new Date().toISOString(),
+            operation: "publish",
+          }),
+          automationReportingLayer(env).layer,
+        ),
       ),
     ).toBe(true);
     expect(receiver.requests).toEqual([]);

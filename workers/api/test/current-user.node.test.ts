@@ -96,13 +96,13 @@ describe("CurrentUserService", () => {
   it("createCurrentUserServiceTest returns the injected profile", async () => {
     const profile = profileFor(alphaActor);
     const layer = createCurrentUserServiceTest({
-      getCurrentUser: () => Effect.succeed(profile),
+      getCurrentUser: Effect.succeed(profile),
     });
 
     expect(
       await Effect.runPromise(
         Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser()),
+          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
           layer,
         ),
       ),
@@ -113,7 +113,7 @@ describe("CurrentUserService", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser()),
+          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
           createCurrentUserServiceTest(),
         ),
       ),
@@ -142,7 +142,7 @@ describe("CurrentUserService", () => {
     expect(
       await Effect.runPromise(
         Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser()),
+          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
           layer,
         ),
       ),
@@ -156,7 +156,7 @@ describe("CurrentUserService", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser()),
+          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
           layer,
         ),
       ),
@@ -174,7 +174,7 @@ describe("CurrentUserService", () => {
     const error = await Effect.runPromise(
       Effect.flip(
         Effect.provide(
-          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser()),
+          Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
           layer,
         ),
       ),
@@ -198,7 +198,7 @@ describe("CurrentUserService", () => {
     );
 
     await Effect.runPromise(
-      Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser()).pipe(
+      Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser).pipe(
         Effect.provide(layer),
         Effect.provide(
           effectTracerLayer(context, {

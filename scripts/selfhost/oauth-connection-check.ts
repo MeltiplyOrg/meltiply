@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { z } from "zod";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { PLATFORM_IDS, type Platform } from "../../packages/domain/src/index";
 import {
   createProviderRegistryFromEnvironment,
+  createProviderServiceLive,
   ProviderAdapterError,
   type PublishInput,
 } from "../../packages/providers/src/index";
@@ -13,7 +14,7 @@ import { createApiApp } from "../../workers/api/src/app";
 import { authenticatedPoolFor, systemPoolFor } from "../../workers/api/src/database";
 import type { ApiWorkerEnv } from "../../workers/api/src/env";
 import { processProviderSyncMessage } from "../../workers/automation/src/provider-sync";
-import { createQueuePublisherLive } from "../../workers/automation/src/effect/services";
+import { queuePublisherLive } from "../../workers/automation/src/effect/services";
 import { systemPoolFor as automationPoolFor } from "../../workers/automation/src/database";
 import { tokenCipherFor } from "../../workers/api/src/token-credentials";
 
@@ -333,7 +334,7 @@ async function refreshConnectedAccount(platform: "tiktok" | "youtube", id: strin
     Effect.runPromise(
       Effect.provide(
         processProviderSyncMessage(env, message, { providerRegistry: registry }),
-        createQueuePublisherLive(),
+        Layer.merge(queuePublisherLive, createProviderServiceLive(registry)),
       ),
     );
   assert.equal(await process(), "processed");
@@ -430,7 +431,10 @@ async function verifyTikTokMediaConfiguration() {
           });
         },
       },
-    ).get("tiktok")!;
+    ).get("tiktok");
+    assert.ok(provider, "tiktok provider must be registered");
+    const { publish } = provider;
+    assert.ok(publish, "tiktok provider must support publishing");
     const media = {
       contentType: "video/mp4",
       fileSize: 1_024,
@@ -458,13 +462,10 @@ async function verifyTikTokMediaConfiguration() {
     };
     const context = { operationId: randomUUID(), requestId: randomUUID() };
     const credentials = { accessToken: "media-smoke-access", accountId: expectedIds.tiktok };
-    assert.equal(
-      (await provider.publish!(context, credentials, input)).outcome,
-      "confirmed_success",
-    );
+    assert.equal((await publish(context, credentials, input)).outcome, "confirmed_success");
     await assert.rejects(
       () =>
-        provider.publish!(context, credentials, {
+        publish(context, credentials, {
           ...input,
           media: [{ ...media, url: z.string().parse(rejectedUrl) }],
         }),

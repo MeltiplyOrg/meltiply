@@ -2,10 +2,10 @@ import { Effect } from "effect";
 import { claimJobLease, finishJobLease, jobLeaseOutcome } from "./job-lease";
 import {
   cachedProviderRegistryFromEnvironment,
-  createProviderServiceLive,
   type ProviderOperationResult,
   type ProviderPublishOptions,
   type ProviderRegistry,
+  type ProviderService,
 } from "@meltiply/providers";
 import {
   isPlatform,
@@ -20,6 +20,7 @@ import {
   isProviderFailureClass,
   recordPublicationUsage,
   reportingConfiguration,
+  type ReportingService,
 } from "@meltiply/reporting";
 
 import { withSystemTransactionEffect } from "./database";
@@ -35,7 +36,6 @@ import {
 import { recordDiagnostic } from "./diagnostic-reporting";
 import {
   classifyJobError,
-  createQueuePublisherLive,
   QueuePublisher,
   RetryableJobError,
   type AutomationJobError,
@@ -596,7 +596,8 @@ function prepare(
                 frozenAssetIds,
               ],
             );
-      if (intent.rowCount === 1) {
+      const intentRow = intent.rows[0];
+      if (intent.rowCount === 1 && intentRow) {
         yield* client.query(
           `INSERT INTO provider_operation_media
              (operation_id, org_id, distribution_id, asset_id, brand_profile_id,
@@ -615,7 +616,7 @@ function prepare(
            ) AS item
            ON CONFLICT DO NOTHING`,
           [
-            intent.rows[0]!.id,
+            intentRow.id,
             distribution.org_id,
             distribution.id,
             distribution.brand_profile_id,
@@ -671,14 +672,7 @@ function prepare(
   );
 }
 
-function failureState(result: ProviderOperationResult): {
-  code: string | null;
-  errorClass: string | null;
-  message: string | null;
-  operationStatus: "failed" | "needs_reconciliation" | "started" | "succeeded";
-  retryable: boolean | null;
-  status: "awaiting_provider" | "delivered" | "failed" | "needs_reconciliation" | "published";
-} {
+function failureState(result: ProviderOperationResult) {
   if (result.outcome === "unknown") {
     return {
       code: result.failure.code,
@@ -810,7 +804,7 @@ function dispatchInitialEngagementTriggers(
   distributionId: string,
   analyticsEventId: string | null | undefined,
   commentsEventId: string | null | undefined,
-): Effect.Effect<void> {
+): Effect.Effect<void, never, QueuePublisher> {
   return Effect.gen(function* () {
     yield* engagementTriggerEffect(
       env,
@@ -828,7 +822,7 @@ function dispatchInitialEngagementTriggers(
         commentsEventId,
       );
     }
-  }).pipe(Effect.provide(createQueuePublisherLive()));
+  });
 }
 
 interface UpdatedDistributionOutcomeRow extends Record<string, unknown> {
@@ -883,16 +877,15 @@ function settleUpdatedDistributionEffects(
 }
 
 function reportCommittedProviderFailure(
-  env: AutomationEnv,
   row: { platform: string },
   execution: DistributionPublishExecution,
-): Effect.Effect<void> {
+): Effect.Effect<void, never, ReportingService> {
   const { result } = execution;
   if (result.outcome === "confirmed_success") return Effect.void;
   const classification = result.failure.classification;
   if (!isProviderFailureClass(classification)) return Effect.void;
   const platform = isPlatform(row.platform) ? row.platform : undefined;
-  return recordDiagnostic(env, {
+  return recordDiagnostic({
     category: "provider_failure",
     failureClass: classification,
     error: { name: "ProviderAdapterError" },
@@ -910,7 +903,7 @@ function recordPublishOutcome(
   execution: DistributionPublishExecution,
   random: () => number,
   transaction: typeof withSystemTransactionEffect,
-): Effect.Effect<void, DatabaseError> {
+): Effect.Effect<void, DatabaseError, QueuePublisher> {
   return Effect.gen(function* () {
     const result = execution.result;
     const state = failureState(result);
@@ -1171,18 +1164,7 @@ function recordCancelOutcome(
   );
 }
 
-function reconciliationState(execution: DistributionLookupExecution): {
-  code: string | null;
-  errorClass: string | null;
-  message: string | null;
-  operationStatus: "failed" | "needs_reconciliation" | "succeeded";
-  providerOperationId: string | null;
-  providerPostId: string | null;
-  providerUrl: string | null;
-  retryable: boolean | null;
-  shouldPoll: boolean;
-  status: "awaiting_provider" | "delivered" | "failed" | "needs_reconciliation" | "published";
-} {
+function reconciliationState(execution: DistributionLookupExecution) {
   if (execution.result.kind === "lookup_failure") {
     const { failure } = execution.result;
     const evidenceMissing = failure.code === "provider_lookup_evidence_unavailable";
@@ -1289,7 +1271,7 @@ function recordReconciliationOutcome(
   execution: DistributionLookupExecution,
   random: () => number,
   transaction: typeof withSystemTransactionEffect,
-): Effect.Effect<void, DatabaseError> {
+): Effect.Effect<void, DatabaseError, QueuePublisher> {
   return Effect.gen(function* () {
     const state = reconciliationState(execution);
     const providerStillProcessing = state.status === "awaiting_provider";
@@ -1481,7 +1463,11 @@ export function processDistributionMessage(
   env: AutomationEnv,
   message: DistributionMessage,
   dependencies: DistributionProcessingDependencies = {},
-): Effect.Effect<"processed" | "skipped", AutomationJobError> {
+): Effect.Effect<
+  "processed" | "skipped",
+  AutomationJobError,
+  ProviderService | QueuePublisher | ReportingService
+> {
   return Effect.gen(function* () {
     if (!isOutboxMessage(message)) return "skipped" as const;
     const operationType = operation(message);
@@ -1509,30 +1495,27 @@ export function processDistributionMessage(
     const { row, snapshot } = prepared;
     const providers = registry();
     if (operationType === "reconcile") {
-      const execution = yield* Effect.provide(
-        executeProviderLookupEffect(
-          providers,
-          {
-            operationId: idempotencyKey(message),
-            requestId: message.request_id ?? message.event_id,
-          },
-          {
-            connectionStatus: row.connection_status ?? "unavailable",
-            media: frozenMediaEntries(snapshot),
-            platform: row.platform,
-            providerAccountId: row.platform_user_id ?? undefined,
-            providerOperationId: row.provider_operation_id,
-            providerPostId: row.platform_post_id,
-            storedAccessToken: row.access_token ?? "",
-            tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
-          },
-          {
-            decryptToken: dependencies.decryptToken ?? decryptStoredToken(env),
-            mediaFor: dependencies.mediaFor ?? createProviderMediaResolver(env),
-          },
-          dependencies.now?.() ?? new Date(),
-        ),
-        createProviderServiceLive(providers),
+      const execution = yield* executeProviderLookupEffect(
+        providers,
+        {
+          operationId: idempotencyKey(message),
+          requestId: message.request_id ?? message.event_id,
+        },
+        {
+          connectionStatus: row.connection_status ?? "unavailable",
+          media: frozenMediaEntries(snapshot),
+          platform: row.platform,
+          providerAccountId: row.platform_user_id ?? undefined,
+          providerOperationId: row.provider_operation_id,
+          providerPostId: row.platform_post_id,
+          storedAccessToken: row.access_token ?? "",
+          tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
+        },
+        {
+          decryptToken: dependencies.decryptToken ?? decryptStoredToken(env),
+          mediaFor: dependencies.mediaFor ?? createProviderMediaResolver(env),
+        },
+        dependencies.now?.() ?? new Date(),
       );
       yield* recordReconciliationOutcome(
         env,
@@ -1551,37 +1534,7 @@ export function processDistributionMessage(
         );
         return "processed" as const;
       }
-      const execution = yield* Effect.provide(
-        executeProviderCancelEffect(
-          providers,
-          {
-            operationId: idempotencyKey(message),
-            requestId: message.request_id ?? message.event_id,
-          },
-          {
-            connectionStatus: row.connection_status ?? "unavailable",
-            platform: row.platform,
-            providerAccountId: row.platform_user_id ?? undefined,
-            providerOperationId: row.provider_operation_id,
-            providerPostId: row.platform_post_id,
-            storedAccessToken: row.access_token ?? "",
-            tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
-          },
-          {
-            decryptToken: dependencies.decryptToken ?? decryptStoredToken(env),
-          },
-          dependencies.now?.() ?? new Date(),
-        ),
-        createProviderServiceLive(providers),
-      );
-      yield* recordCancelOutcome(env, message, row, execution, transaction).pipe(
-        Effect.mapError(classifyJobError),
-      );
-      return "processed" as const;
-    }
-    const now = dependencies.now?.() ?? new Date();
-    const execution = yield* Effect.provide(
-      executeProviderPublishEffect(
+      const execution = yield* executeProviderCancelEffect(
         providers,
         {
           operationId: idempotencyKey(message),
@@ -1589,32 +1542,56 @@ export function processDistributionMessage(
         },
         {
           connectionStatus: row.connection_status ?? "unavailable",
-          hashtags: snapshot.content.hashtags,
-          idempotencyKey: idempotencyKey(message),
-          media: frozenMediaEntries(snapshot),
           platform: row.platform,
-          platformAccountId: row.platform_account_id ?? undefined,
-          postId: row.post_id,
           providerAccountId: row.platform_user_id ?? undefined,
-          providerOptions: snapshot.content.provider_options,
-          signature: snapshot.content.signature ?? null,
+          providerOperationId: row.provider_operation_id,
+          providerPostId: row.platform_post_id,
           storedAccessToken: row.access_token ?? "",
-          storedRefreshToken: row.refresh_token,
-          textContent: snapshot.content.text,
-          title: snapshot.content.title,
           tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
         },
         {
           decryptToken: dependencies.decryptToken ?? decryptStoredToken(env),
-          mediaFor: dependencies.mediaFor ?? createProviderMediaResolver(env),
-          persistRefreshedTokens:
-            dependencies.persistRefreshedTokens ??
-            ((rotation) =>
-              persistRotatedTokens(env, transaction, row.token_expires_at, now, rotation)),
         },
-        now,
-      ),
-      createProviderServiceLive(providers),
+        dependencies.now?.() ?? new Date(),
+      );
+      yield* recordCancelOutcome(env, message, row, execution, transaction).pipe(
+        Effect.mapError(classifyJobError),
+      );
+      return "processed" as const;
+    }
+    const now = dependencies.now?.() ?? new Date();
+    const execution = yield* executeProviderPublishEffect(
+      providers,
+      {
+        operationId: idempotencyKey(message),
+        requestId: message.request_id ?? message.event_id,
+      },
+      {
+        connectionStatus: row.connection_status ?? "unavailable",
+        hashtags: snapshot.content.hashtags,
+        idempotencyKey: idempotencyKey(message),
+        media: frozenMediaEntries(snapshot),
+        platform: row.platform,
+        platformAccountId: row.platform_account_id ?? undefined,
+        postId: row.post_id,
+        providerAccountId: row.platform_user_id ?? undefined,
+        providerOptions: snapshot.content.provider_options,
+        signature: snapshot.content.signature ?? null,
+        storedAccessToken: row.access_token ?? "",
+        storedRefreshToken: row.refresh_token,
+        textContent: snapshot.content.text,
+        title: snapshot.content.title,
+        tokenExpiresAt: row.token_expires_at === null ? null : new Date(row.token_expires_at),
+      },
+      {
+        decryptToken: dependencies.decryptToken ?? decryptStoredToken(env),
+        mediaFor: dependencies.mediaFor ?? createProviderMediaResolver(env),
+        persistRefreshedTokens:
+          dependencies.persistRefreshedTokens ??
+          ((rotation) =>
+            persistRotatedTokens(env, transaction, row.token_expires_at, now, rotation)),
+      },
+      now,
     );
     yield* recordPublishOutcome(
       env,
@@ -1624,7 +1601,7 @@ export function processDistributionMessage(
       dependencies.random ?? Math.random,
       transaction,
     ).pipe(Effect.mapError(classifyJobError));
-    yield* reportCommittedProviderFailure(env, row, execution);
+    yield* reportCommittedProviderFailure(row, execution);
     return "processed" as const;
   });
 }

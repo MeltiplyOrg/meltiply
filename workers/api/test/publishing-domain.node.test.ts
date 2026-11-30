@@ -4,7 +4,12 @@ import { StorageUnavailableError } from "@meltiply/domain";
 import type { StorageServiceShape } from "@meltiply/storage";
 import { Cause, Effect, Exit, Option } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { fakeEnv, fakeStorageService, fakeTransactionClient } from "../test-support/fakes";
+import {
+  fakeEnv,
+  fakeStorageService,
+  fakeTransactionClient,
+  unreplayed,
+} from "../test-support/fakes";
 
 const database = vi.hoisted(() => ({
   activeOrganizationIdEffect: vi.fn(),
@@ -609,7 +614,7 @@ describe("Distribution lifecycle", () => {
     const result = await Effect.runPromise(
       methods.retryDistribution(env, claims("editor"), distributionId, "retry-live"),
     );
-    expect(result.value.status).toBe("queued");
+    expect(unreplayed(result).status).toBe("queued");
     const command = statements.find(({ sql }) => sql.includes("INSERT INTO outbox_events"));
     const keys = command?.params[3] as string[] | undefined;
     expect(keys?.[0]).toContain(":retry:");
@@ -703,7 +708,7 @@ describe("Post reads and drafts", () => {
         "create-draft",
       ),
     );
-    expect(result.value.status).toBe("draft");
+    expect(unreplayed(result).status).toBe("draft");
     expect(statements.some(({ sql }) => sql.includes("INSERT INTO post_targets"))).toBe(true);
   });
 

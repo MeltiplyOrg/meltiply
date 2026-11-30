@@ -20,16 +20,20 @@ function brandProfileQueries(client: EffectTransactionClient): BrandProfileQueri
       .query<BrandProfileRow>(sql, values)
       .pipe(Effect.map((result) => result.rows.map(mapBrandProfile)));
   const written = (sql: string, values: readonly unknown[]) =>
-    selected(sql, values).pipe(Effect.map((profiles) => profiles[0]!));
+    selected(sql, values).pipe(
+      Effect.map((profiles) => {
+        const profile = profiles[0];
+        if (!profile) throw new TypeError("brand profile write returned no row");
+        return profile;
+      }),
+    );
   return {
-    activeBrandProfiles: () =>
-      selected(`SELECT ${brandProfileColumns}
+    activeBrandProfiles: selected(`SELECT ${brandProfileColumns}
              FROM brand_profiles
              WHERE org_id = public.auth_active_org_id()
                AND deleted_at IS NULL
              ORDER BY name ASC, id ASC`),
-    deletedBrandProfiles: () =>
-      selected(`SELECT ${brandProfileColumns}
+    deletedBrandProfiles: selected(`SELECT ${brandProfileColumns}
              FROM brand_profiles
              WHERE org_id = public.auth_active_org_id()
                AND deleted_at IS NOT NULL

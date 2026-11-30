@@ -19,7 +19,7 @@ import {
 } from "@meltiply/providers";
 import type { JwtIdentity } from "@meltiply/auth";
 import type { TransactionClient } from "@meltiply/database";
-import { wrapPoolConnect } from "../test-support/fakes";
+import { storageShapeFromLayer, unreplayed, wrapPoolConnect } from "../test-support/fakes";
 import { Effect } from "effect";
 import {
   createStorageServiceTest,
@@ -468,7 +468,7 @@ function assetServiceHarness(ids: string[]) {
       if (!id) throw new Error("integration UUID sequence exhausted");
       return id;
     },
-    storageServiceLayer: createStorageServiceTest(storage),
+    storageService: storageShapeFromLayer(createStorageServiceTest(storage)),
   });
   return {
     deletedKeys,
@@ -1149,7 +1149,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-cross-tenant-create-post",
         ),
       );
-      expect(betaPost.value.org_id).toBe("20000000-0000-4000-8000-000000000002");
+      expect(unreplayed(betaPost).org_id).toBe("20000000-0000-4000-8000-000000000002");
 
       const revoke = vi.fn(async () => undefined);
       const revokeRegistry = new ProviderRegistry();
@@ -2969,7 +2969,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { defaultText: "Reloadable draft", title: "Integration draft" },
       "integration-post-create",
     );
-    const postId = created.value.id;
+    const postId = unreplayed(created).id;
     let secondPostId: string | undefined;
 
     try {
@@ -2996,8 +2996,8 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         { defaultText: "Reloadable draft", title: "Integration draft" },
         "integration-post-create-second",
       );
-      expect(second.value.id).not.toBe(postId);
-      secondPostId = second.value.id;
+      expect(unreplayed(second).id).not.toBe(postId);
+      secondPostId = unreplayed(second).id;
 
       await expect(Effect.runPromise(posts.getPost(env, alpha, postId))).resolves.toEqual(
         created.value,
@@ -3039,22 +3039,22 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { defaultText: "Words only" },
       "integration-post-text-only",
     );
-    const postIds = [mediaOnly.value.id, textOnly.value.id];
+    const postIds = [unreplayed(mediaOnly).id, unreplayed(textOnly).id];
 
     try {
-      expect(mediaOnly.value.attachments.map(({ asset_id }) => asset_id)).toEqual([
+      expect(unreplayed(mediaOnly).attachments.map(({ asset_id }) => asset_id)).toEqual([
         alphaAssetId,
         alphaSecondAssetId,
       ]);
-      expect(mediaOnly.value.default_text).toBe("");
-      expect(textOnly.value.attachments).toEqual([]);
-      expect(textOnly.value.default_text).toBe("Words only");
+      expect(unreplayed(mediaOnly).default_text).toBe("");
+      expect(unreplayed(textOnly).attachments).toEqual([]);
+      expect(unreplayed(textOnly).default_text).toBe("Words only");
 
       const reordered = await Effect.runPromise(
         posts.updatePost(
           env,
           alpha,
-          mediaOnly.value.id,
+          unreplayed(mediaOnly).id,
           {
             attachmentIds: [alphaSecondAssetId, alphaAssetId],
             brandProfileId: alphaBrandProfileId,
@@ -3062,19 +3062,19 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-post-reorder",
         ),
       );
-      expect(reordered.value.attachments.map(({ asset_id }) => asset_id)).toEqual([
+      expect(unreplayed(reordered).attachments.map(({ asset_id }) => asset_id)).toEqual([
         alphaSecondAssetId,
         alphaAssetId,
       ]);
-      expect(reordered.value.attachments.map(({ position }) => position)).toEqual([0, 1]);
-      expect(reordered.value.revision).toBe(1);
-      expect(reordered.value.default_text).toBe("");
+      expect(unreplayed(reordered).attachments.map(({ position }) => position)).toEqual([0, 1]);
+      expect(unreplayed(reordered).revision).toBe(1);
+      expect(unreplayed(reordered).default_text).toBe("");
 
       const trimmed = await Effect.runPromise(
         posts.updatePost(
           env,
           alpha,
-          mediaOnly.value.id,
+          unreplayed(mediaOnly).id,
           {
             attachmentIds: [alphaAssetId],
             brandProfileId: alphaBrandProfileId,
@@ -3082,10 +3082,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-post-trim",
         ),
       );
-      expect(trimmed.value.attachments.map(({ asset_id }) => asset_id)).toEqual([alphaAssetId]);
+      expect(unreplayed(trimmed).attachments.map(({ asset_id }) => asset_id)).toEqual([
+        alphaAssetId,
+      ]);
 
       await expect(
-        Effect.runPromise(posts.getPost(env, alpha, mediaOnly.value.id)),
+        Effect.runPromise(posts.getPost(env, alpha, unreplayed(mediaOnly).id)),
       ).resolves.toEqual(trimmed.value);
 
       await expect(
@@ -3099,7 +3101,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           posts.updatePost(
             env,
             alpha,
-            textOnly.value.id,
+            unreplayed(textOnly).id,
             {
               attachmentIds: [],
               brandProfileId: alphaBrandProfileId,
@@ -3131,10 +3133,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
       "integration-post-unready-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
-      expect(draft.value.attachments.map(({ asset }) => asset.status)).toEqual([
+      expect(unreplayed(draft).attachments.map(({ asset }) => asset.status)).toEqual([
         "processing",
         "failed",
       ]);
@@ -3178,7 +3180,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       await expect(
         scheduleAlphaPost(
           posts,
-          draft.value.id,
+          unreplayed(draft).id,
           [
             {
               hashtags: ["launch", "local"],
@@ -3206,7 +3208,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(reserved.rows[0]).toEqual({ reservations: 0 });
     } finally {
-      await purgeIntegrationPosts([draft.value.id], ["integration-post-caption-limit-draft", key]);
+      await purgeIntegrationPosts(
+        [unreplayed(draft).id],
+        ["integration-post-caption-limit-draft", key],
+      );
     }
   });
 
@@ -3220,7 +3225,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { attachmentIds: [alphaAssetId], defaultText: "Many Channels" },
       "integration-post-multi-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
     const idempotencyKey = "integration-post-multi-schedule";
     const invalidKey = "integration-post-multi-schedule-invalid";
     const duplicateKey = "integration-post-multi-schedule-duplicate";
@@ -3241,10 +3246,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         idempotencyKey,
       );
       expect(scheduled.replayed).toBe(false);
-      expect(scheduled.value.status).toBe("active");
+      expect(unreplayed(scheduled).status).toBe("active");
       expect(
-        scheduled.value.distributions
-          .map(({ hashtags, platform_account_id }) => ({
+        unreplayed(scheduled)
+          .distributions.map(({ hashtags, platform_account_id }) => ({
             hashtags,
             platform_account_id,
           }))
@@ -3255,7 +3260,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         { hashtags: ["primary"], platform_account_id: alphaYoutubeAccountId },
         { hashtags: ["secondary"], platform_account_id: alphaSecondAccountId },
       ]);
-      expect(scheduled.value.distributions.every(({ post_id }) => post_id === postId)).toBe(true);
+      expect(unreplayed(scheduled).distributions.every(({ post_id }) => post_id === postId)).toBe(
+        true,
+      );
 
       await expect(
         scheduleAlphaPost(
@@ -3306,7 +3313,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 422,
       });
 
-      const distributionIds = scheduled.value.distributions.map(({ id }) => id);
+      const distributionIds = unreplayed(scheduled).distributions.map(({ id }) => id);
       const durable = await systemTransaction(env, (client) =>
         client.query<{
           outbox_count: number | string;
@@ -3378,7 +3385,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           null,
           quotaKey,
         );
-        expect(accepted.value.distributions).toEqual(
+        expect(unreplayed(accepted).distributions).toEqual(
           expect.arrayContaining([
             expect.objectContaining({ platform_account_id: alphaThirdAccountId }),
           ]),
@@ -3414,7 +3421,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { attachmentIds: [alphaAssetId], defaultText: "Published then edited" },
       "integration-post-history-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
       const first = await scheduleAlphaPost(
@@ -3424,7 +3431,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-history-first",
       );
-      const publishedId = first.value.distributions[0]!.id;
+      const publishedId = unreplayed(first).distributions[0]!.id;
       await systemTransaction(env, (client) =>
         client.query(
           `UPDATE distributions
@@ -3445,8 +3452,8 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "integration-post-history-second",
       );
       expect(
-        second.value.distributions
-          .map(({ platform_account_id, status, title_override }) => ({
+        unreplayed(second)
+          .distributions.map(({ platform_account_id, status, title_override }) => ({
             platform_account_id,
             status,
             title_override,
@@ -3466,7 +3473,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           title_override: null,
         },
       ]);
-      const addedId = second.value.distributions.find(
+      const addedId = unreplayed(second).distributions.find(
         ({ platform_account_id }) => platform_account_id === alphaSecondAccountId,
       )!.id;
       await systemTransaction(env, (client) =>
@@ -3495,8 +3502,8 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "integration-post-history-third",
       );
       expect(
-        third.value.distributions
-          .map(({ platform_account_id, status }) => ({
+        unreplayed(third)
+          .distributions.map(({ platform_account_id, status }) => ({
             platform_account_id,
             status,
           }))
@@ -3563,7 +3570,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
       "integration-post-settled-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
       const first = await scheduleAlphaPost(
@@ -3573,7 +3580,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-settled-first",
       );
-      const publishedId = distributionIdForChannel(first.value, alphaYoutubeAccountId);
+      const publishedId = distributionIdForChannel(unreplayed(first), alphaYoutubeAccountId);
       await systemTransaction(env, (client) =>
         Effect.gen(function* () {
           yield* client.query(
@@ -3611,7 +3618,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         rescheduledAt,
         "integration-post-settled-second",
       );
-      const settled = rescheduled.value.distributions.find(
+      const settled = unreplayed(rescheduled).distributions.find(
         ({ platform_account_id }) => platform_account_id === alphaYoutubeAccountId,
       );
       expect(settled).toMatchObject({
@@ -3620,7 +3627,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: "published",
       });
       expect(settled?.scheduled_at).toBeNull();
-      const pending = rescheduled.value.distributions.find(
+      const pending = unreplayed(rescheduled).distributions.find(
         ({ platform_account_id }) => platform_account_id === alphaSecondAccountId,
       );
       expect(pending).toMatchObject({
@@ -3662,7 +3669,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
       "integration-post-frozen-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
       const scheduled = await scheduleAlphaPost(
@@ -3672,7 +3679,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-frozen-schedule",
       );
-      const publishedId = distributionIdForChannel(scheduled.value, alphaYoutubeAccountId);
+      const publishedId = distributionIdForChannel(unreplayed(scheduled), alphaYoutubeAccountId);
       const snapshot = {
         version: 1,
         post_id: postId,
@@ -3797,7 +3804,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
       "integration-post-pair-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
     const project = (value: components["schemas"]["Post"]) =>
       value.distributions
         .map(({ hashtags, id, platform_account_id, status }) => ({
@@ -3830,7 +3837,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-pair-first",
       );
-      const pair = project(first.value);
+      const pair = project(unreplayed(first));
       expect(
         pair.map(({ hashtags, platform_account_id }) => ({
           hashtags,
@@ -3863,7 +3870,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-pair-second",
       );
-      expect(project(second.value)).toEqual([
+      expect(project(unreplayed(second))).toEqual([
         {
           hashtags: ["replacement"],
           id: pair[0]!.id,
@@ -3877,8 +3884,8 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           status: "queued",
         },
       ]);
-      expect(second.value.id).toBe(postId);
-      expect(second.value.status).toBe("active");
+      expect(unreplayed(second).id).toBe(postId);
+      expect(unreplayed(second).status).toBe("active");
 
       const stored = await systemTransaction(env, (client) =>
         client.query<{
@@ -3973,7 +3980,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
       "integration-post-readd-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
     const deferredAt = new Date(Date.now() + 7_200_000);
     const outcomes = (value: components["schemas"]["Post"]) =>
       value.distributions
@@ -4005,7 +4012,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "integration-post-readd-first",
       );
       const ids = new Map(
-        first.value.distributions.map((distribution) => [
+        unreplayed(first).distributions.map((distribution) => [
           distribution.platform_account_id,
           distribution.id,
         ]),
@@ -4066,7 +4073,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-readd-again",
       );
-      expect(outcomes(readded.value)).toEqual([
+      expect(outcomes(unreplayed(readded))).toEqual([
         {
           id: ids.get(alphaYoutubeAccountId),
           platform_account_id: alphaYoutubeAccountId,
@@ -4110,7 +4117,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         deferredAt,
         "integration-post-readd-deferred",
       );
-      expect(outcomes(deferred.value)).toEqual([
+      expect(outcomes(unreplayed(deferred))).toEqual([
         {
           id: ids.get(alphaYoutubeAccountId),
           platform_account_id: alphaYoutubeAccountId,
@@ -4159,7 +4166,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { defaultText: "Channel-less draft", targets: [] },
       "integration-post-empty-draft",
     );
-    const postId = created.value.id;
+    const postId = unreplayed(created).id;
 
     try {
       expect(created.value).toMatchObject({
@@ -4188,7 +4195,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-post-empty-add-target",
         ),
       );
-      expect(withTarget.value.targets).toHaveLength(1);
+      expect(unreplayed(withTarget).targets).toHaveLength(1);
 
       const cleared = await Effect.runPromise(
         posts.updatePost(
@@ -4199,7 +4206,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-post-empty-clear",
         ),
       );
-      expect(cleared.value.targets).toEqual([]);
+      expect(unreplayed(cleared).targets).toEqual([]);
 
       const reloaded = await Effect.runPromise(posts.getPost(env, { ...alpha }, postId));
       expect(reloaded.targets).toEqual([]);
@@ -4256,7 +4263,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { attachmentIds: [alphaAssetId], defaultText: "Retire me" },
       "integration-post-delete-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
       const scheduled = await scheduleAlphaPost(
@@ -4266,8 +4273,8 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-delete-schedule",
       );
-      const publishedId = distributionIdForChannel(scheduled.value, alphaYoutubeAccountId);
-      const queuedId = distributionIdForChannel(scheduled.value, alphaSecondAccountId);
+      const publishedId = distributionIdForChannel(unreplayed(scheduled), alphaYoutubeAccountId);
+      const queuedId = distributionIdForChannel(unreplayed(scheduled), alphaSecondAccountId);
       await systemTransaction(env, (client) =>
         Effect.gen(function* () {
           yield* client.query(
@@ -4296,7 +4303,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       expect(deleted.replayed).toBe(false);
-      expect(deleted.value.id).toBe(postId);
+      expect(unreplayed(deleted).id).toBe(postId);
 
       const outcomes = await systemTransaction(env, (client) =>
         client.query<{ pending_commands: string; status: string }>(
@@ -4378,17 +4385,17 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const scheduled = await scheduleAlphaPost(
       posts,
-      draft.value.id,
+      unreplayed(draft).id,
       [{ platformAccountId: alphaYoutubeAccountId }],
       null,
       "integration-post-cancel-schedule",
     );
-    const distributionId = scheduled.value.distributions[0]!.id;
+    const distributionId = unreplayed(scheduled).distributions[0]!.id;
 
     try {
-      expect(scheduled.value.distributions[0]).toMatchObject({
+      expect(unreplayed(scheduled).distributions[0]).toMatchObject({
         platform: "youtube",
-        post_id: draft.value.id,
+        post_id: unreplayed(draft).id,
         status: "queued",
       });
       const outbox = await systemTransaction(env, (client) =>
@@ -4431,7 +4438,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ).resolves.toMatchObject({ replayed: true });
     } finally {
       await purgeIntegrationPosts(
-        [draft.value.id],
+        [unreplayed(draft).id],
         [
           "integration-post-cancel-draft",
           "integration-post-cancel-schedule",
@@ -4453,12 +4460,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const scheduled = await scheduleAlphaPost(
       posts,
-      draft.value.id,
+      unreplayed(draft).id,
       [{ platformAccountId: alphaYoutubeAccountId }],
       null,
       "integration-post-leased-schedule",
     );
-    const distributionId = scheduled.value.distributions[0]!.id;
+    const distributionId = unreplayed(scheduled).distributions[0]!.id;
 
     try {
       await systemTransaction(env, (client) =>
@@ -4492,7 +4499,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(remaining.rows.map((row) => row.state)).toEqual(["leased"]);
     } finally {
       await purgeIntegrationPosts(
-        [draft.value.id],
+        [unreplayed(draft).id],
         [
           "integration-post-leased-draft",
           "integration-post-leased-schedule",
@@ -4513,7 +4520,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { attachmentIds: [alphaAssetId], defaultText: "Per Channel outcomes" },
       "integration-post-outcomes-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
       const scheduled = await scheduleAlphaPost(
@@ -4527,11 +4534,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         new Date(Date.now() + 7_200_000),
         "integration-post-outcomes-schedule",
       );
-      const [queued, inflight, published] = scheduled.value.distributions.map(({ id }) => id) as [
-        string,
-        string,
-        string,
-      ];
+      const [queued, inflight, published] = unreplayed(scheduled).distributions.map(
+        ({ id }) => id,
+      ) as [string, string, string];
 
       await expect(
         Effect.runPromise(
@@ -4661,7 +4666,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         `${prefix}-draft`,
       );
       try {
-        const reopened = await Effect.runPromise(posts.getPost(env, alpha, draft.value.id));
+        const reopened = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(reopened.targets[0]?.provider_options).toEqual(
           missingChoice === "visibility"
             ? { youtube: { made_for_kids: false } }
@@ -4672,7 +4677,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
             posts.schedulePost(
               env,
               alpha,
-              draft.value.id,
+              unreplayed(draft).id,
               {
                 brandProfileId: alphaBrandProfileId,
                 scheduledAt: null,
@@ -4682,11 +4687,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
             ),
           ),
         ).rejects.toMatchObject({ code: "validation_error", status: 422 });
-        const unchanged = await Effect.runPromise(posts.getPost(env, alpha, draft.value.id));
+        const unchanged = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(unchanged.distributions).toEqual([]);
         expect(unchanged.targets).toEqual(reopened.targets);
       } finally {
-        await purgeIntegrationPosts([draft.value.id], [`${prefix}-draft`, `${prefix}-schedule`]);
+        await purgeIntegrationPosts(
+          [unreplayed(draft).id],
+          [`${prefix}-draft`, `${prefix}-schedule`],
+        );
         await restoreUsageCount(usageBefore);
       }
     },
@@ -4723,7 +4731,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         `${prefix}-draft`,
       );
       try {
-        const reopened = await Effect.runPromise(posts.getPost(env, alpha, draft.value.id));
+        const reopened = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(reopened.targets[0]?.provider_options).toEqual(
           platform === "youtube"
             ? { youtube: { privacy_status: "private" } }
@@ -4746,17 +4754,20 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
             posts.schedulePost(
               env,
               alpha,
-              draft.value.id,
+              unreplayed(draft).id,
               { brandProfileId: alphaBrandProfileId, scheduledAt: null },
               `${prefix}-schedule`,
             ),
           ),
         ).rejects.toMatchObject({ code: "validation_error", status: 422 });
-        const unchanged = await Effect.runPromise(posts.getPost(env, alpha, draft.value.id));
+        const unchanged = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(unchanged.distributions).toEqual([]);
         expect(unchanged.targets).toEqual(reopened.targets);
       } finally {
-        await purgeIntegrationPosts([draft.value.id], [`${prefix}-draft`, `${prefix}-schedule`]);
+        await purgeIntegrationPosts(
+          [unreplayed(draft).id],
+          [`${prefix}-draft`, `${prefix}-schedule`],
+        );
       }
     },
   );
@@ -4770,7 +4781,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { attachmentIds: [alphaAssetId], defaultText: "TikTok launch" },
       "integration-post-tiktok-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
       await expect(
@@ -4835,7 +4846,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       const stored = await systemTransaction(env, (client) =>
         client.query<{ provider_options: unknown }>(
           "SELECT provider_options FROM distributions WHERE id = $1",
-          [scheduled.value.distributions[0]!.id],
+          [unreplayed(scheduled).distributions[0]!.id],
         ),
       );
       expect(stored.rows[0]?.provider_options).toEqual(providerOptions);
@@ -4864,12 +4875,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const scheduled = await scheduleAlphaPost(
       posts,
-      draft.value.id,
+      unreplayed(draft).id,
       [{ platformAccountId: alphaYoutubeAccountId }],
       null,
       "integration-post-retry-schedule",
     );
-    const distributionId = scheduled.value.distributions[0]!.id;
+    const distributionId = unreplayed(scheduled).distributions[0]!.id;
     const failPendingWork = () =>
       systemTransaction(env, (client) =>
         Effect.gen(function* () {
@@ -4941,7 +4952,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(new Set(outbox.rows.map((row) => row.dedupe_key)).size).toBe(3);
     } finally {
       await purgeIntegrationPosts(
-        [draft.value.id],
+        [unreplayed(draft).id],
         [
           "integration-post-retry-draft",
           "integration-post-retry-schedule",
@@ -4964,16 +4975,16 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const scheduled = await scheduleAlphaPost(
       posts,
-      draft.value.id,
+      unreplayed(draft).id,
       [{ platformAccountId: alphaYoutubeAccountId }],
       scheduledAt,
       "integration-post-deferred-schedule",
     );
-    const distributionId = scheduled.value.distributions[0]!.id;
+    const distributionId = unreplayed(scheduled).distributions[0]!.id;
 
     try {
-      expect(scheduled.value.status).toBe("active");
-      expect(scheduled.value.distributions[0]).toMatchObject({
+      expect(unreplayed(scheduled).status).toBe("active");
+      expect(unreplayed(scheduled).distributions[0]).toMatchObject({
         scheduled_at: scheduledAt.toISOString(),
         status: "scheduled",
       });
@@ -5001,7 +5012,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       });
     } finally {
       await purgeIntegrationPosts(
-        [draft.value.id],
+        [unreplayed(draft).id],
         ["integration-post-deferred-draft", "integration-post-deferred-schedule"],
       );
       await restoreUsageCount(usageBefore);
@@ -5020,12 +5031,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const scheduled = await scheduleAlphaPost(
       posts,
-      draft.value.id,
+      unreplayed(draft).id,
       [{ platformAccountId: alphaYoutubeAccountId }],
       new Date(start + 7_200_000),
       "integration-post-reschedule-schedule",
     );
-    const distributionId = scheduled.value.distributions[0]!.id;
+    const distributionId = unreplayed(scheduled).distributions[0]!.id;
     const commandKey = (instant: Date) =>
       `distribution:${distributionId}:distribution.publish.requested:at:${instant.getTime()}`;
     const pendingKeys = async () =>
@@ -5107,7 +5118,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(await pendingKeys()).toEqual([]);
     } finally {
       await purgeIntegrationPosts(
-        [draft.value.id],
+        [unreplayed(draft).id],
         [
           "integration-post-reschedule-draft",
           "integration-post-reschedule-schedule",
@@ -5140,13 +5151,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     try {
       const inHorizon = await scheduleAlphaPost(
         posts,
-        inHorizonDraft.value.id,
+        unreplayed(inHorizonDraft).id,
         [{ platformAccountId: alphaYoutubeAccountId }, { platformAccountId: alphaSecondAccountId }],
         inHorizonAt,
         "integration-post-horizon-in",
       );
-      const inHorizonIds = inHorizon.value.distributions.map(({ id }) => id);
-      expect(inHorizon.value.distributions.map(({ status }) => status)).toEqual([
+      const inHorizonIds = unreplayed(inHorizon).distributions.map(({ id }) => id);
+      expect(unreplayed(inHorizon).distributions.map(({ status }) => status)).toEqual([
         "scheduled",
         "scheduled",
       ]);
@@ -5171,13 +5182,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
       const beyond = await scheduleAlphaPost(
         posts,
-        beyondDraft.value.id,
+        unreplayed(beyondDraft).id,
         [{ platformAccountId: alphaYoutubeAccountId }, { platformAccountId: alphaSecondAccountId }],
         beyondAt,
         "integration-post-horizon-beyond",
       );
-      const beyondIds = beyond.value.distributions.map(({ id }) => id);
-      expect(beyond.value.distributions.map(({ status }) => status)).toEqual([
+      const beyondIds = unreplayed(beyond).distributions.map(({ id }) => id);
+      expect(unreplayed(beyond).distributions.map(({ status }) => status)).toEqual([
         "scheduled",
         "scheduled",
       ]);
@@ -5194,7 +5205,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(beyondCommands.rows[0]?.count).toBe("0");
     } finally {
       await purgeIntegrationPosts(
-        [inHorizonDraft.value.id, beyondDraft.value.id],
+        [unreplayed(inHorizonDraft).id, unreplayed(beyondDraft).id],
         [
           "integration-post-horizon-in-draft",
           "integration-post-horizon-beyond-draft",
@@ -5247,14 +5258,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       const results = await Promise.allSettled([
         scheduleAlphaPost(
           posts,
-          first.value.id,
+          unreplayed(first).id,
           [{ platformAccountId: alphaYoutubeAccountId }],
           null,
           "integration-post-quota-a",
         ),
         scheduleAlphaPost(
           posts,
-          second.value.id,
+          unreplayed(second).id,
           [{ platformAccountId: alphaSecondAccountId }],
           null,
           "integration-post-quota-b",
@@ -5279,13 +5290,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
            FROM usage_records AS usage
            WHERE usage.org_id = '20000000-0000-4000-8000-000000000001'
              AND usage.period = $1`,
-          [period, first.value.id, second.value.id],
+          [period, unreplayed(first).id, unreplayed(second).id],
         ),
       );
       expect(state.rows[0]).toEqual({ distributions: "30", outbox_count: "1" });
     } finally {
       await purgeIntegrationPosts(
-        [first.value.id, second.value.id],
+        [unreplayed(first).id, unreplayed(second).id],
         [
           "integration-post-quota-draft-a",
           "integration-post-quota-draft-b",
@@ -5315,7 +5326,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       { defaultText: injectionText, title: injectionTitle },
       "integration-post-injection",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
 
     try {
       expect(draft.value).toMatchObject({
@@ -5377,13 +5388,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const scheduled = await scheduleAlphaPost(
       posts,
-      draft.value.id,
+      unreplayed(draft).id,
       [{ platformAccountId: alphaYoutubeAccountId }, { platformAccountId: alphaSecondAccountId }],
       null,
       "integration-post-claim-schedule",
     );
-    const claimedId = distributionIdForChannel(scheduled.value, alphaYoutubeAccountId);
-    const pendingId = distributionIdForChannel(scheduled.value, alphaSecondAccountId);
+    const claimedId = distributionIdForChannel(unreplayed(scheduled), alphaYoutubeAccountId);
+    const pendingId = distributionIdForChannel(unreplayed(scheduled), alphaSecondAccountId);
 
     try {
       await systemTransaction(env, (client) =>
@@ -5405,7 +5416,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         posts.deletePost(
           env,
           alpha,
-          draft.value.id,
+          unreplayed(draft).id,
           { brandProfileId: alphaBrandProfileId },
           "integration-post-claim-delete",
         ),
@@ -5429,7 +5440,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ]);
     } finally {
       await purgeIntegrationPosts(
-        [draft.value.id],
+        [unreplayed(draft).id],
         [
           "integration-post-claim-draft",
           "integration-post-claim-schedule",
@@ -5450,7 +5461,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
       "integration-post-detach-draft",
     );
-    const postId = draft.value.id;
+    const postId = unreplayed(draft).id;
     const orphanState = async () =>
       (
         await systemTransaction(env, (client) =>

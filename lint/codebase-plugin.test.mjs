@@ -1,12 +1,7 @@
-import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { RuleTester } from "vite-plus/lint/plugins-dev";
-
 import codebasePlugin from "./codebase-plugin.mjs";
-
-RuleTester.describe = describe;
-RuleTester.it = it;
+import { RuleTester } from "./rule-tester.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 const ruleTester = new RuleTester({ cwd: repositoryRoot });

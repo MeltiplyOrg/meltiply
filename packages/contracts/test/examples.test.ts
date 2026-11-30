@@ -63,9 +63,12 @@ describe("operation examples", async () => {
       const operation = operations.get(operationId);
       expect(operation, operationId).toBeDefined();
       expect(example.success, `${operationId} success example`).toBeDefined();
-      if (Object.keys(operation!.responses).some((status) => Number(status) >= 400)) {
-        expect(example.errors.length, `${operationId} error examples`).toBeGreaterThan(0);
-      }
+      const documentsErrors = Object.keys(operation!.responses).some(
+        (status) => Number(status) >= 400,
+      );
+      expect(!documentsErrors || example.errors.length > 0, `${operationId} error examples`).toBe(
+        true,
+      );
       expect(
         Number(example.success.status),
         `${operationId} success status ${example.success.status}`,
@@ -87,15 +90,17 @@ describe("operation examples", async () => {
       if (!operation) return;
 
       const jsonRequestSchema = operation.requestBody?.content?.["application/json"]?.schema;
+      const requestFailures: string[] = [];
       if (jsonRequestSchema) {
-        expect(example.request, `${operationId} request example`).toBeDefined();
-        expect(
-          validator.validateRequest(operationId, example.request),
-          `${operationId} request`,
-        ).toBeUndefined();
-      } else if (!operation.requestBody) {
-        expect(example.request, `${operationId} has no documented request body`).toBeUndefined();
+        if (example.request === undefined) {
+          requestFailures.push("request example is missing");
+        }
+        const requestError = validator.validateRequest(operationId, example.request);
+        if (requestError) requestFailures.push(`request: ${requestError}`);
+      } else if (!operation.requestBody && example.request !== undefined) {
+        requestFailures.push("example provides a request but none is documented");
       }
+      expect(requestFailures, `${operationId} request`).toEqual([]);
 
       for (const response of [example.success, ...example.errors]) {
         expect(

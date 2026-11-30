@@ -4,7 +4,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ApiClientService, createApiClientServiceTest } from "./api-client";
 import { runQueryEffect } from "./runtime";
-import { WorkspaceService } from "./session-scope";
 
 const profile: components["schemas"]["UserProfile"] = {
   active_organization: { id: "org_alpha", name: "Alpha Corp", role: "admin", slug: "alpha-corp" },
@@ -24,13 +23,17 @@ function pendingUntilAborted(finalized: string[]) {
   });
 }
 
+class ExpectedTestFailure extends Error {
+  readonly _tag = "ExpectedTestFailure";
+}
+
 describe("runQueryEffect", () => {
   it("a success", async () => {
     expect(await runQueryEffect(Effect.succeed({ test: "value" }))).toEqual({ test: "value" });
   });
 
   it("a typed failure", async () => {
-    const failure = new Error("Expected failure");
+    const failure = new ExpectedTestFailure("Expected failure");
 
     await expect(runQueryEffect(Effect.fail(failure))).rejects.toBe(failure);
   });
@@ -45,7 +48,7 @@ describe("runQueryEffect", () => {
     const defect = new Error("Catastrophic finalizer crash");
     const program = Effect.gen(function* () {
       yield* Effect.addFinalizer(() => Effect.die(defect));
-      return yield* Effect.fail(new Error("Normal domain error"));
+      return yield* Effect.fail(new ExpectedTestFailure("Normal domain error"));
     });
 
     await expect(runQueryEffect(program)).rejects.toBe(defect);
@@ -78,24 +81,28 @@ describe("runQueryEffect", () => {
 });
 
 describe("ApiClientService", () => {
-  it("a substituted client reading the selected workspace", async () => {
+  it("a substituted client", async () => {
     const program = Effect.gen(function* () {
       const client = yield* ApiClientService;
       return yield* client.getCurrentUser();
     }).pipe(
-      Effect.provide(
-        createApiClientServiceTest({
-          getCurrentUser: () =>
-            Effect.flatMap(WorkspaceService, (workspace) =>
-              workspace.workspaceId === "workspace-1"
-                ? Effect.succeed(profile)
-                : Effect.die(new Error("Workspace selection was not provided to the service")),
-            ),
-        }),
+      Effect.provideService(
+        ApiClientService,
+        createApiClientServiceTest({ getCurrentUser: () => Effect.succeed(profile) }),
       ),
-      Effect.provideService(WorkspaceService, { workspaceId: "workspace-1" }),
     );
 
     expect(await runQueryEffect(program)).toEqual(profile);
+  });
+
+  it("an unstubbed operation dying loudly", async () => {
+    const program = Effect.gen(function* () {
+      const client = yield* ApiClientService;
+      return yield* client.listPosts();
+    }).pipe(Effect.provideService(ApiClientService, createApiClientServiceTest()));
+
+    await expect(runQueryEffect(program)).rejects.toThrow(
+      "ApiClientService.listPosts is not stubbed in this test",
+    );
   });
 });

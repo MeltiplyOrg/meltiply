@@ -14,7 +14,7 @@ export interface SavedPreferences {
 }
 
 export interface PublishingPreferencesQueries {
-  preferences(): Effect.Effect<PreferenceRow | undefined, DatabaseError>;
+  readonly preferences: Effect.Effect<PreferenceRow | undefined, DatabaseError>;
   savePreferences(
     organizationId: string,
     preferences: SavedPreferences,

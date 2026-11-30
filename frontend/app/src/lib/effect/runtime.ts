@@ -31,7 +31,9 @@ export async function runQueryEffect<A, E>(
 
   const maybeError = Cause.findErrorOption(exit.cause);
   if (Option.isSome(maybeError)) {
-    throw maybeError.value;
+    throw maybeError.value instanceof Error
+      ? maybeError.value
+      : new Error(String(maybeError.value));
   }
 
   throw Cause.squash(exit.cause);

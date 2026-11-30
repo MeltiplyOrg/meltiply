@@ -9,7 +9,7 @@ test("unsampled Queue alerts reach the webhook; metrics or delivery failures can
   t.mock.timers.enable({ apis: ["Date"], now });
   let mode = "unhealthy";
   const alerts = [];
-  const server = createServer(async (request, response) => {
+  const handleRequest = async (request, response) => {
     if (request.url === "/notify") {
       let body = "";
       for await (const chunk of request) body += chunk;
@@ -38,8 +38,13 @@ test("unsampled Queue alerts reach the webhook; metrics or delivery failures can
         ];
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(JSON.stringify({ success: true, result }));
+  };
+  const server = createServer((request, response) => {
+    void handleRequest(request, response);
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
   const address = server.address();
   assert.ok(address && typeof address === "object");
   const origin = `http://127.0.0.1:${address.port}`;

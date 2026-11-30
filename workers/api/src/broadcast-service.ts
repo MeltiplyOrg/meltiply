@@ -156,7 +156,15 @@ export function readBroadcastEffect(
     requestId,
     { kind: "read" },
     options,
-  ).pipe(Effect.map((result) => result as ProviderBroadcastInfo));
+  ).pipe(
+    Effect.flatMap((result) =>
+      "state" in result
+        ? Effect.succeed(result)
+        : Effect.fail(
+            new CoreApiError(500, "internal_error", "The broadcast state could not be read."),
+          ),
+    ),
+  );
 }
 
 export function endBroadcastEffect(
@@ -173,5 +181,13 @@ export function endBroadcastEffect(
     requestId,
     { key: distributionId, kind: "end" },
     options,
-  ).pipe(Effect.map((result) => result as { ended: true }));
+  ).pipe(
+    Effect.flatMap((result) =>
+      "ended" in result
+        ? Effect.succeed(result)
+        : Effect.fail(
+            new CoreApiError(500, "internal_error", "The broadcast end could not be confirmed."),
+          ),
+    ),
+  );
 }

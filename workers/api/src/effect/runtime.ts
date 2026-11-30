@@ -38,6 +38,19 @@ interface ResolvedFailure {
   readonly status: number;
 }
 
+function isTaggedErrorShape(error: unknown): error is TaggedErrorShape {
+  if (error === null || typeof error !== "object") return false;
+  return (
+    ("status" in error && error.status !== undefined) ||
+    ("code" in error && error.code !== undefined) ||
+    ("_tag" in error && error._tag !== undefined)
+  );
+}
+
+function hasCause(error: unknown): error is { cause: unknown } {
+  return error !== null && typeof error === "object" && "cause" in error;
+}
+
 function resolveFailure(error: unknown): ResolvedFailure {
   if (error instanceof CoreApiError) {
     return {
@@ -63,19 +76,14 @@ function resolveFailure(error: unknown): ResolvedFailure {
       status: isRateLimit ? 429 : 502,
     };
   }
-  const shaped = error as TaggedErrorShape | null | undefined;
-  if (
-    shaped &&
-    typeof shaped === "object" &&
-    (shaped.status !== undefined || shaped.code !== undefined || shaped._tag !== undefined)
-  ) {
-    const status = shaped.status ?? 500;
+  if (isTaggedErrorShape(error)) {
+    const status = error.status ?? 500;
     const message =
       status >= 500
         ? "An unexpected error occurred."
-        : (shaped.message ?? "An unexpected error occurred.");
+        : (error.message ?? "An unexpected error occurred.");
     return {
-      code: shaped.code ?? "internal_error",
+      code: error.code ?? "internal_error",
       details: [],
       message,
       retryAfterSeconds: undefined,
@@ -167,16 +175,23 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
   };
 }
 
-async function runRequestExit<A, E>(
+async function runRequestExit<A, E, R>(
   scope: RequestScope,
-  effect: Effect.Effect<A, E, RequestContext>,
+  effect: Effect.Effect<A, E, RequestContext | R>,
+  routeLayer: Layer.Layer<R, never, never> | undefined,
 ): Promise<Exit.Exit<A, E>> {
   if (scope.signal?.aborted) {
     return Exit.interrupt();
   }
-  const exit = await Effect.runPromiseExit(Effect.provide(effect, scope.runtimeLayer), {
-    signal: scope.signal,
-  });
+  const exit = await Effect.runPromiseExit(
+    Effect.provide(
+      effect,
+      Layer.mergeAll(scope.runtimeLayer, ...(routeLayer === undefined ? [] : [routeLayer])),
+    ),
+    {
+      signal: scope.signal,
+    },
+  );
   if (!scope.executionCtx?.waitUntil && scope.spanPromises.length > 0) {
     await Promise.allSettled(scope.spanPromises);
   }
@@ -222,8 +237,10 @@ function failureToResponse(
     }
 
     if (resolved.status >= 500) {
-      const shaped = maybeError.value as TaggedErrorShape;
-      const diagnosticTarget = shaped?.cause ?? maybeError.value;
+      const diagnosticTarget =
+        hasCause(maybeError.value) && maybeError.value.cause != null
+          ? maybeError.value.cause
+          : maybeError.value;
       log("error", logContext, {
         error_code: resolved.code,
         event: "request_failed",
@@ -284,14 +301,15 @@ function failureToResponse(
   );
 }
 
-async function executeEffect<A, E>(
+async function executeEffect<A, E, R>(
   c: Context<ApiWorkerEnvironment>,
-  effect: Effect.Effect<A, E, RequestContext>,
+  effect: Effect.Effect<A, E, RequestContext | R>,
   onSuccess: (value: A, scope: RequestScope) => Response,
-  headers?: HeadersInit,
+  headers: HeadersInit | undefined,
+  routeLayer: Layer.Layer<R, never, never> | undefined,
 ): Promise<Response> {
   const scope = requestScope(c);
-  const exit = await runRequestExit(scope, effect);
+  const exit = await runRequestExit(scope, effect, routeLayer);
 
   if (Exit.isSuccess(exit)) {
     return onSuccess(exit.value, scope);
@@ -308,10 +326,10 @@ async function executeEffect<A, E>(
   return response;
 }
 
-export function runWorkerEffect<A, E>(
+export function runWorkerEffect<A, E, R = never>(
   c: Context<ApiWorkerEnvironment>,
-  effect: Effect.Effect<A, E, RequestContext>,
-  options?: RunWorkerEffectOptions,
+  effect: Effect.Effect<A, E, RequestContext | R>,
+  options?: RunWorkerEffectOptions & { layer?: Layer.Layer<R, never, never> },
 ): Promise<Response> {
   return executeEffect(
     c,
@@ -319,12 +337,14 @@ export function runWorkerEffect<A, E>(
     (value, scope) =>
       jsonResponse(value, options?.status ?? 200, scope.requestId, options?.headers),
     options?.headers,
+    options?.layer,
   );
 }
 
-export function runRouteEffect<E>(
+export function runRouteEffect<E, R = never>(
   c: Context<ApiWorkerEnvironment>,
-  effect: Effect.Effect<Response, E, RequestContext>,
+  effect: Effect.Effect<Response, E, RequestContext | R>,
+  routeLayer?: Layer.Layer<R, never, never>,
 ): Promise<Response> {
-  return executeEffect(c, effect, (response) => response);
+  return executeEffect(c, effect, (response) => response, undefined, routeLayer);
 }

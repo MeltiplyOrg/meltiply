@@ -44,7 +44,7 @@ import {
 import type { AutomationEnv } from "../src/env";
 import {
   createPublishQueueResolverLive,
-  createQueuePublisherLive,
+  queuePublisherLive,
   RetryableJobError,
 } from "../src/effect/index";
 import { relayOutbox, type OutboxRelayResult } from "../src/outbox";
@@ -61,7 +61,7 @@ import type {
   NativeProcessorSuccess,
 } from "../src/native-processor";
 import { runSystemTransaction } from "./system-transaction";
-import { fakeMediaProcessor } from "./integration-doubles";
+import { fakeMediaProcessor, integrationJobLayer } from "./integration-doubles";
 import { fakeQueue } from "./test-doubles";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -112,7 +112,7 @@ const env = {
   YOUTUBE_PUBLISH_QUEUE: fakeQueue({ sendBatch: youtubePublishSend }),
 } satisfies AutomationEnv;
 
-const queuePublisherLayer = createQueuePublisherLive();
+const queuePublisherLayer = queuePublisherLive;
 
 function runRelay(relayEnv: AutomationEnv, batchSize?: number): Promise<OutboxRelayResult> {
   return runSystemTransaction(relayEnv, async (client) => {
@@ -2385,7 +2385,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       return rows.rows;
     });
     try {
-      await expect(Effect.runPromise(processorJob.runMaintenance())).resolves.toMatchObject({
+      await expect(Effect.runPromise(processorJob.runMaintenance)).resolves.toMatchObject({
         orphan_assets_claimed: 1,
       });
 
@@ -3703,7 +3703,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     });
     const harness = objectStoreHarness();
     const result = await Effect.runPromise(
-      createAssetJobProcessor(env, harness.storage).runMaintenance(),
+      createAssetJobProcessor(env, harness.storage).runMaintenance,
     );
     expect(result).toMatchObject({
       cleanup_errors: 0,
@@ -3788,7 +3788,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     const harness = objectStoreHarness();
     const processor = createAssetJobProcessor(env, harness.storage);
 
-    const sweep1 = await Effect.runPromise(processor.runMaintenance());
+    const sweep1 = await Effect.runPromise(processor.runMaintenance);
     expect(sweep1).toMatchObject({
       cleanup_errors: 0,
       expired_sessions: 1,
@@ -3838,7 +3838,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       );
     });
 
-    const sweep2 = await Effect.runPromise(processor.runMaintenance());
+    const sweep2 = await Effect.runPromise(processor.runMaintenance);
     expect(sweep2).toMatchObject({
       cleanup_errors: 0,
     });
@@ -3851,7 +3851,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       expect(row.rows[0]?.status).toBe("deleted");
     });
 
-    const sweep3 = await Effect.runPromise(processor.runMaintenance());
+    const sweep3 = await Effect.runPromise(processor.runMaintenance);
     expect(sweep3).toMatchObject({
       cleanup_errors: 0,
     });
@@ -4131,7 +4131,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     const harness = objectStoreHarness();
     const processor = createAssetJobProcessor(env, harness.storage);
-    const sweep = await Effect.runPromise(processor.runMaintenance());
+    const sweep = await Effect.runPromise(processor.runMaintenance);
     expect(sweep).toMatchObject({
       cleanup_errors: 0,
       expired_sessions: 2,
@@ -4242,7 +4242,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       status: "ready",
     });
 
-    const sweepHoldActive = await Effect.runPromise(processor.runMaintenance());
+    const sweepHoldActive = await Effect.runPromise(processor.runMaintenance);
     expect(sweepHoldActive.cleanup_errors).toBe(0);
     const inventoryDuringHold = await assetInventory(assetId);
     expect(inventoryDuringHold.find((row) => row.r2_key === legacyKey)?.status).toBe("superseded");
@@ -4260,7 +4260,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     const usageBeforeSweep = await chargedObjectBytes(organizationId);
 
-    const sweepHoldElapsed = await Effect.runPromise(processor.runMaintenance());
+    const sweepHoldElapsed = await Effect.runPromise(processor.runMaintenance);
     expect(sweepHoldElapsed.cleanup_errors).toBe(0);
 
     const inventoryAfter = await assetInventory(assetId);
@@ -4275,7 +4275,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     const usageAfterSweep = await chargedObjectBytes(organizationId);
     expect(usageBeforeSweep).toBeGreaterThan(usageAfterSweep);
 
-    const repeatedSweep = await Effect.runPromise(processor.runMaintenance());
+    const repeatedSweep = await Effect.runPromise(processor.runMaintenance);
     expect(repeatedSweep.cleanup_errors).toBe(0);
     expect(await chargedObjectBytes(organizationId)).toBe(usageAfterSweep);
   });
@@ -4490,7 +4490,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       const harness = objectStoreHarness();
       harness.failKeys.add(staleForeignKey);
       const processor = createAssetJobProcessor(env, harness.storage);
-      await expect(Effect.runPromise(processor.runMaintenance())).resolves.toMatchObject({
+      await expect(Effect.runPromise(processor.runMaintenance)).resolves.toMatchObject({
         cleanup_errors: 1,
         expired_sessions: 50,
         orphan_assets_claimed: 50,
@@ -4501,7 +4501,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       });
       expect(harness.multipartAborts).toHaveLength(50);
 
-      await expect(Effect.runPromise(processor.runMaintenance())).resolves.toMatchObject({
+      await expect(Effect.runPromise(processor.runMaintenance)).resolves.toMatchObject({
         cleanup_errors: 0,
         expired_sessions: 5,
         orphan_assets_claimed: 5,
@@ -5213,26 +5213,30 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         payload: { distribution_id: distributionId },
       } as const;
 
+      const syncRegistry = youtubeRegistry(
+        vi.fn(async () => ({
+          outcome: "confirmed_success" as const,
+          providerOperationId: "initial-op-1",
+          providerPostId: "initial-post-1",
+          providerUrl: "https://provider.example/posts/initial-1",
+        })),
+      );
       await expect(
         Effect.runPromise(
-          processDistributionMessage(env, initialMessage, {
-            decryptToken: async (stored) => `decrypted:${stored}`,
-            mediaFor: async (request: { contentType: string; fileSize: number }) => ({
-              contentType: request.contentType,
-              fileSize: request.fileSize,
-              mode: "remote_ingest" as const,
-              url: "https://r2.example/signed-object?signature=private",
+          Effect.provide(
+            processDistributionMessage(env, initialMessage, {
+              decryptToken: async (stored) => `decrypted:${stored}`,
+              mediaFor: async (request: { contentType: string; fileSize: number }) => ({
+                contentType: request.contentType,
+                fileSize: request.fileSize,
+                mode: "remote_ingest" as const,
+                url: "https://r2.example/signed-object?signature=private",
+              }),
+              providerRegistry: syncRegistry,
+              transaction: failingOutcomeTransaction,
             }),
-            providerRegistry: youtubeRegistry(
-              vi.fn(async () => ({
-                outcome: "confirmed_success" as const,
-                providerOperationId: "initial-op-1",
-                providerPostId: "initial-post-1",
-                providerUrl: "https://provider.example/posts/initial-1",
-              })),
-            ),
-            transaction: failingOutcomeTransaction,
-          }),
+            integrationJobLayer(env, syncRegistry),
+          ),
         ),
       ).rejects.toThrow("unhandled queue worker crash");
 
@@ -5308,12 +5312,16 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         payload: { distribution_id: distributionId },
       } as const;
 
+      const syncRegistry2 = youtubeRegistry(republish, undefined, lookupPublication);
       await expect(
         Effect.runPromise(
-          processDistributionMessage(env, reconcileMessage, {
-            decryptToken: async (stored) => `decrypted:${stored}`,
-            providerRegistry: youtubeRegistry(republish, undefined, lookupPublication),
-          }),
+          Effect.provide(
+            processDistributionMessage(env, reconcileMessage, {
+              decryptToken: async (stored) => `decrypted:${stored}`,
+              providerRegistry: syncRegistry2,
+            }),
+            integrationJobLayer(env, syncRegistry2),
+          ),
         ),
       ).resolves.toBe("processed");
 
@@ -5801,12 +5809,16 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       payload: { distribution_id: distributionId },
     } as const;
 
-    await expect(Effect.runPromise(processDistributionMessage(env, message))).resolves.toBe(
-      "processed",
-    );
-    await expect(Effect.runPromise(processDistributionMessage(env, message))).resolves.toBe(
-      "skipped",
-    );
+    await expect(
+      Effect.runPromise(
+        Effect.provide(processDistributionMessage(env, message), integrationJobLayer(env)),
+      ),
+    ).resolves.toBe("processed");
+    await expect(
+      Effect.runPromise(
+        Effect.provide(processDistributionMessage(env, message), integrationJobLayer(env)),
+      ),
+    ).resolves.toBe("skipped");
     await runSystemTransaction(env, async (client) => {
       const result = await client.query<{
         event_outcome: string;
@@ -5898,7 +5910,12 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       } as const;
 
       await expect(
-        Effect.runPromise(processDistributionMessage(env, firstMessage, dependencies)),
+        Effect.runPromise(
+          Effect.provide(
+            processDistributionMessage(env, firstMessage, dependencies),
+            integrationJobLayer(env, dependencies.providerRegistry),
+          ),
+        ),
       ).resolves.toBe("processed");
       await runSystemTransaction(env, async (client) => {
         const result = await client.query<{
@@ -5970,7 +5987,12 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         event_id: "automation-integration-provider-rate-limit-5",
       };
       await expect(
-        Effect.runPromise(processDistributionMessage(env, finalMessage, dependencies)),
+        Effect.runPromise(
+          Effect.provide(
+            processDistributionMessage(env, finalMessage, dependencies),
+            integrationJobLayer(env, dependencies.providerRegistry),
+          ),
+        ),
       ).resolves.toBe("processed");
       await runSystemTransaction(env, async (client) => {
         const result = await client.query<{
@@ -6042,24 +6064,30 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, message, {
-          decryptToken: async (stored) => `decrypted:${stored}`,
-          mediaFor: async (request) => ({
-            contentType: request.contentType,
-            fileSize: request.fileSize,
-            mode: "remote_ingest",
-            url: "https://r2.example/signed-object?signature=private",
+        Effect.provide(
+          processDistributionMessage(env, message, {
+            decryptToken: async (stored) => `decrypted:${stored}`,
+            mediaFor: async (request) => ({
+              contentType: request.contentType,
+              fileSize: request.fileSize,
+              mode: "remote_ingest",
+              url: "https://r2.example/signed-object?signature=private",
+            }),
+            providerRegistry: registry,
           }),
-          providerRegistry: registry,
-        }),
+          integrationJobLayer(env, registry),
+        ),
       ),
     ).resolves.toBe("processed");
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, message, {
-          decryptToken: async (stored) => `decrypted:${stored}`,
-          providerRegistry: registry,
-        }),
+        Effect.provide(
+          processDistributionMessage(env, message, {
+            decryptToken: async (stored) => `decrypted:${stored}`,
+            providerRegistry: registry,
+          }),
+          integrationJobLayer(env, registry),
+        ),
       ),
     ).resolves.toBe("skipped");
 
@@ -6163,12 +6191,16 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       payload: { distribution_id: distributionId },
     } as const;
 
+    const flipRegistry = youtubeRegistry(publish);
     const deferred = await Effect.runPromise(
       Effect.flip(
-        processDistributionMessage(env, message, {
-          decryptToken: async (stored) => stored,
-          providerRegistry: youtubeRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, message, {
+            decryptToken: async (stored) => stored,
+            providerRegistry: flipRegistry,
+          }),
+          integrationJobLayer(env, flipRegistry),
+        ),
       ),
     );
     expect(deferred).toBeInstanceOf(RetryableJobError);
@@ -6180,12 +6212,16 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         [`outbox:${eventId}`],
       ),
     );
+    const syncRegistry = youtubeRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, message, {
-          decryptToken: async (stored) => stored,
-          providerRegistry: youtubeRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, message, {
+            decryptToken: async (stored) => stored,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("skipped");
     expect(publish).not.toHaveBeenCalled();
@@ -6272,9 +6308,11 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       payload: { distribution_id: distributionId },
     } as const;
 
-    await expect(Effect.runPromise(processDistributionMessage(env, message))).resolves.toBe(
-      "processed",
-    );
+    await expect(
+      Effect.runPromise(
+        Effect.provide(processDistributionMessage(env, message), integrationJobLayer(env)),
+      ),
+    ).resolves.toBe("processed");
     await runSystemTransaction(env, async (client) => {
       const result = await client.query<{
         event_outcome: string;
@@ -6342,12 +6380,16 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       payload: { distribution_id: distributionId },
     } as const;
 
+    const syncRegistry = youtubeRegistry(publish, cancelPublication);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, message, {
-          decryptToken: async (stored) => `decrypted:${stored}`,
-          providerRegistry: youtubeRegistry(publish, cancelPublication),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, message, {
+            decryptToken: async (stored) => `decrypted:${stored}`,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
     expect(publish).not.toHaveBeenCalled();
@@ -6459,7 +6501,10 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     } as const;
 
     const publishPromise = Effect.runPromise(
-      processDistributionMessage(env, publishMessage, dependencies),
+      Effect.provide(
+        processDistributionMessage(env, publishMessage, dependencies),
+        integrationJobLayer(env, dependencies.providerRegistry),
+      ),
     );
     await vi.waitFor(() => expect(publish).toHaveBeenCalledOnce());
 
@@ -6477,7 +6522,12 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       payload: { distribution_id: distributionId },
     } as const;
     await expect(
-      Effect.runPromise(processDistributionMessage(env, cancelMessage, dependencies)),
+      Effect.runPromise(
+        Effect.provide(
+          processDistributionMessage(env, cancelMessage, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
     ).resolves.toBe("processed");
     expect(cancelPublication).not.toHaveBeenCalled();
 
@@ -6583,7 +6633,12 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       payload: { distribution_id: distributionId },
     } as const;
     await expect(
-      Effect.runPromise(processDistributionMessage(env, publishMessage, dependencies)),
+      Effect.runPromise(
+        Effect.provide(
+          processDistributionMessage(env, publishMessage, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
     ).resolves.toBe("processed");
     await runSystemTransaction(env, async (client) => {
       const result = await client.query<{
@@ -6648,7 +6703,12 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       payload: { distribution_id: distributionId },
     } as const;
     await expect(
-      Effect.runPromise(processDistributionMessage(env, firstMessage, dependencies)),
+      Effect.runPromise(
+        Effect.provide(
+          processDistributionMessage(env, firstMessage, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
     ).resolves.toBe("processed");
     await runSystemTransaction(env, async (client) => {
       const result = await client.query<{
@@ -6683,7 +6743,12 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       event_id: "automation-integration-provider-reconcile-2",
     };
     await expect(
-      Effect.runPromise(processDistributionMessage(env, secondMessage, dependencies)),
+      Effect.runPromise(
+        Effect.provide(
+          processDistributionMessage(env, secondMessage, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
     ).resolves.toBe("processed");
     expect(publish).toHaveBeenCalledOnce();
     expect(lookupPublication).toHaveBeenCalledTimes(2);
@@ -6759,23 +6824,27 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       providerOperationId: "publish-operation-11",
     }));
 
+    const syncRegistry = youtubeRegistry(publish, undefined, lookupPublication);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(
-          env,
-          {
-            ...outboxMessage(
-              "automation-integration-provider-poll-budget",
-              distributionId,
-              "distribution.reconcile.requested",
-            ),
-            payload: { distribution_id: distributionId },
-          },
-          {
-            decryptToken: async (stored: string) => `decrypted:${stored}`,
-            providerRegistry: youtubeRegistry(publish, undefined, lookupPublication),
-            random: () => 1,
-          },
+        Effect.provide(
+          processDistributionMessage(
+            env,
+            {
+              ...outboxMessage(
+                "automation-integration-provider-poll-budget",
+                distributionId,
+                "distribution.reconcile.requested",
+              ),
+              payload: { distribution_id: distributionId },
+            },
+            {
+              decryptToken: async (stored: string) => `decrypted:${stored}`,
+              providerRegistry: syncRegistry,
+              random: () => 1,
+            },
+          ),
+          integrationJobLayer(env, syncRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -6842,25 +6911,29 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         },
         outcome: "unknown" as const,
       }));
+      const syncRegistry = youtubeRegistry(publish);
       await expect(
         Effect.runPromise(
-          processDistributionMessage(
-            env,
-            {
-              ...outboxMessage(publishEventId, distributionId, "distribution.publish.requested"),
-              payload: { distribution_id: distributionId },
-            },
-            {
-              decryptToken: async (stored) => `decrypted:${stored}`,
-              mediaFor: async (request: { contentType: string; fileSize: number }) => ({
-                contentType: request.contentType,
-                fileSize: request.fileSize,
-                mode: "remote_ingest" as const,
-                url: "https://r2.example/signed-object",
-              }),
-              providerRegistry: youtubeRegistry(publish),
-              random: () => 1,
-            },
+          Effect.provide(
+            processDistributionMessage(
+              env,
+              {
+                ...outboxMessage(publishEventId, distributionId, "distribution.publish.requested"),
+                payload: { distribution_id: distributionId },
+              },
+              {
+                decryptToken: async (stored) => `decrypted:${stored}`,
+                mediaFor: async (request: { contentType: string; fileSize: number }) => ({
+                  contentType: request.contentType,
+                  fileSize: request.fileSize,
+                  mode: "remote_ingest" as const,
+                  url: "https://r2.example/signed-object",
+                }),
+                providerRegistry: syncRegistry,
+                random: () => 1,
+              },
+            ),
+            integrationJobLayer(env, syncRegistry),
           ),
         ),
       ).resolves.toBe("processed");
@@ -6894,23 +6967,27 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       const lookupPublication = vi.fn(async () => ({
         state: "not_found" as const,
       }));
+      const syncRegistry2 = youtubeRegistry(publish, undefined, lookupPublication);
       await expect(
         Effect.runPromise(
-          processDistributionMessage(
-            env,
-            {
-              ...outboxMessage(
-                reconcileEventId,
-                distributionId,
-                "distribution.reconcile.requested",
-              ),
-              payload: { distribution_id: distributionId },
-            },
-            {
-              decryptToken: async (stored) => `decrypted:${stored}`,
-              providerRegistry: youtubeRegistry(publish, undefined, lookupPublication),
-              random: () => 1,
-            },
+          Effect.provide(
+            processDistributionMessage(
+              env,
+              {
+                ...outboxMessage(
+                  reconcileEventId,
+                  distributionId,
+                  "distribution.reconcile.requested",
+                ),
+                payload: { distribution_id: distributionId },
+              },
+              {
+                decryptToken: async (stored) => `decrypted:${stored}`,
+                providerRegistry: syncRegistry2,
+                random: () => 1,
+              },
+            ),
+            integrationJobLayer(env, syncRegistry2),
           ),
         ),
       ).resolves.toBe("processed");
@@ -6999,27 +7076,31 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         providerPostId: "must-not-run",
       }));
 
+      const syncRegistry = youtubeRegistry(publish, undefined, lookupPublication, {
+        baseDelaySeconds: 15,
+        maxAttempts: maximumReconciliationAttempts,
+        maxDelaySeconds: 300,
+      });
       await expect(
         Effect.runPromise(
-          processDistributionMessage(
-            env,
-            {
-              ...outboxMessage(
-                reconcileEventId,
-                distributionId,
-                "distribution.reconcile.requested",
-              ),
-              payload: { distribution_id: distributionId },
-            },
-            {
-              decryptToken: async (stored) => `decrypted:${stored}`,
-              providerRegistry: youtubeRegistry(publish, undefined, lookupPublication, {
-                baseDelaySeconds: 15,
-                maxAttempts: maximumReconciliationAttempts,
-                maxDelaySeconds: 300,
-              }),
-              random: () => 1,
-            },
+          Effect.provide(
+            processDistributionMessage(
+              env,
+              {
+                ...outboxMessage(
+                  reconcileEventId,
+                  distributionId,
+                  "distribution.reconcile.requested",
+                ),
+                payload: { distribution_id: distributionId },
+              },
+              {
+                decryptToken: async (stored) => `decrypted:${stored}`,
+                providerRegistry: syncRegistry,
+                random: () => 1,
+              },
+            ),
+            integrationJobLayer(env, syncRegistry),
           ),
         ),
       ).resolves.toBe("processed");
@@ -7188,7 +7269,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           sweepDueProviderJobs(syncEnv, { providerRegistry: registry }),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toEqual({ analytics: 1, comments: 1, token_refresh: 1 });
@@ -7208,7 +7289,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(syncEnv, analyticsMessage, dependencies),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -7216,7 +7297,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(syncEnv, commentsMessage, dependencies),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -7224,7 +7305,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(syncEnv, tokenMessage, dependencies),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -7232,7 +7313,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(syncEnv, analyticsMessage, dependencies),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toBe("skipped");
@@ -7249,7 +7330,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           sweepDueProviderJobs(syncEnv, { providerRegistry: registry }),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toEqual({ analytics: 0, comments: 0, token_refresh: 0 });
@@ -7257,7 +7338,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           processProviderSyncMessage(syncEnv, nextCommentsMessage, dependencies),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -7403,7 +7484,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           sweepDueProviderJobs(failingEnv, { providerRegistry: registry }),
-          queuePublisherLayer,
+          integrationJobLayer(failingEnv, registry),
         ),
       ),
     ).resolves.toEqual({ analytics: 0, comments: 0, token_refresh: 0 });
@@ -7474,7 +7555,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           sweepDueProviderJobs(refreshEnv, { providerRegistry: registry }),
-          queuePublisherLayer,
+          integrationJobLayer(refreshEnv, registry),
         ),
       ),
     ).resolves.toEqual({ analytics: 0, comments: 0, token_refresh: 1 });
@@ -7491,7 +7572,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
               random: () => 1,
             },
           ),
-          queuePublisherLayer,
+          integrationJobLayer(refreshEnv, registry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -7619,7 +7700,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     const sweepResult = await Effect.runPromise(
       Effect.provide(
         sweepDueProviderJobs(sweepEnv, { providerRegistry: registry }),
-        queuePublisherLayer,
+        integrationJobLayer(sweepEnv, registry),
       ),
     );
 
@@ -7771,7 +7852,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           sweepDueProviderJobs(syncEnv, { providerRegistry: registry }),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toMatchObject({ analytics: 2 });
@@ -7782,7 +7863,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         Effect.runPromise(
           Effect.provide(
             processProviderSyncMessage(syncEnv, message, dependencies),
-            queuePublisherLayer,
+            integrationJobLayer(syncEnv, registry),
           ),
         ),
       ).resolves.toBe("processed");
@@ -7830,7 +7911,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       Effect.runPromise(
         Effect.provide(
           sweepDueProviderJobs(syncEnv, { providerRegistry: registry }),
-          queuePublisherLayer,
+          integrationJobLayer(syncEnv, registry),
         ),
       ),
     ).resolves.toMatchObject({ analytics: 0 });
@@ -7884,12 +7965,22 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       providerRegistry: youtubeReplyRegistry(reply),
     };
 
-    await expect(Effect.runPromise(processReplyMessage(env, message, dependencies))).resolves.toBe(
-      "processed",
-    );
-    await expect(Effect.runPromise(processReplyMessage(env, message, dependencies))).resolves.toBe(
-      "skipped",
-    );
+    await expect(
+      Effect.runPromise(
+        Effect.provide(
+          processReplyMessage(env, message, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
+    ).resolves.toBe("processed");
+    await expect(
+      Effect.runPromise(
+        Effect.provide(
+          processReplyMessage(env, message, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
+    ).resolves.toBe("skipped");
     expect(reply).toHaveBeenCalledOnce();
     await runSystemTransaction(env, async (client) => {
       const result = await client.query<{
@@ -7975,13 +8066,23 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     };
 
     const failure = await Effect.runPromise(
-      Effect.flip(processReplyMessage(env, message, dependencies)),
+      Effect.flip(
+        Effect.provide(
+          processReplyMessage(env, message, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
     );
     expect(failure).toBeInstanceOf(RetryableJobError);
     expect(failure).toMatchObject({ cause: "RetryableReplyError" });
-    await expect(Effect.runPromise(processReplyMessage(env, message, dependencies))).resolves.toBe(
-      "processed",
-    );
+    await expect(
+      Effect.runPromise(
+        Effect.provide(
+          processReplyMessage(env, message, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
+    ).resolves.toBe("processed");
     expect(reply).toHaveBeenCalledOnce();
     expect(lookupPublication).toHaveBeenCalledOnce();
     await runSystemTransaction(env, async (client) => {
@@ -8131,16 +8232,19 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       await expect(
         Effect.runPromise(
-          processDistributionMessage(automationEnv, publicationMessage, {
-            decryptToken: async () => "black-box-access-token",
-            mediaFor: async (request) => ({
-              contentType: request.contentType,
-              fileSize: request.fileSize,
-              mode: "remote_ingest",
-              url: "https://r2.example/black-box-signed-object",
+          Effect.provide(
+            processDistributionMessage(automationEnv, publicationMessage, {
+              decryptToken: async () => "black-box-access-token",
+              mediaFor: async (request) => ({
+                contentType: request.contentType,
+                fileSize: request.fileSize,
+                mode: "remote_ingest",
+                url: "https://r2.example/black-box-signed-object",
+              }),
+              providerRegistry: registry,
             }),
-            providerRegistry: registry,
-          }),
+            integrationJobLayer(automationEnv, registry),
+          ),
         ),
       ).resolves.toBe("processed");
       expect(publish).toHaveBeenCalledOnce();

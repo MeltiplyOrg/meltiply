@@ -51,10 +51,14 @@ const distributionPhase = {
   cancelled: "settled",
 } as const satisfies Record<DistributionStatus, "pending" | "inFlight" | "settled">;
 
+function isDistributionStatus(value: string): value is DistributionStatus {
+  return Object.hasOwn(distributionPhase, value);
+}
+
 function statusesInPhase(phase: "pending" | "inFlight" | "settled"): DistributionStatus[] {
-  return (Object.keys(distributionPhase) as DistributionStatus[]).filter(
-    (status) => distributionPhase[status] === phase,
-  );
+  return Object.keys(distributionPhase)
+    .filter(isDistributionStatus)
+    .filter((status) => distributionPhase[status] === phase);
 }
 
 export const settledDistributionStatuses = statusesInPhase("settled");
@@ -380,9 +384,10 @@ export function insertOutboxBatchEffect(
   ids: readonly string[],
   command: OutboxCommand = {},
 ): Effect.Effect<void, DatabaseError> {
-  const rows = ids
-    .map((id) => outboxCommandRow(organizationId, id, command))
-    .filter((row): row is readonly unknown[] => row !== undefined);
+  const rows = ids.flatMap((id) => {
+    const row = outboxCommandRow(organizationId, id, command);
+    return row === undefined ? [] : [row];
+  });
   if (rows.length === 0) return Effect.void;
   return client
     .query(
@@ -626,7 +631,7 @@ export function createDistributionMethods(
       id: string,
       idempotencyKey: string,
       requestId?: string,
-    ): Effect.Effect<IdempotentResult<Distribution> & { status: 202 | 204 }, CoreServiceError> {
+    ): Effect.Effect<IdempotentResult<unknown> & { status: 202 | 204 }, CoreServiceError> {
       return Effect.gen(function* () {
         const requestHash = yield* hashIdempotencyRequestEffect(id);
         const outcome = yield* withTenantTransactionEffectOverride(env, session, (client) =>
@@ -668,7 +673,12 @@ export function createDistributionMethods(
                     `UPDATE distributions SET status = $2, cancel_requested_at = CASE WHEN $2 = 'cancel_requested' THEN now() ELSE cancel_requested_at END, updated_at = now() WHERE id = $1 RETURNING ${distributionColumns}`,
                     [id, inFlight ? "cancel_requested" : "cancelled"],
                   );
-                  const updated = result.rows[0]!;
+                  const updated = result.rows[0];
+                  if (!updated) {
+                    return yield* Effect.fail(
+                      new CoreApiError(409, "invalid_state", "The distribution no longer exists."),
+                    );
+                  }
                   const value = mapDistribution({
                     ...updated,
                     publication_snapshot: row.publication_snapshot,
@@ -681,16 +691,17 @@ export function createDistributionMethods(
                   } else {
                     yield* deletePendingDistributionOutboxEffect(tx, [id]);
                   }
-                  const status: 202 | 204 = inFlight ? 202 : 204;
-                  return { body: inFlight ? value : null, status };
+                  return inFlight
+                    ? { body: value, status: 202 as const }
+                    : { body: null, status: 204 as const };
                 }),
             );
           }),
         );
         return {
           replayed: outcome.replayed,
-          status: outcome.status === 204 ? (204 as const) : (202 as const),
-          value: outcome.body as Distribution,
+          status: outcome.status === 204 ? 204 : 202,
+          value: outcome.body,
         };
       });
     },

@@ -119,7 +119,7 @@ try {
         subject,
       }),
     });
-    const api = async (path: string, body?: unknown, status = 200): Promise<unknown> => {
+    const api = async (path: string, body?: unknown, status = 200) => {
       const response = await app.request(
         path,
         {

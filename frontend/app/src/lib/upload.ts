@@ -8,9 +8,11 @@ import {
   createUploadPartUrls,
   createUploadSession,
   getUploadSession,
+  type ApiError,
   type ApiRequestOptions,
 } from "./api";
 import { runQueryEffect } from "./effect";
+import { reportFrontendError } from "./frontend-telemetry";
 import { createMutationKey } from "./mutation-idempotency";
 import type {
   Asset,
@@ -34,29 +36,29 @@ export interface UploadApi {
     workspaceId: string | null,
     sessionId: string,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<void, unknown>;
+  ) => Effect.Effect<void, UploadApiError>;
   completeUploadSession: (
     workspaceId: string | null,
     sessionId: string,
     input?: CompleteUploadInput,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<Asset, unknown>;
+  ) => Effect.Effect<Asset, UploadApiError>;
   createUploadPartUrls: (
     workspaceId: string | null,
     sessionId: string,
     input: CreateUploadPartsInput,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<CreateUploadPartsResponse, unknown>;
+  ) => Effect.Effect<CreateUploadPartsResponse, UploadApiError>;
   createUploadSession: (
     workspaceId: string | null,
     input: CreateUploadSessionInput,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<UploadSessionResponse, unknown>;
+  ) => Effect.Effect<UploadSessionResponse, UploadApiError>;
   getUploadSession: (
     workspaceId: string | null,
     sessionId: string,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<UploadSessionDetailResponse, unknown>;
+  ) => Effect.Effect<UploadSessionDetailResponse, UploadApiError>;
 }
 
 export type AssetUploadStatus =
@@ -92,7 +94,7 @@ export interface UploadAssetFileOptions {
   brandProfileId: string;
   file: File;
   onProgress?: (percent: number) => void;
-  onSessionStart?: (assetId: string) => void;
+  onSessionStart?: (assetId: string) => PromiseLike<void> | void;
   onStatusChange?: (status: AssetUploadStatus) => void;
   resumeSessionId?: string;
   retryBaseDelayMs?: number;
@@ -107,12 +109,19 @@ export interface AssetUploadTask {
   readonly result: Promise<Asset>;
 }
 
+function wrapUploadApi<A extends readonly unknown[], R>(
+  operation: (...args: A) => Effect.Effect<R, ApiError>,
+): (...args: A) => Effect.Effect<R, UploadApiError> {
+  return (...args: A) =>
+    operation(...args).pipe(Effect.mapError((error) => new UploadApiError(error.message)));
+}
+
 const defaultApi: UploadApi = {
-  abortUploadSession,
-  completeUploadSession,
-  createUploadPartUrls,
-  createUploadSession,
-  getUploadSession,
+  abortUploadSession: wrapUploadApi(abortUploadSession),
+  completeUploadSession: wrapUploadApi(completeUploadSession),
+  createUploadPartUrls: wrapUploadApi(createUploadPartUrls),
+  createUploadSession: wrapUploadApi(createUploadSession),
+  getUploadSession: wrapUploadApi(getUploadSession),
 };
 
 const resumeKeyPrefix = "meltiply.upload.v1.";
@@ -121,7 +130,18 @@ const pendingCreateMaxAgeMs = 24 * 60 * 60 * 1_000;
 const maximumPartUrlBatch = 100;
 const maximumUploadAttempts = 3;
 
+export class UploadApiError extends Error {
+  readonly _tag = "UploadApiError";
+
+  constructor(message: string) {
+    super(message);
+    this.name = "UploadApiError";
+  }
+}
+
 class DirectUploadError extends Error {
+  readonly _tag = "DirectUploadError";
+
   constructor(
     message: string,
     readonly status: number | null,
@@ -132,14 +152,27 @@ class DirectUploadError extends Error {
 }
 
 class UploadCancelledError extends Error {
+  readonly _tag = "UploadCancelledError";
+
   constructor() {
     super("Upload was cancelled");
     this.name = "UploadCancelledError";
   }
 }
 
+class UploadSessionError extends Error {
+  readonly _tag = "UploadSessionError";
+
+  constructor(message: string) {
+    super(message);
+    this.name = "UploadSessionError";
+  }
+}
+
+type UploadFailure = UploadApiError | DirectUploadError | UploadCancelledError | UploadSessionError;
+
 interface UploadStopState {
-  reason?: Cause.Cause<unknown>;
+  reason?: Cause.Cause<UploadFailure>;
   stopped: boolean;
 }
 
@@ -186,19 +219,26 @@ function matchesFileFingerprint(candidate: FileFingerprint, file: File): boolean
 
 function isFileFingerprint(value: unknown): value is FileFingerprint {
   if (!value || typeof value !== "object") return false;
-  const record = value as Record<string, unknown>;
   return (
-    typeof record.lastModified === "number" &&
-    typeof record.name === "string" &&
-    typeof record.size === "number" &&
-    typeof record.type === "string"
+    "lastModified" in value &&
+    typeof value.lastModified === "number" &&
+    "name" in value &&
+    typeof value.name === "string" &&
+    "size" in value &&
+    typeof value.size === "number" &&
+    "type" in value &&
+    typeof value.type === "string"
   );
 }
 
 function isCompletedPart(value: unknown): value is CompletedPart {
   if (!value || typeof value !== "object") return false;
-  const record = value as Record<string, unknown>;
-  return typeof record.etag === "string" && typeof record.part_number === "number";
+  return (
+    "etag" in value &&
+    typeof value.etag === "string" &&
+    "part_number" in value &&
+    typeof value.part_number === "number"
+  );
 }
 
 function pendingCreateStorageKey(file: File): string {
@@ -207,14 +247,19 @@ function pendingCreateStorageKey(file: File): string {
 
 function isPendingUploadCreation(value: unknown): value is PendingUploadCreation {
   if (!value || typeof value !== "object") return false;
-  const record = value as Record<string, unknown>;
   return (
-    record.version === 1 &&
-    typeof record.brandProfileId === "string" &&
-    (typeof record.workspaceId === "string" || record.workspaceId === null) &&
-    typeof record.createdAt === "number" &&
-    typeof record.idempotencyKey === "string" &&
-    isFileFingerprint(record.file)
+    "version" in value &&
+    value.version === 1 &&
+    "brandProfileId" in value &&
+    typeof value.brandProfileId === "string" &&
+    "workspaceId" in value &&
+    (typeof value.workspaceId === "string" || value.workspaceId === null) &&
+    "createdAt" in value &&
+    typeof value.createdAt === "number" &&
+    "idempotencyKey" in value &&
+    typeof value.idempotencyKey === "string" &&
+    "file" in value &&
+    isFileFingerprint(value.file)
   );
 }
 
@@ -273,16 +318,22 @@ function discardPendingUploadCreation(file: File, storage: Storage | null): void
 
 function isResumableUpload(value: unknown): value is ResumableUpload {
   if (!value || typeof value !== "object") return false;
-  const record = value as Record<string, unknown>;
   return (
-    record.version === 1 &&
-    typeof record.assetId === "string" &&
-    typeof record.sessionId === "string" &&
-    typeof record.expiresAt === "string" &&
-    (record.strategy === "single" || record.strategy === "multipart") &&
-    Array.isArray(record.completedParts) &&
-    record.completedParts.every(isCompletedPart) &&
-    isFileFingerprint(record.file)
+    "version" in value &&
+    value.version === 1 &&
+    "assetId" in value &&
+    typeof value.assetId === "string" &&
+    "sessionId" in value &&
+    typeof value.sessionId === "string" &&
+    "expiresAt" in value &&
+    typeof value.expiresAt === "string" &&
+    "strategy" in value &&
+    (value.strategy === "single" || value.strategy === "multipart") &&
+    "completedParts" in value &&
+    Array.isArray(value.completedParts) &&
+    value.completedParts.every(isCompletedPart) &&
+    "file" in value &&
+    isFileFingerprint(value.file)
   );
 }
 
@@ -392,7 +443,7 @@ class BrowserAssetUploadTask implements AssetUploadTask {
   readonly #api: UploadApi;
   readonly #file: File;
   readonly #onProgress: (percent: number) => void;
-  readonly #onSessionStart: (assetId: string) => void;
+  readonly #onSessionStart: (assetId: string) => PromiseLike<void> | void;
   readonly #onStatusChange: (status: AssetUploadStatus) => void;
   readonly #resumeSessionId?: string;
   readonly #retryBaseDelayMs: number;
@@ -522,13 +573,13 @@ class BrowserAssetUploadTask implements AssetUploadTask {
     this.#waiters.clear();
   }
 
-  #waitUntilRunnable(stop?: UploadStopReader): Effect.Effect<void, unknown> {
-    const loop = (): Effect.Effect<void, unknown> => {
+  #waitUntilRunnable(stop?: UploadStopReader): Effect.Effect<void, UploadFailure> {
+    const loop = (): Effect.Effect<void, UploadFailure> => {
       const state = stop?.();
       if (state?.stopped && state.reason) return Effect.failCause(state.reason);
       if (this.#cancelled) return Effect.fail(new UploadCancelledError());
       if (!this.#manualPause && !this.#offline) return Effect.void;
-      return Effect.callback<void, unknown>((resume) => {
+      return Effect.callback<void, UploadFailure>((resume) => {
         const waiter = () => resume(Effect.void);
         this.#waiters.add(waiter);
         return Effect.sync(() => {
@@ -541,16 +592,16 @@ class BrowserAssetUploadTask implements AssetUploadTask {
 
   #sendWithRetry(
     initialRequest: SignedRequest | SignedPart,
-    refreshRequest: (attempt: number) => Effect.Effect<SignedRequest | SignedPart, unknown>,
+    refreshRequest: (attempt: number) => Effect.Effect<SignedRequest | SignedPart, UploadFailure>,
     body: Blob,
     onProgress: (loaded: number) => void,
     stop?: UploadStopReader,
-  ): Effect.Effect<string | null, unknown> {
+  ): Effect.Effect<string | null, UploadFailure> {
     const loop = (
       request: SignedRequest | SignedPart,
       attempt: number,
       refreshedForExpiry: boolean,
-    ): Effect.Effect<string | null, unknown> =>
+    ): Effect.Effect<string | null, UploadFailure> =>
       this.#waitUntilRunnable(stop).pipe(
         Effect.andThen(() => {
           if (!refreshedForExpiry && new Date(request.expires_at).getTime() <= Date.now() + 5_000) {
@@ -596,18 +647,20 @@ class BrowserAssetUploadTask implements AssetUploadTask {
     return Effect.suspend(() => loop(initialRequest, 0, false));
   }
 
-  #singleUpload(session: UploadSession): Effect.Effect<void, unknown> {
+  #singleUpload(session: UploadSession): Effect.Effect<void, UploadFailure> {
     return Effect.suspend(() => {
       const initial = session.single_upload;
       if (!initial) {
-        return Effect.fail(new Error("The upload session omitted its signed upload request"));
+        return Effect.fail(
+          new UploadSessionError("The upload session omitted its signed upload request"),
+        );
       }
       let request = initial;
       const refresh = () =>
         Effect.flatMap(this.#api.getUploadSession(this.#workspaceId, session.id), (detail) => {
           if (!detail.upload_session.single_upload) {
             return Effect.fail(
-              new Error("The refreshed upload session omitted its signed request"),
+              new UploadSessionError("The refreshed upload session omitted its signed request"),
             );
           }
           request = detail.upload_session.single_upload;
@@ -623,12 +676,14 @@ class BrowserAssetUploadTask implements AssetUploadTask {
     session: UploadSession,
     completedParts: CompletedPart[],
     persist: (parts: CompletedPart[]) => void,
-  ): Effect.Effect<CompletedPart[], unknown> {
+  ): Effect.Effect<CompletedPart[], UploadFailure> {
     return Effect.gen(
       function* (this: BrowserAssetUploadTask) {
         const multipart = session.multipart;
         if (!multipart) {
-          return yield* Effect.fail(new Error("The upload session omitted multipart instructions"));
+          return yield* Effect.fail(
+            new UploadSessionError("The upload session omitted multipart instructions"),
+          );
         }
         const completed = new Map(completedParts.map((part) => [part.part_number, part]));
         const loadedByPart = new Map<number, number>();
@@ -666,15 +721,15 @@ class BrowserAssetUploadTask implements AssetUploadTask {
         let nextPartIndex = 0;
         const stopState: UploadStopState = { stopped: false };
         const stop = () => stopState;
-        const failSiblings = (cause: Cause.Cause<unknown>) => {
+        const failSiblings = (cause: Cause.Cause<UploadFailure>) => {
           if (stopState.stopped) return;
           stopState.reason = cause;
           stopState.stopped = true;
           this.#abortActiveRequests();
           this.#wake();
         };
-        const worker: Effect.Effect<void, unknown> = Effect.suspend(() => {
-          const loop = (): Effect.Effect<void, unknown> => {
+        const worker: Effect.Effect<void, UploadFailure> = Effect.suspend(() => {
+          const loop = (): Effect.Effect<void, UploadFailure> => {
             if (stopState.stopped) return Effect.void;
             const signedPart = signedParts[nextPartIndex++];
             if (!signedPart) return Effect.void;
@@ -696,7 +751,9 @@ class BrowserAssetUploadTask implements AssetUploadTask {
                 (response) => {
                   const refreshed = response.parts[0];
                   if (!refreshed) {
-                    return Effect.fail(new Error("The part URL refresh returned no URL"));
+                    return Effect.fail(
+                      new UploadSessionError("The part URL refresh returned no URL"),
+                    );
                   }
                   return Effect.succeed(refreshed);
                 },
@@ -711,7 +768,9 @@ class BrowserAssetUploadTask implements AssetUploadTask {
               Effect.andThen((etag) => {
                 if (!etag) {
                   return Effect.fail(
-                    new Error(`Upload part ${signedPart.part_number} did not return an ETag`),
+                    new UploadSessionError(
+                      `Upload part ${signedPart.part_number} did not return an ETag`,
+                    ),
                   );
                 }
                 completed.set(signedPart.part_number, {
@@ -752,7 +811,7 @@ class BrowserAssetUploadTask implements AssetUploadTask {
       detail: UploadSessionDetailResponse | UploadSessionResponse;
       record: ResumableUpload;
     },
-    unknown
+    UploadFailure
   > {
     return Effect.gen(
       function* (this: BrowserAssetUploadTask) {
@@ -764,7 +823,7 @@ class BrowserAssetUploadTask implements AssetUploadTask {
           );
           if (!existing || !matchesFileFingerprint(existing.file, this.#file)) {
             return yield* Effect.fail(
-              new Error("Select the same local file to resume this upload"),
+              new UploadSessionError("Select the same local file to resume this upload"),
             );
           }
           detail = yield* this.#api.getUploadSession(this.#workspaceId, this.#resumeSessionId);
@@ -786,7 +845,7 @@ class BrowserAssetUploadTask implements AssetUploadTask {
         const session = detail.upload_session;
         if (session.file_size !== this.#file.size || session.content_type !== this.#file.type) {
           return yield* Effect.fail(
-            new Error("The selected file does not match the upload session"),
+            new UploadSessionError("The selected file does not match the upload session"),
           );
         }
         const local = listResumableUploads(this.#storageForAccess()).find(
@@ -822,14 +881,16 @@ class BrowserAssetUploadTask implements AssetUploadTask {
   }
 
   #notifySessionStart(assetId: string): void {
-    try {
-      void Promise.resolve(this.#onSessionStart(assetId)).catch(() => undefined);
-    } catch {
-      return;
-    }
+    void (async () => {
+      try {
+        await this.#onSessionStart(assetId);
+      } catch (error) {
+        reportFrontendError(error, "upload-session-start-subscriber");
+      }
+    })();
   }
 
-  #program(): Effect.Effect<Asset, unknown> {
+  #program(): Effect.Effect<Asset, UploadFailure> {
     return Effect.gen(
       function* (this: BrowserAssetUploadTask) {
         const { detail, record } = yield* this.#loadSession();

@@ -371,11 +371,13 @@ export async function verifyPromotionEvidence(
 function promotionEvidenceSuffix(promotionEvidence) {
   if (!promotionEvidence) return "";
   const references = evidenceKinds
+    .values()
     .filter((kind) => promotionEvidence[kind])
     .map((kind) => {
       const reference = promotionEvidence[kind];
       return `[${kind}](${reference.url}) \`${reference.digest}\``;
-    });
+    })
+    .toArray();
   return references.length > 0 ? ` Immutable promotion evidence: ${references.join(", ")}.` : "";
 }
 
@@ -507,8 +509,10 @@ export async function run(args, dependencies) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === scriptPath) {
-  run(process.argv.slice(2)).catch((error) => {
+  try {
+    await run(process.argv.slice(2));
+  } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
-  });
+  }
 }

@@ -15,25 +15,35 @@ const CONNECTION_STATUS_ROSTER = {
   reconnect_required: true,
 } satisfies Record<ConnectionStatus, true>;
 
-export const CONNECTION_STATUSES = Object.keys(
-  CONNECTION_STATUS_ROSTER,
-) as readonly ConnectionStatus[];
+export const CONNECTION_STATUSES = Object.keys(CONNECTION_STATUS_ROSTER).filter(
+  (key): key is ConnectionStatus => Object.hasOwn(CONNECTION_STATUS_ROSTER, key),
+);
 
-const oauthOutcomes: Record<string, string> = {
-  connected: "{platform} connected successfully.",
-  connection_failed:
+const oauthOutcomes = new Map([
+  ["connected", "{platform} connected successfully."],
+  [
+    "connection_failed",
     "{platform} authorization succeeded, but the account could not be saved. Try connecting again.",
-  consent_denied: "{platform} connection was cancelled before permission was granted.",
-  missing_code:
+  ],
+  ["consent_denied", "{platform} connection was cancelled before permission was granted."],
+  [
+    "missing_code",
     "{platform} connection could not be completed because the provider omitted its code.",
-  provider_error:
+  ],
+  [
+    "provider_error",
     "{platform} connection could not be completed because the provider rejected the exchange.",
-  provider_unavailable: "{platform} connection is not available yet.",
-  selection_required:
+  ],
+  ["provider_unavailable", "{platform} connection is not available yet."],
+  [
+    "selection_required",
     "{platform} authorization did not identify a single publishing account. Choose the intended account in the provider and try again.",
-  state_invalid:
+  ],
+  [
+    "state_invalid",
     "{platform} connection expired or could not be verified. Start again when the provider is available.",
-};
+  ],
+]);
 
 const displayNames = {
   tiktok: "TikTok",
@@ -43,9 +53,13 @@ const displayNames = {
   threads: "Threads",
 } satisfies Record<SupportedPlatform, string>;
 
+function isSupportedPlatform(platform: string): platform is SupportedPlatform {
+  return Object.hasOwn(displayNames, platform);
+}
+
 export function platformDisplayName(platform: string): string {
-  if (Object.hasOwn(displayNames, platform)) {
-    return displayNames[platform as SupportedPlatform];
+  if (isSupportedPlatform(platform)) {
+    return displayNames[platform];
   }
   reportUnknownContractValue("platform", platform);
   return platform;
@@ -103,9 +117,10 @@ export function oauthOutcomeMessage(
   language: Language = "en",
 ): string | null {
   if (!outcome || !provider) return null;
-  if (!Object.hasOwn(oauthOutcomes, outcome)) {
+  const message = oauthOutcomes.get(outcome);
+  if (message === undefined) {
     reportUnknownContractValue("oauth_outcome", outcome);
     return null;
   }
-  return translate(language, oauthOutcomes[outcome], { platform: platformDisplayName(provider) });
+  return translate(language, message, { platform: platformDisplayName(provider) });
 }

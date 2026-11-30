@@ -9,7 +9,7 @@ import {
   type AutomationJobError,
 } from "./effect/index";
 import type { AutomationEnv } from "./env";
-import { safeErrorMessage } from "./errors";
+import { AutomationError, automationError, safeErrorMessage } from "./errors";
 import { sanitizeNotificationPayload, type OutboxMessage } from "./messages";
 import {
   createPostgresOutboxRepository,
@@ -43,8 +43,9 @@ export interface RelayOutboxOptions {
 
 const maximumAttempts = 10;
 const leaseSeconds = 120;
+const queueDispatchConcurrency = 4;
 
-function safePayload(row: OutboxRow): Record<string, unknown> {
+function safePayload(row: OutboxRow) {
   switch (row.topic) {
     case "asset.upload.created":
     case "asset.processing.requested":
@@ -86,43 +87,55 @@ function safePayload(row: OutboxRow): Record<string, unknown> {
 function queueFor(
   env: AutomationEnv,
   row: OutboxRow,
-): Effect.Effect<Queue<unknown> | null, Error, PublishQueueResolver> {
+): Effect.Effect<Queue<unknown> | null, AutomationError, PublishQueueResolver> {
   return Effect.gen(function* () {
     if (row.topic.startsWith("asset.")) {
       if (!env.ASSET_PROCESSING_QUEUE) {
-        return yield* Effect.fail(new Error("asset-processing Queue binding is unavailable"));
+        return yield* Effect.fail(
+          new AutomationError({ message: "asset-processing Queue binding is unavailable" }),
+        );
       }
       return env.ASSET_PROCESSING_QUEUE;
     }
     if (row.topic === "comment.reply.requested") {
       if (!env.REPLIES_QUEUE) {
-        return yield* Effect.fail(new Error("replies Queue binding is unavailable"));
+        return yield* Effect.fail(
+          new AutomationError({ message: "replies Queue binding is unavailable" }),
+        );
       }
       return env.REPLIES_QUEUE;
     }
     if (row.topic === "channel.revocation.requested") {
       if (!env.CHANNEL_REVOCATION_QUEUE) {
-        return yield* Effect.fail(new Error("channel-revocation Queue binding is unavailable"));
+        return yield* Effect.fail(
+          new AutomationError({ message: "channel-revocation Queue binding is unavailable" }),
+        );
       }
       return env.CHANNEL_REVOCATION_QUEUE;
     }
     if (row.topic === "notification.delivery.requested") {
       if (!env.NOTIFICATIONS_QUEUE) {
-        return yield* Effect.fail(new Error("notifications Queue binding is unavailable"));
+        return yield* Effect.fail(
+          new AutomationError({ message: "notifications Queue binding is unavailable" }),
+        );
       }
       return env.NOTIFICATIONS_QUEUE;
     }
     if (row.topic.startsWith("distribution.")) {
       if (!row.platform) {
         return yield* Effect.fail(
-          new Error("distribution platform is unavailable for Queue routing"),
+          new AutomationError({
+            message: "distribution platform is unavailable for Queue routing",
+          }),
         );
       }
       const resolver = yield* PublishQueueResolver;
       return yield* resolver.queueFor(row.platform);
     }
     if (row.topic.startsWith("telemetry.")) return null;
-    return yield* Effect.fail(new Error(`unsupported outbox topic: ${row.topic}`));
+    return yield* Effect.fail(
+      new AutomationError({ message: `unsupported outbox topic: ${row.topic}` }),
+    );
   });
 }
 
@@ -167,7 +180,7 @@ interface DispatchOutcome {
 function publishQueueMessages(
   queue: Queue<unknown>,
   messages: readonly PendingOutboxMessage[],
-): Effect.Effect<DispatchOutcome, Error, QueuePublisher> {
+): Effect.Effect<DispatchOutcome, AutomationError, QueuePublisher> {
   return Effect.gen(function* () {
     const publisher = yield* QueuePublisher;
     yield* publisher.sendBatch(
@@ -190,7 +203,7 @@ export function relayOutbox(
   const now = options.now ?? (() => Date.now());
   return Effect.gen(function* () {
     if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 100) {
-      yield* Effect.fail(
+      return yield* Effect.fail(
         classifyJobError(new RangeError("outbox batch size must be between 1 and 100")),
       );
     }
@@ -215,25 +228,31 @@ export function relayOutbox(
         failed.push({ cause: Cause.squash(routed.cause), row });
         continue;
       }
-      try {
-        const queue = routed.value;
-        const pending = { message: messageFor(row), row };
-        if (!queue) {
-          publishedWithoutQueue.push({ ...pending, delaySeconds: null });
-          continue;
-        }
-        const delaySeconds = publishDelaySeconds(row, nowMs);
-        if (delaySeconds !== null && delaySeconds > maximumDelayedDeliverySeconds) {
-          publishedWithoutQueue.push({ ...pending, delaySeconds });
-          continue;
-        }
-        const group = queueGroups.get(queue);
-        const queuedPending = { ...pending, delaySeconds };
-        if (group) group.push(queuedPending);
-        else queueGroups.set(queue, [queuedPending]);
-      } catch (cause) {
-        failed.push({ cause, row });
+      const prepared = yield* Effect.exit(
+        Effect.try({
+          catch: automationError("outbox message preparation failed"),
+          try: () => ({ delaySeconds: publishDelaySeconds(row, nowMs), message: messageFor(row) }),
+        }),
+      );
+      if (Exit.isFailure(prepared)) {
+        failed.push({ cause: Cause.squash(prepared.cause), row });
+        continue;
       }
+      const queue = routed.value;
+      const pending = { message: prepared.value.message, row };
+      if (!queue) {
+        publishedWithoutQueue.push({ ...pending, delaySeconds: null });
+        continue;
+      }
+      const delaySeconds = prepared.value.delaySeconds;
+      if (delaySeconds !== null && delaySeconds > maximumDelayedDeliverySeconds) {
+        publishedWithoutQueue.push({ ...pending, delaySeconds });
+        continue;
+      }
+      const group = queueGroups.get(queue);
+      const queuedPending = { ...pending, delaySeconds };
+      if (group) group.push(queuedPending);
+      else queueGroups.set(queue, [queuedPending]);
     }
 
     const dispatched = yield* Effect.all(
@@ -247,7 +266,7 @@ export function relayOutbox(
             }),
         ),
       ),
-      { concurrency: "unbounded" },
+      { concurrency: queueDispatchConcurrency },
     );
     const published = [
       ...publishedWithoutQueue,

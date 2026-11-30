@@ -132,6 +132,11 @@ export interface UsageReportInput {
   readonly expectedIntervalStartedAt?: string;
 }
 
+export interface DiagnosticErrorShape {
+  readonly name: string;
+  readonly stack?: string;
+}
+
 export interface DiagnosticReportInput {
   readonly category: DiagnosticCategory;
   readonly failureClass?: ProviderFailureClass;
@@ -140,7 +145,7 @@ export interface DiagnosticReportInput {
   readonly operation: OperationCategory;
   readonly platform?: Platform;
   readonly handled: boolean;
-  readonly error: { readonly name: string; readonly stack?: string };
+  readonly error: DiagnosticErrorShape;
 }
 
 export interface DeliverySummary {

@@ -14,7 +14,7 @@ import { loadCurrentUser } from "../src/current-user";
 import { createThreadsAdapter, createYouTubeAdapter, ProviderRegistry } from "@meltiply/providers";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import type { ApiWorkerEnv } from "../src/env";
-import { wrapPoolConnect } from "../test-support/fakes";
+import { storageShapeFromLayer, unreplayed, wrapPoolConnect } from "../test-support/fakes";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {
@@ -225,12 +225,14 @@ async function deleteRangeFixture(): Promise<void> {
 
 describeIntegration("core API PostgreSQL query budgets", () => {
   const assetService = createAssetApiService({
-    storageServiceLayer: createStorageServiceTest({
-      signDownload: ({ key }) => Effect.succeed(`https://r2.example/download/${key}`),
-      signMultipartPart: ({ key, partNumber }) =>
-        Effect.succeed(`https://r2.example/upload/${key}?partNumber=${partNumber}`),
-      signUpload: ({ key }) => Effect.succeed(`https://r2.example/upload/${key}`),
-    }),
+    storageService: storageShapeFromLayer(
+      createStorageServiceTest({
+        signDownload: ({ key }) => Effect.succeed(`https://r2.example/download/${key}`),
+        signMultipartPart: ({ key, partNumber }) =>
+          Effect.succeed(`https://r2.example/upload/${key}?partNumber=${partNumber}`),
+        signUpload: ({ key }) => Effect.succeed(`https://r2.example/upload/${key}`),
+      }),
+    ),
   });
   const providerRegistry = new ProviderRegistry();
   providerRegistry.register(
@@ -796,7 +798,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
               `query-budget-schedule-${sample}`,
             ),
           );
-          return { body, rows: body.value.distributions.length };
+          return { body, rows: unreplayed(body).distributions.length };
         },
       },
       {
@@ -820,7 +822,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
               `query-budget-scheduled-schedule-${sample}`,
             ),
           );
-          return { body, rows: body.value.distributions.length };
+          return { body, rows: unreplayed(body).distributions.length };
         },
       },
       {

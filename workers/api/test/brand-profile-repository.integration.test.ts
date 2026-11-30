@@ -240,7 +240,7 @@ describe("BrandProfileRepository", () => {
 
     describe("activeBrandProfiles", () => {
       const listed = (tenant: Tenant) =>
-        inTransaction(repository, tenant.viewer, (tx) => tx.activeBrandProfiles());
+        inTransaction(repository, tenant.viewer, (tx) => tx.activeBrandProfiles);
 
       it("profiles in name order, without deleted or foreign ones", async () => {
         const tenant = await harness.tenant();
@@ -264,8 +264,10 @@ describe("BrandProfileRepository", () => {
         const older = await harness.seedDeletedProfile(tenant, "Older", "2026-01-02T00:00:00.000Z");
         const newer = await harness.seedDeletedProfile(tenant, "Newer", "2026-01-03T00:00:00.000Z");
 
-        const deleted = await inTransaction(repository, tenant.admin, (tx) =>
-          tx.deletedBrandProfiles(),
+        const deleted = await inTransaction(
+          repository,
+          tenant.admin,
+          (tx) => tx.deletedBrandProfiles,
         );
 
         expect(deleted.map((row) => row.id)).toEqual([newer, older]);
@@ -276,7 +278,7 @@ describe("BrandProfileRepository", () => {
         await harness.seedDeletedProfile(tenant, "Gone", "2026-01-02T00:00:00.000Z");
 
         expect(
-          await inTransaction(repository, tenant.editor, (tx) => tx.deletedBrandProfiles()),
+          await inTransaction(repository, tenant.editor, (tx) => tx.deletedBrandProfiles),
         ).toEqual([]);
       });
     });

@@ -1,15 +1,14 @@
 import { useState } from "react";
 
-function normalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(normalize);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, entry]) => [key, normalize(entry)]),
-    );
-  }
-  return value;
+function isStringKeyedObject(value: unknown): value is { [key: string]: unknown } {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sortedKeysCopy(value: unknown) {
+  if (!isStringKeyedObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).sort(([left], [right]) => left.localeCompare(right)),
+  );
 }
 
 export function createMutationKey(
@@ -27,7 +26,7 @@ export function createMutationKey(
 }
 
 export function mutationFingerprint(input: unknown): string {
-  return JSON.stringify(normalize(input)) ?? "undefined";
+  return JSON.stringify(input, (_key, value) => sortedKeysCopy(value)) ?? "undefined";
 }
 
 const MAX_ACTIVE_FINGERPRINTS = 64;

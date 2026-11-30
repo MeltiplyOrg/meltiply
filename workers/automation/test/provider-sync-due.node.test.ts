@@ -1,7 +1,11 @@
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import { analyticsTerminalAgeSeconds, demandDrivenCommentsAgeSeconds } from "@meltiply/domain";
-import { ProviderRegistry, type ProviderAdapter } from "@meltiply/providers";
+import {
+  createProviderServiceLive,
+  ProviderRegistry,
+  type ProviderAdapter,
+} from "@meltiply/providers";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const { withSystemTransactionEffect } = vi.hoisted(() => ({
@@ -31,6 +35,10 @@ const syncNow = new Date("2026-07-19T12:00:00Z");
 const queuePublisherLayer = createQueuePublisherTest({
   sendBatch: () => Effect.void,
 });
+
+function syncTestLayers(registry: ProviderRegistry) {
+  return Layer.mergeAll(queuePublisherLayer, createProviderServiceLive(registry));
+}
 
 function capabilityFor(
   platform: "threads" | "tiktok",
@@ -158,6 +166,7 @@ async function processCadence(
   const prior =
     workload === "analytics" && active ? { comments: 0, likes: 0, shares: 0, views: 0 } : undefined;
   const { env, query, transaction } = processingHarness(row, prior);
+  const syncRegistry = processingRegistry(workload, active, nextCursor);
   await expect(
     Effect.runPromise(
       Effect.provide(
@@ -174,11 +183,11 @@ async function processCadence(
           {
             decryptToken: async () => "provider-access",
             now: () => syncNow,
-            providerRegistry: processingRegistry(workload, active, nextCursor),
+            providerRegistry: syncRegistry,
             transaction,
           },
         ),
-        queuePublisherLayer,
+        syncTestLayers(syncRegistry),
       ),
     ),
   ).resolves.toBe("processed");
@@ -207,6 +216,7 @@ async function processAnalyticsSnapshot(
     platform_user_id: "account-1",
   };
   const { env, query, transaction } = processingHarness(row, prior);
+  const syncRegistry = processingRegistry("analytics", true);
   await expect(
     Effect.runPromise(
       Effect.provide(
@@ -223,11 +233,11 @@ async function processAnalyticsSnapshot(
           {
             decryptToken: async () => "provider-access",
             now: () => syncNow,
-            providerRegistry: processingRegistry("analytics", true),
+            providerRegistry: syncRegistry,
             transaction,
           },
         ),
-        queuePublisherLayer,
+        syncTestLayers(syncRegistry),
       ),
     ),
   ).resolves.toBe("processed");
@@ -387,6 +397,7 @@ describe("analytics sync terminal age", () => {
     };
     const { env, query, transaction } = processingHarness(row);
 
+    const syncRegistry = processingRegistry("analytics", true);
     await expect(
       Effect.runPromise(
         Effect.provide(
@@ -403,12 +414,12 @@ describe("analytics sync terminal age", () => {
             {
               decryptToken: async () => "provider-access",
               now: () => syncNow,
-              providerRegistry: processingRegistry("analytics", true),
+              providerRegistry: syncRegistry,
               sendTrigger,
               transaction,
             },
           ),
-          queuePublisherLayer,
+          syncTestLayers(syncRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -463,6 +474,7 @@ describe("demand-driven comment sync threshold", () => {
       token_expires_at: "2026-08-01T00:00:00Z",
     });
 
+    const syncRegistry = processingRegistry("comments", true);
     await expect(
       Effect.runPromise(
         Effect.provide(
@@ -479,12 +491,12 @@ describe("demand-driven comment sync threshold", () => {
             {
               decryptToken: async () => "provider-access",
               now: () => syncNow,
-              providerRegistry: processingRegistry("comments", true),
+              providerRegistry: syncRegistry,
               sendTrigger,
               transaction,
             },
           ),
-          queuePublisherLayer,
+          syncTestLayers(syncRegistry),
         ),
       ),
     ).resolves.toBe("processed");
@@ -632,6 +644,7 @@ describe("delayed delivery trigger scheduling", () => {
     };
     const { env, transaction } = processingHarness(row);
 
+    const syncRegistry = processingRegistry("analytics", false);
     await Effect.runPromise(
       Effect.provide(
         processProviderSyncMessage(
@@ -647,12 +660,12 @@ describe("delayed delivery trigger scheduling", () => {
           {
             decryptToken: async () => "provider-access",
             now: () => syncNow,
-            providerRegistry: processingRegistry("analytics", false),
+            providerRegistry: syncRegistry,
             sendTrigger,
             transaction,
           },
         ),
-        queuePublisherLayer,
+        syncTestLayers(syncRegistry),
       ),
     );
 
@@ -690,6 +703,7 @@ describe("delayed delivery trigger scheduling", () => {
     };
     const { env, query, transaction } = processingHarness(row);
 
+    const syncRegistry = processingRegistry("analytics", false);
     await Effect.runPromise(
       Effect.provide(
         processProviderSyncMessage(
@@ -705,12 +719,12 @@ describe("delayed delivery trigger scheduling", () => {
           {
             decryptToken: async () => "provider-access",
             now: () => syncNow,
-            providerRegistry: processingRegistry("analytics", false),
+            providerRegistry: syncRegistry,
             sendTrigger,
             transaction,
           },
         ),
-        queuePublisherLayer,
+        syncTestLayers(syncRegistry),
       ),
     );
 
@@ -789,7 +803,7 @@ describe("token refresh authoritative single event guard", () => {
             transaction,
           },
         ),
-        queuePublisherLayer,
+        syncTestLayers(registry),
       ),
     );
 
@@ -840,7 +854,7 @@ describe("hourly provider sync recovery sweep", () => {
         sweepDueProviderJobs(env, {
           providerRegistry: registry,
         }),
-        queuePublisherLayer,
+        syncTestLayers(registry),
       ),
     );
     expect(result).toEqual({ analytics: 0, comments: 0, token_refresh: 0 });

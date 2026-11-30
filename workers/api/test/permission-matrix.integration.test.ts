@@ -36,7 +36,7 @@ const unknownId = "00000000-0000-4000-8000-000000000999";
 const inviteeSubject = "auth_user_permission_matrix_invitee";
 const inviteeEmail = "permission-matrix-invitee@meltiply.local";
 
-const identities: Record<string, JwtIdentity> = {
+const identities = {
   admin: {
     email: "beta@meltiply.local",
     emailVerified: true,
@@ -67,11 +67,16 @@ const identities: Record<string, JwtIdentity> = {
     name: "Delta Viewer",
     subject: "auth_user_local_delta",
   },
-};
+} satisfies Record<string, JwtIdentity>;
+const identityByToken = new Map(Object.entries(identities));
 
 const mailed: MailMessage[] = [];
 const app = createApiApp({
-  verifyJwtToken: async (_env, token) => identities[token]!,
+  verifyJwtToken: async (_env, token) => {
+    const identity = identityByToken.get(token);
+    if (!identity) throw new Error(`unregistered test token: ${token}`);
+    return identity;
+  },
   workspaceLifecycle: {
     mailServiceLayer: createMailServiceTest({
       send: (message) =>

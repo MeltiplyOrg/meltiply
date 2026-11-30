@@ -62,6 +62,12 @@ function release() {
   for (const resolve of pending.splice(0)) resolve();
 }
 
+function percentile95(latencies: number[]): number {
+  const value = latencies[Math.ceil(latencies.length * 0.95) - 1];
+  assert.ok(value !== undefined, "latency percentiles require at least one sample");
+  return value;
+}
+
 function record(scenario: string, before: number, samples: { ms: number }[], canceled = 0) {
   const latencies = samples.map((sample) => sample.ms).sort((a, b) => a - b);
   observations.push({
@@ -72,7 +78,7 @@ function record(scenario: string, before: number, samples: { ms: number }[], can
     latency_ms: {
       count: samples.length,
       mean: latencies.reduce((sum, value) => sum + value, 0) / latencies.length,
-      p95: latencies[Math.ceil(latencies.length * 0.95) - 1]!,
+      p95: percentile95(latencies),
     },
   });
 }
@@ -130,7 +136,10 @@ try {
           serviceBindings: {
             REQUIREMENTS_UPSTREAM: async () => {
               const attempt = ++upstreamCalls;
-              if (held) await new Promise<void>((resolve) => pending.push(resolve));
+              if (held)
+                await new Promise<void>((resolve) => {
+                  pending.push(resolve);
+                });
               return Response.json({
                 commentAllowed: true,
                 creatorAvatarUrl: "https://example.test/avatar.png",

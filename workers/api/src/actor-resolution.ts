@@ -39,12 +39,7 @@ interface InvitationRow extends Record<string, unknown> {
   role: string;
 }
 
-function verifiedIdentity(identity: JwtIdentity): {
-  authUserId: string;
-  email: string;
-  emailVerified: boolean;
-  name: string | null;
-} {
+function verifiedIdentity(identity: JwtIdentity) {
   const authUserId = identity.subject?.trim();
   const email = identity.email?.trim();
   if (!authUserId || !email) {

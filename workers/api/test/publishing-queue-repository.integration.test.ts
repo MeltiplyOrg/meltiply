@@ -410,7 +410,7 @@ describe("PublishingQueueRepository", () => {
         const { postId, tenant } = await queued();
 
         const released = await inTransaction(repository, tenant.editor, (tx) =>
-          Effect.flatMap(tx.lockQueuedPost(postId), (post) => post.released()),
+          Effect.flatMap(tx.lockQueuedPost(postId), (post) => post.released),
         );
 
         expect(released).toMatchObject({ distributions: [], id: postId, queue_membership: null });

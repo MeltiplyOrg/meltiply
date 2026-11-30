@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { systemPoolFor } from "../src/database";
 import { enqueueDueDistributions, processDistributionMessage } from "../src/distribution";
+import { integrationJobLayer } from "./integration-doubles";
 import { distributionProcessingGraceSeconds } from "../src/due-work";
 import type { AutomationEnv } from "../src/env";
 import type { OutboxMessage } from "../src/messages";
@@ -731,13 +732,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
     }));
     const mediaFor = mediaResolver();
 
+    const syncRegistry = youtubeRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[0]!, youtubeDistributionId), {
-          decryptToken: async (stored) => `decrypted:${stored}`,
-          mediaFor,
-          providerRegistry: youtubeRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[0]!, youtubeDistributionId), {
+            decryptToken: async (stored) => `decrypted:${stored}`,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
 
@@ -820,13 +825,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
       ),
     );
 
+    const syncRegistry = youtubeRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[0]!, youtubeDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor,
-          providerRegistry: youtubeRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[0]!, youtubeDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
     expect(publish).toHaveBeenCalledOnce();
@@ -892,13 +901,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
     }));
     const mediaFor = mediaResolver();
 
+    const syncRegistry = threadsRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[1]!, partialDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor,
-          providerRegistry: threadsRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[1]!, partialDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
     expect(mediaFor).toHaveBeenCalledTimes(1);
@@ -932,13 +945,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
     }));
     const mediaFor = mediaResolver();
 
+    const syncRegistry = youtubeRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[3]!, textOnlyDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor,
-          providerRegistry: youtubeRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[3]!, textOnlyDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
     expect(mediaFor).not.toHaveBeenCalled();
@@ -964,13 +981,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
       },
     }));
 
+    const syncRegistry = threadsRegistry(succeeded);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[1]!, partialDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor: mediaResolver(),
-          providerRegistry: threadsRegistry(succeeded),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[1]!, partialDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor: mediaResolver(),
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
     await runSystemTransaction(env, async (client) => {
@@ -1004,13 +1025,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
         ],
       );
     });
+    const syncRegistry2 = facebookRegistry(rejected);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[4]!, rejectedDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor: mediaResolver(),
-          providerRegistry: facebookRegistry(rejected),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[4]!, rejectedDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor: mediaResolver(),
+            providerRegistry: syncRegistry2,
+          }),
+          integrationJobLayer(env, syncRegistry2),
+        ),
       ),
     ).resolves.toBe("processed");
 
@@ -1052,12 +1077,16 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
     }));
     const eventId = eventIds[2]!;
 
+    const syncRegistry = youtubeRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventId, leaseRecoveryDistributionId), {
-          decryptToken: async (stored) => stored,
-          providerRegistry: youtubeRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventId, leaseRecoveryDistributionId), {
+            decryptToken: async (stored) => stored,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("skipped");
     expect(publish).not.toHaveBeenCalled();
@@ -1317,30 +1346,41 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
     };
     const message = publishMessage("distribution-integration-partial-warning", mixedDistributionId);
     await expect(
-      Effect.runPromise(processDistributionMessage(env, message, dependencies)),
-    ).resolves.toBe("processed");
-    await expect(
       Effect.runPromise(
-        processDistributionMessage(
-          env,
-          {
-            ...message,
-            event_id: `${message.event_id}-reconcile`,
-            topic: "distribution.reconcile.requested",
-          },
-          dependencies,
+        Effect.provide(
+          processDistributionMessage(env, message, dependencies),
+          integrationJobLayer(env, dependencies.providerRegistry),
         ),
       ),
     ).resolves.toBe("processed");
     await expect(
       Effect.runPromise(
-        processDistributionMessage(
-          env,
-          {
-            ...message,
-            event_id: `${message.event_id}-redelivery`,
-          },
-          dependencies,
+        Effect.provide(
+          processDistributionMessage(
+            env,
+            {
+              ...message,
+              event_id: `${message.event_id}-reconcile`,
+              topic: "distribution.reconcile.requested",
+            },
+            dependencies,
+          ),
+          integrationJobLayer(env, dependencies.providerRegistry),
+        ),
+      ),
+    ).resolves.toBe("processed");
+    await expect(
+      Effect.runPromise(
+        Effect.provide(
+          processDistributionMessage(
+            env,
+            {
+              ...message,
+              event_id: `${message.event_id}-redelivery`,
+            },
+            dependencies,
+          ),
+          integrationJobLayer(env, dependencies.providerRegistry),
         ),
       ),
     ).resolves.toBe("skipped");
@@ -1381,13 +1421,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
       ),
     );
 
+    const syncRegistry = instagramRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[5]!, mixedDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor,
-          providerRegistry: instagramRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[5]!, mixedDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
 
@@ -1452,13 +1496,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
       ),
     );
 
+    const syncRegistry = instagramRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[5]!, mixedDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor,
-          providerRegistry: instagramRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[5]!, mixedDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
 
@@ -1504,13 +1552,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
     }));
     const mediaFor = byteResolver();
 
+    const syncRegistry = instagramRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[6]!, unapprovedDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor,
-          providerRegistry: instagramRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[6]!, unapprovedDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("processed");
 
@@ -1572,13 +1624,17 @@ describeIntegration("Distribution publication with PostgreSQL", () => {
       ),
     );
 
+    const syncRegistry = youtubeRegistry(publish);
     await expect(
       Effect.runPromise(
-        processDistributionMessage(env, publishMessage(eventIds[0]!, youtubeDistributionId), {
-          decryptToken: async (stored) => stored,
-          mediaFor,
-          providerRegistry: youtubeRegistry(publish),
-        }),
+        Effect.provide(
+          processDistributionMessage(env, publishMessage(eventIds[0]!, youtubeDistributionId), {
+            decryptToken: async (stored) => stored,
+            mediaFor,
+            providerRegistry: syncRegistry,
+          }),
+          integrationJobLayer(env, syncRegistry),
+        ),
       ),
     ).resolves.toBe("skipped");
 

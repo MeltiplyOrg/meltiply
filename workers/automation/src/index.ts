@@ -7,26 +7,24 @@ import {
 import { PLATFORM_IDS } from "@meltiply/domain";
 import { createTraceId, errorDiagnostic, elapsedMilliseconds, log } from "@meltiply/observability";
 
-import { Cause, Effect, Exit } from "effect";
-import type { ProviderRegistry } from "@meltiply/providers";
+import { Cause, Effect, Exit, Predicate } from "effect";
+import type { ProviderRegistry, ProviderService } from "@meltiply/providers";
 import {
   classifyJobError,
   configureJobLogging,
   exitToJobOutcome,
   jobScope,
-  makeJobContext,
   queueBackoffDelaySeconds,
   recoverJobErrorCause,
   ReplyWorkflowDispatcher,
   runJobProgram,
   TerminalJobError,
+  type AutomationJobError,
+  type JobScope,
+  type PublishQueueResolver,
+  type QueuePublisher,
 } from "./effect/index";
-import type {
-  AutomationJobError,
-  JobScope,
-  PublishQueueResolver,
-  QueuePublisher,
-} from "./effect/index";
+import type { DeliverySummary, ReportingService } from "@meltiply/reporting";
 import type { AssetJobProcessor } from "./assets";
 import type { AutomationEnv } from "./env";
 import {
@@ -46,7 +44,6 @@ import {
 } from "./diagnostic-reporting";
 import type { OutboxRelayResult } from "./outbox";
 import type { ProviderDueResult } from "./provider-sync";
-import type { DeliverySummary } from "@meltiply/reporting";
 import type { RetentionResult } from "./retention";
 import type { UsageReportResult } from "./usage-reporting";
 
@@ -70,16 +67,13 @@ export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkfl
       async () => {
         const env = { ...this.env };
         const startedAt = performance.now();
-        const scope = jobScope(
-          env,
-          makeJobContext({
-            jobId: event.payload.event_id,
-            ...(event.payload.request_id ? { requestId: event.payload.request_id } : {}),
-            source: "workflow",
-            traceId,
-            workflowId: event.instanceId,
-          }),
-        );
+        const scope = jobScope(env, {
+          jobId: event.payload.event_id,
+          ...(event.payload.request_id ? { requestId: event.payload.request_id } : {}),
+          source: "workflow",
+          traceId,
+          workflowId: event.instanceId,
+        });
         const program = Effect.flatMap(
           Effect.tryPromise({
             catch: (cause) => classifyJobError(cause),
@@ -87,7 +81,7 @@ export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkfl
           }),
           (module) => module.processReplyMessage(env, replyWorkflowMessage(event.payload)),
         );
-        const exit = await runJobProgram(Effect.provide(program, scope.runtimeLayer));
+        const exit = await runJobProgram(program, scope.runtimeLayer);
         const mapped = exitToJobOutcome(exit);
         if (mapped.outcome === "processed") {
           const outcome =
@@ -156,27 +150,31 @@ export interface AutomationDependencies {
   assetProcessorFor?: (env: AutomationEnv) => AssetJobProcessor | Promise<AssetJobProcessor>;
   sweepAccountAnalytics?: (
     env: AutomationEnv,
-  ) => Effect.Effect<{ failed: number; recorded: number; scanned: number }, unknown>;
-  relay?: (env: AutomationEnv) => Effect.Effect<OutboxRelayResult, unknown>;
-  enqueueDue?: (env: AutomationEnv) => Effect.Effect<number, unknown>;
-  sweepDue?: (env: AutomationEnv) => Effect.Effect<number, unknown>;
-  sweepProviderDue?: (env: AutomationEnv) => Effect.Effect<ProviderDueResult, unknown>;
-  enqueueDueReplyReconciliations?: (env: AutomationEnv) => Effect.Effect<number, unknown>;
-  runRetention?: (env: AutomationEnv) => Effect.Effect<RetentionResult, unknown>;
-  deliverImprovementReports?: (env: AutomationEnv) => Effect.Effect<DeliverySummary, unknown>;
-  enqueueDailyUsageReport?: (env: AutomationEnv) => Effect.Effect<UsageReportResult, unknown>;
+  ) => Effect.Effect<{ failed: number; recorded: number; scanned: number }, AutomationJobError>;
+  relay?: (env: AutomationEnv) => Effect.Effect<OutboxRelayResult, AutomationJobError>;
+  enqueueDue?: (env: AutomationEnv) => Effect.Effect<number, AutomationJobError>;
+  sweepDue?: (env: AutomationEnv) => Effect.Effect<number, AutomationJobError>;
+  sweepProviderDue?: (env: AutomationEnv) => Effect.Effect<ProviderDueResult, AutomationJobError>;
+  enqueueDueReplyReconciliations?: (
+    env: AutomationEnv,
+  ) => Effect.Effect<number, AutomationJobError>;
+  runRetention?: (env: AutomationEnv) => Effect.Effect<RetentionResult, AutomationJobError>;
+  deliverImprovementReports?: Effect.Effect<DeliverySummary, AutomationJobError, ReportingService>;
+  enqueueDailyUsageReport?: (
+    env: AutomationEnv,
+  ) => Effect.Effect<UsageReportResult, AutomationJobError, ReportingService>;
   providerSyncProcessor?: (
     env: AutomationEnv,
     message: ProviderSyncMessage,
-  ) => Effect.Effect<"processed" | "skipped", unknown>;
+  ) => Effect.Effect<"processed" | "skipped", AutomationJobError>;
   replyWorkflowEnqueue?: (
     env: AutomationEnv,
     message: OutboxMessage,
-  ) => Effect.Effect<"enqueued", unknown>;
+  ) => Effect.Effect<"enqueued", AutomationJobError>;
   channelRevocationProcessor?: (
     env: AutomationEnv,
     message: OutboxMessage,
-  ) => Effect.Effect<"processed" | "skipped", unknown>;
+  ) => Effect.Effect<"processed" | "skipped", AutomationJobError>;
 }
 
 type ScheduledTier = "daily" | "hourly";
@@ -204,18 +202,21 @@ interface ScheduledWorkUnit {
   name: ScheduledWorkName;
   run: (
     env: AutomationEnv,
-  ) => Effect.Effect<unknown, AutomationJobError, QueuePublisher | PublishQueueResolver>;
+  ) => Effect.Effect<
+    unknown,
+    AutomationJobError,
+    ProviderService | QueuePublisher | PublishQueueResolver | ReportingService
+  >;
   tier: ScheduledTier;
 }
 
 function withLazyModule<M, Args extends unknown[], A, R = never>(
-  override: ((...args: Args) => Effect.Effect<A, unknown>) | undefined,
+  override: ((...args: Args) => Effect.Effect<A, AutomationJobError, R>) | undefined,
   load: () => Promise<M>,
   invoke: (module: M, ...args: Args) => Effect.Effect<A, AutomationJobError, R>,
 ): (...args: Args) => Effect.Effect<A, AutomationJobError, R> {
   if (override) {
-    return (...args) =>
-      Effect.suspend(() => override(...args)).pipe(Effect.mapError(classifyJobError));
+    return (...args) => Effect.suspend(() => override(...args));
   }
   return (...args) =>
     Effect.flatMap(Effect.tryPromise({ catch: classifyJobError, try: load }), (module) =>
@@ -264,6 +265,36 @@ function queueJob(body: unknown): string {
 
 function queueProvider(queue: string): string | undefined {
   return publishQueuePattern.exec(queue)?.[1];
+}
+
+function hasStringOrganizationId(body: object): body is { organization_id: string } {
+  return "organization_id" in body && typeof body.organization_id === "string";
+}
+
+function isOutboxRelayResult(value: unknown): value is OutboxRelayResult {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "claimed" in value &&
+    typeof value.claimed === "number" &&
+    "dead" in value &&
+    typeof value.dead === "number" &&
+    "failed" in value &&
+    typeof value.failed === "number" &&
+    "published" in value &&
+    typeof value.published === "number"
+  );
+}
+
+function isRetentionResult(value: unknown): value is RetentionResult {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "deleted" in value &&
+    typeof value.deleted === "number" &&
+    "errors" in value &&
+    typeof value.errors === "number"
+  );
 }
 
 async function beginQueueFlow(
@@ -346,7 +377,7 @@ interface QueueDispatchInput {
   processProviderSync: (
     env: AutomationEnv,
     message: ProviderSyncMessage,
-  ) => Effect.Effect<"processed" | "skipped", AutomationJobError, QueuePublisher>;
+  ) => Effect.Effect<"processed" | "skipped", AutomationJobError, ProviderService | QueuePublisher>;
   processChannelRevocation: (
     env: AutomationEnv,
     message: OutboxMessage,
@@ -357,7 +388,11 @@ interface QueueDispatchInput {
 function dispatchQueueMessage(
   env: AutomationEnv,
   input: QueueDispatchInput,
-): Effect.Effect<string, AutomationJobError, ReplyWorkflowDispatcher | QueuePublisher> {
+): Effect.Effect<
+  string,
+  AutomationJobError,
+  ProviderService | ReplyWorkflowDispatcher | QueuePublisher | ReportingService
+> {
   const { body } = input;
   if (isProviderSyncMessage(body)) {
     return input.processProviderSync(env, body);
@@ -407,7 +442,11 @@ function dispatchQueueMessage(
 }
 
 export interface AutomationHandler extends ExportedHandler<AutomationEnv, unknown> {
-  fetch: NonNullable<ExportedHandler<AutomationEnv, unknown>["fetch"]>;
+  fetch: (
+    request: Request,
+    env: AutomationEnv,
+    ctx: ExecutionContext,
+  ) => Response | Promise<Response>;
   queue: NonNullable<ExportedHandler<AutomationEnv, unknown>["queue"]>;
   scheduled: (
     controller: ScheduledController | null | undefined,
@@ -455,7 +494,7 @@ export function createAutomationHandler(
             catch: classifyJobError,
             try: () => Promise.resolve(processorFor(env)),
           }),
-          (processor) => processor.runMaintenance(),
+          (processor) => processor.runMaintenance,
         ),
       tier: "hourly",
     },
@@ -529,11 +568,15 @@ export function createAutomationHandler(
       empty: { claimed: 0, delivered: 0, discarded: 0, failed: 0, released: 0, skipped: 0 },
       field: "reporting",
       name: "improvement-reporting-delivery",
-      run: withLazyModule(
-        dependencies.deliverImprovementReports,
-        () => import("./reporting"),
-        (module, env) => module.deliverImprovementReports(env),
-      ),
+      run: (_env) =>
+        dependencies.deliverImprovementReports ??
+        Effect.flatMap(
+          Effect.tryPromise({
+            catch: (cause) => classifyJobError(cause),
+            try: () => import("./reporting"),
+          }),
+          (module) => module.deliverImprovementReports,
+        ),
       tier: "daily",
     },
   ];
@@ -544,10 +587,7 @@ export function createAutomationHandler(
   );
   const replyEnqueueOverride = dependencies.replyWorkflowEnqueue;
   const enqueueReplyWorkflow: QueueDispatchInput["enqueueReplyWorkflow"] = replyEnqueueOverride
-    ? (env, message) =>
-        Effect.suspend(() => replyEnqueueOverride(env, message)).pipe(
-          Effect.mapError(classifyJobError),
-        )
+    ? (env, message) => Effect.suspend(() => replyEnqueueOverride(env, message))
     : (_env, message) =>
         Effect.gen(function* () {
           const dispatcher = yield* ReplyWorkflowDispatcher;
@@ -589,18 +629,23 @@ export function createAutomationHandler(
         const job = queueJob(message.body);
         const scope: JobScope = jobScope(
           env,
-          makeJobContext({
+          {
             jobId: correlation.jobId,
             queue: batch.queue,
             ...(correlation.requestId ? { requestId: correlation.requestId } : {}),
             source: "queue",
             traceId: correlation.traceId,
-          }),
+          },
+          {
+            ...(dependencies.providerRegistry
+              ? { providerRegistry: dependencies.providerRegistry }
+              : {}),
+          },
         );
         const body = message.body;
         const organizationId =
-          typeof body === "object" && body !== null && "organization_id" in body
-            ? (body.organization_id as string | undefined)
+          Predicate.isObject(body) && hasStringOrganizationId(body)
+            ? body.organization_id
             : undefined;
         const flow = await beginQueueFlow(env, {
           correlation,
@@ -618,7 +663,7 @@ export function createAutomationHandler(
           providerRegistry: dependencies.providerRegistry,
           processorFor: () => (assetProcessor ??= Promise.resolve(processorFor(env))),
         });
-        const exit = await runJobProgram(Effect.provide(program, scope.runtimeLayer));
+        const exit = await runJobProgram(program, scope.runtimeLayer);
         const { diagnostic, failure, outcome } = exitToJobOutcome(exit);
         const latencyMs = elapsedMilliseconds(startedAt);
         if (outcome === "processed") {
@@ -747,10 +792,11 @@ export function createAutomationHandler(
       configureJobLogging(env);
       const startedAt = performance.now();
       const jobId = crypto.randomUUID();
-      const scheduledScope: JobScope = jobScope(
-        env,
-        makeJobContext({ jobId, source: "scheduled", traceId: jobId }),
-      );
+      const scheduledScope: JobScope = jobScope(env, {
+        jobId,
+        source: "scheduled",
+        traceId: jobId,
+      });
       const scheduledContext = scheduledScope.logContext;
       const cron = _controller?.cron;
       const tierRuns: Record<ScheduledTier, boolean> = {
@@ -765,9 +811,7 @@ export function createAutomationHandler(
       for (const unit of dueWork) {
         const unitStartedAt = performance.now();
         const program = Effect.suspend(() => unit.run(env));
-        const programExit = await runJobProgram(
-          Effect.provide(program, scheduledScope.runtimeLayer),
-        );
+        const programExit = await runJobProgram(program, scheduledScope.runtimeLayer);
         if (programExit._tag === "Success") {
           results[unit.field] = programExit.value;
           log("info", scheduledContext, {
@@ -804,8 +848,10 @@ export function createAutomationHandler(
         }
         throw firstFailure.cause;
       }
-      const relayResult = results.outbox as OutboxRelayResult;
-      const retention = results.retention as RetentionResult | undefined;
+      const relayResult = isOutboxRelayResult(results.outbox)
+        ? results.outbox
+        : { claimed: 0, dead: 0, failed: 0, published: 0 };
+      const retention = isRetentionResult(results.retention) ? results.retention : undefined;
       const partial =
         relayResult.failed > 0 || relayResult.dead > 0 || (retention?.errors ?? 0) > 0;
       log("info", scheduledContext, {
@@ -823,15 +869,12 @@ async function runDirectProgram<A, E>(
   env: AutomationEnv,
   program: Effect.Effect<A, E, QueuePublisher | PublishQueueResolver | ReplyWorkflowDispatcher>,
 ): Promise<A> {
-  const scope = jobScope(
-    env,
-    makeJobContext({
-      jobId: crypto.randomUUID(),
-      source: "direct",
-      traceId: createTraceId(),
-    }),
-  );
-  const exit = await runJobProgram(Effect.provide(program, scope.runtimeLayer));
+  const scope = jobScope(env, {
+    jobId: crypto.randomUUID(),
+    source: "direct",
+    traceId: createTraceId(),
+  });
+  const exit = await runJobProgram(program, scope.runtimeLayer);
   if (Exit.isSuccess(exit)) return exit.value;
   throw recoverJobErrorCause(exit.cause);
 }
@@ -873,8 +916,7 @@ export class AutomationEntrypoint extends WorkerEntrypoint<AutomationEnv> {
   }
 
   fetch(request: Request) {
-    const handler = this.#handler.fetch;
-    return handler(request as Parameters<typeof handler>[0], this.env, this.ctx);
+    return this.#handler.fetch(request, this.env, this.ctx);
   }
 
   queue(batch: MessageBatch<unknown>) {

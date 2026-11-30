@@ -78,7 +78,7 @@ describe("PublishingPreferencesRepository", () => {
         tx.savePreferences(tenant.organizationId, preferences),
       );
     const read = (tenant: Tenant) =>
-      inTransaction(repository, tenant.viewer, (tx) => tx.preferences());
+      inTransaction(repository, tenant.viewer, (tx) => tx.preferences);
 
     describe("preferences round trip", () => {
       it.each([

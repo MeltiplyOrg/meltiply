@@ -26,6 +26,7 @@ import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
 import { idempotencyHeaders, jsonResponse, noContentResponse } from "./responses";
+import { firstRowEffect } from "./rows";
 import { requireSeatCapacityEffect, seatUsageEffect } from "./seats";
 import {
   idempotencyKey,
@@ -366,7 +367,7 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
                   targetType: "member",
                 });
                 return {
-                  body: lifecycleBody(updated.rows[0]!),
+                  body: lifecycleBody(yield* firstRowEffect(updated.rows, "member update")),
                   status: 200,
                 };
               }
@@ -425,7 +426,7 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
                 targetType: "member",
               });
               return {
-                body: lifecycleBody(updated.rows[0]!),
+                body: lifecycleBody(yield* firstRowEffect(updated.rows, "member update")),
                 status: 200,
               };
             }),

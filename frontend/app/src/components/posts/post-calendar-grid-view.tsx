@@ -1,4 +1,4 @@
-import React, { useMemo, useState, type CSSProperties } from "react";
+import React, { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { transitionViewEffect } from "@meltiply/ui/effects";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
@@ -399,9 +399,9 @@ export const PostCalendarGridView = React.memo(function PostCalendarGridView({
                             data-calendar-date={timeline && morphKeys.has(key) ? "" : undefined}
                             style={
                               timeline && morphKeys.has(key)
-                                ? ({
+                                ? {
                                     "--calendar-date-name": `calendar-date-${key}`,
-                                  } as CSSProperties)
+                                  }
                                 : undefined
                             }
                             className={cn(

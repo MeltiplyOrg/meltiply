@@ -1,7 +1,7 @@
 import { malformed } from "./failures";
 import type { ProviderHttpClient } from "./http";
 import type { OAuthAuthorizationInput, ProviderRequestContext } from "./types";
-import { exactRedirectUri, formHeaders, required } from "./values";
+import { exactRedirectUri, formHeaders, record, required } from "./values";
 
 const oauthStateMaxChars = 1_024;
 
@@ -38,14 +38,14 @@ export async function postForm(
   context: ProviderRequestContext,
   url: string,
   fields: Readonly<Record<string, string>>,
-): Promise<unknown> {
+) {
   const response = await http.request(context, {
     body: new URLSearchParams(fields),
     headers: formHeaders,
     method: "POST",
     url,
   });
-  return response.body;
+  return record(response.body);
 }
 
 export interface AuthorizationCodeExchangeRequest {
@@ -62,7 +62,7 @@ export function exchangeAuthorizationCodeForm(
   http: ProviderHttpClient,
   context: ProviderRequestContext,
   request: AuthorizationCodeExchangeRequest,
-): Promise<unknown> {
+) {
   return postForm(http, context, request.tokenUrl, {
     [request.clientIdField ?? "client_id"]: request.clientId,
     client_secret: request.clientSecret,

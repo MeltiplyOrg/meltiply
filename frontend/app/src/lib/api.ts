@@ -151,6 +151,10 @@ function mutationKey(key?: string) {
   return key ?? createMutationKey();
 }
 
+function isApiSuccess<T>(result: ApiResult<T>): result is ApiResult<T> & { data: T } {
+  return result.response.ok;
+}
+
 function unwrapOp<Op extends keyof operations>(
   execute: (signal: AbortSignal) => Promise<ApiResult<OperationSuccess<Op>>>,
   signal?: AbortSignal,
@@ -158,8 +162,8 @@ function unwrapOp<Op extends keyof operations>(
   return Effect.flatMap(
     Effect.promise((fiberSignal) => execute(signal ?? fiberSignal)),
     (result) =>
-      result.response.ok
-        ? Effect.succeed(result.data as OperationSuccess<Op>)
+      isApiSuccess(result)
+        ? Effect.succeed(result.data)
         : Effect.fail(new ApiError(result.response, result.error)),
   );
 }

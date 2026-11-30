@@ -158,41 +158,43 @@ function validReportDate(value: string): string | undefined {
   return parsed.toISOString().slice(0, 10) === value ? value : undefined;
 }
 
+function engagementCoverageProperty(coverage: UsageReportInput["engagementCoverage"]) {
+  if (!coverage) return undefined;
+  const measured = boundedCount(coverage.measured);
+  const missing = boundedCount(coverage.missing);
+  const unsupported = unsupportedMetricNames(coverage.unsupportedMetrics);
+  const property = {
+    ...(measured === null ? {} : { measured }),
+    ...(missing === null ? {} : { missing }),
+    ...(coverage.truncated === true ? { truncated: true } : {}),
+    ...(unsupported.length > 0 ? { unsupported_metrics: unsupported } : {}),
+  };
+  return Object.keys(property).length > 0 ? property : undefined;
+}
+
 export function usageProperties(
   input: UsageReportInput,
   context: { appVersion: string; deploymentCategory: DeploymentCategory },
-): Record<string, unknown> {
-  const properties: Record<string, unknown> = {
+) {
+  const reportDate = validReportDate(input.reportDate);
+  const interval = isoDateTimeOrNull(input.expectedIntervalStartedAt);
+  const channels = channelsProperty(input);
+  const publications = publicationsProperty(input);
+  const engagement = engagementProperty(input);
+  const asOf = isoDateTimeOrNull(input.engagementAsOf);
+  const coverage = engagementCoverageProperty(input.engagementCoverage);
+  return {
     app_version: context.appVersion,
     deployment_category: context.deploymentCategory,
     schema_version: REPORTING_SCHEMA_VERSION,
+    ...(reportDate ? { report_date: reportDate } : {}),
+    ...(interval ? { consent_interval_started_at: interval } : {}),
+    ...(channels ? { channels } : {}),
+    ...(publications ? { publications } : {}),
+    ...(engagement ? { engagement } : {}),
+    ...(asOf ? { engagement_as_of: asOf } : {}),
+    ...(coverage ? { engagement_coverage: coverage } : {}),
   };
-  const reportDate = validReportDate(input.reportDate);
-  if (reportDate) properties.report_date = reportDate;
-  const interval = isoDateTimeOrNull(input.expectedIntervalStartedAt);
-  if (interval) properties.consent_interval_started_at = interval;
-  const channels = channelsProperty(input);
-  if (channels) properties.channels = channels;
-  const publications = publicationsProperty(input);
-  if (publications) properties.publications = publications;
-  const engagement = engagementProperty(input);
-  if (engagement) properties.engagement = engagement;
-  const asOf = isoDateTimeOrNull(input.engagementAsOf);
-  if (asOf) properties.engagement_as_of = asOf;
-  const coverage = input.engagementCoverage;
-  if (coverage) {
-    const measured = boundedCount(coverage.measured);
-    const missing = boundedCount(coverage.missing);
-    const unsupported = unsupportedMetricNames(coverage.unsupportedMetrics);
-    const property: Record<string, unknown> = {
-      ...(measured === null ? {} : { measured }),
-      ...(missing === null ? {} : { missing }),
-      ...(coverage.truncated === true ? { truncated: true } : {}),
-      ...(unsupported.length > 0 ? { unsupported_metrics: unsupported } : {}),
-    };
-    if (Object.keys(property).length > 0) properties.engagement_coverage = property;
-  }
-  return properties;
 }
 
 function unsupportedMetricNames(value: readonly unknown[] | undefined): string[] {
@@ -209,7 +211,11 @@ interface SanitizedFrame {
   readonly platform: "custom";
 }
 
-const approvedExceptionTypes: Record<string, true> = {
+interface ExceptionTypeNames {
+  readonly [name: string]: true;
+}
+
+const approvedExceptionTypes: ExceptionTypeNames = {
   AggregateError: true,
   AssetPolicyError: true,
   DOMException: true,
@@ -231,7 +237,11 @@ const approvedExceptionTypes: Record<string, true> = {
   URIError: true,
 };
 
-const releaseBundleNames: Record<string, true> = {
+interface BundleFileNames {
+  readonly [name: string]: true;
+}
+
+const releaseBundleNames: BundleFileNames = {
   "index.js": true,
   "index.mjs": true,
   "worker.js": true,
@@ -239,7 +249,15 @@ const releaseBundleNames: Record<string, true> = {
 
 const hashedAssetPath = /(?:^|\/)assets\/[A-Za-z0-9_-]*-([A-Za-z0-9_-]{8,64})\.(?:js|mjs)$/;
 
-const sourceModuleAreas: Readonly<Record<string, Readonly<Record<string, true>>>> = {
+interface SourceAreaNames {
+  readonly [area: string]: true;
+}
+
+interface SourceModuleAreaMap {
+  readonly [prefix: string]: SourceAreaNames;
+}
+
+const sourceModuleAreas: SourceModuleAreaMap = {
   "frontend/": { app: true, public: true, shared: true },
   "packages/": {
     auth: true,
@@ -340,23 +358,15 @@ function sanitizeFrame(line: string): SanitizedFrame | undefined {
   if (suffix === undefined) return undefined;
   const filename = releaseFramePath(suffix.location);
   if (filename === undefined) return undefined;
-  const frame: {
-    filename: string;
-    function: string;
-    in_app: true;
-    lang: "javascript";
-    lineno?: number;
-    platform: "custom";
-  } = {
+  const lineno = boundedCount(Number(suffix.line));
+  return {
     filename,
     function: "<anonymous>",
     in_app: true,
     lang: "javascript",
     platform: "custom",
+    ...(lineno === null ? {} : { lineno }),
   };
-  const lineno = boundedCount(Number(suffix.line));
-  if (lineno !== null) frame.lineno = lineno;
-  return frame;
 }
 
 export function sanitizedFrames(stack: string | undefined): SanitizedFrame[] {
@@ -389,8 +399,9 @@ function sanitizeOperationCategory(value: unknown): OperationCategory {
 export function diagnosticProperties(
   input: DiagnosticReportInput,
   context: { appVersion: string; deploymentCategory: DeploymentCategory },
-): Record<string, unknown> {
-  const exception: Record<string, unknown> = {
+) {
+  const frames = sanitizedFrames(input.error?.stack);
+  const exception = {
     mechanism: {
       exception_id: 0,
       handled: input.handled === true,
@@ -399,35 +410,29 @@ export function diagnosticProperties(
     },
     type: sanitizeErrorType(input.error?.name),
     value: sanitizeDiagnosticCategory(input.category),
+    ...(frames.length > 0 ? { stacktrace: { frames, type: "raw" } } : {}),
   };
-  const frames = sanitizedFrames(input.error?.stack);
-  if (frames.length > 0) exception.stacktrace = { frames, type: "raw" };
-  const properties: Record<string, unknown> = {
+  const category = sanitizeDiagnosticCategory(input.category);
+  return {
     $exception_level: "error",
     $exception_list: [exception],
     app_version: context.appVersion,
     deployment_category: context.deploymentCategory,
-    diagnostic_category: sanitizeDiagnosticCategory(input.category),
+    diagnostic_category: category,
     diagnostic_handled: input.handled === true,
     operation_category: sanitizeOperationCategory(input.operation),
     schema_version: REPORTING_SCHEMA_VERSION,
+    ...(category === "provider_failure" && isProviderFailureClass(input.failureClass)
+      ? { provider_failure_class: input.failureClass }
+      : {}),
+    ...(isPlatform(input.platform) ? { platform: input.platform } : {}),
   };
-  if (
-    properties.diagnostic_category === "provider_failure" &&
-    isProviderFailureClass(input.failureClass)
-  ) {
-    properties.provider_failure_class = input.failureClass;
-  }
-  if (isPlatform(input.platform)) {
-    properties.platform = input.platform;
-  }
-  return properties;
 }
 
 export function feedbackProperties(
   source: string,
   context: { appVersion: string; deploymentCategory: DeploymentCategory },
-): Record<string, unknown> {
+) {
   return {
     app_version: context.appVersion,
     deployment_category: context.deploymentCategory,
@@ -467,27 +472,29 @@ function collectPayloadStrings(
   return undefined;
 }
 
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
 function exceptionViolation(exceptions: unknown): string | undefined {
   if (!Array.isArray(exceptions)) return "exception_list_not_list";
   for (const entry of exceptions) {
-    if (entry === null || typeof entry !== "object") return "exception_entry_invalid";
-    const record = entry as Record<string, unknown>;
-    if (typeof record.type === "string" && approvedExceptionTypes[record.type] !== true) {
+    if (!isObjectRecord(entry)) return "exception_entry_invalid";
+    if (typeof entry.type === "string" && approvedExceptionTypes[entry.type] !== true) {
       return "unapproved_exception_type";
     }
-    const stacktrace = record.stacktrace;
-    if (stacktrace === null || typeof stacktrace !== "object") continue;
-    const frames = (stacktrace as Record<string, unknown>).frames;
+    const stacktrace = entry.stacktrace;
+    if (!isObjectRecord(stacktrace)) continue;
+    const frames = stacktrace.frames;
     if (frames === undefined) continue;
     if (!Array.isArray(frames)) return "frames_not_list";
     for (const frame of frames) {
-      if (frame === null || typeof frame !== "object") return "frame_invalid";
-      const frameRecord = frame as Record<string, unknown>;
-      const filename = frameRecord.filename;
+      if (!isObjectRecord(frame)) return "frame_invalid";
+      const filename = frame.filename;
       if (typeof filename === "string" && !isNormalizedFramePath(filename)) {
         return "unapproved_frame_location";
       }
-      if (frameRecord.function !== undefined && frameRecord.function !== "<anonymous>") {
+      if (frame.function !== undefined && frame.function !== "<anonymous>") {
         return "unapproved_frame_symbol";
       }
     }

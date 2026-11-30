@@ -1,4 +1,4 @@
-import type { BetterAuthOptions, GenericEndpointContext } from "better-auth";
+import type { DBAdapterInstance, GenericEndpointContext } from "better-auth";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 
 import { passwordResetMail, verificationMail } from "./auth-mail";
@@ -93,9 +93,22 @@ export function createCloudflareAccessTokenVerifier(
   };
 }
 
+/** Minimal PostgreSQL pool surface Better Auth queries through; a `pg` Pool satisfies it. */
+export interface BetterAuthPostgresPool {
+  connect: () => Promise<{
+    query: (text: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }>;
+    release: () => void;
+  }>;
+  end: () => Promise<void>;
+  query: (text: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }>;
+}
+
+/** Database handed to Better Auth: the PostgreSQL pool in deployments, an adapter instance in tests. */
+export type BetterAuthDatabase = BetterAuthPostgresPool | DBAdapterInstance;
+
 export interface BetterAuthConfig {
   baseURL?: string;
-  database: BetterAuthOptions["database"];
+  database: BetterAuthDatabase;
   deviceAuthorization?: BetterAuthDeviceAuthorizationConfig;
   email?: BetterAuthEmailConfig;
   /** Returning false blocks session creation for a suspended account. */
@@ -112,7 +125,12 @@ export interface BetterAuthConfig {
 
 /** Provider-neutral sender for verification and password-reset mail; the receipt is ignored. */
 export interface BetterAuthEmailConfig {
-  send: (message: { html: string; subject: string; text: string; to: string }) => Promise<unknown>;
+  send: (message: {
+    html: string;
+    subject: string;
+    text: string;
+    to: string;
+  }) => Promise<object | void>;
 }
 
 /** Better Auth surface the API depends on. Session lookups expose identifiers only, never secrets. */

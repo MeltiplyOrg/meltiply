@@ -1,6 +1,6 @@
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import type { JwtIdentity } from "@meltiply/auth";
-import { fakeDurableObjectNamespace } from "../test-support/fakes";
+import { fakeDurableObjectNamespace, storageShapeFromLayer } from "../test-support/fakes";
 import type { components } from "@meltiply/contracts/schema";
 import type { Queryable } from "@meltiply/database";
 import { NotFoundError } from "@meltiply/domain";
@@ -380,7 +380,9 @@ const alphaIdentity: JwtIdentity = {
 };
 
 const app = createApiApp({
-  assetService: createAssetApiService({ storageServiceLayer }),
+  assetService: createAssetApiService({
+    storageService: storageShapeFromLayer(storageServiceLayer),
+  }),
   coreService: createCoreApiService(capabilities),
   postService: createPostApiService(capabilities),
   resolveActor: async () => ({
@@ -439,11 +441,11 @@ async function api(
     method?: string;
   } = {},
 ): Promise<ApiResponse> {
-  const headers: Record<string, string> = {
+  const headers = {
     Authorization: "Bearer post-media-lifecycle.jwt",
+    ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+    ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
   };
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
-  if (init.idempotencyKey) headers["Idempotency-Key"] = init.idempotencyKey;
   const response = await app.request(
     path,
     {
@@ -687,7 +689,7 @@ function deliver(
 }
 
 function runMaintenance(): Promise<AssetMaintenanceResult> {
-  return Effect.runPromise(processor.runMaintenance());
+  return Effect.runPromise(processor.runMaintenance);
 }
 
 async function jobEventOutcome(eventId: string): Promise<string | null> {

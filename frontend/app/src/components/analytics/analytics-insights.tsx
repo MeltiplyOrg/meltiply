@@ -66,7 +66,7 @@ function PlatformLegend({ platforms }: { platforms: readonly Platform[] }) {
           <span
             aria-hidden="true"
             className="size-2 shrink-0 rounded-xs bg-(--series-color)"
-            style={{ "--series-color": PLATFORM_COLORS[platform] } as React.CSSProperties}
+            style={{ "--series-color": PLATFORM_COLORS[platform] }}
           />
           <PlatformIcon provider={platform} className="size-3.5" />
           <span>{platformDisplayName(platform)}</span>
@@ -276,7 +276,8 @@ function samplePathY(commands: readonly PathCommand[], x: number): number {
     const width = right.x - left.x;
     return width === 0 ? right.y : left.y + ((x - left.x) / width) * (right.y - left.y);
   }
-  return commands.at(-1)!.y;
+  const last = commands.at(-1);
+  return last === undefined ? first.y : last.y;
 }
 
 function morphPathStart(previousD: string, targetD: string): string | null {
@@ -491,23 +492,17 @@ function groupSeries(
   grouping: Grouping,
   language: Language,
 ) {
-  const map = new Map<
-    string,
-    { label: string } & Record<
-      Platform,
-      { comments: number; likes: number; posts: number; shares: number; views: number }
-    >
-  >();
+  type PlatformTotals = {
+    comments: number;
+    likes: number;
+    posts: number;
+    shares: number;
+    views: number;
+  };
+  const map = new Map<string, { label: string } & Partial<Record<Platform, PlatformTotals>>>();
   for (const row of series) {
     const key = bucketStart(row.date, grouping);
-    const bucket =
-      map.get(key) ??
-      ({
-        label: bucketLabel(key, grouping, language),
-      } as { label: string } & Record<
-        Platform,
-        { comments: number; likes: number; posts: number; shares: number; views: number }
-      >);
+    const bucket = map.get(key) ?? { label: bucketLabel(key, grouping, language) };
     const platform = bucket[row.platform] ?? {
       comments: 0,
       likes: 0,
@@ -527,7 +522,8 @@ function groupSeries(
   return [...map.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([, bucket]) => {
-      const flat: Record<string, number | string> = { label: bucket.label };
+      const flat: Record<string, number | string> = {};
+      flat.label = bucket.label;
       for (const platform of PLATFORMS) {
         const value = bucket[platform] ?? { comments: 0, likes: 0, posts: 0, shares: 0, views: 0 };
         flat[platform] = value.posts;
@@ -567,7 +563,8 @@ function trendSeries(dashboard: AnalyticsDashboard, grouping: Grouping, language
     shares: 0,
   };
   const totals = buckets.map((bucket) => {
-    const row: Record<string, number | string> = { label: bucket.label };
+    const row: Record<string, number | string> = {};
+    row.label = bucket.label;
     for (const metric of ANALYTICS_METRICS) {
       cumulative[metric] += PLATFORMS.reduce(
         (sum, platform) => sum + Number(bucket[`${platform}_${metric}`] ?? 0),
@@ -577,14 +574,15 @@ function trendSeries(dashboard: AnalyticsDashboard, grouping: Grouping, language
     }
     return row;
   });
-  const bases = {} as Record<AnalyticsMetric, number>;
+  const bases: Record<AnalyticsMetric, number> = { comments: 0, likes: 0, shares: 0, views: 0 };
   for (const metric of ANALYTICS_METRICS) {
     const first = totals.find((row) => Number(row[metric]) > 0);
     bases[metric] = first ? Number(first[metric]) : 0;
   }
   const metrics = ANALYTICS_METRICS.filter((metric) => bases[metric] > 0);
   const data = totals.map((row) => {
-    const indexed: Record<string, number | string | null> = { label: row.label };
+    const indexed: Record<string, number | string | null> = {};
+    indexed.label = row.label;
     for (const metric of ANALYTICS_METRICS) {
       indexed[metric] = row[metric];
       indexed[`${metric}_index`] =
@@ -907,13 +905,12 @@ export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDash
     .filter((date) => date >= startDay && date <= endDay)
     .sort();
   const data = dates.map((date) => {
-    const row: Record<string, number | string> = {
-      label: new Intl.DateTimeFormat(language, {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-      }).format(new Date(`${date}T00:00:00Z`)),
-    };
+    const row: Record<string, number | string> = {};
+    row.label = new Intl.DateTimeFormat(language, {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }).format(new Date(`${date}T00:00:00Z`));
     for (const [platform, accounts] of accountsByPlatform) {
       let total = 0;
       let measured = false;
@@ -1023,11 +1020,9 @@ export function ContentFormatBreakdown({ dashboard }: { dashboard: AnalyticsDash
             <div className="h-1.5 overflow-hidden rounded-full bg-line">
               <div
                 className="h-full rounded-full bg-accent w-(--bar-width)"
-                style={
-                  {
-                    "--bar-width": `${Math.max(2, (row.avg_engagement / max) * 100)}%`,
-                  } as React.CSSProperties
-                }
+                style={{
+                  "--bar-width": `${Math.max(2, (row.avg_engagement / max) * 100)}%`,
+                }}
               />
             </div>
           </li>

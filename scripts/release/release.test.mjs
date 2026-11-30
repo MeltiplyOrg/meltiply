@@ -670,12 +670,14 @@ function roleClientFactory({
           { rolname: "meltiply_system", rolbypassrls: systemBypass, rolsuper: false },
           { rolname: "meltiply_rls", rolbypassrls: authenticatedBypass, rolsuper: false },
         ]
+          .values()
           .filter((row) => row.rolname !== missing)
           .map((row) => ({
             ...row,
             current_user: identity ?? role,
             session_user: identity ?? role,
-          })),
+          }))
+          .toArray(),
       }),
     };
   };

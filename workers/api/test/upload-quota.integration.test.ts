@@ -38,6 +38,7 @@ vi.mock("@meltiply/domain", async (importOriginal) => ({
 
 import { createApiApp } from "../src/app";
 import { createAssetApiService } from "../src/asset-service";
+import { storageShapeFromLayer } from "../test-support/fakes";
 import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../src/env";
@@ -257,7 +258,9 @@ const storageServiceLayer = createStorageServiceTest({
   signUpload: (request) => signedUploadCall(() => uploadSigner.signUpload(request)),
 });
 
-const assetService = createAssetApiService({ storageServiceLayer });
+const assetService = createAssetApiService({
+  storageService: storageShapeFromLayer(storageServiceLayer),
+});
 const coreService = createCoreApiService(capabilities);
 const postService = createPostApiService(capabilities);
 
@@ -600,11 +603,11 @@ async function api(
   path: string,
   init: { body?: unknown; idempotencyKey?: string; method?: string } = {},
 ): Promise<ApiResponse> {
-  const headers: Record<string, string> = {
+  const headers = {
     Authorization: "Bearer upload-quota.jwt",
+    ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+    ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
   };
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
-  if (init.idempotencyKey) headers["Idempotency-Key"] = init.idempotencyKey;
   const response = await studio.app.request(
     path,
     {
@@ -885,7 +888,7 @@ async function deliverDeletion(studio: Studio, assetId: string) {
 }
 
 function runMaintenance() {
-  return Effect.runPromise(assetProcessor.runMaintenance());
+  return Effect.runPromise(assetProcessor.runMaintenance);
 }
 
 interface ResidentInventory {

@@ -83,6 +83,8 @@ function databaseReplyStatus(value: ReplyStatus | undefined): string | null {
       return "failed";
     case "needs_reconciliation":
       return "needs_reconciliation";
+    case undefined:
+      return null;
     default:
       return null;
   }
@@ -254,7 +256,16 @@ export function createInboxMethods(
                       new CoreApiError(404, "not_found", "The comment was not found."),
                     );
                   }
-                  const capability = capabilities.get(row.platform)!;
+                  const capability = capabilities.get(row.platform);
+                  if (!capability) {
+                    return yield* Effect.fail(
+                      new CoreApiError(
+                        422,
+                        "unsupported_operation",
+                        "This platform does not support comment replies.",
+                      ),
+                    );
+                  }
                   if (!capability.reply) {
                     return yield* Effect.fail(
                       new CoreApiError(
@@ -315,7 +326,13 @@ export function createInboxMethods(
                        updated_at`,
                     [commentId, text, row.platform, brandProfileId, row.post_id],
                   );
-                  const comment = mapInboxComment(updated.rows[0]!);
+                  const updatedRow = updated.rows[0];
+                  if (!updatedRow) {
+                    return yield* Effect.fail(
+                      new CoreApiError(409, "invalid_state", "The comment could not be updated."),
+                    );
+                  }
+                  const comment = mapInboxComment(updatedRow);
                   yield* tx.query(
                     `INSERT INTO outbox_events
                        (org_id, topic, aggregate_type, aggregate_id, dedupe_key, payload)

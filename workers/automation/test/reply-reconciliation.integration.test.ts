@@ -3,7 +3,11 @@ import { Effect } from "effect";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Queryable } from "@meltiply/database";
-import { ProviderRegistry, type ProviderAdapter } from "@meltiply/providers";
+import {
+  createProviderServiceLive,
+  ProviderRegistry,
+  type ProviderAdapter,
+} from "@meltiply/providers";
 
 import { RetryableJobError } from "../src/effect/index";
 import type { AutomationEnv } from "../src/env";
@@ -277,7 +281,12 @@ describeIntegration("reply container lifecycle with PostgreSQL", () => {
     };
 
     await expect(
-      Effect.runPromise(processReplyMessage(env, replyMessage(sendEventId), dependencies)),
+      Effect.runPromise(
+        Effect.provide(
+          processReplyMessage(env, replyMessage(sendEventId), dependencies),
+          createProviderServiceLive(dependencies.providerRegistry),
+        ),
+      ),
     ).resolves.toBe("processed");
 
     const pending = await runSystemTransaction(env, (client) =>
@@ -323,7 +332,12 @@ describeIntegration("reply container lifecycle with PostgreSQL", () => {
     ]);
 
     await expect(
-      Effect.runPromise(processReplyMessage(env, replyMessage(lookupEventId), dependencies)),
+      Effect.runPromise(
+        Effect.provide(
+          processReplyMessage(env, replyMessage(lookupEventId), dependencies),
+          createProviderServiceLive(dependencies.providerRegistry),
+        ),
+      ),
     ).resolves.toBe("processed");
 
     const succeeded = await runSystemTransaction(env, (client) =>
@@ -345,7 +359,12 @@ describeIntegration("reply container lifecycle with PostgreSQL", () => {
     });
 
     await expect(
-      Effect.runPromise(processReplyMessage(env, replyMessage(replayEventId), dependencies)),
+      Effect.runPromise(
+        Effect.provide(
+          processReplyMessage(env, replyMessage(replayEventId), dependencies),
+          createProviderServiceLive(dependencies.providerRegistry),
+        ),
+      ),
     ).resolves.toBe("skipped");
     const final = await runSystemTransaction(env, (client) =>
       client.query<{ replied: boolean; reply_status: string }>(

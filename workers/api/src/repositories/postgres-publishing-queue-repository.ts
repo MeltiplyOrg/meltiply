@@ -14,7 +14,13 @@ import type { PublishingQueueQueries } from "./publishing-queue-repository";
 
 function publishingQueueQueries(client: EffectTransactionClient): PublishingQueueQueries {
   const written = (sql: string, values: readonly unknown[]) =>
-    client.query<QueueRow>(sql, values).pipe(Effect.map((result) => mapQueue(result.rows[0]!)));
+    client.query<QueueRow>(sql, values).pipe(
+      Effect.map((result) => {
+        const row = result.rows[0];
+        if (!row) throw new TypeError("queue write returned no row");
+        return mapQueue(row);
+      }),
+    );
   return {
     queuesAfter: (brandProfileId, cursor, count) =>
       client
@@ -66,7 +72,7 @@ function publishingQueueQueries(client: EffectTransactionClient): PublishingQueu
         Effect.map((post) => ({
           brandProfileId: post.brand_profile_id,
           queueId: post.queue_membership?.queue_id ?? null,
-          released: () => assembleSinglePostEffect(client, { ...post, queue_membership: null }),
+          released: assembleSinglePostEffect(client, { ...post, queue_membership: null }),
         })),
       ),
     lockPostDistributions: (postId) =>

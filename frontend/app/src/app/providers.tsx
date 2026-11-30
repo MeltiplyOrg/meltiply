@@ -86,7 +86,7 @@ function AuthRefreshBridge(): null {
 
   useEffect(() => {
     const onRefreshRequest = (event: Event) => {
-      const error = (event as CustomEvent<ApiError>).detail;
+      const error = event instanceof CustomEvent ? (event.detail as unknown) : undefined;
       if (inFlight.current) return;
       if (Date.now() - lastAttemptAt.current < 10_000) {
         dispatchRuntimeStatus({
@@ -101,7 +101,9 @@ function AuthRefreshBridge(): null {
       inFlight.current = (async () => {
         try {
           await refreshSession();
-          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+          await new Promise<void>((resolve) => {
+            window.setTimeout(resolve, 0);
+          });
           await queryClient.invalidateQueries({ type: "active" });
           dispatchRuntimeStatus(null);
         } catch (refreshError) {

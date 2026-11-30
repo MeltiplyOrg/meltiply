@@ -7,7 +7,8 @@ import { FakeObjectStore, METADATA } from "./fake-object-store";
 
 const KEY = "org/asset/photo.png";
 
-type Call = (store: FakeObjectStore) => Effect.Effect<unknown, unknown>;
+type ObjectStoreError = InvalidRequestError | NotFoundError | StorageUnavailableError;
+type Call = (store: FakeObjectStore) => Effect.Effect<unknown, ObjectStoreError>;
 
 function setup(failure?: unknown) {
   const store = new FakeObjectStore();
@@ -89,7 +90,7 @@ describe("EffectObjectStore", () => {
   ])("%s while the store is down", async (_method, call, message) => {
     const { store } = setup("down");
 
-    const error = await Effect.runPromise(Effect.flip(call(store)));
+    const error = await Effect.runPromise(Effect.flip(Effect.asVoid(call(store))));
 
     expect(error).toEqual(new StorageUnavailableError({ message }));
   });
@@ -161,13 +162,13 @@ describe("EffectObjectStore", () => {
     const { store } = setup();
     const upload = await Effect.runPromise(store.resumeMultipartUploadEffect(KEY, "u"));
     store.failure = failure;
-    const calls: Record<typeof operation, Effect.Effect<unknown, unknown>> = {
+    const calls: Record<typeof operation, Effect.Effect<unknown, ObjectStoreError>> = {
       abort: upload.abort(),
       complete: upload.complete([]),
       uploadPart: upload.uploadPart(1, new Uint8Array()),
     };
 
-    const error = await Effect.runPromise(Effect.flip(calls[operation]));
+    const error = await Effect.runPromise(Effect.flip(Effect.asVoid(calls[operation])));
 
     expect(error).toEqual(expected);
   });

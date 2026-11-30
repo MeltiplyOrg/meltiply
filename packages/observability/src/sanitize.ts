@@ -41,6 +41,16 @@ export function sanitizeErrorText(text: string, max: number): string {
   return bounded(scrubbed, max);
 }
 
+type JsonSafe =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | JsonSafe[]
+  | { [key: string]: JsonSafe }
+  | SerializedError;
+
 function readSafely<T>(read: () => T, fallback: T): T {
   try {
     return read();
@@ -49,14 +59,15 @@ function readSafely<T>(read: () => T, fallback: T): T {
   }
 }
 
-function sanitizeEntries(
-  value: object,
-  seen: Set<unknown>,
-  depth: number,
-): Record<string, unknown> {
-  const output: Record<string, unknown> = {};
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
+function sanitizeEntries(value: object, seen: Set<unknown>, depth: number) {
+  const output: Record<string, JsonSafe> = {};
+  const source = record(value) ? value : {};
   let index = 0;
-  for (const key of Object.keys(value)) {
+  for (const key of Object.keys(source)) {
     if (index >= maxJsonEntries) {
       output["…"] = "additional keys truncated";
       break;
@@ -64,12 +75,12 @@ function sanitizeEntries(
     index += 1;
     output[key] = sensitiveKey.test(key)
       ? "[REDACTED]"
-      : readSafely(() => toJsonSafe(Reflect.get(value, key), seen, depth - 1), "[Unreadable]");
+      : readSafely(() => toJsonSafe(source[key], seen, depth - 1), "[Unreadable]");
   }
   return output;
 }
 
-function toJsonSafe(value: unknown, seen: Set<unknown>, depth: number): unknown {
+function toJsonSafe(value: unknown, seen: Set<unknown>, depth: number): JsonSafe {
   if (value === null || value === undefined) return value;
   if (typeof value === "string") return sanitizeErrorText(value, maxJsonString);
   if (typeof value === "number" || typeof value === "boolean") return value;
@@ -196,6 +207,6 @@ function fingerprintError(name: string, message: string): string {
  * properties, which can carry provider payloads), scrubs credentials, bounds the cause chain,
  * and adds a stable fingerprint of the unredacted name and message.
  */
-export function errorDiagnostic(cause: unknown): { error: SerializedError } {
+export function errorDiagnostic(cause: unknown) {
   return { error: serializeError(cause, 0, new Set()) };
 }

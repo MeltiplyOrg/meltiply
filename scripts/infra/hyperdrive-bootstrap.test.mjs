@@ -34,6 +34,7 @@ function roleClientFactory({ connection, missing, bypass, identity, superuser = 
           { rolname: "meltiply_system", rolbypassrls: true, rolsuper: false },
           { rolname: "meltiply_rls", rolbypassrls: false, rolsuper: false },
         ]
+          .values()
           .filter((row) => !affected || row.rolname !== missing)
           .map((row) => ({
             ...row,
@@ -42,7 +43,8 @@ function roleClientFactory({ connection, missing, bypass, identity, superuser = 
               : {}),
             current_user: affected ? (identity ?? role) : role,
             session_user: affected ? (identity ?? role) : role,
-          })),
+          }))
+          .toArray(),
       }),
     };
   };

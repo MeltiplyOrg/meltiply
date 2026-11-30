@@ -131,15 +131,19 @@ export function reportFrontendTelemetry(detail: FrontendTelemetryDetail): void {
   try {
     const headers = new Headers({ "Content-Type": "application/json" });
     applyAuthJwt(headers);
-    void globalThis
-      .fetch("/__frontend-telemetry", {
-        body: JSON.stringify(wireDetail),
-        credentials: "same-origin",
-        headers,
-        keepalive: true,
-        method: "POST",
-      })
-      .catch(() => undefined);
+    void (async () => {
+      try {
+        await globalThis.fetch("/__frontend-telemetry", {
+          body: JSON.stringify(wireDetail),
+          credentials: "same-origin",
+          headers,
+          keepalive: true,
+          method: "POST",
+        });
+      } catch (error) {
+        console.debug("frontend telemetry delivery failed", error);
+      }
+    })();
   } catch {
     return;
   }

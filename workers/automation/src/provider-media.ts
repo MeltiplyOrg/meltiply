@@ -10,6 +10,10 @@ import {
 import type { DistributionProviderDependencies } from "./distribution-provider";
 import type { AutomationEnv } from "./env";
 
+function isByteStream(value: unknown): value is ReadableStream<Uint8Array> {
+  return value instanceof ReadableStream;
+}
+
 const contentTypePattern = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;
 
 export const providerMediaRetrievalLeaseSeconds = 24 * 60 * 60;
@@ -101,6 +105,9 @@ export function createProviderMediaResolver(
     const object = await store.read(request.objectKey);
     if (!object) throw new TypeError("provider media object is unavailable");
     validateMetadata(request, object);
+    if (!isByteStream(object.body)) {
+      throw new TypeError("provider media object body is not a byte stream");
+    }
     return {
       body: object.body,
       contentType,

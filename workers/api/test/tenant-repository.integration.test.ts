@@ -89,7 +89,7 @@ describe("TenantRepository", () => {
         const tenant = await seedTenant();
 
         expect(
-          await inTransaction(repository, tenant.viewer, (tx) => tx.activeOrganizationId()),
+          await inTransaction(repository, tenant.viewer, (tx) => tx.activeOrganizationId),
         ).toEqual(tenant.organizationId);
       });
 
@@ -97,7 +97,7 @@ describe("TenantRepository", () => {
         const tenant = await seedTenant();
 
         expect(
-          await failureOf(repository, tenant.outsider, (tx) => tx.activeOrganizationId()),
+          await failureOf(repository, tenant.outsider, (tx) => tx.activeOrganizationId),
         ).toEqual(
           new ActiveOrganizationRequiredError({
             message: "The authenticated identity is not an active organization member.",
@@ -110,15 +110,13 @@ describe("TenantRepository", () => {
       it.each(["admin", "editor", "viewer"] as const)("the %s", async (role) => {
         const tenant = await seedTenant();
 
-        expect(await inTransaction(repository, tenant[role], (tx) => tx.activeRole())).toEqual(
-          role,
-        );
+        expect(await inTransaction(repository, tenant[role], (tx) => tx.activeRole)).toEqual(role);
       });
 
       it("someone outside the Workspace", async () => {
         const tenant = await seedTenant();
 
-        expect(await inTransaction(repository, tenant.outsider, (tx) => tx.activeRole())).toEqual(
+        expect(await inTransaction(repository, tenant.outsider, (tx) => tx.activeRole)).toEqual(
           null,
         );
       });
@@ -127,7 +125,7 @@ describe("TenantRepository", () => {
         const tenant = await seedTenant();
         const claimed = { ...tenant.viewer, organizationRole: "admin" };
 
-        expect(await inTransaction(repository, claimed, (tx) => tx.activeRole())).toEqual("viewer");
+        expect(await inTransaction(repository, claimed, (tx) => tx.activeRole)).toEqual("viewer");
       });
     });
 
@@ -207,8 +205,9 @@ describe("TenantRepository", () => {
               tx.insertBrandProfile(tenant.organizationId, { color: "#b91c1c", name: "First" }),
           },
           (tx) =>
-            Effect.andThen(tx.lockOrganization(tenant.organizationId), () =>
-              tx.activeBrandProfiles(),
+            Effect.andThen(
+              tx.lockOrganization(tenant.organizationId),
+              () => tx.activeBrandProfiles,
             ),
         );
 

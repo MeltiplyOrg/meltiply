@@ -1,4 +1,5 @@
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Layer } from "effect";
+import { AutomationError } from "./errors";
 import { isoPeriodKey, type DatabaseError } from "@meltiply/domain";
 import { errorDiagnostic, log } from "@meltiply/observability";
 
@@ -35,7 +36,7 @@ function boundedCount(value: number | string, name: string): number {
   return count;
 }
 
-function period(now: Date): { end: Date; key: string; start: Date } {
+function period(now: Date) {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   return {
     end: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
@@ -109,17 +110,19 @@ function releaseAfterFailure(
 export function reconcileDueUsageEffect(
   env: AutomationEnv,
   options: UsageReconciliationOptions = {},
-): Effect.Effect<UsageReconciliationResult, DatabaseError | RangeError> {
+): Effect.Effect<UsageReconciliationResult, AutomationError | DatabaseError> {
   return Effect.gen(function* () {
     const batchLimit = options.batchLimit ?? 25;
     if (!Number.isInteger(batchLimit) || batchLimit < 1 || batchLimit > 100) {
       return yield* Effect.fail(
-        new RangeError("usage reconciliation batch limit must be 1 to 100"),
+        new AutomationError({ message: "usage reconciliation batch limit must be 1 to 100" }),
       );
     }
     const now = options.now ?? new Date();
     if (!Number.isFinite(now.getTime())) {
-      return yield* Effect.fail(new RangeError("usage reconciliation time must be valid"));
+      return yield* Effect.fail(
+        new AutomationError({ message: "usage reconciliation time must be valid" }),
+      );
     }
     const repository = options.repository ?? createPostgresUsageReconciliationRepository(env);
     const claimed = yield* repository.claimDueOrganizations(now, batchLimit, leaseSeconds);
@@ -174,7 +177,7 @@ export async function reconcileDueUsage(
   env: AutomationEnv,
   options: UsageReconciliationOptions = {},
 ): Promise<UsageReconciliationResult> {
-  const exit = await runJobProgram(reconcileDueUsageEffect(env, options));
+  const exit = await runJobProgram(reconcileDueUsageEffect(env, options), Layer.empty);
   if (Exit.isSuccess(exit)) return exit.value;
   throw Cause.squash(exit.cause);
 }

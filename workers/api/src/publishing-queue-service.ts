@@ -124,8 +124,8 @@ export function createPublishingQueueApiService({
       const hash = yield* hashIdempotencyRequestEffect(JSON.stringify({ action, id, input }));
       return yield* repository(env).transaction(session, (tx) =>
         Effect.gen(function* () {
-          const organizationId = yield* tx.activeOrganizationId();
-          const rejection = queueConfigurationRoleError(yield* tx.activeRole());
+          const organizationId = yield* tx.activeOrganizationId;
+          const rejection = queueConfigurationRoleError(yield* tx.activeRole);
           if (rejection) return yield* Effect.fail(rejection);
           const status = action === "create" ? 201 : action === "delete" ? 204 : 200;
           return yield* idempotentMutation<Value, TenantServiceError>(
@@ -153,7 +153,7 @@ export function createPublishingQueueApiService({
     list(env, session, brandProfileId, limit, cursor) {
       return repository(env).transaction(session, (tx) =>
         Effect.gen(function* () {
-          const organizationId = yield* tx.activeOrganizationId();
+          const organizationId = yield* tx.activeOrganizationId;
           yield* tx.requireActiveBrandProfile(organizationId, brandProfileId);
           const rows = yield* tx.queuesAfter(brandProfileId, cursor ?? null, limit + 1);
           return queuePage(rows, limit);
@@ -189,8 +189,8 @@ export function createPublishingQueueApiService({
         );
         return yield* repository(env).transaction(session, (tx) =>
           Effect.gen(function* () {
-            const organizationId = yield* tx.activeOrganizationId();
-            const rejection = queueRemovalRoleError(yield* tx.activeRole());
+            const organizationId = yield* tx.activeOrganizationId;
+            const rejection = queueRemovalRoleError(yield* tx.activeRole);
             if (rejection) return yield* Effect.fail(rejection);
             return yield* idempotentMutation<Schemas["Post"], TenantServiceError>(
               tx,
@@ -216,7 +216,7 @@ export function createPublishingQueueApiService({
                   yield* tx.cancelUnstartedDistributions(ids);
                   yield* tx.withdrawPublishCommands(ids);
                   yield* tx.releaseQueueMembership(postId);
-                  return yield* post.released();
+                  return yield* post.released;
                 }),
             );
           }),

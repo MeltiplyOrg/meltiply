@@ -21,8 +21,7 @@ import { createTikTokAdapter } from "./tiktok/adapter";
 import type {
   ProviderAdapter,
   ProviderAnalyticsMetric,
-  ProviderOperationResult,
-  ProviderPublicationStatus,
+  ProviderOperationMetadata,
   ProviderRequestContext,
 } from "./types";
 import { assertHttpsOrLoopbackUrl } from "./values";
@@ -36,56 +35,50 @@ function freezeCapability(capability: PlatformCapability): PlatformCapability {
   return Object.freeze(capability);
 }
 
+function unconfiguredCapability(platform: Platform, analytics: boolean): PlatformCapability {
+  return freezeCapability({
+    accepted_mime_types: [],
+    analytics,
+    asset_types: [],
+    comments: false,
+    connect_available: false,
+    max_caption_length: PROVIDER_LIMITS[platform].maxCaptionCodePoints,
+    max_file_size: null,
+    max_hashtags: null,
+    max_media_count: null,
+    max_video_duration_sec: null,
+    min_media_count: 0,
+    multi_asset_types: [],
+    notes: ["Provider adapter is not configured."],
+    platform,
+    publish: false,
+    reply: false,
+  });
+}
+
 function makeUnconfiguredCapabilities(
   analytics: boolean,
 ): Readonly<Record<Platform, PlatformCapability>> {
-  const map = {} as Record<Platform, PlatformCapability>;
-  for (const platform of PLATFORM_IDS) {
-    map[platform] = freezeCapability({
-      accepted_mime_types: [],
-      analytics,
-      asset_types: [],
-      comments: false,
-      connect_available: false,
-      max_caption_length: PROVIDER_LIMITS[platform].maxCaptionCodePoints,
-      max_file_size: null,
-      max_hashtags: null,
-      max_media_count: null,
-      max_video_duration_sec: null,
-      min_media_count: 0,
-      multi_asset_types: [],
-      notes: ["Provider adapter is not configured."],
-      platform,
-      publish: false,
-      reply: false,
-    });
-  }
-  return Object.freeze(map);
+  return Object.freeze({
+    facebook: unconfiguredCapability("facebook", analytics),
+    instagram: unconfiguredCapability("instagram", analytics),
+    threads: unconfiguredCapability("threads", analytics),
+    tiktok: unconfiguredCapability("tiktok", analytics),
+    youtube: unconfiguredCapability("youtube", analytics),
+  });
 }
 
 const unconfiguredWithAnalytics = makeUnconfiguredCapabilities(true);
 const unconfiguredWithoutAnalytics = makeUnconfiguredCapabilities(false);
 
-function wrapWithMetadata<
-  K extends "cancelPublication" | "lookupPublication" | "publish" | "reply",
->(adapter: ProviderAdapter, method: K): NonNullable<ProviderAdapter[K]> {
-  return (async (
-    context: ProviderRequestContext,
-    ...args: unknown[]
-  ): Promise<ProviderOperationResult | ProviderPublicationStatus> => {
+function wrapWithMetadata<A extends unknown[], R extends { metadata?: ProviderOperationMetadata }>(
+  handler: (context: ProviderRequestContext, ...args: A) => Promise<R>,
+): (context: ProviderRequestContext, ...args: A) => Promise<R> {
+  return async (context, ...args) => {
     context.metadata = undefined;
-    const handler = adapter[method] as
-      | ((
-          ctx: ProviderRequestContext,
-          ...rest: unknown[]
-        ) => Promise<ProviderOperationResult | ProviderPublicationStatus>)
-      | undefined;
-    if (!handler) {
-      throw new TypeError(`provider adapter method ${method} is unavailable`);
-    }
-    const result = await handler.call(adapter, context, ...args);
+    const result = await handler(context, ...args);
     return context.metadata ? { ...result, metadata: context.metadata } : result;
-  }) as NonNullable<ProviderAdapter[K]>;
+  };
 }
 
 export interface ProviderRegistryEnvironment extends Partial<
@@ -145,11 +138,9 @@ const registryConfigKeys: readonly (keyof ProviderRegistryEnvironment)[] = [
   ...providerOriginSettings,
 ];
 
-type RegistryConfigSnapshot = Record<keyof ProviderRegistryEnvironment, string | undefined>;
-
 interface RegistryCacheEntry {
   registry: ProviderRegistry;
-  values: RegistryConfigSnapshot;
+  values: ReadonlyMap<keyof ProviderRegistryEnvironment, string | undefined>;
 }
 
 const registryCache = new WeakMap<object, RegistryCacheEntry>();
@@ -219,13 +210,13 @@ export class ProviderRegistry {
     const registered: ProviderAdapter = {
       ...adapter,
       capability: frozenCapability,
-      ...(adapter.publish ? { publish: wrapWithMetadata(adapter, "publish") } : {}),
+      ...(adapter.publish ? { publish: wrapWithMetadata(adapter.publish) } : {}),
       ...(adapter.cancelPublication
-        ? { cancelPublication: wrapWithMetadata(adapter, "cancelPublication") }
+        ? { cancelPublication: wrapWithMetadata(adapter.cancelPublication) }
         : {}),
-      ...(adapter.reply ? { reply: wrapWithMetadata(adapter, "reply") } : {}),
+      ...(adapter.reply ? { reply: wrapWithMetadata(adapter.reply) } : {}),
       ...(adapter.lookupPublication
-        ? { lookupPublication: wrapWithMetadata(adapter, "lookupPublication") }
+        ? { lookupPublication: wrapWithMetadata(adapter.lookupPublication) }
         : {}),
     };
     this.#adapters.set(platform, registered);
@@ -418,15 +409,19 @@ export function cachedProviderRegistryFromEnvironment(
   if (cached) {
     let unchanged = true;
     for (const name of registryConfigKeys) {
-      if (cached.values[name] !== environment[name]) {
+      if (cached.values.get(name) !== environment[name]) {
         unchanged = false;
         break;
       }
     }
     if (unchanged) return cached.registry;
   }
-  const values = {} as RegistryConfigSnapshot;
-  for (const name of registryConfigKeys) values[name] = environment[name];
+  const values = new Map<keyof ProviderRegistryEnvironment, string | undefined>(
+    registryConfigKeys.map((name): [keyof ProviderRegistryEnvironment, string | undefined] => [
+      name,
+      environment[name],
+    ]),
+  );
   const registry = createProviderRegistryFromEnvironment(environment);
   registryCache.set(key, { registry, values });
   return registry;

@@ -4,10 +4,10 @@ import type { DatabaseError, Platform } from "@meltiply/domain";
 import type { EffectTransactionClient } from "@meltiply/database";
 import {
   cachedProviderRegistryFromEnvironment,
-  createProviderServiceLive,
   type ProviderFailure,
   type ProviderOperationResult,
   type ProviderRegistry,
+  type ProviderService,
 } from "@meltiply/providers";
 
 import { withSystemTransactionEffect } from "./database";
@@ -669,7 +669,7 @@ export function processReplyMessage(
   env: AutomationEnv,
   message: ReplyMessage,
   dependencies: ReplyProcessingDependencies = {},
-): Effect.Effect<"processed" | "skipped", AutomationJobError> {
+): Effect.Effect<"processed" | "skipped", AutomationJobError, ProviderService> {
   return Effect.gen(function* () {
     if (!isOutboxMessage(message) || message.topic !== "comment.reply.requested") {
       return "skipped" as const;
@@ -697,52 +697,42 @@ export function processReplyMessage(
     };
     let retry: boolean;
     if (prepared.phase === "send") {
-      const execution = yield* Effect.provide(
-        executeProviderReplyEffect(
-          registry,
-          requestContext,
-          {
-            connectionStatus: prepared.row.connection_status ?? "unavailable",
-            idempotencyKey: idempotencyKey(prepared.row.comment_id),
-            platform: prepared.row.platform,
-            providerAccountId: prepared.row.platform_user_id ?? undefined,
-            providerCommentId: prepared.row.platform_comment_id,
-            storedAccessToken: prepared.row.access_token ?? "",
-            text: prepared.row.reply_text,
-            tokenExpiresAt:
-              prepared.row.token_expires_at === null
-                ? null
-                : new Date(prepared.row.token_expires_at),
-          },
-          { decryptToken },
-          now,
-        ),
-        createProviderServiceLive(registry),
+      const execution = yield* executeProviderReplyEffect(
+        registry,
+        requestContext,
+        {
+          connectionStatus: prepared.row.connection_status ?? "unavailable",
+          idempotencyKey: idempotencyKey(prepared.row.comment_id),
+          platform: prepared.row.platform,
+          providerAccountId: prepared.row.platform_user_id ?? undefined,
+          providerCommentId: prepared.row.platform_comment_id,
+          storedAccessToken: prepared.row.access_token ?? "",
+          text: prepared.row.reply_text,
+          tokenExpiresAt:
+            prepared.row.token_expires_at === null ? null : new Date(prepared.row.token_expires_at),
+        },
+        { decryptToken },
+        now,
       );
       retry = yield* recordSendOutcome(env, message, prepared.row, execution, transaction).pipe(
         Effect.mapError(classifyJobError),
       );
     } else {
-      const execution = yield* Effect.provide(
-        executeProviderLookupEffect(
-          registry,
-          requestContext,
-          {
-            connectionStatus: prepared.row.connection_status ?? "unavailable",
-            platform: prepared.row.platform,
-            providerAccountId: prepared.row.platform_user_id ?? undefined,
-            providerOperationId: prepared.row.provider_operation_id,
-            providerPostId: prepared.row.provider_post_id,
-            storedAccessToken: prepared.row.access_token ?? "",
-            tokenExpiresAt:
-              prepared.row.token_expires_at === null
-                ? null
-                : new Date(prepared.row.token_expires_at),
-          },
-          { decryptToken },
-          now,
-        ),
-        createProviderServiceLive(registry),
+      const execution = yield* executeProviderLookupEffect(
+        registry,
+        requestContext,
+        {
+          connectionStatus: prepared.row.connection_status ?? "unavailable",
+          platform: prepared.row.platform,
+          providerAccountId: prepared.row.platform_user_id ?? undefined,
+          providerOperationId: prepared.row.provider_operation_id,
+          providerPostId: prepared.row.provider_post_id,
+          storedAccessToken: prepared.row.access_token ?? "",
+          tokenExpiresAt:
+            prepared.row.token_expires_at === null ? null : new Date(prepared.row.token_expires_at),
+        },
+        { decryptToken },
+        now,
       );
       retry = yield* recordLookupOutcome(env, message, prepared.row, execution, transaction).pipe(
         Effect.mapError(classifyJobError),

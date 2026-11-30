@@ -122,10 +122,10 @@ class FakePublishingQueueTransaction
         created_at: now,
         deleted_at: null,
         id: this.store.newId(),
-        name: input.name!,
+        name: input.name ?? "",
         org_id: organizationId,
-        slots: structuredClone(input.slots!),
-        timezone: input.timezone!,
+        slots: structuredClone(input.slots ?? []),
+        timezone: input.timezone ?? "UTC",
         updated_at: now,
       };
       this.insert(this.store.queues, row);
@@ -135,7 +135,8 @@ class FakePublishingQueueTransaction
 
   updateQueue(id: string, changes: Pick<QueueRow, "name" | "slots" | "timezone">) {
     return Effect.sync(() => {
-      const row = this.visibleQueue(id)!;
+      const row = this.visibleQueue(id);
+      if (!row) throw new TypeError("queue is missing");
       this.change(row, {
         ...structuredClone(changes),
         updated_at: this.store.now().toISOString(),
@@ -175,17 +176,16 @@ class FakePublishingQueueTransaction
       return Effect.succeed({
         brandProfileId: stored.post.brand_profile_id,
         queueId,
-        released: () =>
-          Effect.sync(() => ({
-            ...structuredClone(stored.post),
-            distributions: stored.post.distributions.map((distribution) => ({
-              ...distribution,
-              status:
-                this.store.distributions.find((row) => row.id === distribution.id)?.status ??
-                distribution.status,
-            })),
-            queue_membership: null,
+        released: Effect.sync(() => ({
+          ...structuredClone(stored.post),
+          distributions: stored.post.distributions.map((distribution) => ({
+            ...distribution,
+            status:
+              this.store.distributions.find((row) => row.id === distribution.id)?.status ??
+              distribution.status,
           })),
+          queue_membership: null,
+        })),
       });
     });
   }

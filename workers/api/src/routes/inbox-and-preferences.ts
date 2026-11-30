@@ -1,6 +1,6 @@
 import type { components } from "@meltiply/contracts/schema";
 import { MAXIMUM_NOTIFICATION_RECIPIENTS } from "@meltiply/domain";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import type { Hono } from "hono";
 
 import { CoreApiError } from "../api-errors";
@@ -44,10 +44,10 @@ function publishingPreferencesInput(
     );
   }
   const signatureTemplates = rawTemplates.map((value) => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
+    if (!Predicate.isObject(value)) {
       throw new CoreApiError(400, "validation_error", "Each signature template must be an object.");
     }
-    const template = value as Record<string, unknown>;
+    const template = value;
     onlyKeys(template, ["id", "name", "body", "is_default", "position"]);
     if (
       typeof template.id !== "string" ||
@@ -66,38 +66,27 @@ function publishingPreferencesInput(
     };
   });
   const rawNotifications = body.notifications;
-  if (
-    !rawNotifications ||
-    typeof rawNotifications !== "object" ||
-    Array.isArray(rawNotifications)
-  ) {
+  if (!Predicate.isObject(rawNotifications)) {
     throw new CoreApiError(400, "validation_error", "notifications must be an object.");
   }
-  const notifications = rawNotifications as Record<string, unknown>;
+  const notifications = rawNotifications;
   onlyKeys(notifications, ["events", "channels"]);
-  if (
-    !notifications.events ||
-    typeof notifications.events !== "object" ||
-    Array.isArray(notifications.events) ||
-    !notifications.channels ||
-    typeof notifications.channels !== "object" ||
-    Array.isArray(notifications.channels)
-  ) {
+  if (!Predicate.isObject(notifications.events) || !Predicate.isObject(notifications.channels)) {
     throw new CoreApiError(
       400,
       "validation_error",
       "Notification events and channels are required.",
     );
   }
-  const events = notifications.events as Record<string, unknown>;
-  const channels = notifications.channels as Record<string, unknown>;
+  const events = notifications.events;
+  const channels = notifications.channels;
   onlyKeys(events, ["publication_failed", "channel_disconnected"]);
   onlyKeys(channels, ["email"]);
   const email = channels.email;
-  if (!email || typeof email !== "object" || Array.isArray(email)) {
+  if (!Predicate.isObject(email)) {
     throw new CoreApiError(400, "validation_error", "Notification email must be an object.");
   }
-  const emailChannel = email as Record<string, unknown>;
+  const emailChannel = email;
   onlyKeys(emailChannel, ["enabled", "recipients"]);
   if (
     typeof events.publication_failed !== "boolean" ||
@@ -118,7 +107,7 @@ function publishingPreferencesInput(
       channels: {
         email: {
           enabled: emailChannel.enabled,
-          recipients: emailChannel.recipients as string[],
+          recipients: emailChannel.recipients.filter(Predicate.isString),
         },
       },
       events: {

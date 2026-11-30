@@ -398,92 +398,93 @@ async function dispatch() {
   }
 }
 
-function listener() {
-  return createServer(async (incoming, outgoing) => {
-    try {
-      const origin = config.APP_URL;
-      const url = new URL(incoming.url ?? "/", origin);
-      if (url.origin !== new URL(origin).origin) {
-        outgoing.writeHead(400).end();
-        return;
-      }
-      if (
-        url.pathname.startsWith("/cdn-cgi/") &&
-        !url.pathname.startsWith("/cdn-cgi/local/r2/s3/")
-      ) {
-        outgoing.writeHead(404).end();
-        return;
-      }
-      const headers = new Headers();
-      for (const [name, value] of Object.entries(incoming.headers)) {
-        if (
-          value !== undefined &&
-          !name.startsWith("mf-") &&
-          ![
-            "host",
-            "connection",
-            "transfer-encoding",
-            "forwarded",
-            "x-forwarded-for",
-            "x-forwarded-host",
-            "x-forwarded-proto",
-            "cf-connecting-ip",
-          ].includes(name)
-        )
-          headers.set(name, Array.isArray(value) ? value.join(", ") : value);
-      }
-      headers.set("cf-connecting-ip", incoming.socket.remoteAddress || "unknown");
-      // SigV4 signs the public authority.
-      headers.set("host", url.host);
-      if (url.pathname.startsWith("/cdn-cgi/local/r2/s3/")) {
-        headers.set("MF-Proxy-Shared-Secret", proxySecret);
-      }
-      const controller = new AbortController();
-      incoming.on("aborted", () => controller.abort());
-      outgoing.on("close", () => {
-        if (!outgoing.writableFinished) controller.abort();
-      });
-      const init = {
-        method: incoming.method,
-        headers,
-        signal: controller.signal,
-        redirect: "manual",
-      };
-      if (incoming.method !== "GET" && incoming.method !== "HEAD") {
-        init.body = Readable.toWeb(incoming);
-        init.duplex = "half";
-      }
-      const response = url.pathname.startsWith("/cdn-cgi/local/r2/s3/")
-        ? await runtime.dispatchFetch(url.href, init)
-        : await (url.pathname.startsWith("/operator/") ? api : frontend).fetch(
-            new Request(url, init),
-          );
-      const responseHeaders = Object.fromEntries(response.headers);
-      const cookies = response.headers.getSetCookie();
-      if (cookies.length) responseHeaders["set-cookie"] = cookies;
-      if (
-        response.ok &&
-        incoming.method === "GET" &&
-        url.pathname.startsWith("/cdn-cgi/local/r2/s3/")
-      ) {
-        for (const [parameter, name] of [
-          ["response-content-type", "content-type"],
-          ["response-content-disposition", "content-disposition"],
-        ]) {
-          const value = url.searchParams.get(parameter);
-          if (value !== null) responseHeaders[name] = value;
-        }
-      }
-      outgoing.writeHead(response.status, responseHeaders);
-      if (response.body)
-        Readable.fromWeb(response.body)
-          .on("error", () => outgoing.destroy())
-          .pipe(outgoing);
-      else outgoing.end();
-    } catch {
-      if (outgoing.headersSent) outgoing.destroy();
-      else outgoing.writeHead(502).end("Application unavailable");
+async function proxyRequest(incoming, outgoing) {
+  try {
+    const origin = config.APP_URL;
+    const url = new URL(incoming.url ?? "/", origin);
+    if (url.origin !== new URL(origin).origin) {
+      outgoing.writeHead(400).end();
+      return;
     }
+    if (url.pathname.startsWith("/cdn-cgi/") && !url.pathname.startsWith("/cdn-cgi/local/r2/s3/")) {
+      outgoing.writeHead(404).end();
+      return;
+    }
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(incoming.headers)) {
+      if (
+        value !== undefined &&
+        !name.startsWith("mf-") &&
+        ![
+          "host",
+          "connection",
+          "transfer-encoding",
+          "forwarded",
+          "x-forwarded-for",
+          "x-forwarded-host",
+          "x-forwarded-proto",
+          "cf-connecting-ip",
+        ].includes(name)
+      )
+        headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+    }
+    headers.set("cf-connecting-ip", incoming.socket.remoteAddress || "unknown");
+    // SigV4 signs the public authority.
+    headers.set("host", url.host);
+    if (url.pathname.startsWith("/cdn-cgi/local/r2/s3/")) {
+      headers.set("MF-Proxy-Shared-Secret", proxySecret);
+    }
+    const controller = new AbortController();
+    incoming.on("aborted", () => controller.abort());
+    outgoing.on("close", () => {
+      if (!outgoing.writableFinished) controller.abort();
+    });
+    const init = {
+      method: incoming.method,
+      headers,
+      signal: controller.signal,
+      redirect: "manual",
+    };
+    if (incoming.method !== "GET" && incoming.method !== "HEAD") {
+      init.body = Readable.toWeb(incoming);
+      init.duplex = "half";
+    }
+    const response = url.pathname.startsWith("/cdn-cgi/local/r2/s3/")
+      ? await runtime.dispatchFetch(url.href, init)
+      : await (url.pathname.startsWith("/operator/") ? api : frontend).fetch(
+          new Request(url, init),
+        );
+    const responseHeaders = Object.fromEntries(response.headers);
+    const cookies = response.headers.getSetCookie();
+    if (cookies.length) responseHeaders["set-cookie"] = cookies;
+    if (
+      response.ok &&
+      incoming.method === "GET" &&
+      url.pathname.startsWith("/cdn-cgi/local/r2/s3/")
+    ) {
+      for (const [parameter, name] of [
+        ["response-content-type", "content-type"],
+        ["response-content-disposition", "content-disposition"],
+      ]) {
+        const value = url.searchParams.get(parameter);
+        if (value !== null) responseHeaders[name] = value;
+      }
+    }
+    outgoing.writeHead(response.status, responseHeaders);
+    if (response.body)
+      Readable.fromWeb(response.body)
+        .on("error", () => outgoing.destroy())
+        .pipe(outgoing);
+    else outgoing.end();
+  } catch {
+    if (outgoing.headersSent) outgoing.destroy();
+    else outgoing.writeHead(502).end("Application unavailable");
+  }
+}
+
+function listener() {
+  return createServer((incoming, outgoing) => {
+    void proxyRequest(incoming, outgoing);
   });
 }
 const appServer = listener();
@@ -492,10 +493,15 @@ appServer.once("error", listening.reject);
 appServer.listen(8080, "0.0.0.0", listening.resolve);
 await listening.promise;
 const dispatching = dispatch();
-dispatching.catch((error) => {
-  console.error(error);
-  void shutdown(1);
-});
+async function watchDispatch() {
+  try {
+    await dispatching;
+  } catch (error) {
+    console.error(error);
+    void shutdown(1);
+  }
+}
+void watchDispatch();
 console.log(JSON.stringify({ event: "selfhost_ready", runtime: "workerd" }));
 
 async function shutdown(code = 0) {

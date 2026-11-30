@@ -31,13 +31,11 @@ class FakePublishingPreferencesTransaction
     super(store, session);
   }
 
-  preferences() {
-    return Effect.sync(() => {
-      const organizationId = this.member?.organizationId;
-      const row = organizationId ? this.store.preferences.get(organizationId) : undefined;
-      return row ? structuredClone(row) : undefined;
-    });
-  }
+  readonly preferences = Effect.sync(() => {
+    const organizationId = this.member?.organizationId;
+    const row = organizationId ? this.store.preferences.get(organizationId) : undefined;
+    return row ? structuredClone(row) : undefined;
+  });
 
   savePreferences(organizationId: string, preferences: SavedPreferences) {
     return Effect.sync(() => {

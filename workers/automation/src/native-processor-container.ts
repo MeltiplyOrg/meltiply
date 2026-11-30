@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import { DurableObject } from "cloudflare:workers";
 
 import type { AutomationEnv } from "./env";
@@ -13,6 +14,37 @@ import {
   type NativeProcessorJob,
   type NativeProcessorSuccess,
 } from "./native-processor";
+
+function isNativeProcessorFailure(value: unknown): value is NativeProcessorFailure {
+  return (
+    Predicate.isObject(value) &&
+    "code" in value &&
+    typeof value.code === "string" &&
+    "message" in value &&
+    typeof value.message === "string" &&
+    "retryable" in value &&
+    typeof value.retryable === "boolean"
+  );
+}
+
+function isNativeProcessorSuccess(value: unknown): value is NativeProcessorSuccess {
+  return (
+    Predicate.isObject(value) &&
+    "status" in value &&
+    value.status === "succeeded" &&
+    "job_id" in value &&
+    typeof value.job_id === "string" &&
+    "media" in value &&
+    Predicate.isObject(value.media) &&
+    "input" in value &&
+    Predicate.isObject(value.input) &&
+    "engine" in value &&
+    Predicate.isObject(value.engine) &&
+    "output" in value &&
+    "result" in value &&
+    (value.result === "optimized" || value.result === "original_compatible")
+  );
+}
 
 export class MediaProcessorContainer extends DurableObject<AutomationEnv> {
   constructor(ctx: DurableObjectState, env: AutomationEnv) {
@@ -62,7 +94,9 @@ export class MediaProcessorContainer extends DurableObject<AutomationEnv> {
           cause: lastError,
         });
       }
-      await new Promise<void>((resolve) => setTimeout(resolve, 250));
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 250);
+      });
     }
   }
 
@@ -89,7 +123,12 @@ export class MediaProcessorContainer extends DurableObject<AutomationEnv> {
       });
       const payload: unknown = await response.json();
       if (!response.ok) {
-        const failure = (payload as { error?: NativeProcessorFailure } | null)?.error;
+        const failure =
+          Predicate.isObject(payload) &&
+          "error" in payload &&
+          isNativeProcessorFailure(payload.error)
+            ? payload.error
+            : undefined;
         return {
           error: {
             code: failure?.code ?? "engine_error",
@@ -100,7 +139,17 @@ export class MediaProcessorContainer extends DurableObject<AutomationEnv> {
           ok: false,
         };
       }
-      return { ok: true, result: payload as NativeProcessorSuccess };
+      if (!isNativeProcessorSuccess(payload)) {
+        return {
+          error: {
+            code: "engine_error",
+            message: "The media processor returned an unreadable result.",
+            retryable: false,
+          },
+          ok: false,
+        };
+      }
+      return { ok: true, result: payload };
     } catch (cause) {
       return {
         error: {

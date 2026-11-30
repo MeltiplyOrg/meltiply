@@ -227,7 +227,7 @@ const storageServiceLayer = createStorageServiceTest({
     Effect.sync(() => {
       const uploadId = `upload-${key}`;
       return {
-        abort: () => bucketOperation(() => multipartUpload(key, uploadId).abort()),
+        abort: bucketOperation(() => multipartUpload(key, uploadId).abort()),
         complete: (parts) =>
           bucketOperation(() => multipartUpload(key, uploadId, contentType).complete(parts)),
         uploadId,
@@ -264,7 +264,7 @@ const storageServiceLayer = createStorageServiceTest({
     }),
   resumeMultipartUpload: (key, uploadId) =>
     Effect.sync(() => ({
-      abort: () => bucketOperation(() => multipartUpload(key, uploadId).abort()),
+      abort: bucketOperation(() => multipartUpload(key, uploadId).abort()),
       complete: (parts) => bucketOperation(() => multipartUpload(key, uploadId).complete(parts)),
       uploadId,
       uploadPart: (partNumber, value) =>

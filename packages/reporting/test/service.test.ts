@@ -100,7 +100,7 @@ describe("ReportingService", () => {
     it("reports default disabled policy before any preference is saved", async () => {
       const { run } = setup();
 
-      const snapshot = await run((s) => s.policy());
+      const snapshot = await run((s) => s.policy);
 
       expect(snapshot.installationReportingId).toEqual(null);
       expect(snapshot.categories.usage.effective).toEqual(false);
@@ -154,7 +154,7 @@ describe("ReportingService", () => {
         down,
       );
       expect(store.preferences).toEqual(null);
-      expect((await run((s) => s.policy())).installationReportingId).toEqual(null);
+      expect((await run((s) => s.policy)).installationReportingId).toEqual(null);
     });
   });
 
@@ -162,7 +162,7 @@ describe("ReportingService", () => {
     it("reports not_shared before feedback is recorded", async () => {
       const { run } = setup();
 
-      expect(await run((s) => s.feedbackState())).toEqual({
+      expect(await run((s) => s.feedbackState)).toEqual({
         deliveryStatus: "not_shared",
         discoverySource: null,
         shared: false,
@@ -185,7 +185,7 @@ describe("ReportingService", () => {
       expect(repeat).toEqual(first);
 
       await run((s) => s.deliverPending());
-      expect(await run((s) => s.feedbackState())).toEqual({
+      expect(await run((s) => s.feedbackState)).toEqual({
         ...first,
         deliveryStatus: "delivered",
       });
@@ -462,7 +462,7 @@ describe("ReportingService", () => {
 
       const exit = await Effect.runPromiseExit(
         Effect.provide(
-          Effect.flatMap(ReportingService, (s) => s.policy()),
+          Effect.flatMap(ReportingService, (s) => s.policy),
           layer,
         ),
       );

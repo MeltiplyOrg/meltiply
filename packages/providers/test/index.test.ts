@@ -246,7 +246,7 @@ describe("ProviderRegistry", () => {
         );
         const call = registered(value).get("threads")![method] as (
           context: object,
-        ) => Promise<unknown>;
+        ) => Promise<object>;
         const context = { operationId: "o", requestId: "r" };
 
         const first = await call(context);

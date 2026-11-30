@@ -43,7 +43,7 @@ export interface UploadedPart {
 }
 
 export interface EffectMultipartUpload {
-  readonly abort: () => Effect.Effect<void, StorageUnavailableError>;
+  readonly abort: Effect.Effect<void, StorageUnavailableError>;
   readonly complete: (
     parts: readonly UploadedPart[],
   ) => Effect.Effect<ObjectMetadata, StorageUnavailableError>;
@@ -120,14 +120,13 @@ export function toStorageError(
 
 function wrapMultipartUpload(upload: MultipartUpload): EffectMultipartUpload {
   return {
-    abort: () =>
-      Effect.tryPromise({
-        catch: (cause) =>
-          new StorageUnavailableError({
-            message: errorMessage(cause, "Failed to abort multipart upload"),
-          }),
-        try: async () => upload.abort(),
-      }),
+    abort: Effect.tryPromise({
+      catch: (cause) =>
+        new StorageUnavailableError({
+          message: errorMessage(cause, "Failed to abort multipart upload"),
+        }),
+      try: async () => upload.abort(),
+    }),
     complete: (parts) =>
       Effect.tryPromise({
         catch: (cause) =>

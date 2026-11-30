@@ -20,6 +20,7 @@ import {
   boundedCursor,
   boundedString,
   boundedText,
+  isUnknownArray,
   metricValue,
   normalizeContentType,
   numericOrStringIdentifier,
@@ -209,14 +210,12 @@ export function nextPageCursor(pagingValue: unknown, seenCursors: Set<string>): 
 }
 
 function parsePageTasks(value: unknown): string[] {
-  if (
-    !Array.isArray(value) ||
-    value.length > maxPageTasks ||
-    value.some((task) => typeof task !== "string" || !pageTaskPattern.test(task))
-  ) {
-    throw oauthMalformed("page_tasks");
-  }
-  return value;
+  if (!isUnknownArray(value) || value.length > maxPageTasks) throw oauthMalformed("page_tasks");
+  const tasks = value.filter(
+    (task): task is string => typeof task === "string" && pageTaskPattern.test(task),
+  );
+  if (tasks.length !== value.length) throw oauthMalformed("page_tasks");
+  return tasks;
 }
 
 export function facebookInspectedExpiry(
@@ -300,7 +299,7 @@ export function facebookAccountFollowers(body: Record<string, unknown> | undefin
 export function facebookReelEngagement(
   metrics: ReadonlyMap<string, number>,
   video: Record<string, unknown> | undefined,
-): { comments: number; likes: number; shares: number; views: number } {
+) {
   const likes = summaryCount(video?.likes);
   const comments = summaryCount(video?.comments);
   const views = metrics.get("blue_reels_play_count");

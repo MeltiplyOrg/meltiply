@@ -47,11 +47,7 @@ export function instagramAttachment(media: ProviderMedia, postType: string): Ins
   return { kind, url };
 }
 
-export function instagramPublishPlan(input: PublishInput): {
-  attachments: InstagramAttachment[];
-  options: ResolvedInstagramOptions;
-  text: string;
-} {
+export function instagramPublishPlan(input: PublishInput) {
   if (input.media.length === 0) throw rejected("instagram_media_required");
   if (input.media.length > limits.maxCarouselItems) throw rejected("instagram_carousel_too_large");
   const requestedPostType =

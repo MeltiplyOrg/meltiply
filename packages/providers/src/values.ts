@@ -136,6 +136,10 @@ function isStringKeyedRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+export function isUnknownArray(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
 export function record(value: unknown): Record<string, unknown> | undefined {
   return isStringKeyedRecord(value) ? value : undefined;
 }

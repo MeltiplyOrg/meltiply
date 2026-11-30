@@ -173,7 +173,7 @@ const completed = (operation: "createMultipartUpload" | "resumeMultipartUpload")
       const multipart = yield* storage[operation]("k", "u-1");
       const uploaded = yield* multipart.uploadPart(1, new Uint8Array([1]));
       const metadata = yield* multipart.complete([uploaded]);
-      yield* multipart.abort();
+      yield* multipart.abort;
       return [multipart.uploadId, uploaded.etag, metadata.etag, metadata.size];
     });
 };

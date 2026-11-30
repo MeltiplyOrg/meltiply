@@ -121,7 +121,7 @@ export function registerReportingRoutes(
       c,
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const policy = yield* withReporting(c.env, dependencies, (service) => service.policy());
+        const policy = yield* withReporting(c.env, dependencies, (service) => service.policy);
         return jsonResponse(policyBody(policy, actor.isInstallationOwner), 200, c.get("requestId"));
       }),
     ),
@@ -187,9 +187,7 @@ export function registerReportingRoutes(
       Effect.gen(function* () {
         const actor = requireActor(c);
         yield* requireInstallationOwnerEffect(actor);
-        const state = yield* withReporting(c.env, dependencies, (service) =>
-          service.feedbackState(),
-        );
+        const state = yield* withReporting(c.env, dependencies, (service) => service.feedbackState);
         return jsonResponse(feedbackBody(state), 200, c.get("requestId"));
       }),
     ),

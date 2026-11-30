@@ -21,6 +21,7 @@ import {
   boundedText,
   codePointLength,
   firstNonEmptyLine,
+  isUnknownArray,
   metricValue,
   nonNegativeIntegerStringOrNumber,
   normalizeContentType,
@@ -172,7 +173,7 @@ export function youtubeChannelAccount(value: unknown): OAuthConnection["account"
   };
 }
 
-export function youtubeAccountStatistics(value: unknown): { followers: number; posts?: number } {
+export function youtubeAccountStatistics(value: unknown) {
   const items = record(value)?.items;
   if (!Array.isArray(items) || items.length !== 1) throw malformed();
   const statistics = record(record(items[0])?.statistics);
@@ -191,13 +192,13 @@ export function youtubeAnalyticsReport(
 ): { comments: number; likes: number; shares: number; views: number } | undefined {
   const body = record(value);
   const columnHeaders = body?.columnHeaders;
-  if (!Array.isArray(columnHeaders)) throw malformed();
+  if (!isUnknownArray(columnHeaders)) throw malformed();
   const rows = body?.rows;
   if (rows === undefined) return undefined;
-  if (!Array.isArray(rows)) throw malformed();
+  if (!isUnknownArray(rows)) throw malformed();
   if (rows.length === 0) return undefined;
   const row = rows[0];
-  if (rows.length !== 1 || !Array.isArray(row) || row.length !== columnHeaders.length) {
+  if (rows.length !== 1 || !isUnknownArray(row) || row.length !== columnHeaders.length) {
     throw malformed();
   }
   const metrics = new Map<string, number>();
@@ -258,7 +259,7 @@ export function youtubeBroadcastRecord(
   value: unknown,
   id: string,
   expectedChannelId: string | undefined,
-): { broadcast: Record<string, unknown>; lifecycle: string } {
+) {
   const broadcast = onlyResource(value, id);
   if (record(broadcast.snippet)?.channelId !== expectedChannelId) throw malformed();
   const lifecycle = record(broadcast.status)?.lifeCycleStatus;
@@ -266,10 +267,7 @@ export function youtubeBroadcastRecord(
   return { broadcast, lifecycle };
 }
 
-export function youtubeStreamIngest(
-  value: unknown,
-  streamId: string,
-): { ingestUrl: string; streamKey: string } {
+export function youtubeStreamIngest(value: unknown, streamId: string) {
   const ingest = record(record(onlyResource(value, streamId).cdn)?.ingestionInfo);
   const ingestUrl = rtmpsUrl(ingest?.rtmpsIngestionAddress, maxIngestChars);
   const streamKey = boundedString(ingest?.streamName, maxIngestChars);

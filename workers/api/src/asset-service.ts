@@ -1031,15 +1031,11 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
               }),
             );
             if (created.replayed && nativeUpload) {
-              yield* nativeUpload
-                .abort()
-                .pipe(
-                  Effect.catch((cause) =>
-                    Effect.logWarning("asset_upload_abort_failed", cause).pipe(
-                      Effect.as(undefined),
-                    ),
-                  ),
-                );
+              yield* nativeUpload.abort.pipe(
+                Effect.catch((cause) =>
+                  Effect.logWarning("asset_upload_abort_failed", cause).pipe(Effect.as(undefined)),
+                ),
+              );
               nativeUpload = undefined;
             }
             const uploadSessionResponse = yield* materializeUploadEffect(
@@ -1056,7 +1052,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
           return yield* runSession.pipe(
             Effect.catch((err) => {
               if (nativeUpload) {
-                return nativeUpload.abort().pipe(
+                return nativeUpload.abort.pipe(
                   Effect.catch((cause) =>
                     Effect.logWarning("asset_upload_abort_failed", cause).pipe(
                       Effect.as(undefined),
@@ -1069,15 +1065,13 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
             }),
             Effect.onInterrupt(() => {
               if (nativeUpload) {
-                return nativeUpload
-                  .abort()
-                  .pipe(
-                    Effect.catch((cause) =>
-                      Effect.logWarning("asset_upload_abort_failed", cause).pipe(
-                        Effect.as(undefined),
-                      ),
+                return nativeUpload.abort.pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning("asset_upload_abort_failed", cause).pipe(
+                      Effect.as(undefined),
                     ),
-                  );
+                  ),
+                );
               }
               return Effect.void;
             }),
@@ -1695,7 +1689,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                 preparation.row.multipart_upload_id,
               )
               .pipe(
-                Effect.flatMap((upload) => upload.abort()),
+                Effect.flatMap((upload) => upload.abort),
                 Effect.as(true),
                 Effect.catch((cause) =>
                   cause instanceof StorageConfigurationError

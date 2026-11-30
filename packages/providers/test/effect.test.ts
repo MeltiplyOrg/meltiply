@@ -1,5 +1,5 @@
 import { unavailableCapabilities } from "@meltiply/domain";
-import { Effect, Fiber, type Duration } from "effect";
+import { Effect, Fiber, Layer, type Duration } from "effect";
 import { TestClock } from "effect/testing";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -178,7 +178,11 @@ const onService = (
   context = newContext(),
 ) =>
   Effect.flatMap(ProviderService, (service) => operation.run(service, context)).pipe(
-    Effect.provide(createProviderServiceTest(source ? { facebook: source } : {})),
+    Effect.provideContext(
+      Effect.runSync(
+        Effect.scoped(Layer.build(createProviderServiceTest(source ? { facebook: source } : {}))),
+      ),
+    ),
   );
 
 beforeAll(async () => {

@@ -48,11 +48,7 @@ export function threadsTextParameters(
   return new URLSearchParams({ ...(text ? { text } : {}), media_type: "TEXT" });
 }
 
-export function threadsPublishPlan(input: PublishInput): {
-  attachments: ThreadsAttachment[];
-  options: ThreadsPublishOptions;
-  text: string;
-} {
+export function threadsPublishPlan(input: PublishInput) {
   if (input.media.length > limits.maxCarouselItems) throw rejected("threads_carousel_too_large");
   const attachments = input.media.map(threadsAttachment);
   const text = input.caption.trim();

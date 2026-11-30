@@ -111,7 +111,7 @@ describe("EffectObjectStore", () => {
         const upload = yield* store.createMultipartUploadEffect(KEY, "video/mp4");
         const part = yield* upload.uploadPart(1, new Uint8Array([1]));
         const metadata = yield* upload.complete([part]);
-        yield* upload.abort();
+        yield* upload.abort;
         return metadata;
       }),
     );
@@ -163,7 +163,7 @@ describe("EffectObjectStore", () => {
     const upload = await Effect.runPromise(store.resumeMultipartUploadEffect(KEY, "u"));
     store.failure = failure;
     const calls: Record<typeof operation, Effect.Effect<unknown, ObjectStoreError>> = {
-      abort: upload.abort(),
+      abort: upload.abort,
       complete: upload.complete([]),
       uploadPart: upload.uploadPart(1, new Uint8Array()),
     };

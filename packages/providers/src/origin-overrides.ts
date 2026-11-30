@@ -22,7 +22,12 @@ const overridableOrigins = {
 
 export type ProviderOriginSetting = keyof typeof overridableOrigins;
 
-export const providerOriginSettings = Object.keys(overridableOrigins) as ProviderOriginSetting[];
+function isProviderOriginSetting(value: string): value is ProviderOriginSetting {
+  return Object.hasOwn(overridableOrigins, value);
+}
+
+export const providerOriginSettings =
+  Object.keys(overridableOrigins).filter(isProviderOriginSetting);
 
 const loopbackHosts: ReadonlySet<string> = new Set(["127.0.0.1", "localhost"]);
 

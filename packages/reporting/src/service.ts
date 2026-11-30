@@ -49,7 +49,7 @@ import { CAPTURE_TIMEOUT_MILLISECONDS } from "./transport";
 export { loadPreferences, lockReportingMeasurement };
 
 export interface ReportingServiceShape {
-  readonly policy: () => Effect.Effect<ReportingPolicySnapshot, DatabaseError>;
+  readonly policy: Effect.Effect<ReportingPolicySnapshot, DatabaseError>;
   readonly setPreferences: (input: {
     readonly diagnostics: boolean;
     readonly usage: boolean;
@@ -57,7 +57,7 @@ export interface ReportingServiceShape {
     { readonly changed: boolean; readonly policy: ReportingPolicySnapshot },
     DatabaseError
   >;
-  readonly feedbackState: () => Effect.Effect<ReportingFeedbackState, DatabaseError>;
+  readonly feedbackState: Effect.Effect<ReportingFeedbackState, DatabaseError>;
   readonly submitFeedback: (
     source: DiscoverySource,
   ) => Effect.Effect<ReportingFeedbackState, DatabaseError>;
@@ -162,7 +162,7 @@ export function createReportingServiceLive(
     });
 
   const service: ReportingServiceShape = {
-    policy: () => policyProgram,
+    policy: policyProgram,
 
     setPreferences: (input) =>
       repository.transaction((tx) =>
@@ -229,16 +229,15 @@ export function createReportingServiceLive(
         }),
       ),
 
-    feedbackState: () =>
-      repository.transaction((tx) =>
-        Effect.gen(function* () {
-          const row = yield* tx.loadFeedback(false);
-          const deliveryStatus = row
-            ? yield* tx.feedbackDeliveryStatus(row.response_id)
-            : ("not_recorded" as const);
-          return feedbackStateFrom(row, deliveryStatus);
-        }),
-      ),
+    feedbackState: repository.transaction((tx) =>
+      Effect.gen(function* () {
+        const row = yield* tx.loadFeedback(false);
+        const deliveryStatus = row
+          ? yield* tx.feedbackDeliveryStatus(row.response_id)
+          : ("not_recorded" as const);
+        return feedbackStateFrom(row, deliveryStatus);
+      }),
+    ),
 
     submitFeedback: (source) =>
       repository.transaction((tx) =>
@@ -517,8 +516,8 @@ export function createReportingServiceTest(
     deliverPending: unstubbed,
     enqueueDiagnostic: unstubbed,
     enqueueUsageReport: unstubbed,
-    feedbackState: unstubbed,
-    policy: unstubbed,
+    feedbackState: unstubbed(),
+    policy: unstubbed(),
     setPreferences: unstubbed,
     submitFeedback: unstubbed,
     ...impl,

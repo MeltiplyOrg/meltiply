@@ -1,5 +1,5 @@
 import { ProviderAdapterError } from "../src/failures";
-import type { ProviderFailureClass } from "../src/types";
+import type { ProviderFailure, ProviderFailureClass } from "../src/types";
 
 const messages: Record<ProviderFailureClass, string> = {
   ambiguous: "The provider outcome could not be confirmed.",
@@ -31,11 +31,17 @@ export const malformedAnswer = providerFailure("transient");
 
 export const unconfirmed = providerFailure("ambiguous");
 
-function failureIn(cause: unknown): unknown {
-  return cause instanceof ProviderAdapterError ? cause.failure : cause;
+function thrownError(cause: unknown): Error {
+  return cause instanceof Error ? cause : new Error(String(cause));
 }
 
-export async function failureOf(attempt: Promise<unknown>): Promise<unknown> {
+function failureIn(cause: unknown): ProviderFailure | Error {
+  return cause instanceof ProviderAdapterError ? cause.failure : thrownError(cause);
+}
+
+export async function failureOf(
+  attempt: Promise<unknown>,
+): Promise<ProviderFailure | Error | "no failure"> {
   try {
     await attempt;
   } catch (cause) {
@@ -44,16 +50,16 @@ export async function failureOf(attempt: Promise<unknown>): Promise<unknown> {
   return "no failure";
 }
 
-export function thrownBy(call: () => unknown): unknown {
+export function thrownBy(call: () => void): Error | "nothing thrown" {
   try {
     call();
   } catch (cause) {
-    return cause;
+    return thrownError(cause);
   }
   return "nothing thrown";
 }
 
-export function failureThrownBy(call: () => unknown): unknown {
+export function failureThrownBy(call: () => void): ProviderFailure | Error | "no failure" {
   try {
     call();
   } catch (cause) {

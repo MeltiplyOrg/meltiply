@@ -180,7 +180,7 @@ function storageHarness() {
   ): EffectMultipartUpload => {
     const inner = multipartOf(key, uploadId, contentType);
     return {
-      abort: () => Effect.promise(() => inner.abort()),
+      abort: Effect.promise(() => inner.abort()),
       complete: (parts) => Effect.promise(() => inner.complete(parts)),
       uploadId,
       uploadPart: (partNumber, value) => Effect.promise(() => inner.uploadPart(partNumber, value)),

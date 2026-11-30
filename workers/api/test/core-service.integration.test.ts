@@ -405,11 +405,9 @@ function assetServiceHarness(ids: string[]) {
   const deletedKeys: string[] = [];
   const signedGets: Parameters<StorageServiceShape["signDownload"]>[0][] = [];
   const multipart = (key: string, uploadId: string): EffectMultipartUpload => ({
-    abort: vi.fn(() =>
-      Effect.sync(() => {
-        storageEvents.push(`abort:${key}`);
-      }),
-    ),
+    abort: Effect.sync(() => {
+      storageEvents.push(`abort:${key}`);
+    }),
     complete: vi.fn(() =>
       Effect.suspend(() => {
         const value = objects.get(key);
@@ -6767,7 +6765,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       } else {
         harness.storage.resumeMultipartUpload.mockImplementation((_key, uploadId) =>
           Effect.succeed({
-            abort: cleanup,
+            abort: Effect.suspend(cleanup),
             complete: () => Effect.die("Abort must not complete an upload"),
             uploadId,
             uploadPart: () => Effect.die("Abort must not upload a part"),

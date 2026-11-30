@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   cachedProviderRegistryFromEnvironment,
   createProviderRegistryFromEnvironment,
+  type ProviderRegistryEnvironment,
 } from "../src";
 import { overriddenUrl, providerOriginOverrides, redirectingFetch } from "../src/origin-overrides";
 import { thrownBy } from "./support";
@@ -129,7 +130,7 @@ describe("createProviderRegistryFromEnvironment origin settings", () => {
 
 describe("cachedProviderRegistryFromEnvironment origin settings", () => {
   it("a setting changed on the same environment", () => {
-    const environment: Record<string, string> = { APP_URL: "https://app.meltiply.com" };
+    const environment: ProviderRegistryEnvironment = { APP_URL: "https://app.meltiply.com" };
     const first = cachedProviderRegistryFromEnvironment(environment);
 
     environment.PROVIDER_ORIGIN_TIKTOK_API = FAKE;

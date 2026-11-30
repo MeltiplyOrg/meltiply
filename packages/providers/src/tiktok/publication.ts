@@ -153,7 +153,7 @@ export function tiktokPublishRequest(
   { choices, first, inbox, isVideo, media }: TikTokPublishPlan,
   rawCaption: string,
   requirements: TikTokPublicationRequirements | undefined,
-): { path: string; body: Record<string, unknown> } {
+) {
   const caption = rawCaption.trim();
   const directPost = {
     brand_content_toggle: choices.brandContent,

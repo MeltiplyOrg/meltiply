@@ -182,14 +182,16 @@ export function isHttp404(cause: unknown): boolean {
 }
 
 /** Log-safe projection: canonical failure fields and credential-free request facts only. */
-export function failureDiagnostic(error: ProviderAdapterError): {
+export interface ProviderFailureDiagnostic {
   classification: ProviderFailureClass;
   code: string;
   retryable: boolean;
   retryAfterSeconds?: number;
   request?: ProviderRequestDiagnostic;
   missing_scopes?: readonly string[];
-} {
+}
+
+export function failureDiagnostic(error: ProviderAdapterError): ProviderFailureDiagnostic {
   const { classification, code, retryable, retryAfterSeconds } = error.failure;
   return {
     classification,

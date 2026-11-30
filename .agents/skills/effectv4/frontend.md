@@ -4,7 +4,7 @@ React SPA: `frontend/app/src/lib/effect/*` plus `lib/api.ts`, `lib/upload.ts`, `
 
 ## Boundaries
 
-Two runners, one path. `runQueryEffect` (`lib/effect/runtime.ts`) is the only `Effect.run*` site: it rejects pre-aborted signals, runs `Effect.scoped(effect)` with the caller signal, then unwraps dies-first (defect → interrupt → typed error). `runFrontendEffect` (`lib/effect/services.ts`) provides `frontendStaticServicesLive` plus the per-invocation `WorkspaceService` and delegates to `runQueryEffect`. Hooks call `runFrontendEffect(scope, program, { signal })` and let React Query own caching, retries, and cancellation. Gate execution on `scope.isSignedIn` before running; the scope carries no credential (the Better Auth session cookie is ambient, the `/api/v1` bearer JWT is stamped by the fetch wrapper).
+Two runners, one path. `runQueryEffect` (`lib/effect/runtime.ts`) is the only `Effect.run*` site: it rejects pre-aborted signals, runs `Effect.scoped(effect)` with the caller signal, then unwraps dies-first (defect → interrupt → typed error). `runFrontendEffect` (`lib/effect/services.ts`) provides `frontendStaticServicesLive` plus a per-invocation `ApiClientService` bound to the workspace and delegates to `runQueryEffect`. Hooks call `runFrontendEffect(scope, program, { signal })` and let React Query own caching, retries, and cancellation. Gate execution on `scope.isSignedIn` before running; the scope carries no credential (the Better Auth session cookie is ambient, the `/api/v1` bearer JWT is stamped by the fetch wrapper).
 
 ## Lifting client calls
 
@@ -23,9 +23,9 @@ Construction reports to frontend telemetry (`reportFrontendApiError` plus `repor
 
 ## Services
 
-Static services (`ApiClientService`, `PublicConfigService`, `FeatureAvailabilityService`, `FrontendTelemetryService`) merge once in `frontendStaticServicesLive` because they hold no user or workspace state. Request state travels explicitly: `ApiClientService` operations require `WorkspaceService` (`ApiClientEffect<T> = Effect<A, ApiError, WorkspaceService>` via `inWorkspace`), and `runFrontendEffect` provides the workspace per call. Never stash workspace, session, or query data in a module global; pass it through the Layer at the call site. `WorkspaceService` itself is plain data (`workspaceId: string | null`), provided with `Effect.provideService` — `null` selects the personal workspace and is sent as a missing `x-workspace-id` header, never as a failure.
+Static services (`PublicConfigService`, `FeatureAvailabilityService`, `FrontendTelemetryService`) merge once in `frontendStaticServicesLive` because they hold no user or workspace state. `runFrontendEffect` builds `ApiClientService` per call with `buildLiveApiClientService(workspaceId)`, so operations take no workspace argument; `null` selects the personal workspace and is sent as a missing `x-workspace-id` header, never as a failure. Never stash workspace, session, or query data in a module global.
 
-Follow the `api-client.ts` shape for new client operations: resolve `WorkspaceService`, delegate to the matching `lib/api.ts` adapter (typed `ApiError` failures, interruption-bound abort), and extend `createApiClientServiceTest` so unstubbed operations die loudly.
+Follow the `api-client.ts` shape for new client operations: name it in the matching union, delegate to the `lib/api.ts` adapter (typed `ApiError` failures, interruption-bound abort), and extend `createApiClientServiceTest` so unstubbed operations die loudly.
 
 ## Queries and mutations
 
@@ -33,8 +33,8 @@ Compose query programs from service methods with `gen` / `flatMap`; keep `lib/ap
 
 ## Uploads
 
-Uploads orchestrate the session state machine (`creating → uploading → completing → processing → complete`, with `paused | offline | cancelled | failed`) over the `UploadApi` seam (`lib/upload.ts`). The seam fails with `UploadApiError`, which the live adapter maps from `ApiError`; the orchestrator treats every seam failure generically (retry/stop propagation), so fakes fail with `UploadApiError` instead of constructing `ApiError`s. Wrap XHR in `Effect.callback` with abort cleanup, back off with `Effect.sleep`, parallelize multipart parts with forked fibers joined by `Fiber.awaitAll` (via `Effect.forEach` + `Effect.forkChild`) rather than raw `Promise.all`, and persist resumable sessions (`ResumableUpload`) so a dropped connection resumes instead of restarting. First argument of every seam member is the explicit workspace selection; credentials never pass through it.
+Uploads orchestrate the session state machine (`creating → uploading → completing → processing → complete`, with `paused | offline | cancelled | failed`) over the `UploadApi` seam (`lib/upload.ts`). The seam fails with `Error`; the live adapter passes `ApiError` through unchanged so callers keep its status and code, and fakes fail with a plain `Error`. Wrap XHR in `Effect.callback` with abort cleanup, back off with `Effect.sleep`, parallelize multipart parts with forked fibers joined by `Fiber.awaitAll` (via `Effect.forEach` + `Effect.forkChild`) rather than raw `Promise.all`, and persist resumable sessions (`ResumableUpload`) so a dropped connection resumes instead of restarting. First argument of every seam member is the explicit workspace selection; credentials never pass through it.
 
 ## Testing
 
-Provide test Layers per test (`createApiClientServiceTest` with stubbed operations); avoid shared suite Layers that leak state between tests. Assert on the unwrapped outcome (resolved value or thrown `ApiError`), matching `lib/effect/runtime.test.ts`. For upload orchestration, fake the `UploadApi` seam with plain values and `UploadApiError` failures.
+Provide test Layers per test (`createApiClientServiceTest` with stubbed operations); avoid shared suite Layers that leak state between tests. Assert on the unwrapped outcome (resolved value or thrown `ApiError`), matching `lib/effect/runtime.test.ts`. For upload orchestration, fake the `UploadApi` seam with plain values and `Error` failures.

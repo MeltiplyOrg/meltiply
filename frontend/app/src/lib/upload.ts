@@ -8,7 +8,6 @@ import {
   createUploadPartUrls,
   createUploadSession,
   getUploadSession,
-  type ApiError,
   type ApiRequestOptions,
 } from "./api";
 import { runQueryEffect } from "./effect";
@@ -36,29 +35,29 @@ export interface UploadApi {
     workspaceId: string | null,
     sessionId: string,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<void, UploadApiError>;
+  ) => Effect.Effect<void, Error>;
   completeUploadSession: (
     workspaceId: string | null,
     sessionId: string,
     input?: CompleteUploadInput,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<Asset, UploadApiError>;
+  ) => Effect.Effect<Asset, Error>;
   createUploadPartUrls: (
     workspaceId: string | null,
     sessionId: string,
     input: CreateUploadPartsInput,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<CreateUploadPartsResponse, UploadApiError>;
+  ) => Effect.Effect<CreateUploadPartsResponse, Error>;
   createUploadSession: (
     workspaceId: string | null,
     input: CreateUploadSessionInput,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<UploadSessionResponse, UploadApiError>;
+  ) => Effect.Effect<UploadSessionResponse, Error>;
   getUploadSession: (
     workspaceId: string | null,
     sessionId: string,
     options?: ApiRequestOptions,
-  ) => Effect.Effect<UploadSessionDetailResponse, UploadApiError>;
+  ) => Effect.Effect<UploadSessionDetailResponse, Error>;
 }
 
 export type AssetUploadStatus =
@@ -109,19 +108,12 @@ export interface AssetUploadTask {
   readonly result: Promise<Asset>;
 }
 
-function wrapUploadApi<A extends readonly unknown[], R>(
-  operation: (...args: A) => Effect.Effect<R, ApiError>,
-): (...args: A) => Effect.Effect<R, UploadApiError> {
-  return (...args: A) =>
-    operation(...args).pipe(Effect.mapError((error) => new UploadApiError(error.message)));
-}
-
 const defaultApi: UploadApi = {
-  abortUploadSession: wrapUploadApi(abortUploadSession),
-  completeUploadSession: wrapUploadApi(completeUploadSession),
-  createUploadPartUrls: wrapUploadApi(createUploadPartUrls),
-  createUploadSession: wrapUploadApi(createUploadSession),
-  getUploadSession: wrapUploadApi(getUploadSession),
+  abortUploadSession,
+  completeUploadSession,
+  createUploadPartUrls,
+  createUploadSession,
+  getUploadSession,
 };
 
 const resumeKeyPrefix = "meltiply.upload.v1.";
@@ -129,15 +121,6 @@ const pendingCreateKeyPrefix = "meltiply.upload.create.v1.";
 const pendingCreateMaxAgeMs = 24 * 60 * 60 * 1_000;
 const maximumPartUrlBatch = 100;
 const maximumUploadAttempts = 3;
-
-export class UploadApiError extends Error {
-  readonly _tag = "UploadApiError";
-
-  constructor(message: string) {
-    super(message);
-    this.name = "UploadApiError";
-  }
-}
 
 class DirectUploadError extends Error {
   readonly _tag = "DirectUploadError";
@@ -169,7 +152,7 @@ class UploadSessionError extends Error {
   }
 }
 
-type UploadFailure = UploadApiError | DirectUploadError | UploadCancelledError | UploadSessionError;
+type UploadFailure = Error;
 
 interface UploadStopState {
   reason?: Cause.Cause<UploadFailure>;

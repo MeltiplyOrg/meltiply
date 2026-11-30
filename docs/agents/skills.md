@@ -9,21 +9,8 @@ vendored from their upstream projects; a subset is synchronized from the
 These skills are installed from `Essential-kit/skills` at the ref pinned in
 [`scripts/skills/sync.mjs`](../../scripts/skills/sync.mjs):
 
-- `code-review`
-- `codebase-design`
 - `diagnosing-bugs`
-- `domain-modeling`
-- `grill-with-docs`
-- `grilling`
-- `handoff`
-- `implement`
-- `implement-spec`
-- `improve-codebase-architecture`
 - `research`
-- `tdd`
-- `to-spec`
-- `to-tickets`
-- `writing-for-agents`
 
 Run these from the repository root:
 
@@ -38,21 +25,10 @@ this repository's domain-document names: the pack reads `GLOSSARY.md`,
 `GLOSSARY-MAP.md`, and `GLOSSARY-FORMAT.md`, while this repository keeps
 `CONTEXT.md`, `CONTEXT-MAP.md`, and `CONTEXT-FORMAT.md`.
 
-The sync also reapplies explicit cache review to `code-review`'s Optimization
-prompt and checklist: inspect existing caches and opportunities to avoid reads
-closer to the user. Review isolation, freshness/invalidation, lifecycle and
-concurrency races, failure recovery, bounded memory, batching, and runtime
-ownership. Require origin-work and end-to-end latency evidence before claiming
-savings; report inspected paths or explain why caching is not applicable.
-This adaptation is owned by `applyCacheReviewGuidance` in the sync script;
-regenerate the managed guidance with `skills:sync` so `skills:check` stays reproducible.
-
 ## Repository-owned skills
 
-`pr` and `release` are not pack-managed. Keep them out of `managedSkills`:
+`release` is not pack-managed. Keep it out of `managedSkills`:
 
-- `pr` follows the [completion gate](../../AGENTS.md#completion-gate) and
-  [PR template](../../.github/PULL_REQUEST_TEMPLATE.md).
 - `release` covers preflight, verification, publication, and post-release checks
   across self-hosted, contract, and managed targets.
 

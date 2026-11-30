@@ -28,10 +28,12 @@ baseline and the final gate without installing dependencies. The router
 the previous commit; branches compare against their merge base. Manual runs and
 unavailable ancestry select every lane.
 
-Jobs use Node 24.18.0 and Bun 1.4.2 against disposable Docker PostgreSQL with
-fixture-only credentials. Tokens have read-only repository access, checkouts retain no
-credentials, and no deployment secrets are supplied. Never execute contributor code
-through `pull_request_target` or persistent self-hosted runners.
+Jobs use the Node.js and Bun versions pinned by
+[`install-workspace`](../.github/actions/install-workspace/action.yml) against
+disposable Docker PostgreSQL with fixture-only credentials. Tokens have read-only
+repository access, checkouts retain no credentials, and no deployment secrets are
+supplied. Never execute contributor code through `pull_request_target` or persistent
+self-hosted runners.
 
 The Cloudflare lane's `bun run contract:check` compares PRs with their merge base
 and, when available, the latest reachable contract release. Breaking spans need a
@@ -113,8 +115,8 @@ Worker runtime tries to read host-only cache paths.
 
 ## Quality tools
 
-[`install-quality-tool.sh`](../scripts/ci/install-quality-tool.sh) installs Gitleaks
-8.30.1 and typos 1.35.5 from versioned archives with pinned SHA-256 checksums.
+[`install-quality-tool.sh`](../scripts/ci/install-quality-tool.sh) installs pinned,
+SHA-256-verified `gitleaks` and `typos` archives.
 
 Spelling checks cover generated third-party notice bundles and localization tests.
 File-scoped dictionaries preserve an upstream author's surname and the German month

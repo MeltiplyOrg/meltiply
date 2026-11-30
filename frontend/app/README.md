@@ -10,64 +10,8 @@ icons, dialogs, feedback, and animation recipes. The public site/docs use Astro.
 Read [shared UI ownership](../../docs/frontend-ui.md),
 [layout/scroll boundaries](../../docs/frontend-layout.md), and the
 [capability inventory](../../docs/frontend-capabilities.md) before changing a surface.
-They describe the current Gr8r-adapted design, not a second theme or migration plan.
-
-Posts orders Table, Calendar, Grid in its toolbar; Channels uses the Accounts/
-Brand Profiles directory; Queues manages named weekly publishing plans within one
-Brand Profile. Settings exposes Appearance, Language, Account, and inline Security.
-The shell keeps Posts, Channels, and Queues as single destinations and puts jump
-search in the top bar. Workspace identity is read-only.
-
-Features own authorized data, selection, labels, and mutations. Shared
-`CenterDialog`, `CenterAlertDialog`, and `SideDialog` own their frames, scrolling,
-focus, dismissal, and transitions. `usePostDetailSurface` supplies real properties,
-caption, attachments, and Channel outcomes to the edge/phone inspector.
-
-The composer supports Draft, Queue, Schedule, and Now. Queue mode reserves the
-next free future slot without changing composition, media, or Channel settings;
-it requires one owning Brand Profile. Existing manual modes retain independent
-multi-profile behavior. Configuration edits freeze prior reservations; safe
-removal cancels only unclaimed work without moving another Post. The
-[publishing guide](../public/content/docs/publishing.mdx#weekly-queues) owns
-timezone, DST, ordering, replay, retirement, and historical-membership semantics.
-
-Queues reuses the Posts calendar and row projection for Month, adding a shared
-hourly Week canvas. Its current-time rule is painted only inside today's column,
-follows the Queue's timezone, updates every 30 seconds and on tab return, and never
-alters stored assignments or recenters the user's scrolling. Calendar reads use
-paired, half-open Queue assignment filters and drain every page in the displayed
-window. The page defaults to the first available profile when no valid profile is
-selected. Phone navigation uses a compact Queue selector/actions menu, Month fits
-seven columns with assignment counts, and Week initially reveals today while its
-time axis stays fixed during horizontal swipes. `calendarSlots` projects the plan
-onto the visible window with the allocator's DST rules: filled slots reuse the real
-Post chip, unfilled occurrences render dashed open slots, and elapsed ones mute.
-Month↔Week morphs only the seven shared date labels through native View Transitions
-while the rest of the calendar crossfades. Queue timezone
-selection uses a searchable IANA picker; Queue slots and composer scheduling share
-the publishing feature's segmented `TimeOfDayField` and canonical styled
-hour/minute chooser. On short phones the page body scrolls natively — only the
-calendar viewport owns smooth scrolling — so nested scroll owners never fight
-a touch gesture.
-
-There is one animation path, without a motion-mode provider, stored preference,
-root flag, mode props, or alternate branches. Preserve implemented animations
-during cleanup; extend their canonical owners for new animation work.
-Native OS reduced-motion preferences still suppress spatial WAAPI effects.
-
-The data router supports Security departure guards across sections, routes, and
-history while a request or enrollment is pending. Posts keeps an interrupted
-composer mounted during inspection, and loads its editing dependencies only when
-composition starts; URL-backed composition intent stays synchronized on navigation.
-
-Self-hosted font assets have explicit exports in `frontend/shared/package.json`.
-The Vite reload hook watches that manifest as well as the root environment file,
-so export-map changes invalidate cached package resolution in development.
-
-The interactive cookie notice loads behind its own Suspense boundary, keeping
-toast animation dependencies off the authentication/workspace first-paint path.
-The inline consent bootstrap remains authoritative before it loads: optional
-purposes stay denied without a saved decision, including when loading fails.
+The [publishing guide](../public/content/docs/publishing.mdx#weekly-queues) owns
+weekly Queue allocation, DST, and historical-membership semantics.
 
 ## Local development
 

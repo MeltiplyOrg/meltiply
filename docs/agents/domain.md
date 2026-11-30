@@ -9,21 +9,21 @@ The repository uses a single-context layout.
 - **`CONTEXT.md`** at the repo root.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence or suggest creating them upfront. The `/domain-modeling` skill creates them lazily when terms or decisions actually get resolved.
+If any of these files don't exist, **proceed silently**. Don't flag their absence or suggest creating them upfront. Create them lazily when terms or decisions actually get resolved.
 
 ## File structure
 
 ```text
 /
 ├── CONTEXT.md
-└── docs/adr/          created lazily by /domain-modeling
+└── docs/adr/          created lazily when decisions are recorded
 ```
 
 ## Use the glossary's vocabulary
 
 When your output names a domain concept, use the term as defined in `CONTEXT.md`. Don't drift to synonyms the glossary explicitly avoids.
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
+If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap to record in `CONTEXT.md`.
 
 ## Flag ADR conflicts
 

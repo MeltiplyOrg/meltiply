@@ -6,10 +6,10 @@ interface supports; this document does not claim unshipped features exist.
 
 ## Environment
 
-GitHub Actions `ubuntu-24.04` runners with Node 24.18.0, Bun 1.4.2, and Playwright
-1.64.0 Chromium as pinned by [`install-workspace`](../.github/actions/install-workspace/action.yml),
-a disposable Docker PostgreSQL seeded from the repository seed, and the public Astro
-project built and served as a static production preview on `127.0.0.1:4321`.
+GitHub Actions `ubuntu-24.04` runners configured via
+[`install-workspace`](../.github/actions/install-workspace/action.yml), a disposable
+Docker PostgreSQL seeded from the repository seed, and the public Astro project built
+and served as a static production preview on `127.0.0.1:4321`.
 
 Acceptance lanes use the controlled-Provider Worker entries in `workers/*/test-support`,
 which keep the production API, persistence, transport, and browser code; only external
@@ -85,9 +85,3 @@ re-litigate these as defects.
 compression-negotiating static preview, because Cloudflare compresses text assets at
 the edge while Vite's preview serves them identity-encoded. Measure production-like
 responses, not the identity-encoded artifact.
-
-## Blockers
-
-None. Performance work for authenticated publishing journeys is tracked by
-[issue #3](https://github.com/MeltiplyOrg/meltiply/issues/3); existing budgets pass on
-the measured production path.

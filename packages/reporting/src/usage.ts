@@ -7,8 +7,8 @@ import { categoryStatus } from "./policy";
 import {
   createPostgresPublicationUsageRepository,
   type PublicationUsageRepository,
+  type ReportingClient,
 } from "./repository";
-import type { ReportingClient } from "./service";
 
 /** The facts a confirmed publication contributes to the counters. */
 export interface PublicationConfirmation {

@@ -34,6 +34,7 @@ import {
   lockReportingMeasurement,
   type ReportingFeedbackRow,
   type ReportingRepository,
+  type ReportingTransactionRunner,
 } from "./repository";
 import {
   diagnosticProperties,
@@ -45,31 +46,6 @@ import {
 import { CAPTURE_TIMEOUT_MILLISECONDS } from "./transport";
 
 export { loadPreferences, lockReportingMeasurement };
-
-/** Minimal driver result shape; a `pg` QueryResult satisfies it structurally. */
-export interface ReportingQueryResult<Row> {
-  readonly rowCount: number | null;
-  readonly rows: Row[];
-}
-
-/** Minimal Effect-native query client the reporting module needs. */
-export interface ReportingClient {
-  readonly query: <Row extends Record<string, unknown> = Record<string, unknown>>(
-    text: string,
-    values?: readonly unknown[],
-  ) => Effect.Effect<ReportingQueryResult<Row>, DatabaseError>;
-}
-
-/**
- * Runs one operation against a system-scoped transaction.
- *
- * The worker supplies its own adapter, so this package never reads environment
- * bindings, never owns a connection pool and never constructs a driver client.
- * Outbound HTTP happens between transactions, never inside one.
- */
-export type ReportingTransactionRunner = <A, E>(
-  operation: (client: ReportingClient) => Effect.Effect<A, E>,
-) => Effect.Effect<A, E | DatabaseError>;
 
 export interface ReportingServiceShape {
   readonly policy: () => Effect.Effect<ReportingPolicySnapshot, DatabaseError>;

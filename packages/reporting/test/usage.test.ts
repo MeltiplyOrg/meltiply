@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ReportingConfiguration } from "../src/configuration";
 import type { PreferencesRow } from "../src/policy";
 import type { PublicationUsageRepository } from "../src/repository";
-import type { ReportingClient } from "../src/service";
+import type { ReportingClient } from "../src/repository";
 import { recordPublicationUsage } from "../src/usage";
 
 const configured: ReportingConfiguration = {

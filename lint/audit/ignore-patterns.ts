@@ -1,0 +1,17 @@
+export const ignorePatterns = [
+  "**/dist/**",
+  "**/.wrangler/**",
+  "**/node_modules/**",
+  "**/worker-configuration.d.ts",
+  "**/cloudflare-env.d.ts",
+  "**/generated/**",
+  "**/coverage/**",
+  "**/playwright-report/**",
+  "**/test-results/**",
+  "**/.astro/**",
+  "**/*.astro",
+  "**/evilcharts/**",
+  "lint/anti-slop/**",
+  ".agents/**",
+  ".claude/**",
+];

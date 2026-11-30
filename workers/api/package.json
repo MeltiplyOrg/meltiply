@@ -22,7 +22,7 @@
     "@meltiply/reporting": "workspace:*",
     "@meltiply/secrets": "workspace:*",
     "@meltiply/storage": "workspace:*",
-    "effect": "4.0.5",
+    "effect": "4.1.7",
     "hono": "4.13.16",
     "zod": "4.6.6"
   },

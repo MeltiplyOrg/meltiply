@@ -43,6 +43,7 @@ smallest applicable check from the repository root:
 | Frontend UI                                                           | `bun run --filter frontend-app check` or `bun run --filter frontend-public check`.                                                 |
 | Workers or shared packages                                            | `bun run --filter './packages/*' --filter './workers/*' type-check && bun run --filter './packages/*' --filter './workers/*' test` |
 | OpenAPI contracts                                                     | `bun run contract:check`                                                                                                           |
+| Lint rules and lint configuration                                     | `bun run lint && node --test lint/*.test.mjs`                                                                                      |
 | Cross-cutting, migrations, runtime dependencies, requested full check | `bun run cloudflare:check`                                                                                                         |
 
 Cover each affected area for mixed changes. Reuse passing results while their
@@ -60,6 +61,31 @@ requests it. Use GitHub-hosted runners for builds, tests, container smoke runs, 
 required verification unless local execution is explicitly requested. Stop manually
 started heavy operations on OOM, timeout, or system slowdown. Work inline; delegate
 only when the user requests it or an applicable skill explicitly requires it.
+
+## Self-improving quality gate
+
+A root-cause fix includes the check that stops the same mistake returning. After
+finding the cause, ask whether its shape is detectable statically, and if so add the
+rule in the same change.
+
+- Use the cheapest owner that expresses it: enable a built-in or installed rule in
+  `vite.config.ts`; else add an ast-grep rule with `severity: error` in
+  `lint/ast-grep/`; else extend `lint/codebase-plugin.mjs`, or
+  `lint/boundaries-plugin.mjs` for layer boundaries.
+- Prove it fails on the broken shape and passes on the fix. Custom plugin rules keep
+  that proof in `lint/*.test.mjs`.
+- Scope it to the files where it holds and keep `bun run lint` green. Fix hits that
+  share the root cause; report the others instead of fixing, suppressing, or
+  baselining them.
+- Name the rule for the mistake, and make its message say what to write instead.
+- A cause no static check can express gets a test. A one-off slip gets neither.
+- Never loosen or remove an existing rule to get a change through.
+
+`bun run lint` is the enforced gate. The `audit:*` scripts are advisory sources of
+candidate rules, with unfixed hits; run them only when looking for one, and promote
+a rule by enabling it in the gate rather than adopting a whole pack.
+`audit:slop:metrics` and `audit:slop:evidence` need `pipx`, and `fd` for the
+former. `lint/anti-slop/` is vendored; follow its `UPSTREAM.md`.
 
 ## Implementation invariants
 

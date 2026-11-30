@@ -2440,7 +2440,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-effect@4.0.5
+effect@4.1.7
 License: MIT
 Repository: https://github.com/Effect-TS/effect.git
 Homepage: https://effect.website

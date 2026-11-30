@@ -79,7 +79,7 @@ describe("audit log table", () => {
     expect(screen.queryByText("request-alpha")).toBeNull();
 
     const details = screen.getAllByRole("button", { name: "Show details" });
-    fireEvent.click(details[0]!);
+    fireEvent.click(details[0]);
 
     expect(screen.getByRole("button", { name: "Hide details" })).toHaveAttribute(
       "aria-expanded",

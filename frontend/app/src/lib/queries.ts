@@ -335,7 +335,7 @@ function readProgressDetails<A>(
       else {
         if (Cause.hasInterrupts(exit.cause)) return yield* Effect.failCause(exit.cause);
         const failure = Cause.squash(exit.cause);
-        if (failure instanceof ApiError && failure.status === 404) missing.add(ids[index]!);
+        if (failure instanceof ApiError && failure.status === 404) missing.add(ids[index]);
         else error ??= failure instanceof Error ? failure : new Error("Progress read failed");
       }
     }
@@ -637,7 +637,7 @@ export function runBulkDelete(
       const deletedIds: string[] = [];
       const failed: BulkDeleteFailure[] = [];
       exits.forEach((exit, index) => {
-        const target = targets[index]!;
+        const target = targets[index];
         if (Exit.isSuccess(exit)) {
           deletedIds.push(target.id);
         } else {

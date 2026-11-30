@@ -7,7 +7,7 @@ import type { CalendarEvent, Distribution, Post, PostTarget } from "@/types";
 
 const basePost = contractSuccessBody<Post>("getPost");
 const baseDistribution = contractSuccessBody<Distribution>("getDistribution");
-const attachment = basePost.attachments[0]!;
+const attachment = basePost.attachments[0];
 
 const post: Post = {
   ...basePost,
@@ -20,7 +20,7 @@ const post: Post = {
   targets: [],
 };
 const target: PostTarget = {
-  ...basePost.targets[0]!,
+  ...basePost.targets[0],
   attachment_ids: [],
   description_override: null,
   platform_account_id: "account",
@@ -113,13 +113,13 @@ describe("toPostRow", () => {
     const publication = {
       ...baseDistribution.publication!,
       title: "Frozen title",
-      media: [{ ...baseDistribution.publication!.media[0]!, asset_id: "frozen-asset" }],
+      media: [{ ...baseDistribution.publication!.media[0], asset_id: "frozen-asset" }],
     };
     const source = { ...post, distributions: [{ ...distribution, publication }] };
 
     const [claimed] = toPostRow(source, new Map()).channels;
 
-    expect([claimed!.caption, claimed!.attachments.map((item) => item.assetId)]).toEqual([
+    expect([claimed.caption, claimed.attachments.map((item) => item.assetId)]).toEqual([
       "Frozen title",
       ["frozen-asset"],
     ]);
@@ -131,14 +131,14 @@ describe("toPostRow", () => {
   ])("%s", (_example, scheduled_at, published_at, publishDate) => {
     const source = { ...post, distributions: [{ ...distribution, scheduled_at, published_at }] };
 
-    expect(toPostRow(source, new Map()).channels[0]!.publishDate).toEqual(publishDate);
+    expect(toPostRow(source, new Map()).channels[0].publishDate).toEqual(publishDate);
   });
 
   it("a failed distribution", () => {
     const failure = { ...baseDistribution.failure!, message: "Provider said no" };
     const source = { ...post, distributions: [{ ...distribution, failure }] };
 
-    expect(toPostRow(source, new Map()).channels[0]!.errorMessage).toEqual("Provider said no");
+    expect(toPostRow(source, new Map()).channels[0].errorMessage).toEqual("Provider said no");
   });
 
   it("a draft Post", () => {
@@ -146,7 +146,7 @@ describe("toPostRow", () => {
 
     const draft = toPostRow(source, new Map());
 
-    expect([draft.status, draft.channels[0]!.status]).toEqual(["draft", "draft"]);
+    expect([draft.status, draft.channels[0].status]).toEqual(["draft", "draft"]);
   });
 });
 

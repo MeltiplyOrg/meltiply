@@ -47,7 +47,7 @@ const EMPTY_TOASTS: SileoItem[] = [];
 let idCounter = 0;
 
 export const store = {
-  toasts: EMPTY_TOASTS as SileoItem[],
+  toasts: EMPTY_TOASTS,
   listeners: new Set<() => void>(),
   options: undefined as Partial<SileoOptions> | undefined,
 

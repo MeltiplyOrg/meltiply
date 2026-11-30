@@ -47,7 +47,7 @@ const selection: OAuthSelection = {
 
 const singleSelection: OAuthSelection = {
   ...selection,
-  accounts: [selection.accounts[0]!],
+  accounts: [selection.accounts[0]],
 };
 
 const alphaFacebookChannel: ChannelIntegration = {
@@ -150,7 +150,7 @@ describe("Channel assignment", () => {
       expect.objectContaining({ onSuccess: expect.any(Function), onError: expect.any(Function) }),
     );
 
-    const [, options] = actions.confirmMutate.mock.calls[0]!;
+    const [, options] = actions.confirmMutate.mock.calls[0];
     options.onSuccess();
     expect(actions.onSuccess).toHaveBeenCalledWith();
   });
@@ -159,7 +159,7 @@ describe("Channel assignment", () => {
     queryState.selection = singleSelection;
     workspace.brandProfiles = [alphaProfile, betaProfile];
     workspace.integrations = [
-      { ...alphaFacebookChannel, platformUserId: singleSelection.accounts[0]!.id },
+      { ...alphaFacebookChannel, platformUserId: singleSelection.accounts[0].id },
     ];
     renderAssignment();
 

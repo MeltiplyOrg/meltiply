@@ -112,8 +112,8 @@ describe("contract-driven UI preview HTTP boundary", () => {
       body: JSON.stringify({ brand_profile_id: profileId, targets }),
     });
     const reordered = [
-      targets[1]!,
-      { ...targets[0]!, provider_options: { facebook: { post_type: "live" } } },
+      targets[1],
+      { ...targets[0], provider_options: { facebook: { post_type: "live" } } },
     ];
     const changed = await fetch(postPath, {
       method: "PATCH",

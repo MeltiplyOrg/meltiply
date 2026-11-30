@@ -395,20 +395,20 @@ test("publishes one Post to multiple Channels with independent outcomes, media, 
   await waitForLiveCopyCount(request, channels.instagram.providerUserId, 1);
   const instagramCopy = (
     await readLiveControlledCopies(request, channels.instagram.providerUserId)
-  )[0]!;
+  )[0];
   expect(instagramCopy.caption).toBe(sharedCaption);
   expect(instagramCopy.media).toHaveLength(1);
-  expect(instagramCopy.media[0]!.contentType).toBe("video/mp4");
-  expect(instagramCopy.media[0]!.fileSize).toBeGreaterThan(0);
+  expect(instagramCopy.media[0].contentType).toBe("video/mp4");
+  expect(instagramCopy.media[0].fileSize).toBeGreaterThan(0);
 
   const instagramMedia = await readControlledMedia(request, {
     accountId: channels.instagram.providerUserId,
     index: 0,
     publicationId: instagramCopy.publicationId,
   });
-  expect(instagramMedia.bytes.byteLength).toBe(instagramCopy.media[0]!.fileSize);
-  expect(instagramMedia.computedChecksum).toBe(instagramCopy.media[0]!.checksum);
-  expect(instagramMedia.recordedChecksum).toBe(instagramCopy.media[0]!.checksum);
+  expect(instagramMedia.bytes.byteLength).toBe(instagramCopy.media[0].fileSize);
+  expect(instagramMedia.computedChecksum).toBe(instagramCopy.media[0].checksum);
+  expect(instagramMedia.recordedChecksum).toBe(instagramCopy.media[0].checksum);
 
   expect(await readControlledPublications(request, channels.threads.providerUserId)).toEqual([]);
 
@@ -436,18 +436,16 @@ test("publishes one Post to multiple Channels with independent outcomes, media, 
   await closePostDetails(page);
 
   await waitForLiveCopyCount(request, channels.threads.providerUserId, 1);
-  const threadsCopy = (
-    await readLiveControlledCopies(request, channels.threads.providerUserId)
-  )[0]!;
+  const threadsCopy = (await readLiveControlledCopies(request, channels.threads.providerUserId))[0];
   expect(threadsCopy.caption).toBe(threadsCaption);
   expect(threadsCopy.media).toHaveLength(1);
-  expect(threadsCopy.media[0]!.contentType).toMatch(/^image\/(?:jpeg|png)$/);
+  expect(threadsCopy.media[0].contentType).toMatch(/^image\/(?:jpeg|png)$/);
   const threadsMedia = await readControlledMedia(request, {
     accountId: channels.threads.providerUserId,
     index: 0,
     publicationId: threadsCopy.publicationId,
   });
-  expect(threadsMedia.computedChecksum).toBe(threadsCopy.media[0]!.checksum);
+  expect(threadsMedia.computedChecksum).toBe(threadsCopy.media[0].checksum);
 
   expect(await readLiveControlledCopies(request, channels.instagram.providerUserId)).toEqual([
     instagramCopy,
@@ -497,7 +495,7 @@ test("shows the same Post and order in Table, Grid, Calendar, and Details", asyn
     await returnToPosts(page);
   }
 
-  await expect(page.getByText(captions[0]!, { exact: true })).toBeVisible({
+  await expect(page.getByText(captions[0], { exact: true })).toBeVisible({
     timeout: 60_000,
   });
   await page.getByRole("button", { name: /^sort:/i }).click();
@@ -505,13 +503,13 @@ test("shows the same Post and order in Table, Grid, Calendar, and Details", asyn
   expect(await captionsInReadingOrder(page, captions)).toEqual(captions);
 
   await page.getByRole("radio", { name: /^grid$/i }).click();
-  await expect(page.getByText(captions[0]!, { exact: true })).toBeVisible();
+  await expect(page.getByText(captions[0], { exact: true })).toBeVisible();
   expect(await captionsInReadingOrder(page, captions)).toEqual(captions);
 
   await page.getByRole("radio", { name: /^calendar$/i }).click();
   await page
     .getByRole("group")
-    .filter({ has: page.getByText(captions[0]!, { exact: true }) })
+    .filter({ has: page.getByText(captions[0], { exact: true }) })
     .getByRole("button", { name: /^View posts on / })
     .click();
   const calendarDay = page.getByRole("dialog");
@@ -523,15 +521,15 @@ test("shows the same Post and order in Table, Grid, Calendar, and Details", asyn
     .getByRole("radiogroup", { name: "Post view", exact: true })
     .getByRole("radio", { name: /^table$/i })
     .click();
-  await expect(page.getByText(captions[0]!, { exact: true })).toBeVisible();
+  await expect(page.getByText(captions[0], { exact: true })).toBeVisible();
   expect(await captionsInReadingOrder(page, captions)).toEqual(captions);
 
-  const detail = await openPostDetails(page, captions[1]!);
-  await expect(detail.getByText(captions[1]!, { exact: true })).toBeVisible();
+  const detail = await openPostDetails(page, captions[1]);
+  await expect(detail.getByText(captions[1], { exact: true })).toBeVisible();
   await closePostDetails(page);
 
-  const reopened = await openPostDetails(page, captions[1]!);
-  await expect(reopened.getByText(captions[1]!, { exact: true })).toBeVisible();
+  const reopened = await openPostDetails(page, captions[1]);
+  await expect(reopened.getByText(captions[1], { exact: true })).toBeVisible();
 });
 
 test("keeps separately created identical Posts distinct and publishes only the one that was asked", async ({
@@ -576,8 +574,8 @@ test("keeps separately created identical Posts distinct and publishes only the o
   await waitForLiveCopyCount(request, channels.instagram.providerUserId, 0);
   const [, threadsLive] = await readChannelLiveCopies(request, channels);
   expect(threadsLive).toHaveLength(1);
-  expect(threadsLive[0]!.caption).toBe(caption);
-  expect(threadsLive[0]!.media).toEqual([]);
+  expect(threadsLive[0].caption).toBe(caption);
+  expect(threadsLive[0].media).toEqual([]);
 
   await filterPostsByStatus(page, /^drafts$/i);
   await expect(page.getByRole("row").filter({ hasText: caption })).toHaveCount(1, {
@@ -608,8 +606,8 @@ test("edits a scheduled target without publishing it and preserves prior platfor
   await waitForLiveCopyCount(request, channels.instagram.providerUserId, 1);
   await waitForLiveCopyCount(request, channels.threads.providerUserId, 0);
   const historyBefore = await readChannelLiveCopies(request, channels);
-  expect(historyBefore[0][0]!.caption).toBe(publishedCaption);
-  expect(historyBefore[0][0]!.media).toHaveLength(1);
+  expect(historyBefore[0][0].caption).toBe(publishedCaption);
+  expect(historyBefore[0][0].media).toHaveLength(1);
 
   const pendingCaption = `Pending caption ${Date.now()}`;
   const pendingEditCaption = `Pending caption edited ${Date.now()}`;
@@ -822,10 +820,10 @@ test("preserves provider choices through drafts and publishes photo and video ta
   await waitForLiveCopyCount(request, tiktok.providerUserId, 1);
   const [videoCopy] = await readLiveControlledCopies(request, youtube.providerUserId);
   const [photoCopy] = await readLiveControlledCopies(request, tiktok.providerUserId);
-  expect(videoCopy!.providerOptions).toMatchObject({
+  expect(videoCopy.providerOptions).toMatchObject({
     youtube: { madeForKids: false, privacyStatus: "unlisted" },
   });
-  expect(photoCopy!.providerOptions).toMatchObject({
+  expect(photoCopy.providerOptions).toMatchObject({
     tiktok: {
       privacyLevel: "PUBLIC_TO_EVERYONE",
       brandContent: true,
@@ -834,10 +832,10 @@ test("preserves provider choices through drafts and publishes photo and video ta
       allowStitch: false,
     },
   });
-  expect(photoCopy!.providerOptions).not.toHaveProperty("tiktok.discloseCommercialContent");
-  expect(videoCopy!.media.map((item) => item.contentType)).toEqual(["video/mp4"]);
-  expect(photoCopy!.media).toHaveLength(1);
-  expect(photoCopy!.media[0]!.contentType).toMatch(/^image\/(?:jpeg|webp)$/);
+  expect(photoCopy.providerOptions).not.toHaveProperty("tiktok.discloseCommercialContent");
+  expect(videoCopy.media.map((item) => item.contentType)).toEqual(["video/mp4"]);
+  expect(photoCopy.media).toHaveLength(1);
+  expect(photoCopy.media[0].contentType).toMatch(/^image\/(?:jpeg|webp)$/);
 });
 
 test("delivers video to every Platform through Now, Schedule, and Queue", async ({
@@ -917,7 +915,7 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
         `${new URL(draftResponse.url()).origin}/api/v1/posts/${draft.id}`,
         {
           headers: {
-            Authorization: (await draftResponse.request().allHeaders())["authorization"]!,
+            Authorization: (await draftResponse.request().allHeaders())["authorization"],
             "Idempotency-Key": `acceptance-retain-interactions-${draft.id}`,
           },
           data: {
@@ -1030,9 +1028,9 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
     }
     submissions.push({ mode, post, caption, response });
   }
-  const firstResponse = submissions[0]!.response;
+  const firstResponse = submissions[0].response;
   const apiOrigin = new URL(firstResponse.url()).origin;
-  const headers = { Authorization: (await firstResponse.request().allHeaders())["authorization"]! };
+  const headers = { Authorization: (await firstResponse.request().allHeaders())["authorization"] };
 
   for (const channel of channels) {
     await expect
@@ -1041,7 +1039,7 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
           (copy) => copy.caption,
         ),
       )
-      .toEqual([submissions[0]!.caption]);
+      .toEqual([submissions[0].caption]);
   }
   const dueInstants = submissions
     .filter(({ mode }) => mode !== "Now")
@@ -1100,11 +1098,11 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
         index: 0,
         publicationId: copy.publicationId,
       });
-      expect(media.computedChecksum).toBe(copy.media[0]!.checksum);
-      expect(media.bytes.byteLength).toBe(copy.media[0]!.fileSize);
+      expect(media.computedChecksum).toBe(copy.media[0].checksum);
+      expect(media.bytes.byteLength).toBe(copy.media[0].fileSize);
       if (mode !== "Now")
         expect(Date.parse(copy.publishedAt)).toBeGreaterThanOrEqual(
-          Date.parse(post.distributions[0]!.scheduled_at!),
+          Date.parse(post.distributions[0].scheduled_at!),
         );
       if (channel.platform === "youtube")
         expect(copy.providerOptions).toMatchObject({

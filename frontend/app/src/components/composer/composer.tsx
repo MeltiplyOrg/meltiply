@@ -496,7 +496,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
   const schedulePost = useSchedulePost(scope);
   const queueQuery = useQueues(
     scope,
-    selectedProfileIds.length === 1 ? selectedProfileIds[0]! : null,
+    selectedProfileIds.length === 1 ? selectedProfileIds[0] : null,
     publishMode === "queue",
   );
   const publishingQueues = useMemo(

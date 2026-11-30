@@ -509,9 +509,9 @@ describe("Composer attachment ownership", () => {
     fireEvent.change(screen.getByLabelText("Add Media"), {
       target: { files: [new File(["bytes"], "clip.mp4", { type: "video/mp4" })] },
     });
-    const upload = vi.mocked(createAssetUpload).mock.calls[0]![0];
+    const upload = vi.mocked(createAssetUpload).mock.calls[0][0];
     await act(async () => {
-      await upload.onSessionStart?.(saved.attachments[0]!.asset_id);
+      await upload.onSessionStart?.(saved.attachments[0].asset_id);
     });
     await waitFor(() => expect(updatePost).toHaveBeenCalledTimes(1));
     fireEvent.change(composerTextarea(), { target: { value: "Latest composition" } });
@@ -524,7 +524,7 @@ describe("Composer attachment ownership", () => {
 
     await waitFor(() => expect(updatePost).toHaveBeenCalledTimes(2));
     expect(vi.mocked(updatePost).mock.lastCall?.[2]).toMatchObject({
-      attachment_ids: [saved.attachments[0]!.asset_id],
+      attachment_ids: [saved.attachments[0].asset_id],
       default_text: "Latest composition",
     });
     expect(await screen.findByText(/Saved to your workspace at/)).toBeVisible();
@@ -550,7 +550,7 @@ describe("Composer attachment ownership", () => {
     fireEvent.change(screen.getByLabelText("Add Media"), {
       target: { files: [new File(["bytes"], "clip.mp4", { type: "video/mp4" })] },
     });
-    const upload = vi.mocked(createAssetUpload).mock.calls[0]![0];
+    const upload = vi.mocked(createAssetUpload).mock.calls[0][0];
     await act(async () => {
       await upload.onSessionStart?.("ownership-asset");
     });
@@ -574,7 +574,7 @@ describe("Composer attachment ownership", () => {
 describe("Composer channel captions", () => {
   it("keeps blank channel edits independent and restores live inheritance on reset", async () => {
     renderComposer({
-      brandProfiles: [composerProfiles[1]!],
+      brandProfiles: [composerProfiles[1]],
       accounts: [instagramAccount],
       capabilities: [platformCapability("instagram", 12)],
     });

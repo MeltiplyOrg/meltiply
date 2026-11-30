@@ -265,7 +265,7 @@ export function HelpersTab(): React.ReactElement {
         <SegmentedControl
           options={supportedLanguages.map(({ code }) => code)}
           value={language}
-          onChange={(code) => setLanguage(code as Language)}
+          onChange={(code) => setLanguage(code)}
           label="Language"
           className="h-7"
         />

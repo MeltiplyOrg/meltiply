@@ -241,7 +241,7 @@ describe("theme bootstrap source", () => {
     const scripts = html.querySelectorAll("script");
     expect(scripts).toHaveLength(1);
     const browser: Record<string, unknown> = {};
-    new Function("window", scripts[0]!.textContent ?? "")(browser);
+    new Function("window", scripts[0].textContent ?? "")(browser);
     expect(browser.captured).toMatchObject({ siteOrigins: ["https://example.test"] });
   });
 });

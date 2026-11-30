@@ -852,7 +852,7 @@ function ThreadsEditor(props: ProviderEditorProps<ThreadsComposerSettings>): Rea
 const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   defineProviderDescriptor<YouTubeComposerSettings>({
     providers: ["youtube"],
-    read: (settings) => settings as Partial<YouTubeComposerSettings>,
+    read: (settings) => settings,
     Editor: YoutubeEditor,
     applyTarget: (target, yt) => {
       const title = yt.title?.trim();
@@ -922,7 +922,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
     providers: ["tiktok", "tiktok-business"],
     usesRequirements: true,
 
-    read: (settings) => settings as Partial<TikTokComposerSettings>,
+    read: (settings) => settings,
     Editor: TikTokEditor,
     applyTarget: (target, tt, mediaKinds, requirements, purpose) => {
       const title = tt.title?.trim();
@@ -1001,7 +1001,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   }),
   defineProviderDescriptor<InstagramComposerSettings>({
     providers: ["instagram"],
-    read: (settings) => settings as Partial<InstagramComposerSettings>,
+    read: (settings) => settings,
     Editor: InstagramEditor,
     applyTarget: (target, instagram) => {
       if (instagram.post_type === "story") target.title_override = "";
@@ -1048,7 +1048,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   }),
   defineProviderDescriptor<FacebookComposerSettings>({
     providers: ["facebook"],
-    read: (settings) => settings as Partial<FacebookComposerSettings>,
+    read: (settings) => settings,
     Editor: FacebookEditor,
     applyTarget: (target, settings) => {
       const method = settings.post_type;
@@ -1076,7 +1076,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   }),
   defineProviderDescriptor<ThreadsComposerSettings>({
     providers: ["threads"],
-    read: (settings) => settings as Partial<ThreadsComposerSettings>,
+    read: (settings) => settings,
     Editor: ThreadsEditor,
     applyTarget: (target, settings, mediaKinds, _requirements, purpose) => {
       target.provider_options = { threads: threadsTargetOptions(settings, mediaKinds, purpose) };

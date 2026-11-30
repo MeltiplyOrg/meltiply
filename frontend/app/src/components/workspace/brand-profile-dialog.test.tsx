@@ -151,7 +151,7 @@ describe("Brand Profile dialog failure surface", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Create profile" }));
 
     expect(mutations.create.mutate).toHaveBeenCalledTimes(1);
-    const [, options] = mutations.create.mutate.mock.calls[0]!;
+    const [, options] = mutations.create.mutate.mock.calls[0];
     expect(options.onSuccess).toEqual(expect.any(Function));
 
     mutations.create.error = new Error("Create failed");
@@ -171,7 +171,7 @@ describe("Brand Profile dialog failure surface", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Update profile" }));
 
     expect(mutations.update.mutate).toHaveBeenCalledTimes(1);
-    const [, options] = mutations.update.mutate.mock.calls[0]!;
+    const [, options] = mutations.update.mutate.mock.calls[0];
     expect(options.onSuccess).toEqual(expect.any(Function));
 
     mutations.update.error = new Error("Update failed");

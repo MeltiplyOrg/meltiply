@@ -18,30 +18,30 @@ function installReducedMotionPreference(initial: boolean) {
     media: "(prefers-reduced-motion: reduce)",
     onchange: null,
     addEventListener: (_type: string, listener: EventListenerOrEventListenerObject | null) => {
-      if (typeof listener === "function") listeners.add(listener as Listener);
+      if (typeof listener === "function") listeners.add(listener);
     },
     removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject | null) => {
-      if (typeof listener === "function") listeners.delete(listener as Listener);
+      if (typeof listener === "function") listeners.delete(listener);
     },
     addListener: (
       listener: ((this: MediaQueryList, ev: MediaQueryListEvent) => unknown) | null,
     ) => {
-      if (listener) listeners.add(listener as Listener);
+      if (listener) listeners.add(listener);
     },
     removeListener: (
       listener: ((this: MediaQueryList, ev: MediaQueryListEvent) => unknown) | null,
     ) => {
-      if (listener) listeners.delete(listener as Listener);
+      if (listener) listeners.delete(listener);
     },
     dispatchEvent: () => true,
   };
   const original = window.matchMedia;
-  window.matchMedia = ((query: string) => {
+  window.matchMedia = (query: string) => {
     if (query !== "(prefers-reduced-motion: reduce)") {
       throw new Error(`unexpected media query: ${query}`);
     }
     return media;
-  }) as typeof window.matchMedia;
+  };
   return {
     set(next: boolean) {
       matches = next;

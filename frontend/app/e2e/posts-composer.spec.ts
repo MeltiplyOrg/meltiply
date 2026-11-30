@@ -105,14 +105,14 @@ async function attachChannels(
   platforms: readonly ControlledPlatform[],
 ): Promise<string[]> {
   const displayNames = platforms.map(
-    (platform) => `Controlled ${platform[0]!.toUpperCase()}${platform.slice(1)}`,
+    (platform) => `Controlled ${platform[0].toUpperCase()}${platform.slice(1)}`,
   );
   await provisionControlledChannels(
     request,
     profileName,
     displayNames.map((displayName, index) => ({
       displayName,
-      platform: platforms[index]!,
+      platform: platforms[index],
       providerUserId: `e2e-${platforms[index]}-${randomUUID()}`,
     })),
   );

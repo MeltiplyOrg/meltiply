@@ -228,7 +228,7 @@ function readPathCommands(d: string): PathCommand[] {
   let active = "";
   const number = () => Number(tokens[index++]);
   while (index < tokens.length) {
-    const token = tokens[index]!;
+    const token = tokens[index];
     if (pathCommandPattern.test(token)) {
       active = token;
       index += 1;
@@ -267,11 +267,11 @@ function readLinePaths(root: HTMLElement): string[] {
 
 function samplePathY(commands: readonly PathCommand[], x: number): number {
   if (commands.length === 0) return 0;
-  const first = commands[0]!;
+  const first = commands[0];
   if (x <= first.x) return first.y;
   for (let index = 1; index < commands.length; index += 1) {
-    const left = commands[index - 1]!;
-    const right = commands[index]!;
+    const left = commands[index - 1];
+    const right = commands[index];
     if (x > right.x) continue;
     const width = right.x - left.x;
     return width === 0 ? right.y : left.y + ((x - left.x) / width) * (right.y - left.y);

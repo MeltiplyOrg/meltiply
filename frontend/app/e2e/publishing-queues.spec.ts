@@ -47,7 +47,7 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
   ]);
   const plan: Schemas["PublishingQueue"] = await created.json();
   const apiOrigin = new URL(created.url()).origin;
-  const headers = { Authorization: (await created.request().allHeaders())["authorization"]! };
+  const headers = { Authorization: (await created.request().allHeaders())["authorization"] };
   await scriptControlledFailures(request, providerAccountId, 1);
 
   const queuedPosts: Schemas["Post"][] = [];
@@ -89,7 +89,7 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
     });
     const override = `Queue Channel caption ${index}`;
     await channelEditor
-      .locator(`#channel-override-text-${provisioned.channels[0]!.id}`)
+      .locator(`#channel-override-text-${provisioned.channels[0].id}`)
       .fill(override);
     await composer
       .getByRole("radiogroup", { name: "Publishing", exact: true })
@@ -109,18 +109,18 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
     const post: Schemas["Post"] = await scheduled.json();
     expect(post.default_text).toBe(caption);
     expect(post.targets).toMatchObject([
-      { platform_account_id: provisioned.channels[0]!.id, description_override: override },
+      { platform_account_id: provisioned.channels[0].id, description_override: override },
     ]);
     expect(post.attachments.map((attachment) => attachment.asset.asset_type)).toEqual(
       index === 0 ? ["video"] : [],
     );
     expect(post.queue_membership).toMatchObject({
       queue_id: plan.id,
-      assigned_at: [firstInstant, secondInstant][index]!.toISOString(),
+      assigned_at: [firstInstant, secondInstant][index].toISOString(),
     });
     expect(post.distributions).toMatchObject([
       {
-        platform_account_id: provisioned.channels[0]!.id,
+        platform_account_id: provisioned.channels[0].id,
         status: "scheduled",
         scheduled_at: post.queue_membership!.assigned_at,
       },
@@ -208,13 +208,13 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
   const confirm = page.getByRole("alertdialog", { name: "Remove from Queue?", exact: true });
   await confirm.getByRole("button", { name: "Confirm", exact: true }).click();
   await expect(confirm).toBeHidden();
-  const removed = await request.get(`${apiOrigin}/api/v1/posts/${queuedPosts[1]!.id}`, { headers });
+  const removed = await request.get(`${apiOrigin}/api/v1/posts/${queuedPosts[1].id}`, { headers });
   expect(await removed.json()).toMatchObject({
     queue_membership: null,
     distributions: [{ status: "cancelled" }],
   });
 
-  const firstPost = queuedPosts[0]!;
+  const firstPost = queuedPosts[0];
   await expect
     .poll(
       async () => {

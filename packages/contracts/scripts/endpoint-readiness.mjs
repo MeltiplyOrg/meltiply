@@ -281,7 +281,9 @@ async function fetchEvidenceArtifact(reference, fetchImplementation, environment
     });
   } catch (error) {
     const detail = error instanceof Error ? `: ${error.message}` : "";
-    throw new Error(`unable to fetch evidence artifact ${reference.url}${detail}`);
+    throw new Error(`unable to fetch evidence artifact ${reference.url}${detail}`, {
+      cause: error,
+    });
   }
   if (!response.ok) {
     throw new Error(`evidence artifact ${reference.url} returned HTTP ${response.status}`);

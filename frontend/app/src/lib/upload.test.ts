@@ -353,10 +353,10 @@ describe("uploadAssetFile", () => {
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file: new File([new Uint8Array([1, 2, 3])], "cover.png", { type: "image/png" }),
-      onSessionStart: ((assetId: string) => {
+      onSessionStart: (assetId: string) => {
         started.push(assetId);
         return subscriber();
-      }) as (assetId: string) => void,
+      },
       retryBaseDelayMs: 0,
       workspaceId: "workspace-1",
     });

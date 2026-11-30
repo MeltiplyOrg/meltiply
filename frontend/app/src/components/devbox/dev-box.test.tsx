@@ -70,7 +70,7 @@ function rect(width: number, height: number, left = 0, top = 0): DOMRect {
     x: left,
     y: top,
     toJSON: () => ({}),
-  } as DOMRect;
+  };
 }
 
 function mockDockRect(panel: Element, box: DOMRect): void {

@@ -203,7 +203,7 @@ export const PostCalendarGridView = React.memo(function PostCalendarGridView({
   const label =
     mode === "month"
       ? monthLabel.format(calendarMonth)
-      : `${shortLabel.format(weekDays[0]!.date)} – ${shortLabel.format(weekDays[6]!.date)}, ${weekDays[6]!.date.getFullYear()}`;
+      : `${shortLabel.format(weekDays[0].date)} – ${shortLabel.format(weekDays[6].date)}, ${weekDays[6].date.getFullYear()}`;
   const postById = useMemo(() => new Map(posts.map((row) => [row.id, row])), [posts]);
   function renderSlotChip(slot: CalendarSlot) {
     const elapsed = timeline ? new Date(slot.instant) <= timeline.now : false;
@@ -298,7 +298,7 @@ export const PostCalendarGridView = React.memo(function PostCalendarGridView({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {timeline && mode !== "month" ? (
             <CalendarTimeGrid
-              key={`${mode}:${toLocalDateKey(days[0]!.date)}:${timeline.timeZone}`}
+              key={`${mode}:${toLocalDateKey(days[0].date)}:${timeline.timeZone}`}
               days={days}
               posts={posts}
               now={timeline.now}
@@ -483,7 +483,7 @@ export const PostCalendarGridView = React.memo(function PostCalendarGridView({
                           )}
                           {isLoading ? (
                             <div className="flex min-w-0 flex-col gap-0.75" aria-hidden="true">
-                              {PLACEHOLDER_CHIPS[index % PLACEHOLDER_CHIPS.length]!.map((chip) => (
+                              {PLACEHOLDER_CHIPS[index % PLACEHOLDER_CHIPS.length].map((chip) => (
                                 <Skeleton key={chip} className="h-5.5 rounded-control" />
                               ))}
                             </div>

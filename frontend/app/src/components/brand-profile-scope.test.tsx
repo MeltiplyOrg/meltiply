@@ -248,7 +248,7 @@ const publishedPost: Post = {
 };
 
 const publishedEvent: CalendarEvent = {
-  ...contractSuccessBody<{ events: CalendarEvent[] }>("listCalendarEvents").events[0]!,
+  ...contractSuccessBody<{ events: CalendarEvent[] }>("listCalendarEvents").events[0],
   brand_profile_id: alphaProfile.id,
   status: "published",
 };
@@ -322,7 +322,7 @@ function seedPublishedPost() {
     ...publishedPost,
     updated_at: publishedAt,
     distributions: [
-      { ...publishedPost.distributions[0]!, published_at: publishedAt, updated_at: publishedAt },
+      { ...publishedPost.distributions[0], published_at: publishedAt, updated_at: publishedAt },
     ],
   };
   queryResults.posts.data = {
@@ -527,7 +527,7 @@ describe("Channels table contract", () => {
       expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
 
-    const [, options] = queryMutations.create.mutate.mock.calls[0]!;
+    const [, options] = queryMutations.create.mutate.mock.calls[0];
     act(() => {
       options.onSuccess(betaProfile);
     });
@@ -674,7 +674,7 @@ describe("Channels table contract", () => {
       addAccountActions[0],
     );
 
-    fireEvent.click(addAccountActions[0]!);
+    fireEvent.click(addAccountActions[0]);
 
     expect(screen.getByRole("dialog", { name: "Connect social account" })).toBeVisible();
   });
@@ -778,7 +778,7 @@ describe("Channels table contract", () => {
       within(dialog).getByRole("button", { name: /(?:Save changes|Update profile)/ }),
     );
 
-    const [, options] = queryMutations.update.mutate.mock.calls[0]!;
+    const [, options] = queryMutations.update.mutate.mock.calls[0];
     act(() => {
       options.onSuccess({ ...alphaProfile, name: "Renamed Brand" });
     });
@@ -825,7 +825,7 @@ describe("Channels table contract", () => {
       expect(queryMutations.delete.mutate).toHaveBeenCalledTimes(1);
 
       queryMutations.delete.error = new Error("delete failed");
-      const [, options] = queryMutations.delete.mutate.mock.calls[0]!;
+      const [, options] = queryMutations.delete.mutate.mock.calls[0];
       act(() => {
         options.onError?.(new Error("delete failed"));
       });
@@ -988,7 +988,7 @@ describe("Posts surfaces", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getAllByRole("checkbox", { name: "Select post" })[0]!);
+    fireEvent.click(screen.getAllByRole("checkbox", { name: "Select post" })[0]);
     expect(screen.getByRole("checkbox", { name: "Select all visible posts" })).not.toBeChecked();
     expect(
       screen.getByRole("checkbox", { name: "Select all visible posts" }),
@@ -1069,7 +1069,7 @@ describe("Posts surfaces", () => {
 
   it("shows published measurements and keeps untracked metrics as dashes", () => {
     seedPublishedPost();
-    const source = queryResults.posts.data.posts[0]!;
+    const source = queryResults.posts.data.posts[0];
     const published = {
       ...source,
       distributions: source.distributions.map((distribution) => ({
@@ -1123,7 +1123,7 @@ describe("Posts surfaces", () => {
 
   it("distinguishes measured, untracked, and unpublished counters in grid cards", () => {
     seedPublishedPost();
-    const source = queryResults.posts.data.posts[0]!;
+    const source = queryResults.posts.data.posts[0];
     const measured: Post = {
       ...source,
       default_text: "Measured card",
@@ -1171,7 +1171,7 @@ describe("Posts surfaces", () => {
 
   it("pages the cached grid without refetching and resets the page when filters change", () => {
     seedPublishedPost();
-    const source = queryResults.posts.data.posts[0]!;
+    const source = queryResults.posts.data.posts[0];
     queryResults.posts.data.posts = Array.from({ length: 61 }, (_, index) => ({
       ...source,
       id: `grid-post-${index}`,
@@ -1183,7 +1183,7 @@ describe("Posts surfaces", () => {
     }));
     renderPosts("grid");
     expect(screen.getAllByRole("article")).toHaveLength(60);
-    const checkbox = within(screen.getAllByRole("article")[0]!).getByRole("checkbox", {
+    const checkbox = within(screen.getAllByRole("article")[0]).getByRole("checkbox", {
       name: "Select post",
     });
     fireEvent.click(checkbox);
@@ -1193,7 +1193,7 @@ describe("Posts surfaces", () => {
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
     expect(
-      within(screen.getAllByRole("article")[0]!).getByRole("checkbox", { name: "Select post" }),
+      within(screen.getAllByRole("article")[0]).getByRole("checkbox", { name: "Select post" }),
     ).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Search posts..." }), {

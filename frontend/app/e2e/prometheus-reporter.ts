@@ -111,7 +111,7 @@ export default class PrometheusReporter implements Reporter {
   }
 
   onTestEnd(_test: TestCase, result: TestResult): void {
-    const status = (result.status ?? "interrupted") as Status;
+    const status = result.status ?? "interrupted";
     this.metrics.statuses[status] += 1;
     this.metrics.total += 1;
     this.metrics.durationSeconds += result.duration / 1_000;

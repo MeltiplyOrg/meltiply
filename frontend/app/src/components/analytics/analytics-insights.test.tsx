@@ -182,7 +182,7 @@ describe("analytics insights dashboard components", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Month" }));
     expect(table.getAllByRole("row")).toHaveLength(2);
     expect(
-      within(table.getAllByRole("row")[1]!)
+      within(table.getAllByRole("row")[1])
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
     ).toEqual(["600", "60", "6", "9"]);

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { readFile, rm } from "node:fs/promises";
+import { rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createServer, request, validateHeaderValue } from "node:http";
 import { createWorkerConfigSession } from "./worker-config-session.mjs";
@@ -89,12 +90,12 @@ try {
   if (stopping) throw new Error("Local R2 gateway stopped during startup");
 } catch (error) {
   server.close();
-  await removeSessionEnv();
+  removeSessionEnv();
   throw error;
 }
 
-async function removeSessionEnv() {
-  if (session) await rm(session.root, { recursive: true, force: true });
+function removeSessionEnv() {
+  if (session) rmSync(session.root, { recursive: true, force: true });
 }
 worker = spawn(
   command,
@@ -117,14 +118,14 @@ function stop(signal) {
   }
   server.close();
 }
-worker.once("error", async (error) => {
+worker.once("error", (error) => {
   console.error(error);
   stop("SIGTERM");
   process.exitCode = 1;
-  await removeSessionEnv();
+  removeSessionEnv();
 });
-worker.once("exit", async (code, signal) => {
+worker.once("exit", (code, signal) => {
   stop("SIGTERM");
   process.exitCode = code ?? (signal ? 1 : 0);
-  await removeSessionEnv();
+  removeSessionEnv();
 });

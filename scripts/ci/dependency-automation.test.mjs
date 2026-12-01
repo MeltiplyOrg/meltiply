@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test } from "node:test";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const config = readFileSync(resolve(root, ".github/dependabot.yml"), "utf8");
+
+function dependabotUpdateBlocks(config) {
+  return config
+    .split(/\n(?= {2}- package-ecosystem: )/u)
+    .filter((block) => block.startsWith("  - package-ecosystem: "));
+}
+
+function ecosystemValue(block) {
+  return block.match(/^ {2}- package-ecosystem: (?<value>.+)$/mu)?.groups?.value;
+}
+
+function directoryValue(block) {
+  return block.match(/^ {4}directory: (?<value>.+)$/mu)?.groups?.value;
+}
+
+function validateDependabotAutomation(config) {
+  const blocks = dependabotUpdateBlocks(config);
+  const bun = blocks.find((block) => ecosystemValue(block) === "bun");
+  assert.ok(bun, "configure package-ecosystem: bun for the root Bun workspace");
+  assert.equal(directoryValue(bun), '"/"', "the Bun workspace update must use the repository root");
+
+  const npmBlocks = blocks.filter((block) => ecosystemValue(block) === "npm");
+  assert.deepEqual(
+    npmBlocks.map((block) => directoryValue(block)),
+    ['"/scripts/selfhost"'],
+    "npm updates must target only the self-host runtime lockfile",
+  );
+
+  for (const block of blocks) {
+    const ecosystem = ecosystemValue(block);
+    assert.match(
+      block,
+      /^ {4}schedule:\n {6}interval: weekly$/mu,
+      `${ecosystem} must use weekly version updates`,
+    );
+    assert.match(
+      block,
+      /^ {4}cooldown:\n {6}default-days: 3$/mu,
+      `${ecosystem} must keep the three-day release cooldown`,
+    );
+    assert.match(
+      block,
+      /^ {6}routine:\n {8}applies-to: version-updates\n {8}patterns:\n {10}- "\*"\n {8}update-types:\n {10}- minor\n {10}- patch$/mu,
+      `${ecosystem} must group only minor and patch version updates`,
+    );
+  }
+}
+
+test("dependency automation uses native Bun and scoped npm update ownership", () => {
+  validateDependabotAutomation(config);
+});
+
+test("dependency automation rejects npm ownership of the Bun workspace", () => {
+  const broken = config.replace("package-ecosystem: bun", "package-ecosystem: npm");
+  assert.throws(
+    () => validateDependabotAutomation(broken),
+    /configure package-ecosystem: bun for the root Bun workspace/u,
+  );
+});

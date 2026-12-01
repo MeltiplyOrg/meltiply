@@ -1,38 +1,104 @@
 version: 2
 
-multi-ecosystem-groups:
-  weekly-dependencies:
+updates:
+  - package-ecosystem: bun
+    directory: "/"
     schedule:
       interval: weekly
       day: monday
       time: "06:00"
       timezone: "Etc/UTC"
+    cooldown:
+      default-days: 3
     labels:
       - dependencies
+    groups:
+      routine:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
-updates:
   - package-ecosystem: npm
-    directory: "/"
-    patterns:
-      - "*"
-    multi-ecosystem-group: weekly-dependencies
+    directory: "/scripts/selfhost"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Etc/UTC"
+    cooldown:
+      default-days: 3
+    labels:
+      - dependencies
+    groups:
+      routine:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: "/"
-    patterns:
-      - "*"
-    multi-ecosystem-group: weekly-dependencies
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Etc/UTC"
+    cooldown:
+      default-days: 3
+    labels:
+      - dependencies
+    groups:
+      routine:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: docker-compose
     directory: "/"
-    patterns:
-      - "*"
-    multi-ecosystem-group: weekly-dependencies
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Etc/UTC"
+    cooldown:
+      default-days: 3
+    labels:
+      - dependencies
+    groups:
+      routine:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: terraform
     directories:
       - "/infra/cloudflare"
       - "/infra/cloudflare/modules/*"
-    patterns:
-      - "*"
-    multi-ecosystem-group: weekly-dependencies
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: "Etc/UTC"
+    cooldown:
+      default-days: 3
+    labels:
+      - dependencies
+    groups:
+      routine:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch

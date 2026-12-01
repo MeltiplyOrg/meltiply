@@ -5,7 +5,7 @@ import {
   PopoverTrigger as PopoverTriggerPrimitive,
 } from "@ui-sdk/react/popover";
 import { cn } from "@meltiply/ui/utils";
-import { renderOpenDiv } from "../primitives/state-render";
+import { renderPopupDiv } from "../primitives/state-render";
 
 type PopoverRootProps = React.ComponentPropsWithoutRef<typeof PopoverRoot>;
 
@@ -59,7 +59,7 @@ export const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentPro
       ref={ref}
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
-      render={renderOpenDiv}
+      render={renderPopupDiv}
       data-menu-surface=""
       className={cn("z-50 max-w-[calc(100vw-2rem)]", className)}
       {...props}

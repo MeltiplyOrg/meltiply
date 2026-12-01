@@ -242,4 +242,23 @@ describe("popup family on UI SDK behaviors", () => {
     fireEvent.click(trigger);
     expect(await screen.findByRole("menuitem", { name: "Reconnect" })).toBeInTheDocument();
   });
+
+  it("hides closed popup options from accessibility queries while mounted", () => {
+    const { container } = render(
+      <Select open={false} value="*">
+        <SelectTrigger aria-label="Preview operation">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent keepMounted aria-label="Preview operation">
+          <SelectItem value="*">*</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+
+    const content = container.ownerDocument.querySelector("[data-slot='select-content']");
+    expect(content).toHaveAttribute("data-state", "closed");
+    expect(content).toHaveAttribute("aria-hidden", "true");
+    expect(content).toHaveAttribute("inert");
+    expect(screen.queryByRole("option", { name: "*" })).not.toBeInTheDocument();
+  });
 });

@@ -13,7 +13,7 @@ import {
 import { Check } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 import { SlidingHighlight } from "../primitives/sliding-highlight";
-import { renderCheckedDiv, renderOpenDiv } from "../primitives/state-render";
+import { renderCheckedDiv, renderPopupDiv } from "../primitives/state-render";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
 import {
   SEGMENTED_INDICATOR,
@@ -110,7 +110,7 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
       <MenuContent
         ref={setRefs}
         sideOffset={sideOffset}
-        render={renderOpenDiv}
+        render={renderPopupDiv}
         data-menu-surface=""
         data-menu-fit-trigger="dropdown"
         data-menu-plain={highlight ? undefined : ""}

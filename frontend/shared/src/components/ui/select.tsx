@@ -12,7 +12,7 @@ import {
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 import { SlidingHighlight } from "../primitives/sliding-highlight";
-import { renderOpenDiv } from "../primitives/state-render";
+import { renderPopupDiv } from "../primitives/state-render";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
 
 function renderSelectedDiv(
@@ -148,7 +148,7 @@ export const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps
         ref={setRefs}
         sideOffset={sideOffset}
         alignItemWithTrigger={alignItemWithTrigger}
-        render={renderOpenDiv}
+        render={renderPopupDiv}
         data-menu-surface=""
         data-menu-fit-trigger="select"
         className={cn("z-50 select-none", className)}

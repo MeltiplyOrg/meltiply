@@ -2,6 +2,11 @@ name: Self-hosted image checks
 
 on:
   workflow_call:
+    inputs:
+      fail-on-vulnerabilities:
+        description: Fail the build when images contain high or critical vulnerabilities
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,14 +38,14 @@ jobs:
               target: "",
             }
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Select lowercase image namespace
         run: echo "SELFHOST_IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - name: Build production image without publishing
-        uses: docker/build-push-action@v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.image.context }}
           file: ${{ matrix.image.file }}
@@ -58,14 +63,48 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}
           cache-to: type=gha,mode=max,scope=selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}
+      - name: Scan the exact image and produce its SBOM
+        env:
+          IMAGE_ARCHIVE: ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.tar
+          IMAGE_BASENAME: selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}
+          FAIL_ON_VULNERABILITIES: ${{ inputs.fail-on-vulnerabilities }}
+        run: |
+          ./scripts/ci/install-quality-tool.sh trivy
+          export PATH="$HOME/.local/bin:$PATH"
+          trivy image --input "$IMAGE_ARCHIVE" --format json \
+            --output "${{ runner.temp }}/$IMAGE_BASENAME.full-trivy.json" \
+            --scanners vuln --quiet
+          trivy convert --format cyclonedx \
+            --output "${{ runner.temp }}/$IMAGE_BASENAME.cdx.json" \
+            "${{ runner.temp }}/$IMAGE_BASENAME.full-trivy.json" --quiet
+          scan_exit=0
+          trivy convert --format json --severity HIGH,CRITICAL --exit-code 2 \
+            --output "${{ runner.temp }}/$IMAGE_BASENAME.trivy.json" \
+            "${{ runner.temp }}/$IMAGE_BASENAME.full-trivy.json" --quiet || scan_exit=$?
+          if [ "$scan_exit" -ne 0 ] && [ "$scan_exit" -ne 2 ]; then
+            exit "$scan_exit"
+          fi
+          if [ "$FAIL_ON_VULNERABILITIES" = true ] && [ "$scan_exit" -eq 2 ]; then
+            echo "High or critical image vulnerabilities block release publication" >&2
+            exit 1
+          fi
       - name: Compress built image for exact-image verification
         env:
           IMAGE_ARCHIVE: ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.tar
         run: zstd -T0 -3 --rm "$IMAGE_ARCHIVE"
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: selfhost-image-${{ matrix.image.component }}-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selfhost-scan-${{ matrix.image.component }}-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.cdx.json
+            ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.trivy.json
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
@@ -84,13 +123,13 @@ jobs:
     env:
       SELFHOST_PLATFORM: linux/${{ matrix.platform.arch }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24.18.0"
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: selfhost-image-*-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/selfhost-images
@@ -131,7 +170,7 @@ jobs:
         run: node scripts/selfhost/smoke.mjs
       - name: Preserve credential-free browser observations and cache measurements
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: selfhost-optional-surfaces-${{ matrix.platform.arch }}
           path: |
@@ -149,7 +188,7 @@ jobs:
         run: |
           mkdir -p artifacts/selfhost
           docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml --profile verification --profile tls logs --no-color > artifacts/selfhost/compose.log 2>&1 || true
-      - uses: actions/upload-artifact@v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: selfhost-diagnostics-${{ matrix.platform.arch }}

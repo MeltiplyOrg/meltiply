@@ -224,7 +224,7 @@ jobs:
       - uses: ./.github/actions/install-workspace
       - name: Run ${{ matrix.check }} audit
         env:
-          RATCHET_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == github.event.repository.default_branch && github.event.before) || format('origin/{0}', github.event.repository.default_branch) }}
+          RATCHET_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || (github.ref_name == github.event.repository.default_branch && github.event.before) || format('origin/{0}', github.event.repository.default_branch) }}
         run: bun run audit:${{ matrix.check }}
 
   selfhost-images:

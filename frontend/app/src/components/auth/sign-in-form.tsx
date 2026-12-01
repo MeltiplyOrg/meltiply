@@ -1,6 +1,7 @@
 import { errorMessage } from "@meltiply/domain";
 import React, { useEffect, useRef, useState } from "react";
 import { useSearchParamsState } from "@/lib/navigation";
+import type { SignInSearch } from "@/lib/sign-in-search";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@meltiply/ui/brand-mark";
@@ -21,16 +22,17 @@ import {
 export interface SignInFormProps {
   onSuccess?: () => void;
   redirectTo?: string;
+  search?: SignInSearch;
 }
 
 type Mode = "loading" | "unavailable" | "setup" | "signin" | "recovery" | "reset" | "factor";
 
-function useOwnerEntry({ onSuccess, redirectTo = "/posts" }: SignInFormProps) {
+function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignInFormProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParamsState();
-  const [resetToken] = useState(() => params.get("token"));
-  const [linkError] = useState(() => params.has("error"));
+  const [, setParams] = useSearchParamsState();
+  const [resetToken] = useState(() => search.token ?? null);
+  const [linkError] = useState(() => search.error === true);
   const [mode, setMode] = useState<Mode>("loading");
   const [draft] = useState(readSetupDraft);
   const [email, setEmail] = useState(() => draft?.email ?? "");
@@ -45,7 +47,7 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts" }: SignInFormProps) {
   const [backup, setBackup] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(() =>
-    params.has("verified") && !linkError ? t("Email verified. Sign in to continue.") : null,
+    search.verified === true && !linkError ? t("Email verified. Sign in to continue.") : null,
   );
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -81,8 +83,8 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts" }: SignInFormProps) {
   }, [attempt, resetToken, linkError]);
 
   useEffect(() => {
-    if (params.has("token")) setParams({}, { replace: true });
-  }, [params, setParams]);
+    if (search.token) setParams({}, { replace: true });
+  }, [search.token, setParams]);
 
   useEffect(() => {
     if (mode !== "setup") return;

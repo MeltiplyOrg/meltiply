@@ -70,7 +70,7 @@ Adding a capability requires an explicitly approved, authorized end-to-end workf
 
 ## Route reachability
 
-The [router](../frontend/app/src/app-router.tsx) is the authority. Posts, Analytics,
+The [route tree](../frontend/app/src/routes/) is the authority. Posts, Analytics,
 Channels, Queues, Settings, OAuth assignment, invitation acceptance, and device consent
 stay reachable; deleted route families fall through the unknown-route redirect instead
 of exposing a dormant screen, which `real-stack.spec.ts` asserts.

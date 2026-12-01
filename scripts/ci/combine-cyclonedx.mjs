@@ -3,12 +3,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+const cyclonedxSpecVersions = new Set(["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"]);
+
 function readBom(input) {
   const separator = input.indexOf("=");
   const label = separator > 0 ? input.slice(0, separator) : basename(input).replace(/\W+/gu, "-");
   const path = separator > 0 ? input.slice(separator + 1) : input;
   const bom = JSON.parse(readFileSync(path, "utf8"));
-  if (bom.bomFormat !== "CycloneDX" || typeof bom.specVersion !== "string") {
+  if (bom.bomFormat !== "CycloneDX" || !cyclonedxSpecVersions.has(bom.specVersion)) {
     throw new Error(`${path} is not a CycloneDX JSON SBOM`);
   }
   return { bom, label };

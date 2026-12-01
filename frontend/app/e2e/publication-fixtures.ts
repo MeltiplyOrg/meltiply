@@ -240,17 +240,10 @@ export async function configurePublishingQueue(
       instant,
     );
     await page.getByRole("option", { name: day, exact: true }).click();
-    await editor.getByRole("button", { name: "Choose time", exact: true }).nth(index).click();
-    const timePicker = page.getByRole("dialog", { name: "Choose time", exact: true });
-    await timePicker.getByRole("combobox", { name: "Hour", exact: true }).click();
-    await page
-      .getByRole("option", { name: instant.toISOString().slice(11, 13), exact: true })
-      .click();
-    await timePicker.getByRole("combobox", { name: "Minute", exact: true }).click();
-    await page
-      .getByRole("option", { name: instant.toISOString().slice(14, 16), exact: true })
-      .click();
-    await timePicker.getByRole("button", { name: "Done", exact: true }).click();
+    const time = editor.getByRole("group", { name: `Slot time ${index + 1}`, exact: true });
+    await time.getByRole("spinbutton", { name: /hour/i }).click();
+    await page.keyboard.type(instant.toISOString().slice(11, 13));
+    await page.keyboard.type(instant.toISOString().slice(14, 16));
   }
   const submitted = page.waitForResponse(
     (response) =>

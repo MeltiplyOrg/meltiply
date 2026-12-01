@@ -31,6 +31,34 @@ export interface CenterDialogProps extends Omit<DialogRootProps, "onOpenChange">
   onOpenChange?: (open: boolean) => void;
 }
 
+function callWithOwnVeto<E extends Event>(handler: (event: E) => void, event: E): boolean {
+  let vetoed = false;
+  const originalPreventDefault = event.preventDefault;
+  const hasOwnPreventDefault = Object.prototype.hasOwnProperty.call(event, "preventDefault");
+  Object.defineProperty(event, "preventDefault", {
+    configurable: true,
+    writable: true,
+    value() {
+      vetoed = true;
+      originalPreventDefault.call(event);
+    },
+  });
+  try {
+    handler(event);
+  } finally {
+    if (hasOwnPreventDefault) {
+      Object.defineProperty(event, "preventDefault", {
+        configurable: true,
+        writable: true,
+        value: originalPreventDefault,
+      });
+    } else {
+      delete (event as { preventDefault?: () => void }).preventDefault;
+    }
+  }
+  return vetoed;
+}
+
 export function CenterDialog({ onOpenChange, children, ...props }: CenterDialogProps) {
   const dismissHandlersRef = React.useRef<DialogDismissHandlers>({});
   return (
@@ -42,9 +70,9 @@ export function CenterDialog({ onOpenChange, children, ...props }: CenterDialogP
             details.reason === "escape-key" &&
             dismissHandlersRef.current.onEscapeKeyDown
           ) {
-            const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
-            dismissHandlersRef.current.onEscapeKeyDown(event);
-            if (event.defaultPrevented) {
+            const event =
+              details.event ?? new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+            if (callWithOwnVeto(dismissHandlersRef.current.onEscapeKeyDown, event)) {
               details.cancel();
               return;
             }
@@ -54,9 +82,8 @@ export function CenterDialog({ onOpenChange, children, ...props }: CenterDialogP
             details.reason === "outside-press" &&
             dismissHandlersRef.current.onInteractOutside
           ) {
-            const event = new Event("interact-outside", { cancelable: true });
-            dismissHandlersRef.current.onInteractOutside(event);
-            if (event.defaultPrevented) {
+            const event = details.event ?? new Event("interact-outside", { cancelable: true });
+            if (callWithOwnVeto(dismissHandlersRef.current.onInteractOutside, event)) {
               details.cancel();
               return;
             }

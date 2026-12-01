@@ -216,16 +216,28 @@ describe("shared UI import contract", () => {
     ] as const,
   ]);
 
+  let routeFixturesDir: string | undefined;
   let diagnosticsByFile = new Map<string, string[]>();
 
   function lintFixtures(): Map<string, string[]> {
     fixturesDir = mkdtempSync(join(appRoot, "src", "components", "lint-contract-"));
+    routeFixturesDir = mkdtempSync(join(appRoot, "src", "app", "lint-contract-"));
     for (const [file, source] of Object.entries(fixtures)) {
       writeFileSync(join(fixturesDir, file), source);
     }
+    writeFileSync(
+      join(routeFixturesDir, "route-ui-sdk-bypass.tsx"),
+      'import { Dialog } from "@ui-sdk/react/dialog";\nexport { Dialog };\n',
+    );
     const result = spawnSync(
       process.execPath,
-      [vpBin, "lint", relative(repoRoot, fixturesDir), "--format=json"],
+      [
+        vpBin,
+        "lint",
+        relative(repoRoot, fixturesDir),
+        relative(repoRoot, routeFixturesDir),
+        "--format=json",
+      ],
       { cwd: repoRoot, encoding: "utf8", timeout: 120_000 },
     );
     const stdout = result.stdout ?? "";
@@ -264,6 +276,7 @@ describe("shared UI import contract", () => {
 
   afterAll(() => {
     if (fixturesDir) rmSync(fixturesDir, { recursive: true, force: true });
+    if (routeFixturesDir) rmSync(routeFixturesDir, { recursive: true, force: true });
   });
 
   it.each(toastSources)("rejects the parallel notification store %s", (source) => {
@@ -301,6 +314,10 @@ describe("shared UI import contract", () => {
   });
   it("allows the canonical dialog and notification imports", () => {
     expect(ruleIdsFor("allowed-wrappers.tsx")).not.toContain("no-restricted-imports");
+  });
+
+  it("rejects direct @ui-sdk imports in app route files outside components", () => {
+    expect(ruleIdsFor("route-ui-sdk-bypass.tsx")).toContain("no-restricted-imports");
   });
 });
 

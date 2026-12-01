@@ -78,7 +78,14 @@ export function QueueTimezonePicker({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       const panel = panelRef.current;
-      if (!panel || !(event.target instanceof Node) || !panel.contains(event.target)) return;
+      const trigger = triggerRef.current;
+      if (
+        !panel ||
+        !(event.target instanceof Node) ||
+        (!panel.contains(event.target) && !trigger?.contains(event.target))
+      ) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);

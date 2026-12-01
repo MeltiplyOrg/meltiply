@@ -128,6 +128,15 @@ function hideCoveredAria(surface: DialogSurface, exclude?: HTMLElement): void {
   mark(surface.element);
 }
 
+function exposeBranchInCoveredSurfaces(target: DialogSurface): void {
+  for (const other of surfaces) {
+    if (other === target || !other.element.hasAttribute("data-dialog-covered")) continue;
+    if (other.element.contains(target.element)) {
+      hideCoveredAria(other, target.element);
+    }
+  }
+}
+
 function coverSurface(surface: DialogSurface, covered: boolean, exclude?: HTMLElement): void {
   surface.element.toggleAttribute("data-dialog-covered", covered);
   if (covered) hideCoveredAria(surface, exclude);
@@ -183,6 +192,7 @@ function morphHandoff(
   writeMorphTrack(arriving.element, start, to);
   coverSurface(arriving, false);
   coverSurface(replaced, true, arriving.element);
+  exposeBranchInCoveredSurfaces(arriving);
   if (replaced.element.dataset.state === "closed") {
     replaced.element.dataset.dialogMotion = "morph-out";
   }
@@ -229,7 +239,10 @@ function uncoverCoveredNeighbour(surface: DialogSurface): void {
       candidate.element.hasAttribute("data-dialog-covered") &&
       candidate.element.isConnected,
   );
-  if (covered !== undefined) coverSurface(covered, false);
+  if (covered !== undefined) {
+    coverSurface(covered, false);
+    exposeBranchInCoveredSurfaces(covered);
+  }
 }
 
 export function useCenterDialogMorph<T extends HTMLElement>(

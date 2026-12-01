@@ -54,13 +54,7 @@ export function Select({
         controller={activeController}
         value={value === "" ? null : value}
         defaultValue={defaultValue === "" ? null : defaultValue}
-        onValueChange={
-          onValueChange
-            ? (next) => {
-                if (next !== null) onValueChange(next);
-              }
-            : undefined
-        }
+        onValueChange={onValueChange ? (next) => onValueChange(next ?? "") : undefined}
         onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}
         {...props}
       >

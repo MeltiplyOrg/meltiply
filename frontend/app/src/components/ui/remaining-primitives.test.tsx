@@ -355,6 +355,16 @@ describe("QueueTimezonePicker", () => {
     expect(trigger).toHaveFocus();
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
     expect(onDialogOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole("textbox", { name: "Search timezones…" })).toBeInTheDocument();
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Search timezones…" })).not.toBeInTheDocument(),
+    );
+    expect(trigger).toHaveFocus();
+    expect(onDialogOpenChange).not.toHaveBeenCalled();
   });
 });
 

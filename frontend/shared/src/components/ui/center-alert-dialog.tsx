@@ -60,6 +60,18 @@ export interface CenterAlertDialogContentProps extends Omit<
   onCloseAutoFocus?: DialogAutoFocusEventHandler;
 }
 
+function findAlertDialogCancelTarget(container: HTMLElement | null): HTMLElement | null {
+  if (!container) return null;
+  const cancel = container.querySelector<HTMLElement>(
+    '[data-alert-dialog-cancel]:not([disabled]):not([aria-disabled="true"])',
+  );
+  if (cancel) return cancel;
+  const safeClose = container.querySelector<HTMLElement>(
+    '[data-slot="alert-dialog-close"]:not([data-alert-dialog-action]):not([disabled]):not([aria-disabled="true"])',
+  );
+  return safeClose ?? container;
+}
+
 export const CenterAlertDialogContent = React.forwardRef<
   HTMLDivElement,
   CenterAlertDialogContentProps
@@ -70,12 +82,16 @@ export const CenterAlertDialogContent = React.forwardRef<
   ) => {
     const [contentRef, setContentRef] = useForwardedRef(ref);
     const boxRef = useCenterDialogMorph(setContentRef);
+    const defaultInitialFocus = React.useCallback(
+      () => findAlertDialogCancelTarget(contentRef.current),
+      [contentRef],
+    );
     const {
       captureOpener,
       initialFocus: resolvedInitialFocus,
       finalFocus: resolvedFinalFocus,
     } = useDialogOpenerFocus({
-      defaultInitialFocus: "auto",
+      defaultInitialFocus,
       preferCloseOnAuto: true,
       initialFocus,
       finalFocus,
@@ -184,6 +200,7 @@ export const CenterAlertDialogAction = React.forwardRef<
       <AlertDialogClosePrimitive
         ref={ref}
         value={value}
+        data-alert-dialog-action=""
         className={classes}
         render={children}
         {...props}
@@ -194,6 +211,7 @@ export const CenterAlertDialogAction = React.forwardRef<
     <AlertDialogClosePrimitive
       ref={ref}
       value={value}
+      data-alert-dialog-action=""
       className={classes}
       render={render}
       {...props}
@@ -210,10 +228,24 @@ export const CenterAlertDialogCancel = React.forwardRef<
 >(({ className, asChild = false, children, render, ...props }, ref) => {
   const classes = cn(buttonVariants({ variant: "outline" }), className);
   if (asChild && React.isValidElement(children)) {
-    return <AlertDialogClosePrimitive ref={ref} className={classes} render={children} {...props} />;
+    return (
+      <AlertDialogClosePrimitive
+        ref={ref}
+        data-alert-dialog-cancel=""
+        className={classes}
+        render={children}
+        {...props}
+      />
+    );
   }
   return (
-    <AlertDialogClosePrimitive ref={ref} className={classes} render={render} {...props}>
+    <AlertDialogClosePrimitive
+      ref={ref}
+      data-alert-dialog-cancel=""
+      className={classes}
+      render={render}
+      {...props}
+    >
       {children}
     </AlertDialogClosePrimitive>
   );

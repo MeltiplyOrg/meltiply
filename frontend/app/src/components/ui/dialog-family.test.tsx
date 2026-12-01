@@ -414,6 +414,9 @@ describe("dialog family on UI SDK behaviors", () => {
   });
 
   it("supports caller onEscapeKeyDown and onInteractOutside dismissal guards on CenterDialogContent", async () => {
+    const onEscapeKeyDown = vi.fn();
+    const onInteractOutside = vi.fn();
+
     function GuardedDialog() {
       const [open, setOpen] = React.useState(true);
       const [busy, setBusy] = React.useState(true);
@@ -421,9 +424,11 @@ describe("dialog family on UI SDK behaviors", () => {
         <CenterDialog open={open} onOpenChange={setOpen}>
           <CenterDialogContent
             onEscapeKeyDown={(event) => {
+              onEscapeKeyDown(event);
               if (busy) event.preventDefault();
             }}
             onInteractOutside={(event) => {
+              onInteractOutside(event);
               if (busy) event.preventDefault();
             }}
           >
@@ -444,16 +449,78 @@ describe("dialog family on UI SDK behaviors", () => {
     if (!(backdrop instanceof HTMLElement)) throw new Error("backdrop missing");
 
     fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onEscapeKeyDown).toHaveBeenCalledTimes(1);
+    expect(onEscapeKeyDown.mock.calls[0]?.[0]).toBeInstanceOf(KeyboardEvent);
     expect(screen.getByRole("dialog", { name: "Guarded dialog" })).toBeInTheDocument();
 
     fireEvent.pointerDown(backdrop, { button: 0 });
     fireEvent.pointerUp(backdrop, { button: 0 });
     fireEvent.click(backdrop);
+    expect(onInteractOutside).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("dialog", { name: "Guarded dialog" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Finish work" }));
-    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.pointerDown(backdrop, { button: 0 });
+    fireEvent.pointerUp(backdrop, { button: 0 });
+    fireEvent.click(backdrop);
+    expect(onInteractOutside).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("focuses CenterAlertDialogCancel by default even when Action precedes it in DOM order", async () => {
+    render(
+      <CenterAlertDialog open onOpenChange={() => undefined}>
+        <CenterAlertDialogContent>
+          <CenterAlertDialogHeader>
+            <CenterAlertDialogTitle>Confirm order</CenterAlertDialogTitle>
+            <CenterAlertDialogDescription>Action comes first in DOM.</CenterAlertDialogDescription>
+          </CenterAlertDialogHeader>
+          <CenterAlertDialogFooter>
+            <CenterAlertDialogAction>Delete</CenterAlertDialogAction>
+            <CenterAlertDialogCancel>Keep</CenterAlertDialogCancel>
+          </CenterAlertDialogFooter>
+        </CenterAlertDialogContent>
+      </CenterAlertDialog>,
+    );
+
+    const cancelButton = await screen.findByRole("button", { name: "Keep" });
+    await waitFor(() => expect(cancelButton).toHaveFocus());
+  });
+
+  it("respects onCloseAutoFocus veto without restoring focus to the opener", async () => {
+    function VetoCloseFocusDialog() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open veto dialog
+          </button>
+          <CenterDialog open={open} onOpenChange={setOpen}>
+            <CenterDialogContent
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+              }}
+            >
+              <CenterDialogHeader>
+                <CenterDialogTitle>Veto close focus</CenterDialogTitle>
+              </CenterDialogHeader>
+              <input aria-label="Field" />
+            </CenterDialogContent>
+          </CenterDialog>
+        </div>
+      );
+    }
+
+    render(<VetoCloseFocusDialog />);
+    const opener = screen.getByRole("button", { name: "Open veto dialog" });
+    opener.focus();
+    fireEvent.click(opener);
+    const input = await screen.findByLabelText("Field");
+    await waitFor(() => expect(input).toHaveFocus());
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(opener).not.toHaveFocus();
   });
 
   it("keeps CenterDialog content ref stable across controlled parent re-renders", async () => {

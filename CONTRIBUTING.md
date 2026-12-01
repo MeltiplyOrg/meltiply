@@ -19,6 +19,24 @@ For dependency or license changes run `bun run test:supply-chain` and
 `bun run security:supply-chain`. See [release licensing](docs/licensing.md) for
 development-tool restrictions and binary/native redistribution obligations.
 
+## Dependency updates
+
+Dependabot owns dependency update PRs. The root Bun workspace intentionally uses the
+native `bun` ecosystem in [`.github/dependabot.yml`](.github/dependabot.yml), rather
+than the `npm` ecosystem or a lockfile-refresh workflow, so a manifest update and its
+regenerated `bun.lock` arrive in the same commit. The self-host runtime uses the
+`npm` ecosystem at `scripts/selfhost`, so its `package-lock.json` is regenerated in
+the same PR. Automation must not edit Dependabot branches just to regenerate
+lockfiles.
+
+Security updates arrive immediately and are neither grouped nor delayed by the
+release cooldown. Routine minor and patch updates are grouped per ecosystem each
+Monday at 06:00 UTC; major updates remain one package per PR. Version updates wait
+three days after publication. Review the manifest and lockfile diff, wait for
+`ci-gate` and required checks to pass, then merge the PR unchanged. Use
+`@dependabot rebase` for a stale branch or `@dependabot recreate` for a broken
+update instead of pushing lockfile-only fixes.
+
 ## Setup
 
 Follow [Get started](README.md#get-started) for supported versions and initial setup.

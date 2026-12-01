@@ -9,7 +9,6 @@ import {
   SelectTrigger,
 } from "@meltiply/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
-import { cn } from "@meltiply/ui/utils";
 import {
   TopToolbar,
   TopToolbarFilterChip,
@@ -265,26 +264,41 @@ export function AnalyticsToolbar({
           ]}
         />
         <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="ml-auto shrink-0"
-                onClick={onRefresh}
-                disabled={refreshing}
-                aria-label={t("Refresh analytics")}
-                aria-busy={refreshing}
-              >
-                <RotateCw className={cn("size-3.5", refreshing && "animate-spin")} />
-                <span className="hidden sm:inline">{t("Refresh")}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {t("Reloads stored metrics. Provider syncing runs on its own schedule.")}
-            </TooltipContent>
-          </Tooltip>
+          {refreshing ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ml-auto shrink-0"
+              onClick={onRefresh}
+              disabled
+              aria-label={t("Refresh analytics")}
+              aria-busy
+            >
+              <RotateCw className="size-3.5 animate-spin" />
+              <span className="hidden sm:inline">{t("Refresh")}</span>
+            </Button>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="ml-auto shrink-0"
+                  onClick={onRefresh}
+                  aria-label={t("Refresh analytics")}
+                  aria-busy={false}
+                >
+                  <RotateCw className="size-3.5" />
+                  <span className="hidden sm:inline">{t("Refresh")}</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {t("Reloads stored metrics. Provider syncing runs on its own schedule.")}
+              </TooltipContent>
+            </Tooltip>
+          )}
         </TooltipProvider>
       </TopToolbar>
       {activeCount > 0 && (

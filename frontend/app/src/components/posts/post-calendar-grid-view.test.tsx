@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { I18nProvider } from "@/lib/i18n";
 import { PostCalendarGridView, type PostCalendarGridViewProps } from "./post-calendar-grid-view";
@@ -174,7 +174,7 @@ describe("Calendar chip publication status", () => {
 
     expect(button).toHaveClass("bg-surface");
     expect(button.querySelector("svg")).toHaveClass("text-ink-3");
-    expect(screen.getByText(/Unknown/)).toBeInTheDocument();
+    expect(within(button).getByText(/Unknown/)).toBeInTheDocument();
   });
 
   it("keeps Reconciliation orange in the Week time canvas, never red", () => {

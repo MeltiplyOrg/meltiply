@@ -288,10 +288,10 @@ export const PostsToolbar = React.memo(function PostsToolbar({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={() => onSortChange("date-desc")}>
+            <DropdownMenuItem onSelect={() => onSortChange("date-desc")}>
               {t("Time: Newest first")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onSortChange("date-asc")}>
+            <DropdownMenuItem onSelect={() => onSortChange("date-asc")}>
               {t("Time: Oldest first")}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -312,13 +312,13 @@ export const PostsToolbar = React.memo(function PostsToolbar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem onClick={() => onGroupByChange("status")}>
+              <DropdownMenuItem onSelect={() => onGroupByChange("status")}>
                 {t("Status")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onGroupByChange("profile")}>
+              <DropdownMenuItem onSelect={() => onGroupByChange("profile")}>
                 {t("Brand Profile")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onGroupByChange("none")}>
+              <DropdownMenuItem onSelect={() => onGroupByChange("none")}>
                 {t("None")}
               </DropdownMenuItem>
             </DropdownMenuContent>

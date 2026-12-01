@@ -83,7 +83,9 @@ function attachInteractionListeners(
   commit: (item: HTMLElement | null, moves: boolean) => void,
 ): () => void {
   const interactionRoot =
-    container.closest<HTMLElement>("[data-radix-popper-content-wrapper]") ??
+    container.closest<HTMLElement>(
+      "[data-slot='menu-content'], [data-slot='select-content'], [data-radix-popper-content-wrapper]",
+    ) ??
     container.parentElement ??
     container;
   const handlePointerMove = (event: PointerEvent) => {

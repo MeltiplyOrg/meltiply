@@ -135,6 +135,19 @@ test("probes /api/v1/provider-media/test to distinguish Access login redirect fr
   assert.equal(redirected.blockedByAccess, true);
   assert.equal(redirected.ok, false);
 
+  for (const location of [
+    "https://dev.meltiply.com/cdn-cgi/access/login?next=cloudflareaccess.com",
+    "https://notcloudflareaccess.com/cdn-cgi/access/login",
+    "https://cloudflareaccess.com.evil.example/cdn-cgi/access/login",
+    "/cdn-cgi/access/login/cloudflareaccess.com",
+  ]) {
+    const spoofed = await probeMediaBypass("https://dev.meltiply.com", async () => ({
+      status: 302,
+      headers: new Headers({ location }),
+    }));
+    assert.equal(spoofed.blockedByAccess, false, location);
+  }
+
   const bypassed = await probeMediaBypass("https://dev.meltiply.com", async () => ({
     status: 403,
     headers: new Headers(),

@@ -7,6 +7,8 @@ const commentedCodePattern =
 const toolDirectivePattern =
   /^\s*(?:prettier-ignore|eslint-|oxlint-|@ts-|istanbul|c8|v8|vite-ignore|webpackChunkName|@vite-ignore|#__PURE__|@__PURE__|global\s)/;
 const messageClassifierMethods = new Set(["includes", "startsWith", "endsWith", "match", "test"]);
+const bareHostnameLiteralPattern = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i;
+const urlishNamePattern = /(?:url|uri|href|location|host|domain|origin|redirect)/i;
 const docCommentAllowedPattern = /\/packages\/[^/]+\/src\//;
 const generatedPattern = /\/generated\//;
 const vendoredPattern = /\/frontend\/app\/src\/components\/evilcharts\//;
@@ -70,6 +72,50 @@ function isMemberCall(node, objectName, propertyName) {
 
 function filenameOf(context) {
   return String(context.filename ?? "").replaceAll("\\", "/");
+}
+
+function isUrlishExpression(node) {
+  if (!node || typeof node !== "object") return false;
+  if (node.type === "Identifier") return urlishNamePattern.test(node.name);
+  if (node.type === "TSAsExpression" || node.type === "TSTypeAssertion") {
+    return isUrlishExpression(node.expression);
+  }
+  if (node.type === "ChainExpression") return isUrlishExpression(node.expression);
+  if (node.type === "MemberExpression") {
+    if (
+      !node.computed &&
+      node.property?.type === "Identifier" &&
+      urlishNamePattern.test(node.property.name)
+    ) {
+      return true;
+    }
+    return isUrlishExpression(node.object);
+  }
+  if (node.type === "CallExpression") {
+    if (node.callee.type === "Identifier" && node.callee.name === "String") {
+      return node.arguments.some(isUrlishExpression);
+    }
+    if (node.callee.type !== "MemberExpression" || node.callee.computed) return false;
+    const method = node.callee.property?.name;
+    if (method === "toLowerCase" || method === "toUpperCase" || method === "trim") {
+      return isUrlishExpression(node.callee.object);
+    }
+    return (
+      method === "get" &&
+      node.arguments[0]?.type === "Literal" &&
+      typeof node.arguments[0].value === "string" &&
+      urlishNamePattern.test(node.arguments[0].value)
+    );
+  }
+  return false;
+}
+
+function isBareHostnameLiteral(node) {
+  return (
+    node?.type === "Literal" &&
+    typeof node.value === "string" &&
+    bareHostnameLiteralPattern.test(node.value)
+  );
 }
 
 function rule(message, create) {
@@ -456,6 +502,25 @@ const codebasePlugin = {
           ) {
             report(node);
           }
+        },
+      }),
+    ),
+
+    "no-bare-host-substring": rule(
+      "Do not validate URLs or hosts with bare domain substring matching. Parse the URL and compare hostname labels with an exact match or dot-prefixed suffix.",
+      (_context, report) => ({
+        CallExpression(node) {
+          const callee = node.callee;
+          if (
+            callee.type !== "MemberExpression" ||
+            callee.computed ||
+            !["includes", "startsWith", "endsWith"].includes(callee.property?.name) ||
+            !isUrlishExpression(callee.object) ||
+            !isBareHostnameLiteral(node.arguments[0])
+          ) {
+            return;
+          }
+          report(node);
         },
       }),
     ),

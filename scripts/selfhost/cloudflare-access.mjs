@@ -292,11 +292,21 @@ export async function ensureMediaBypassApp(
   };
 }
 
+function isCloudflareAccessUrl(location, baseUrl) {
+  if (!location) return false;
+  try {
+    const hostname = new URL(location, baseUrl).hostname.replace(/\.$/, "");
+    return hostname === "cloudflareaccess.com" || hostname.endsWith(".cloudflareaccess.com");
+  } catch {
+    return false;
+  }
+}
+
 export async function probeMediaBypass(appUrl, fetchImpl = fetch) {
   const probeUrl = new URL("/api/v1/provider-media/test", appUrl).href;
   const response = await fetchImpl(probeUrl, { method: "GET", redirect: "manual" });
   const location = response.headers.get("location") ?? "";
-  const blockedByAccess = response.status === 302 && location.includes("cloudflareaccess.com");
+  const blockedByAccess = response.status === 302 && isCloudflareAccessUrl(location, probeUrl);
   return {
     blockedByAccess,
     location: blockedByAccess ? location : undefined,

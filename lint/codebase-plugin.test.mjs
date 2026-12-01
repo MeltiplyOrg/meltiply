@@ -449,6 +449,49 @@ ruleTester.run("meltiply/no-instanceof-promise", rule("no-instanceof-promise"), 
   ],
 });
 
+ruleTester.run("meltiply/no-bare-host-substring", rule("no-bare-host-substring"), {
+  valid: [
+    {
+      code: "const allowed = hostname === 'cloudflareaccess.com' || hostname.endsWith('.cloudflareaccess.com');",
+      filename: scriptFile,
+    },
+    {
+      code: "const allowed = new URL(location).hostname === 'cloudflareaccess.com';",
+      filename: scriptFile,
+    },
+    {
+      code: "const internal = value.includes('cloudflareaccess.com');",
+      filename: scriptFile,
+    },
+    {
+      code: "const api = String(url).startsWith('https://api.cloudflare.com/');",
+      filename: scriptFile,
+    },
+  ],
+  invalid: [
+    {
+      code: "const blocked = location.includes('cloudflareaccess.com');",
+      filename: scriptFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const blocked = redirectUrl.toLowerCase().endsWith('cloudflareaccess.com');",
+      filename: scriptFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const blocked = response.headers.get('location').includes('cloudflareaccess.com');",
+      filename: scriptFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const blocked = window.location.href.startsWith('cloudflareaccess.com');",
+      filename: componentFile,
+      errors: [{ messageId: "restricted" }],
+    },
+  ],
+});
+
 ruleTester.run("meltiply/no-naive-redirect-prefix", rule("no-naive-redirect-prefix"), {
   valid: [
     {

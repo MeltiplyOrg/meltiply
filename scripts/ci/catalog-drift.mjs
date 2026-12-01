@@ -2,6 +2,8 @@ import { globSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { z } from "zod";
+
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const dependencySections = [
   "dependencies",
@@ -9,6 +11,23 @@ const dependencySections = [
   "optionalDependencies",
   "peerDependencies",
 ];
+const dependencyVersionsSchema = z.record(z.string(), z.string());
+const overrideStringSchema = z.string();
+const overrideValueSchema = z.lazy(() =>
+  z.union([overrideStringSchema, z.record(z.string(), overrideValueSchema)]),
+);
+const manifestSchema = z.object({
+  catalog: dependencyVersionsSchema.optional(),
+  catalogs: z.record(z.string(), dependencyVersionsSchema).optional(),
+  dependencies: dependencyVersionsSchema.optional(),
+  devDependencies: dependencyVersionsSchema.optional(),
+  optionalDependencies: dependencyVersionsSchema.optional(),
+  overrides: z.record(z.string(), overrideValueSchema).optional(),
+  peerDependencies: dependencyVersionsSchema.optional(),
+  workspaces: z
+    .union([z.array(z.string()), z.object({ packages: z.array(z.string()).optional() })])
+    .optional(),
+});
 
 export function catalogEntries(rootManifest) {
   const entries = new Map();
@@ -38,15 +57,13 @@ export function overridePackageName(key) {
 export function overrideDeclarations(overrides, parentKey) {
   return Object.entries(overrides).flatMap(([key, actual]) => {
     const path = parentKey ? `${parentKey}>${key}` : key;
-    if (typeof actual === "string") {
+    const stringOverride = overrideStringSchema.safeParse(actual);
+    if (stringOverride.success) {
       const name =
         key === "." && parentKey ? overridePackageName(parentKey) : overridePackageName(key);
-      return [{ actual, key: path, name }];
+      return [{ actual: stringOverride.data, key: path, name }];
     }
-    if (actual && typeof actual === "object" && !Array.isArray(actual)) {
-      return overrideDeclarations(actual, path);
-    }
-    return [];
+    return overrideDeclarations(actual, path);
   });
 }
 
@@ -92,7 +109,7 @@ export function manifestViolations({ entries, manifest, path, useCatalogReferenc
 }
 
 function readManifest(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
+  return manifestSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 }
 
 export function workspaceManifestPaths(root, rootManifest) {
@@ -105,7 +122,7 @@ export function workspaceManifestPaths(root, rootManifest) {
       exclude: ["**/node_modules/**"],
     }),
   );
-  return [...new Set(["package.json", ...paths])].sort();
+  return [...new Set(["package.json", ...paths])].sort((left, right) => left.localeCompare(right));
 }
 
 export function catalogDrift(root = repositoryRoot) {
@@ -132,7 +149,7 @@ export function catalogDrift(root = repositoryRoot) {
       useCatalogReferences: false,
     }),
   );
-  return violations.map((entry) => entry.replaceAll(`${root}/`, "")).sort();
+  return violations.sort((left, right) => left.localeCompare(right));
 }
 
 function main() {

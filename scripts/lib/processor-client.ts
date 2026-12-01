@@ -29,6 +29,7 @@ const successSchema = z.object({
     .nullable(),
   replayed: z.boolean().optional(),
   result: z.enum(["optimized", "original_compatible"]),
+  status: z.literal("succeeded"),
 });
 const failureSchema = z.object({
   error: z.object({ code: z.string(), message: z.string(), retryable: z.boolean() }),
@@ -50,7 +51,7 @@ export async function processNativeJob(
     });
     const payload: unknown = await response.json();
     if (!response.ok) return { ok: false, error: failureSchema.parse(payload).error };
-    return { ok: true, result: { ...successSchema.parse(payload), status: "succeeded" } };
+    return { ok: true, result: successSchema.parse(payload) };
   } catch {
     return {
       ok: false,

@@ -146,7 +146,9 @@ file out of version control, in backups readable only by administrators.
 signed media URLs, and browser API requests all use it, and there is no
 separate API or authentication URL. Default Compose services expose no host
 ports; all external ingress travels outbound-only through the `tunnel` service
-using `CLOUDFLARED_TUNNEL_TOKEN`.
+using `CLOUDFLARED_TUNNEL_TOKEN`. If you protect `<APP_URL>` with Cloudflare Zero
+Trust Access, leave `/api/v1/provider-media/*` bypassed so social providers can download signed
+remote-ingest media (`node scripts/selfhost/cloudflare-access.mjs --apply`).
 Mail is optional. When `MAIL_FROM_ADDRESS` and `SELFHOST_SMTP_URL` are both set,
 startup verifies the SMTP connection and email verification remains required. Use
 an authenticated `smtps://` URL or a properly configured STARTTLS SMTP server;

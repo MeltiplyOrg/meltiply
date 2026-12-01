@@ -8,18 +8,39 @@ import { useI18n } from "@/lib/i18n";
 
 const nonAlphanumericPattern = /[^a-z0-9]/g;
 
-const TIMEZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")];
+interface TimezoneEntry {
+  id: string;
+  label: string;
+  normalized: string;
+}
 
-function timezoneScore(zone: string, query: string): number | null {
-  const text = zone.toLowerCase().replace(nonAlphanumericPattern, "");
-  const needle = query.toLowerCase().replace(nonAlphanumericPattern, "");
-  if (!needle) return 0;
-  const exact = text.indexOf(needle);
+function normalizeQuery(value: string): string {
+  return value.toLowerCase().replace(nonAlphanumericPattern, "");
+}
+
+function toTimezoneEntry(id: string): TimezoneEntry {
+  return {
+    id,
+    label: id.replaceAll("_", " "),
+    normalized: normalizeQuery(id),
+  };
+}
+
+const BASE_TIMEZONES: readonly TimezoneEntry[] = [
+  ...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]),
+]
+  .sort((a, b) => a.localeCompare(b))
+  .map(toTimezoneEntry);
+
+const BASE_TIMEZONE_SET = new Set(BASE_TIMEZONES.map((entry) => entry.id));
+
+function timezoneScore(normalized: string, needle: string): number | null {
+  const exact = normalized.indexOf(needle);
   if (exact >= 0) return exact;
   let cursor = 0;
   let gaps = 0;
   for (const character of needle) {
-    const next = text.indexOf(character, cursor);
+    const next = normalized.indexOf(character, cursor);
     if (next < 0) return null;
     gaps += next - cursor;
     cursor = next + 1;
@@ -67,7 +88,13 @@ export function QueueTimezonePicker({
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [open]);
-  const zones = useMemo(() => [...new Set([value, ...TIMEZONES])].sort(), [value]);
+  const zones = useMemo(
+    () =>
+      BASE_TIMEZONE_SET.has(value)
+        ? BASE_TIMEZONES
+        : [...BASE_TIMEZONES, toTimezoneEntry(value)].sort((a, b) => a.id.localeCompare(b.id)),
+    [value],
+  );
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
@@ -82,16 +109,17 @@ export function QueueTimezonePicker({
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [search]);
-  const matches = useMemo(
-    () =>
-      zones
-        .flatMap((zone) => {
-          const score = timezoneScore(zone, search);
-          return score === null ? [] : [{ id: zone, score }];
-        })
-        .sort((a, b) => a.score - b.score || a.id.localeCompare(b.id)),
-    [zones, search],
-  );
+  const matches = useMemo(() => {
+    const needle = normalizeQuery(search);
+    if (!needle) return zones;
+    const scored: { entry: TimezoneEntry; score: number }[] = [];
+    for (const entry of zones) {
+      const score = timezoneScore(entry.normalized, needle);
+      if (score !== null) scored.push({ entry, score });
+    }
+    scored.sort((a, b) => a.score - b.score);
+    return scored.map((item) => item.entry);
+  }, [zones, search]);
   function close() {
     setOpen(false);
     setSearch("");
@@ -157,7 +185,7 @@ export function QueueTimezonePicker({
                   value={value}
                   className="h-60 overflow-y-auto overscroll-contain outline-none"
                   onValueChange={(zone) => {
-                    if (zone && zones.includes(zone)) {
+                    if (zone && (zone === value || BASE_TIMEZONE_SET.has(zone))) {
                       onChange(zone);
                       close();
                     }
@@ -165,7 +193,7 @@ export function QueueTimezonePicker({
                 >
                   {matches.map((zone) => (
                     <ListboxItem key={zone.id} value={zone.id} label={zone.id}>
-                      <span className="truncate">{zone.id.replaceAll("_", " ")}</span>
+                      <span className="truncate">{zone.label}</span>
                       <ListboxItemIndicator>
                         <Check className="size-3.5" aria-hidden="true" />
                       </ListboxItemIndicator>

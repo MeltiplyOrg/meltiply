@@ -14,22 +14,34 @@ import {
 } from "../primitives/segmented-chrome";
 import { cn } from "@meltiply/ui/utils";
 
+function renderActiveTabButton(
+  props: React.ButtonHTMLAttributes<HTMLButtonElement>,
+  state: { selected: boolean },
+) {
+  return <button {...props} data-state={state.selected ? "active" : "inactive"} />;
+}
+
+function renderActiveTabPanel(
+  props: React.HTMLAttributes<HTMLDivElement>,
+  state: { selected: boolean },
+) {
+  return <div {...props} data-state={state.selected ? "active" : "inactive"} />;
+}
+
 type TabsRootProps = React.ComponentPropsWithoutRef<typeof TabsRoot>;
 
 export interface TabsProps extends Omit<TabsRootProps, "value" | "defaultValue" | "onValueChange"> {
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
-  activationMode?: "automatic" | "manual";
 }
 
 export const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
-  ({ value, defaultValue, onValueChange, activationMode, activation, ...props }, ref) => (
+  ({ value, defaultValue, onValueChange, ...props }, ref) => (
     <TabsRoot
       ref={ref}
       value={value}
       defaultValue={defaultValue}
-      activation={activation ?? activationMode}
       onValueChange={
         onValueChange
           ? (next) => {
@@ -99,9 +111,7 @@ export const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>
   ({ className, ...props }, ref) => (
     <TabsTab
       ref={ref}
-      render={(tabProps, state) => (
-        <button {...tabProps} data-state={state.selected ? "active" : "inactive"} />
-      )}
+      render={renderActiveTabButton}
       className={cn(
         SEGMENTED_ITEM,
         "data-selected:text-ink group-data-[variant=line]/tabs:h-10 group-data-[variant=line]/tabs:rounded-none group-data-[variant=line]/tabs:border-b-2 group-data-[variant=line]/tabs:border-transparent group-data-[variant=line]/tabs:px-0 group-data-[variant=navigation]/tabs:h-8 group-data-[variant=navigation]/tabs:justify-start group-data-[variant=navigation]/tabs:data-selected:bg-hover-2",
@@ -115,17 +125,13 @@ TabsTrigger.displayName = "TabsTrigger";
 
 type TabsContentProps = Omit<React.ComponentPropsWithoutRef<typeof TabsPanel>, "className"> & {
   className?: string;
-  forceMount?: boolean;
 };
 
 export const TabsContent = React.forwardRef<HTMLDivElement, TabsContentProps>(
-  ({ className, forceMount, keepMounted, ...props }, ref) => (
+  ({ className, ...props }, ref) => (
     <TabsPanel
       ref={ref}
-      keepMounted={keepMounted ?? forceMount}
-      render={(panelProps, state) => (
-        <div {...panelProps} data-state={state.selected ? "active" : "inactive"} />
-      )}
+      render={renderActiveTabPanel}
       className={cn("mt-4 outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
       {...props}
     />

@@ -274,12 +274,7 @@ export function SidebarNav({
                 className="mx-1.5 mb-1.5 flex"
               >
                 {ACCOUNT_THEMES.map(({ value, icon: Icon }) => (
-                  <DropdownMenuRadioItem
-                    key={value}
-                    value={value}
-                    variant="segment"
-                    onSelect={(event) => event.preventDefault()}
-                  >
+                  <DropdownMenuRadioItem key={value} value={value} variant="segment">
                     <Icon className="size-3.25" aria-hidden="true" />
                     {value === "light" ? t("Light") : value === "dark" ? t("Dark") : t("System")}
                   </DropdownMenuRadioItem>

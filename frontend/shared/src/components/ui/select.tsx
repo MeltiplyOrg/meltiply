@@ -12,7 +12,15 @@ import {
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 import { SlidingHighlight } from "../primitives/sliding-highlight";
+import { renderOpenDiv } from "../primitives/state-render";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
+
+function renderSelectedDiv(
+  props: React.HTMLAttributes<HTMLDivElement>,
+  state: { selected: boolean },
+) {
+  return <div {...props} data-state={state.selected ? "checked" : "unchecked"} />;
+}
 
 type SelectRootProps = React.ComponentPropsWithoutRef<typeof SelectRoot<string, false>>;
 type SelectControllerType = ReturnType<typeof createSelectController<string, false>>;
@@ -135,24 +143,18 @@ type SelectContentProps = Omit<
 > & {
   className?: string;
   children?: React.ReactNode;
-  position?: "item-aligned" | "popper";
 };
 
 export const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
-  (
-    { className, children, position = "popper", sideOffset = 4, alignItemWithTrigger, ...props },
-    ref,
-  ) => {
+  ({ className, children, sideOffset = 4, alignItemWithTrigger = false, ...props }, ref) => {
     const [contentRef, setRefs] = useForwardedRef(ref);
 
     return (
       <SelectContentPrimitive
         ref={setRefs}
         sideOffset={sideOffset}
-        alignItemWithTrigger={alignItemWithTrigger ?? position === "item-aligned"}
-        render={(contentProps, state) => (
-          <div {...contentProps} data-state={state.open ? "open" : "closed"} />
-        )}
+        alignItemWithTrigger={alignItemWithTrigger}
+        render={renderOpenDiv}
         data-menu-surface=""
         data-menu-fit-trigger="select"
         className={cn("z-50 select-none", className)}
@@ -183,9 +185,7 @@ export const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
   ({ className, children, ...props }, ref) => (
     <SelectItemPrimitive
       ref={ref}
-      render={(itemProps, state) => (
-        <div {...itemProps} data-state={state.selected ? "checked" : "unchecked"} />
-      )}
+      render={renderSelectedDiv}
       data-dropdown-item=""
       data-menu-item=""
       className={cn("cursor-default select-none pr-8", className)}

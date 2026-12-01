@@ -10,6 +10,7 @@ import {
 } from "@ui-sdk/react/dialog";
 import { X } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
+import { renderOpenDiv } from "../primitives/state-render";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
 import { useCenterDialogMorph } from "./center-dialog-motion";
 import { useDialogOpenerFocus, type DialogAutoFocusEventHandler } from "./dialog-opener-focus";
@@ -104,9 +105,7 @@ const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps>(
   ({ className, ...props }, ref) => (
     <DialogBackdropPrimitive
       ref={ref}
-      render={(backdropProps, state) => (
-        <div {...backdropProps} data-state={state.open ? "open" : "closed"} />
-      )}
+      render={renderOpenDiv}
       data-dialog-backdrop=""
       className={cn(dialogChrome.backdrop, "m-0 size-full", className)}
       {...props}
@@ -156,7 +155,11 @@ export const CenterDialogContent = React.forwardRef<HTMLDivElement, CenterDialog
       };
     }, [dismissHandlersRef, onEscapeKeyDown, onInteractOutside]);
 
-    const focusProps = useDialogOpenerFocus({
+    const {
+      captureOpener,
+      initialFocus: resolvedInitialFocus,
+      finalFocus: resolvedFinalFocus,
+    } = useDialogOpenerFocus({
       defaultInitialFocus: "auto",
       initialFocus,
       finalFocus,
@@ -167,10 +170,10 @@ export const CenterDialogContent = React.forwardRef<HTMLDivElement, CenterDialog
 
     const attachRef = React.useCallback(
       (node: HTMLDivElement | null) => {
-        focusProps.captureOpener(node);
+        captureOpener(node);
         boxRef(node);
       },
-      [boxRef, focusProps],
+      [boxRef, captureOpener],
     );
 
     return (
@@ -178,11 +181,9 @@ export const CenterDialogContent = React.forwardRef<HTMLDivElement, CenterDialog
         <DialogOverlay />
         <DialogContentPrimitive
           ref={attachRef}
-          initialFocus={focusProps.initialFocus}
-          finalFocus={focusProps.finalFocus}
-          render={(contentProps, state) => (
-            <div {...contentProps} data-state={state.open ? "open" : "closed"} />
-          )}
+          initialFocus={resolvedInitialFocus}
+          finalFocus={resolvedFinalFocus}
+          render={renderOpenDiv}
           className={cn(dialogChrome.surface, "m-0 right-auto bottom-auto max-w-lg", className)}
           data-dialog-surface=""
           data-lenis-prevent=""
@@ -221,35 +222,31 @@ export function NavigationDialogContent({
   id?: string;
 }): React.ReactElement {
   const contentRef = React.useRef<HTMLDivElement>(null);
-  const focusProps = useDialogOpenerFocus({
+  const { captureOpener, initialFocus, finalFocus } = useDialogOpenerFocus({
     defaultInitialFocus: "content",
     contentRef,
   });
   const attachRef = React.useCallback(
     (node: HTMLDivElement | null) => {
-      focusProps.captureOpener(node);
+      captureOpener(node);
       contentRef.current = node;
     },
-    [focusProps],
+    [captureOpener],
   );
 
   return (
     <>
       <DialogBackdropPrimitive
-        render={(backdropProps, state) => (
-          <div {...backdropProps} data-state={state.open ? "open" : "closed"} />
-        )}
+        render={renderOpenDiv}
         data-navigation-scrim=""
         className="fixed inset-0 z-50 m-0 size-full bg-overlay/60 lg:hidden"
       />
       <DialogContentPrimitive
         ref={attachRef}
         id={id}
-        initialFocus={focusProps.initialFocus}
-        finalFocus={focusProps.finalFocus}
-        render={(contentProps, state) => (
-          <div {...contentProps} data-state={state.open ? "open" : "closed"} />
-        )}
+        initialFocus={initialFocus}
+        finalFocus={finalFocus}
+        render={renderOpenDiv}
         data-navigation-panel=""
         data-lenis-prevent=""
         className="fixed inset-y-0 left-0 right-auto z-50 m-0 flex h-dvh w-80 max-w-full flex-col overflow-hidden border-r border-line bg-canvas pt-(--safe-area-top) pb-(--safe-area-bottom) shadow-overlay outline-none lg:hidden"

@@ -455,4 +455,40 @@ describe("dialog family on UI SDK behaviors", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
+
+  it("keeps CenterDialog content ref stable across controlled parent re-renders", async () => {
+    const refCalls: (HTMLDivElement | null)[] = [];
+    const onRef = (node: HTMLDivElement | null) => {
+      refCalls.push(node);
+    };
+
+    function ControlledFormDialog() {
+      const [text, setText] = React.useState("");
+      return (
+        <CenterDialog open onOpenChange={() => undefined}>
+          <CenterDialogContent ref={onRef}>
+            <CenterDialogHeader>
+              <CenterDialogTitle>Form dialog</CenterDialogTitle>
+            </CenterDialogHeader>
+            <input
+              aria-label="Queue name"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </CenterDialogContent>
+        </CenterDialog>
+      );
+    }
+
+    render(<ControlledFormDialog />);
+    const input = await screen.findByLabelText("Queue name");
+    const callsAfterMount = refCalls.length;
+
+    fireEvent.change(input, { target: { value: "A" } });
+    fireEvent.change(input, { target: { value: "AB" } });
+    fireEvent.change(input, { target: { value: "ABC" } });
+
+    expect(refCalls.slice(callsAfterMount)).toEqual([]);
+    expect(refCalls.at(-1)).toBe(screen.getByRole("dialog", { name: "Form dialog" }));
+  });
 });

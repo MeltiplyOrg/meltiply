@@ -8,6 +8,7 @@ import {
   AlertDialogTitle as AlertDialogTitlePrimitive,
 } from "@ui-sdk/react/alert-dialog";
 import { cn } from "@meltiply/ui/utils";
+import { renderOpenDiv } from "../primitives/state-render";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
 import { buttonVariants } from "./button";
 import { useCenterDialogMorph } from "./center-dialog-motion";
@@ -40,9 +41,7 @@ const AlertDialogOverlay = React.forwardRef<HTMLDivElement, AlertDialogOverlayPr
   ({ className, ...props }, ref) => (
     <AlertDialogBackdropPrimitive
       ref={ref}
-      render={(backdropProps, state) => (
-        <div {...backdropProps} data-state={state.open ? "open" : "closed"} />
-      )}
+      render={renderOpenDiv}
       data-dialog-backdrop=""
       className={cn(dialogChrome.backdrop, "m-0 size-full", className)}
       {...props}
@@ -71,7 +70,11 @@ export const CenterAlertDialogContent = React.forwardRef<
   ) => {
     const [contentRef, setContentRef] = useForwardedRef(ref);
     const boxRef = useCenterDialogMorph(setContentRef);
-    const focusProps = useDialogOpenerFocus({
+    const {
+      captureOpener,
+      initialFocus: resolvedInitialFocus,
+      finalFocus: resolvedFinalFocus,
+    } = useDialogOpenerFocus({
       defaultInitialFocus: "auto",
       preferCloseOnAuto: true,
       initialFocus,
@@ -83,10 +86,10 @@ export const CenterAlertDialogContent = React.forwardRef<
 
     const attachRef = React.useCallback(
       (node: HTMLDivElement | null) => {
-        focusProps.captureOpener(node);
+        captureOpener(node);
         boxRef(node);
       },
-      [boxRef, focusProps],
+      [boxRef, captureOpener],
     );
 
     return (
@@ -94,11 +97,9 @@ export const CenterAlertDialogContent = React.forwardRef<
         <AlertDialogOverlay />
         <AlertDialogContentPrimitive
           ref={attachRef}
-          initialFocus={focusProps.initialFocus}
-          finalFocus={focusProps.finalFocus}
-          render={(contentProps, state) => (
-            <div {...contentProps} data-state={state.open ? "open" : "closed"} />
-          )}
+          initialFocus={resolvedInitialFocus}
+          finalFocus={resolvedFinalFocus}
+          render={renderOpenDiv}
           className={cn(dialogChrome.surface, "m-0 right-auto bottom-auto max-w-md", className)}
           data-lenis-prevent=""
           data-dialog-surface=""

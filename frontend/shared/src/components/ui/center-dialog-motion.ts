@@ -116,7 +116,7 @@ function hideCoveredAria(surface: DialogSurface, exclude?: HTMLElement): void {
     while (branch && branch !== surface.element) {
       const parent: HTMLElement | null = branch.parentElement;
       if (!parent) break;
-      for (const child of Array.from(parent.children)) {
+      for (const child of parent.children) {
         if (child !== branch && !child.hasAttribute("data-dialog-backdrop")) {
           mark(child);
         }
@@ -146,9 +146,8 @@ function snapshotContent(element: HTMLElement, box: RestingBox): HTMLElement {
   clone.removeAttribute("data-dialog-motion");
   clone.removeAttribute("id");
   clone.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
-  clone.querySelectorAll("[data-dialog-snapshot]").forEach((node) => node.remove());
   clone
-    .querySelectorAll("[data-dialog-surface], [data-dialog-backdrop]")
+    .querySelectorAll("[data-dialog-snapshot], [data-dialog-surface], [data-dialog-backdrop]")
     .forEach((node) => node.remove());
   clone.dataset.dialogSnapshot = "";
   clone.inert = true;

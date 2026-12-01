@@ -11,6 +11,7 @@ import { Button } from "./button";
 import { useDialogOpenerFocus } from "./dialog-opener-focus";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 import { cn } from "@meltiply/ui/utils";
+import { renderOpenDiv } from "../primitives/state-render";
 
 const BLOCKED_DISMISS_REASONS = new Set<string>(["outside-press", "focus-out"]);
 
@@ -40,16 +41,16 @@ export function SideDialog({
   closeLabel = "Close",
 }: SideDialogProps): React.ReactElement {
   const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const focusProps = useDialogOpenerFocus({
+  const { captureOpener, initialFocus, finalFocus } = useDialogOpenerFocus({
     defaultInitialFocus: "content",
     contentRef,
   });
   const attachRef = React.useCallback(
     (node: HTMLDivElement | null) => {
-      focusProps.captureOpener(node);
+      captureOpener(node);
       contentRef.current = node;
     },
-    [focusProps],
+    [captureOpener],
   );
   const hasDescription = description !== undefined && description !== null && description !== false;
   const hasBreadcrumb = breadcrumb !== undefined && breadcrumb !== null;
@@ -70,11 +71,9 @@ export function SideDialog({
       <DialogContentPrimitive
         ref={attachRef}
         data-side-dialog=""
-        initialFocus={focusProps.initialFocus}
-        finalFocus={focusProps.finalFocus}
-        render={(contentProps, state) => (
-          <div {...contentProps} data-state={state.open ? "open" : "closed"} />
-        )}
+        initialFocus={initialFocus}
+        finalFocus={finalFocus}
+        render={renderOpenDiv}
         className={cn(
           "fixed inset-y-0 right-0 left-auto z-50 m-0 flex h-dvh w-full min-w-0 flex-col overflow-hidden border-l border-line bg-surface pt-(--safe-area-top) shadow-overlay outline-none sm:max-w-155",
           className,

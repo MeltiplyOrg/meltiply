@@ -13,6 +13,7 @@ import {
 import { Check } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 import { SlidingHighlight } from "../primitives/sliding-highlight";
+import { renderCheckedDiv, renderOpenDiv } from "../primitives/state-render";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
 import {
   SEGMENTED_INDICATOR,
@@ -109,9 +110,7 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
       <MenuContent
         ref={setRefs}
         sideOffset={sideOffset}
-        render={(contentProps, state) => (
-          <div {...contentProps} data-state={state.open ? "open" : "closed"} />
-        )}
+        render={renderOpenDiv}
         data-menu-surface=""
         data-menu-fit-trigger="dropdown"
         data-menu-plain={highlight ? undefined : ""}
@@ -161,7 +160,6 @@ type DropdownMenuCheckboxItemProps = Omit<
   value?: string;
   checked?: boolean;
   onCheckedChange?: (checked: boolean) => void;
-  onSelect?: (event: Event) => void;
   className?: string;
   children?: React.ReactNode;
 };
@@ -171,16 +169,7 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
   DropdownMenuCheckboxItemProps
 >(
   (
-    {
-      className,
-      children,
-      value,
-      checked,
-      onCheckedChange,
-      onSelect: _onSelect,
-      closeOnSelect = false,
-      ...props
-    },
+    { className, children, value, checked, onCheckedChange, closeOnSelect = false, ...props },
     ref,
   ) => {
     const generatedId = React.useId();
@@ -192,9 +181,7 @@ export const DropdownMenuCheckboxItem = React.forwardRef<
         checked={checked}
         closeOnSelect={closeOnSelect}
         onCheckedChange={onCheckedChange ? (next) => onCheckedChange(next) : undefined}
-        render={(itemProps, state) => (
-          <div {...itemProps} data-state={state.checked ? "checked" : "unchecked"} />
-        )}
+        render={renderCheckedDiv}
         data-dropdown-item=""
         data-menu-item=""
         className={cn("cursor-default select-none pr-8", className)}
@@ -217,21 +204,16 @@ type DropdownMenuRadioItemProps = Omit<
   "className" | "children"
 > & {
   variant?: "default" | "segment";
-  onSelect?: (event: Event) => void;
   className?: string;
   children?: React.ReactNode;
 };
 
 export const DropdownMenuRadioItem = React.forwardRef<HTMLDivElement, DropdownMenuRadioItemProps>(
-  ({ className, children, variant = "default", onSelect, closeOnSelect, ...props }, ref) => (
+  ({ className, children, variant = "default", closeOnSelect, ...props }, ref) => (
     <MenuRadioItem
       ref={ref}
-      closeOnSelect={
-        closeOnSelect ?? (variant === "segment" || onSelect !== undefined ? false : true)
-      }
-      render={(itemProps, state) => (
-        <div {...itemProps} data-state={state.checked ? "checked" : "unchecked"} />
-      )}
+      closeOnSelect={closeOnSelect ?? variant !== "segment"}
+      render={renderCheckedDiv}
       data-dropdown-item=""
       data-menu-item=""
       data-segment-item={variant === "segment" ? "" : undefined}

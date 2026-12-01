@@ -124,6 +124,21 @@ export function AnalyticsToolbar({
     Number(selectedPlatform !== undefined) +
     Number(selectedAccountId !== undefined) +
     Number(selectedFormat !== undefined);
+  const refreshButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="ml-auto shrink-0"
+      onClick={onRefresh}
+      disabled={refreshing}
+      aria-label={t("Refresh analytics")}
+      aria-busy={refreshing}
+    >
+      <RotateCw className={refreshing ? "size-3.5 animate-spin" : "size-3.5"} />
+      <span className="hidden sm:inline">{t("Refresh")}</span>
+    </Button>
+  );
   return (
     <>
       <TopToolbar>
@@ -265,35 +280,10 @@ export function AnalyticsToolbar({
         />
         <TooltipProvider>
           {refreshing ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="ml-auto shrink-0"
-              onClick={onRefresh}
-              disabled
-              aria-label={t("Refresh analytics")}
-              aria-busy
-            >
-              <RotateCw className="size-3.5 animate-spin" />
-              <span className="hidden sm:inline">{t("Refresh")}</span>
-            </Button>
+            refreshButton
           ) : (
             <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="ml-auto shrink-0"
-                  onClick={onRefresh}
-                  aria-label={t("Refresh analytics")}
-                  aria-busy={false}
-                >
-                  <RotateCw className="size-3.5" />
-                  <span className="hidden sm:inline">{t("Refresh")}</span>
-                </Button>
-              </TooltipTrigger>
+              <TooltipTrigger asChild>{refreshButton}</TooltipTrigger>
               <TooltipContent>
                 {t("Reloads stored metrics. Provider syncing runs on its own schedule.")}
               </TooltipContent>

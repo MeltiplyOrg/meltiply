@@ -53,6 +53,13 @@ export function useDialogOpenerFocus({
   finalFocus: DialogFinalFocus;
 } {
   const openerRef = React.useRef<HTMLElement | null>(null);
+  const onOpenAutoFocusRef = React.useRef(onOpenAutoFocus);
+  const onCloseAutoFocusRef = React.useRef(onCloseAutoFocus);
+  React.useLayoutEffect(() => {
+    onOpenAutoFocusRef.current = onOpenAutoFocus;
+    onCloseAutoFocusRef.current = onCloseAutoFocus;
+  });
+  const hasOpenAutoFocus = onOpenAutoFocus !== undefined;
 
   const captureOpener = React.useCallback((node: HTMLElement | null) => {
     if (!node) return;
@@ -64,11 +71,11 @@ export function useDialogOpenerFocus({
 
   const resolvedInitialFocus = React.useMemo<DialogInitialFocus>(() => {
     const requested = initialFocus ?? defaultInitialFocus;
-    if (!onOpenAutoFocus) return requested;
+    if (!hasOpenAutoFocus) return requested;
 
     return () => {
       const event = new Event("dialog.openAutoFocus", { cancelable: true });
-      onOpenAutoFocus(event);
+      onOpenAutoFocusRef.current?.(event);
       if (event.defaultPrevented) {
         const directed = document.activeElement;
         return directed instanceof HTMLElement && directed !== document.body
@@ -84,16 +91,16 @@ export function useDialogOpenerFocus({
       }
       return contentRef.current?.querySelector<HTMLElement>(requested) ?? contentRef.current;
     };
-  }, [contentRef, defaultInitialFocus, initialFocus, onOpenAutoFocus, preferCloseOnAuto]);
+  }, [contentRef, defaultInitialFocus, hasOpenAutoFocus, initialFocus, preferCloseOnAuto]);
 
   const resolvedFinalFocus = React.useMemo<DialogFinalFocus>(() => {
     if (finalFocus !== undefined) return finalFocus;
     return () => {
       const opener = openerRef.current;
       openerRef.current = null;
-      if (onCloseAutoFocus) {
+      if (onCloseAutoFocusRef.current) {
         const event = new Event("dialog.closeAutoFocus", { cancelable: true });
-        onCloseAutoFocus(event);
+        onCloseAutoFocusRef.current(event);
         if (event.defaultPrevented) {
           const directed = document.activeElement;
           return directed instanceof HTMLElement && directed !== document.body ? directed : null;
@@ -105,7 +112,7 @@ export function useDialogOpenerFocus({
       }
       return undefined;
     };
-  }, [finalFocus, onCloseAutoFocus]);
+  }, [finalFocus]);
 
   return {
     captureOpener,

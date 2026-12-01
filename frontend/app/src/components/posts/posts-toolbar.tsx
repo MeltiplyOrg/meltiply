@@ -343,7 +343,6 @@ export const PostsToolbar = React.memo(function PostsToolbar({
                   key={column.id}
                   checked={!hiddenColumns.has(column.id)}
                   onCheckedChange={() => onToggleColumn(column.id)}
-                  onSelect={(event) => event.preventDefault()}
                 >
                   {column.label}
                 </DropdownMenuCheckboxItem>

@@ -445,6 +445,21 @@ const codebasePlugin = {
       },
     ),
 
+    "no-instanceof-promise": rule(
+      "Do not use `instanceof Promise`; Cloudflare Workers RPC promises are thenables that fail `instanceof Promise`. Check for a callable `.then` property instead.",
+      (_context, report) => ({
+        BinaryExpression(node) {
+          if (
+            node.operator === "instanceof" &&
+            node.right?.type === "Identifier" &&
+            node.right.name === "Promise"
+          ) {
+            report(node);
+          }
+        },
+      }),
+    ),
+
     "no-naive-redirect-prefix": rule(
       "Do not validate same-origin redirects with startsWith('/') && !startsWith('//'). Use URL origin validation (sameOriginPath).",
       (_context, report) => ({

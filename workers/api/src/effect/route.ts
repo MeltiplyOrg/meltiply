@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { ActiveOrganizationRequiredError, type RequestContext } from "@meltiply/domain";
 import { ProviderAdapterError } from "@meltiply/providers";
 
@@ -17,24 +17,28 @@ function classifyRouteError(
   throw cause;
 }
 
+function isPromiseLike<A>(value: PromiseLike<A> | A): value is PromiseLike<A> {
+  return Predicate.isPromiseLike(value);
+}
+
 export function fromPromise<A>(
-  operation: () => Promise<A> | A,
+  operation: () => PromiseLike<A> | A,
 ): Effect.Effect<
   A,
   CoreApiError | ActiveOrganizationRequiredError | ProviderAdapterError,
   RequestContext
 > {
   return Effect.suspend(() => {
-    let result: Promise<A> | A;
+    let result: PromiseLike<A> | A;
     try {
       result = operation();
     } catch (cause) {
       return Effect.fail(classifyRouteError(cause));
     }
-    if (result instanceof Promise) {
+    if (isPromiseLike(result)) {
       return Effect.tryPromise({
         catch: classifyRouteError,
-        try: () => result,
+        try: () => Promise.resolve(result),
       });
     }
     return Effect.succeed(result);

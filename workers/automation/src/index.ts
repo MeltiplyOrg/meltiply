@@ -51,6 +51,61 @@ const publishQueuePattern = new RegExp(`publish-(${PLATFORM_IDS.join("|")})(?:-|
 
 const EAGER_RELAY_BATCH_SIZE = 50;
 
+function runOutboxRelayProgram(
+  env: AutomationEnv,
+  relay?: (env: AutomationEnv) => Effect.Effect<OutboxRelayResult, AutomationJobError>,
+): Effect.Effect<OutboxRelayResult, AutomationJobError, QueuePublisher | PublishQueueResolver> {
+  return withLazyModule(
+    relay,
+    () => import("./outbox"),
+    (module, targetEnv) => module.relayOutbox(targetEnv, EAGER_RELAY_BATCH_SIZE),
+  )(env);
+}
+
+function scheduleEagerOutboxRelay(
+  executionCtx: ExecutionContext | undefined,
+  env: AutomationEnv,
+  relay?: (env: AutomationEnv) => Effect.Effect<OutboxRelayResult, AutomationJobError>,
+): void {
+  const startedAt = performance.now();
+  const logContext = {
+    environment: env.ENVIRONMENT,
+    service: "automation",
+    trace_id: createTraceId(),
+    version: env.VERSION,
+  } as const;
+  const task = runDirectProgram(env, runOutboxRelayProgram(env, relay)).then(
+    (result) => {
+      if (result.claimed === 0 && result.failed === 0 && result.dead === 0) return;
+      log(result.failed > 0 || result.dead > 0 ? "warn" : "info", logContext, {
+        event: "outbox_eager_relay",
+        latency_ms: elapsedMilliseconds(startedAt),
+        outcome: "ok",
+        relayed_claimed: result.claimed,
+        relayed_dead: result.dead,
+        relayed_failed: result.failed,
+        relayed_published: result.published,
+        retry_class: result.failed > 0 ? "platform_retry" : "none",
+      });
+    },
+    (cause: unknown) => {
+      log("error", logContext, {
+        ...errorDiagnostic(cause),
+        error_code: "outbox_eager_relay_failed",
+        event: "outbox_eager_relay",
+        latency_ms: elapsedMilliseconds(startedAt),
+        outcome: "failed",
+        retry_class: "platform_retry",
+      });
+    },
+  );
+  try {
+    executionCtx?.waitUntil(task);
+  } catch {
+    void task;
+  }
+}
+
 export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkflowPayload> {
   async run(event: Readonly<WorkflowEvent<ReplyWorkflowPayload>>, step: WorkflowStep) {
     configureJobLogging(this.env);
@@ -93,6 +148,7 @@ export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkfl
             outcome,
             retry_class: "none",
           });
+          scheduleEagerOutboxRelay(this.ctx, env);
           return { outcome };
         }
         if (mapped.outcome === "ambiguous") {
@@ -172,6 +228,10 @@ export interface AutomationDependencies {
     message: OutboxMessage,
   ) => Effect.Effect<"enqueued", AutomationJobError>;
   channelRevocationProcessor?: (
+    env: AutomationEnv,
+    message: OutboxMessage,
+  ) => Effect.Effect<"processed" | "skipped", AutomationJobError>;
+  distributionProcessor?: (
     env: AutomationEnv,
     message: OutboxMessage,
   ) => Effect.Effect<"processed" | "skipped", AutomationJobError>;
@@ -369,11 +429,18 @@ async function beginQueueFlow(
 
 interface QueueDispatchInput {
   body: unknown;
-  providerRegistry?: ProviderRegistry;
   enqueueReplyWorkflow: (
     env: AutomationEnv,
     message: OutboxMessage,
   ) => Effect.Effect<"enqueued", AutomationJobError, ReplyWorkflowDispatcher>;
+  processDistribution: (
+    env: AutomationEnv,
+    message: OutboxMessage,
+  ) => Effect.Effect<
+    "processed" | "skipped",
+    AutomationJobError,
+    ProviderService | QueuePublisher | ReportingService
+  >;
   processProviderSync: (
     env: AutomationEnv,
     message: ProviderSyncMessage,
@@ -398,16 +465,7 @@ function dispatchQueueMessage(
     return input.processProviderSync(env, body);
   }
   if (isOutboxMessage(body) && body.topic.startsWith("distribution.")) {
-    return Effect.flatMap(
-      Effect.tryPromise({
-        catch: classifyJobError,
-        try: () => import("./distribution"),
-      }),
-      (module) =>
-        module.processDistributionMessage(env, body, {
-          providerRegistry: input.providerRegistry,
-        }),
-    );
+    return input.processDistribution(env, body);
   }
   if (isOutboxMessage(body) && body.topic === "channel.revocation.requested") {
     return input.processChannelRevocation(env, body);
@@ -593,6 +651,14 @@ export function createAutomationHandler(
           const dispatcher = yield* ReplyWorkflowDispatcher;
           return yield* dispatcher.enqueue(message);
         }).pipe(Effect.mapError(classifyJobError));
+  const processDistribution: QueueDispatchInput["processDistribution"] = withLazyModule(
+    dependencies.distributionProcessor,
+    () => import("./distribution"),
+    (module, env, message) =>
+      module.processDistributionMessage(env, message, {
+        providerRegistry: dependencies.providerRegistry,
+      }),
+  );
   const processChannelRevocation: QueueDispatchInput["processChannelRevocation"] = withLazyModule(
     dependencies.channelRevocationProcessor,
     () => import("./channel-revocation"),
@@ -622,6 +688,8 @@ export function createAutomationHandler(
       ) {
         throw new RangeError("PUBLISH_BATCH_CONCURRENCY must be 1 or 2");
       }
+      const relayOutbox = dependencies.relay;
+      let eagerRelayPending = false;
       const consume = async (message: Message<unknown>) => {
         const startedAt = performance.now();
         const correlation = queueCorrelation(message.body, message.id);
@@ -658,9 +726,9 @@ export function createAutomationHandler(
         const program = dispatchQueueMessage(env, {
           body,
           enqueueReplyWorkflow,
+          processDistribution,
           processChannelRevocation,
           processProviderSync,
-          providerRegistry: dependencies.providerRegistry,
           processorFor: () => (assetProcessor ??= Promise.resolve(processorFor(env))),
         });
         const exit = await runJobProgram(program, scope.runtimeLayer);
@@ -669,6 +737,9 @@ export function createAutomationHandler(
         if (outcome === "processed") {
           message.ack();
           await flow?.finish("succeeded");
+          if (isOutboxMessage(body) && body.topic.startsWith("distribution.")) {
+            eagerRelayPending = true;
+          }
           const processorOutcome =
             Exit.isSuccess(exit) && typeof exit.value === "string" ? exit.value : "processed";
           log("info", scope.logContext, {
@@ -785,6 +856,9 @@ export function createAutomationHandler(
       } else {
         for (const message of batch.messages) await consume(message);
       }
+      if (eagerRelayPending) {
+        scheduleEagerOutboxRelay(executionCtx, env, relayOutbox);
+      }
     },
 
     async scheduled(_controller, bindings, executionCtx) {
@@ -885,14 +959,7 @@ export class AutomationEntrypoint extends WorkerEntrypoint<AutomationEnv> {
   async relayOutbox(): Promise<OutboxRelayResult> {
     const env = { ...this.env };
     configureJobLogging(env);
-    const program = Effect.flatMap(
-      Effect.tryPromise({
-        catch: (cause) => classifyJobError(cause),
-        try: () => import("./outbox"),
-      }),
-      (module) => module.relayOutbox(env, EAGER_RELAY_BATCH_SIZE),
-    );
-    return runDirectProgram(env, program);
+    return runDirectProgram(env, runOutboxRelayProgram(env));
   }
 
   async requestCommentsSync(

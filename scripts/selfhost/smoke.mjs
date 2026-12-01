@@ -18,6 +18,8 @@ const composeArgs = [
   ".env.selfhost",
   "-f",
   "compose.selfhost.yml",
+  "-f",
+  "scripts/selfhost/compose.ci.yml",
   "--profile",
   "verification",
 ];
@@ -29,7 +31,7 @@ function admin(...args) {
     compose("exec", "-T", "runtime", "node", "scripts/selfhost/admin.mjs", ...args).toString(),
   );
 }
-const origin = "http://localhost:8080";
+const origin = "http://localhost:3000";
 let token;
 async function api(path, body, expected = 200) {
   const response = await fetch(`${origin}${path}`, {

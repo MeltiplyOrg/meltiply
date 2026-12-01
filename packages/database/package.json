@@ -14,7 +14,7 @@
   "dependencies": {
     "@meltiply/domain": "workspace:*",
     "effect": "4.1.7",
-    "pg": "8.22.0"
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@types/pg": "catalog:",

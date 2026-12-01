@@ -67,9 +67,9 @@
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.43.0",
+    "lucide-react": "^1.83.0",
     "motion": "^13.2.0",
-    "tailwind-merge": "^3.5.0"
+    "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {
     "@types/react": "^19",

@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "@tanstack/react-router";
 import { renderTestRoutes } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";

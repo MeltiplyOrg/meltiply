@@ -135,7 +135,12 @@ test("reports DNS conflict cleanly unless --force-dns is passed and preserves 06
   } finally {
     await rm(dir, { force: true, recursive: true });
   }
-  assert.match(CLOUDFLARE_MINIMAL_TOKEN_URL, /argotunnel/);
+  assert.match(
+    CLOUDFLARE_MINIMAL_TOKEN_URL,
+    /^https:\/\/dash\.cloudflare\.com\/\?to=\/:account\/api-tokens&permissionGroupKeys=/,
+  );
+  assert.match(CLOUDFLARE_MINIMAL_TOKEN_URL, /zone_settings/);
+  assert.match(CLOUDFLARE_MINIMAL_TOKEN_URL, /zone_waf/);
 });
 
 test("handles local-managed tunnel cleanly without calling updateTunnelConfig", async () => {

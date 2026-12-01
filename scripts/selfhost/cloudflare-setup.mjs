@@ -19,18 +19,22 @@ import {
 const minimalSetupPermissionGroups = JSON.stringify([
   { key: "zone", type: "read" },
   { key: "dns", type: "edit" },
+  { key: "zone_settings", type: "edit" },
+  { key: "zone_waf", type: "edit" },
   { key: "argotunnel", type: "edit" },
   { key: "access", type: "edit" },
   { key: "access_acct", type: "read" },
 ]);
 
 export const CLOUDFLARE_MINIMAL_TOKEN_URL =
-  `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=${encodeURIComponent(minimalSetupPermissionGroups)}` +
-  `&accountId=*&zoneId=all&name=${encodeURIComponent("Meltiply Self-Host Setup")}`;
+  `https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=${encodeURIComponent(minimalSetupPermissionGroups)}` +
+  `&name=${encodeURIComponent("Meltiply Self-Host Setup")}`;
 
 export const MINIMAL_TOKEN_PERMISSIONS = [
   "Zone -> Zone -> Read",
   "Zone -> DNS -> Edit",
+  "Zone -> Zone Settings -> Edit",
+  "Zone -> Zone WAF -> Edit",
   "Account -> Cloudflare Tunnel -> Edit",
   "Account -> Access: Apps and Policies -> Edit",
   "Account -> Access: Organizations, Identity Providers, and Groups -> Read",

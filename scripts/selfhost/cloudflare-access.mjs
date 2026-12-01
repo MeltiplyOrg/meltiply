@@ -10,8 +10,8 @@ const tokenPermissionGroups = JSON.stringify([
 ]);
 
 export const CLOUDFLARE_TOKEN_TEMPLATE_URL =
-  `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=${encodeURIComponent(tokenPermissionGroups)}` +
-  `&accountId=*&zoneId=all&name=${encodeURIComponent("Meltiply Zero Trust Setup")}`;
+  `https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=${encodeURIComponent(tokenPermissionGroups)}` +
+  `&name=${encodeURIComponent("Meltiply Zero Trust Setup")}`;
 
 export function parseDotEnv(content) {
   const result = {};

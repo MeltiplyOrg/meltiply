@@ -134,5 +134,8 @@ test("probes /api/v1/provider-media/test to distinguish Access login redirect fr
   }));
   assert.equal(bypassed.blockedByAccess, false);
   assert.equal(bypassed.ok, true);
-  assert.match(CLOUDFLARE_TOKEN_TEMPLATE_URL, /^https:\/\/dash\.cloudflare\.com\/profile\/api-tokens\?/);
+  assert.match(
+    CLOUDFLARE_TOKEN_TEMPLATE_URL,
+    /^https:\/\/dash\.cloudflare\.com\/\?to=\/:account\/api-tokens&permissionGroupKeys=/,
+  );
 });

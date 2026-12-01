@@ -695,7 +695,7 @@ jobs:
             --project onboarding --trace off --retries 0 || status=1
           rm -rf frontend/app/test-results/onboarding-reporting*
           exit "$status"
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         if: inputs.lane == 'object-storage'
         with:
           go-version: "1.26"

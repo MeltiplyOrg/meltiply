@@ -19,7 +19,8 @@ host, not the Cloudflare managed service or an availability guarantee.
 
 | Service                 | Self-hosted implementation                                                                                        |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| App, API                | Production app assets and Workers; port 8080                                                                      |
+| App, API                | Production app assets and Workers; internal port 8080 behind Cloudflare Tunnel                                    |
+| Tunnel                  | Outbound-only Cloudflare Tunnel (`cloudflared`) from `CLOUDFLARED_TUNNEL_TOKEN`; zero exposed host ports          |
 | PostgreSQL / Hyperdrive | PostgreSQL 18, canonical migrations, distinct system and RLS roles; request-scoped direct connections             |
 | R2                      | Persistent local R2 binding and authenticated SigV4 upload/download endpoint, or an external S3-compatible origin |
 | Durable Objects         | SQLite-backed canonical OAuth coordinator                                                                         |
@@ -123,6 +124,10 @@ From the repository root:
 
 ```bash
 node scripts/selfhost/configure.mjs
+# Set your public base URL and Cloudflare Tunnel token in .env.selfhost
+# (or run ./scripts/selfhost/wizard.sh):
+#   APP_URL=https://app.example.com
+#   CLOUDFLARED_TUNNEL_TOKEN=<tunnel token>
 # Edit .env.selfhost if you want email delivery and verification:
 #   MAIL_FROM_ADDRESS=no-reply@example.com
 #   SELFHOST_SMTP_URL=smtps://user:pass@mail.example.com:465
@@ -136,11 +141,12 @@ Existing environment files must add the setting explicitly. It writes private ra
 `.env.selfhost` with mode 0600 and refuses to overwrite an existing file. Keep that
 file out of version control, in backups readable only by administrators.
 
-`APP_URL` is the single public dashboard/API origin. It defaults to
-`http://localhost:8080`; set your public HTTPS origin when exposing the installation.
-Authentication, OAuth callbacks and return links, signed media URLs, browser API
-requests, and the optional TLS gateway all use it. There is no separate API or
-authentication URL.
+`APP_URL` is the required public dashboard/API base URL (for example
+`https://app.example.com`). Authentication, OAuth callbacks and return links,
+signed media URLs, and browser API requests all use it, and there is no
+separate API or authentication URL. Default Compose services expose no host
+ports; all external ingress travels outbound-only through the `tunnel` service
+using `CLOUDFLARED_TUNNEL_TOKEN`.
 Mail is optional. When `MAIL_FROM_ADDRESS` and `SELFHOST_SMTP_URL` are both set,
 startup verifies the SMTP connection and email verification remains required. Use
 an authenticated `smtps://` URL or a properly configured STARTTLS SMTP server;
@@ -150,7 +156,7 @@ to require verification explicitly; doing so requires working SMTP settings.
 The `verification` profile contains a capture-only Mailpit service for CI,
 **not email delivery**.
 
-Open <http://localhost:8080/sign-in>. On an empty installation, the first-run
+Open `<APP_URL>/sign-in`. On an empty installation, the first-run
 setup screen asks for the private `AUTH_SETUP_SECRET` from `.env.selfhost`, your
 name, email, a unique password, and the shared Workspace name. With SMTP
 configured, follow the emailed verification link, then sign in; without SMTP,
@@ -158,8 +164,7 @@ setup completes without a verification step. The next screen offers the optional
 discovery-source question and the two independently off improvement-reporting
 choices, each of which can be skipped. Once the owner exists, registration closes,
 including direct API requests. Development fixtures and passwords are not
-installed. PostgreSQL is not published to the host. Only loopback application
-ports are published by default.
+installed. PostgreSQL and the runtime expose no host ports by default.
 
 Set optional Provider/billing variables in `.env.selfhost` using the names in
 [`.env.example`](../.env.example). Self-hosting does not bypass Provider live-mode
@@ -341,26 +346,27 @@ factor material is encrypted, and replacing keys can make it unreadable.
 
 ## HTTPS and public callbacks
 
-Point the app's DNS name at the host, allow TCP 80/443 and optionally UDP 443, and add:
+Point your Cloudflare Tunnel public hostname at `http://runtime:8080` (or
+`http://127.0.0.1:8080` inside the shared runtime namespace) and set `APP_URL` and
+`CLOUDFLARED_TUNNEL_TOKEN` in `.env.selfhost`:
 
 ```dotenv
 APP_URL=https://app.example.com
+CLOUDFLARED_TUNNEL_TOKEN=<tunnel token>
 ```
 
-Then start the same file with its TLS profile:
+Then start the stack with zero exposed host ports:
 
 ```bash
-docker compose --env-file .env.selfhost -f compose.selfhost.yml --profile tls up -d --wait
+docker compose --env-file .env.selfhost -f compose.selfhost.yml up -d --wait
 ```
 
-Caddy derives its certificate hostname from `APP_URL` and forwards the app. Its origin must match the
-browser-visible URL because authentication, verification links, and signed
-storage capabilities depend on it. Register the application callback URLs with
-each Provider. An existing reverse proxy can replace the optional gateway; route
-the app to port 8080. The runtime does not trust
-client-supplied forwarding headers. Behind a proxy, IP-based rate limits see the
-proxy address; this is intentionally conservative rather than accepting spoofed
-client IPs.
+`APP_URL` must match the browser-visible URL because authentication, verification
+links, and signed storage capabilities depend on it. Register `<APP_URL>/api/v1/platforms/<platform>/callback`
+with each Provider. For direct-port installations without Cloudflare Tunnel, the
+optional `tls` Compose profile starts Caddy on ports 80/443 against `runtime:8080`.
+The runtime does not trust client-supplied forwarding headers; IP-based rate limits
+see the ingress peer address rather than spoofed client IPs.
 
 ## Published images and CI
 

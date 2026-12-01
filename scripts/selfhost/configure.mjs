@@ -9,8 +9,8 @@ const platform =
 if (!["linux/amd64", "linux/arm64"].includes(platform))
   throw new TypeError("SELFHOST_PLATFORM must be linux/amd64 or linux/arm64");
 const values = {
-  APP_URL: "http://localhost:8080",
-  SELFHOST_BIND_ADDRESS: "127.0.0.1",
+  APP_URL: ci ? "http://localhost:3000" : "",
+  CLOUDFLARED_TUNNEL_TOKEN: "",
   SELFHOST_IMAGE_PREFIX: "ghcr.io/meltiplyorg/meltiply",
   SELFHOST_IMAGE_TAG: "latest",
   SELFHOST_PLATFORM: platform,

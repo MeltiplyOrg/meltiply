@@ -48,11 +48,10 @@ services:
     env_file: ${SELFHOST_ENV_FILE:-.env.selfhost}
     environment:
       SELFHOST_DATA: /data
+      APP_URL: ${APP_URL:?Configure APP_URL in .env.selfhost}
     depends_on:
       migrate:
         condition: service_completed_successfully
-    ports:
-      - "${SELFHOST_BIND_ADDRESS:-127.0.0.1}:8080:8080"
     volumes:
       - runtime:/data
     read_only: true
@@ -109,6 +108,22 @@ services:
       timeout: 5s
       retries: 12
 
+  tunnel:
+    image: cloudflare/cloudflared:2026.3.0
+    restart: unless-stopped
+    network_mode: service:runtime
+    depends_on:
+      runtime:
+        condition: service_healthy
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARED_TUNNEL_TOKEN:?Configure CLOUDFLARED_TUNNEL_TOKEN in .env.selfhost}
+    command: ["tunnel", "--no-autoupdate", "run", "--url", "http://127.0.0.1:8080"]
+    init: true
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
   gateway:
     image: caddy:2.10.2-alpine
     profiles: [tls]
@@ -117,7 +132,7 @@ services:
       runtime:
         condition: service_healthy
     environment:
-      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_URL: ${APP_URL:?Configure APP_URL in .env.selfhost}
     entrypoint:
       - /bin/sh
       - -ec

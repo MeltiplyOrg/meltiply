@@ -109,15 +109,15 @@ jobs:
         run: docker run --rm -v "$PWD/scripts/selfhost/jobs.test.mjs:/app/scripts/selfhost/jobs.test.mjs:ro" --entrypoint node "${SELFHOST_IMAGE_PREFIX}-runtime:ci" --test scripts/selfhost/jobs.test.mjs
       - name: Enable test-only aggregate observation
         run: |
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml up -d --wait postgres
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml exec -T postgres psql -U postgres -d meltiply -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements'"
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml restart postgres
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml up -d --wait postgres
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml exec -T postgres psql -U postgres -d meltiply -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml up -d --wait postgres
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml exec -T postgres psql -U postgres -d meltiply -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements'"
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml restart postgres
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml up -d --wait postgres
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml exec -T postgres psql -U postgres -d meltiply -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
       - name: Start complete production deployment
         run: |
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml --profile verification config --quiet
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml --profile verification up -d --no-build --wait --wait-timeout 240
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml --profile verification config --quiet
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml --profile verification up -d --no-build --wait --wait-timeout 240
       - uses: ./.github/actions/install-workspace
       - name: Install Chromium for real owner journeys
         working-directory: frontend/app
@@ -141,14 +141,14 @@ jobs:
           retention-days: 7
       - name: Validate and exercise optional TLS ingress
         run: |
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml --profile tls run --rm --no-deps gateway caddy validate --config /etc/caddy/Caddyfile
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml --profile tls up -d --no-deps gateway
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml --profile tls run --rm --no-deps gateway caddy validate --config /etc/caddy/Caddyfile
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml --profile tls up -d --no-deps gateway
           curl --retry 10 --retry-all-errors --retry-delay 1 --max-time 10 --insecure --fail --show-error --silent https://localhost/api/v1/ready
       - name: Preserve deployment diagnostics
         if: always()
         run: |
           mkdir -p artifacts/selfhost
-          docker compose --env-file .env.selfhost -f compose.selfhost.yml --profile verification --profile tls logs --no-color > artifacts/selfhost/compose.log 2>&1 || true
+          docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml --profile verification --profile tls logs --no-color > artifacts/selfhost/compose.log 2>&1 || true
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
         with:
@@ -157,4 +157,4 @@ jobs:
           retention-days: 7
       - name: Stop owned deployment
         if: always()
-        run: docker compose --env-file .env.selfhost -f compose.selfhost.yml --profile verification --profile tls down --volumes --remove-orphans
+        run: docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml --profile verification --profile tls down --volumes --remove-orphans

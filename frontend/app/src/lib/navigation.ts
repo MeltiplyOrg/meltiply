@@ -1,4 +1,4 @@
-import { useCallback, type ComponentType } from "react";
+import { useCallback, useMemo, type ComponentType } from "react";
 import { CalendarClock, ChartColumn, PenSquare, Settings, Share2 } from "lucide-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
@@ -72,7 +72,7 @@ export function sameOriginPath(requested: string | null): string | null {
 }
 
 export function usePathname(): string {
-  return useLocation().pathname;
+  return useLocation({ select: (location) => location.pathname });
 }
 
 function useCurrentSearchString(): string {
@@ -80,7 +80,8 @@ function useCurrentSearchString(): string {
 }
 
 export function useSearchParams(): URLSearchParams {
-  return new URLSearchParams(useCurrentSearchString());
+  const search = useCurrentSearchString();
+  return useMemo(() => new URLSearchParams(search), [search]);
 }
 
 export function useSearchParamsState(): readonly [
@@ -100,5 +101,5 @@ export function useSearchParamsState(): readonly [
     },
     [navigate, pathname],
   );
-  return [new URLSearchParams(search), setSearchParams];
+  return [useMemo(() => new URLSearchParams(search), [search]), setSearchParams];
 }

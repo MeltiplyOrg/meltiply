@@ -21,21 +21,27 @@ development-tool restrictions and binary/native redistribution obligations.
 
 ## Dependency updates
 
-Dependabot owns dependency update PRs. The root Bun workspace intentionally uses the
-native `bun` ecosystem in [`.github/dependabot.yml`](.github/dependabot.yml), rather
-than the `npm` ecosystem or a lockfile-refresh workflow, so a manifest update and its
-regenerated `bun.lock` arrive in the same commit. The self-host runtime uses the
-`npm` ecosystem at `scripts/selfhost`, so its `package-lock.json` is regenerated in
-the same PR. Automation must not edit Dependabot branches just to regenerate
-lockfiles.
+Dependabot owns routine version-update PRs. The root Bun workspace intentionally uses
+the native `bun` ecosystem in [`.github/dependabot.yml`](.github/dependabot.yml), so
+a manifest update and its regenerated `bun.lock` arrive in the same commit. The
+self-host runtime uses the `npm` ecosystem at `scripts/selfhost`, so its
+`package-lock.json` is regenerated in the same PR. Routine minor and patch updates
+are grouped per ecosystem each Monday at 06:00 UTC; major updates remain one package
+per PR. Version updates wait three days after publication.
 
-Security updates arrive immediately and are neither grouped nor delayed by the
-release cooldown. Routine minor and patch updates are grouped per ecosystem each
-Monday at 06:00 UTC; major updates remain one package per PR. Version updates wait
-three days after publication. Review the manifest and lockfile diff, wait for
-`ci-gate` and required checks to pass, then merge the PR unchanged. Use
-`@dependabot rebase` for a stale branch or `@dependabot recreate` for a broken
-update instead of pushing lockfile-only fixes.
+Renovate owns security-update PRs through [`.github/renovate.json`](.github/renovate.json)
+because Dependabot does not support security updates for the Bun ecosystem. Renovate
+is configured for security updates only: they are not grouped, use the lowest fixed
+version, and skip the routine schedule and release-age delay. Dependency graph and
+Dependabot alerts stay enabled because Renovate reads GitHub and OSV vulnerability
+data, but Dependabot security updates stay disabled so only Renovate opens security
+PRs. Renovate does not yet support updating Bun catalog entries, so a security fix
+that requires changing a catalog pin remains a coverage gap until that upstream
+support lands.
+
+Review the manifest and lockfile diff, wait for `ci-gate` and required checks to
+pass, then merge the PR unchanged. Use the bot's rebase or recreate control for a
+stale or broken update instead of pushing lockfile-only fixes.
 
 ## Setup
 

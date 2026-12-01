@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const config = readFileSync(resolve(root, ".github/dependabot.yml"), "utf8");
+const renovate = JSON.parse(readFileSync(resolve(root, ".github/renovate.json"), "utf8"));
 
 function dependabotUpdateBlocks(config) {
   return config
@@ -54,8 +55,54 @@ function validateDependabotAutomation(config) {
   }
 }
 
+function validateRenovateSecurityAutomation(config) {
+  assert.ok(
+    config.extends?.includes("security:only-security-updates"),
+    "Renovate must remain scoped to security updates",
+  );
+  assert.deepEqual(
+    config.enabledManagers,
+    ["bun", "npm", "github-actions", "docker-compose", "terraform"],
+    "Renovate security coverage must match Dependabot's routine ecosystems",
+  );
+  assert.equal(config.osvVulnerabilityAlerts, true, "Renovate must use OSV vulnerability data");
+  assert.equal(
+    config.vulnerabilityAlerts?.enabled,
+    true,
+    "Renovate security updates must stay enabled",
+  );
+  assert.equal(
+    config.vulnerabilityAlerts?.prCreation,
+    "immediate",
+    "Renovate security updates must not wait for routine branch checks",
+  );
+  assert.equal(
+    config.vulnerabilityAlerts?.minimumReleaseAge,
+    null,
+    "Renovate security updates must bypass the routine release-age delay",
+  );
+  assert.deepEqual(
+    config.vulnerabilityAlerts?.labels,
+    ["dependencies", "security"],
+    "Renovate security updates must be visible as security PRs",
+  );
+}
+
 test("dependency automation uses native Bun and scoped npm update ownership", () => {
   validateDependabotAutomation(config);
+});
+
+test("Renovate is configured for immediate security-only updates", () => {
+  validateRenovateSecurityAutomation(renovate);
+});
+
+test("Renovate security updates reject a routine release-age delay", () => {
+  const broken = structuredClone(renovate);
+  broken.vulnerabilityAlerts.minimumReleaseAge = "3 days";
+  assert.throws(
+    () => validateRenovateSecurityAutomation(broken),
+    /Renovate security updates must bypass the routine release-age delay/u,
+  );
 });
 
 test("dependency automation rejects npm ownership of the Bun workspace", () => {

@@ -1,7 +1,6 @@
 {
   "frontend": [
     "^\\.github/(?:workflows|actions)/",
-    "^\\.devcontainer/",
     "^\\.node-version$",
     "^Makefile$",
     "^frontend/",
@@ -16,7 +15,6 @@
   ],
   "cloudflare": [
     "^\\.github/(?:workflows|actions)/",
-    "^\\.devcontainer/",
     "^\\.node-version$",
     "^\\.typos\\.toml$",
     "^Makefile$",

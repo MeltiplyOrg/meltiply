@@ -14,10 +14,6 @@ log() {
   printf 'teardown: %s\n' "$*"
 }
 
-if [[ "${MELTIPLY_DEVCONTAINER:-0}" == "1" && -z "${COMPOSE_PROJECT_NAME:-}" ]]; then
-  log "ERROR: MELTIPLY_DEVCONTAINER=1 requires COMPOSE_PROJECT_NAME; aborting cleanup"
-  exit 1
-fi
 if [[ "${MELTIPLY_CI_KEEP_LOCK:-0}" != "1" ]]; then
   if [[ -n "${MELTIPLY_CI_CLEANUP_MARKER:-}" ]]; then
     rm -f -- "$MELTIPLY_CI_CLEANUP_MARKER" 2>/dev/null || true

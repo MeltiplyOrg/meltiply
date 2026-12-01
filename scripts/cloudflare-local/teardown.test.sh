@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-unset COMPOSE_PROJECT_NAME MELTIPLY_DEVCONTAINER MELTIPLY_DEVCONTAINER_CONFIG \
-  MELTIPLY_TEARDOWN_DOCKER_READY MELTIPLY_CI_KEEP_LOCK \
+unset COMPOSE_PROJECT_NAME MELTIPLY_TEARDOWN_DOCKER_READY MELTIPLY_CI_KEEP_LOCK \
   MELTIPLY_CI_CLEANUP_MARKER MELTIPLY_CI_LOCK_RELEASE MELTIPLY_CI_LOCK_HOLDER \
   STUB_LISTENER_PID
 
@@ -23,13 +22,11 @@ cleanup_fixture() {
 trap cleanup_fixture EXIT HUP INT TERM
 
 repo_fixture="$fixture/ci-workspaces/current"
-mkdir -p "$fixture/bin" "$repo_fixture/scripts/cloudflare-local" \
-  "$repo_fixture/.devcontainer"
+mkdir -p "$fixture/bin" "$repo_fixture/scripts/cloudflare-local"
 cp "$repo_root/scripts/cloudflare-local/teardown.sh" \
   "$repo_fixture/scripts/cloudflare-local/teardown.sh"
 cp "$repo_root/scripts/cloudflare-local/compose.sh" \
   "$repo_fixture/scripts/cloudflare-local/compose.sh"
-printf 'services: {}\n' >"$repo_fixture/.devcontainer/compose.yml"
 chmod +x \
   "$repo_fixture/scripts/cloudflare-local/teardown.sh" \
   "$repo_fixture/scripts/cloudflare-local/compose.sh"
@@ -49,8 +46,7 @@ res="${RESOURCES:?}"
 [[ -f $res ]] || : >"$res"
 
 # Prints container IDs from the resource table matching every filter arg.
-# Docker ANDs repeated filters; each kind is applied against its table field,
-# including the devcontainer owner label keyed off the sixth column.
+# Docker ANDs repeated filters; each kind is applied against its table field.
 emit_containers() {
   local filters=()
   while (($#)); do
@@ -60,15 +56,14 @@ emit_containers() {
       *) shift ;;
     esac
   done
-  local kind id name image proj dcp filt ok
-  while IFS='|' read -r kind id name image proj dcp; do
+  local kind id name image proj filt ok
+  while IFS='|' read -r kind id name image proj; do
     [[ $kind == container ]] || continue
     ok=1
     for filt in ${filters[@]+"${filters[@]}"}; do
       [[ -n $filt ]] || continue
       case "$filt" in
         label=com.docker.compose.project=*) [[ $proj == "${filt##*=}" ]] || ok=0 ;;
-        label=meltiply.devcontainer.project=*) [[ $dcp == "${filt##*=}" ]] || ok=0 ;;
         name=*) [[ $name == *"${filt#name=}"* ]] || ok=0 ;;
         ancestor=*) [[ $image == "${filt#ancestor=}" ]] || ok=0 ;;
       esac
@@ -78,7 +73,7 @@ emit_containers() {
 }
 
 # Prints matching volume names from three-column kind|name|project rows.
-# The label lives in column three, unlike the five-column container records.
+# The label lives in column three, unlike the container records.
 emit_volumes() {
   local filters=()
   while (($#)); do
@@ -200,14 +195,12 @@ export RESOURCES="$fixture/resources.tsv"
 
 seed_resources() {
   cat >"$RESOURCES" <<'EOF'
-container|c-own-postgres|meltiply-cloudflare-postgres-1|postgres18|meltiply-cloudflare|
-container|c-own-tempo|meltiply-cloudflare-tempo-1|tempo3|meltiply-cloudflare|
-container|c-proc-own|meltiply-cloudflare-run-1|cloudflare-dev/mediaprocessorcontainer|meltiply-cloudflare|
-container|c-foreign|meltiply-deadbeef-postgres-1|postgres18|meltiply-deadbeef|
-container|c-prefix-sib|meltiply-cloudflare-2-postgres-1|postgres18|meltiply-cloudflare-2|
-container|c-proc-foreign|meltiply-deadbeef-run-1|cloudflare-dev/mediaprocessorcontainer|meltiply-deadbeef|
-container|c-owner-deadbeef|meltiply-deadbeef|devcontainer-image1||meltiply-deadbeef
-container|c-owner-cafebabe|meltiply-cafebabe|devcontainer-image1||meltiply-cafebabe
+container|c-own-postgres|meltiply-cloudflare-postgres-1|postgres18|meltiply-cloudflare
+container|c-own-tempo|meltiply-cloudflare-tempo-1|tempo3|meltiply-cloudflare
+container|c-proc-own|meltiply-cloudflare-run-1|cloudflare-dev/mediaprocessorcontainer|meltiply-cloudflare
+container|c-foreign|meltiply-deadbeef-postgres-1|postgres18|meltiply-deadbeef
+container|c-prefix-sib|meltiply-cloudflare-2-postgres-1|postgres18|meltiply-cloudflare-2
+container|c-proc-foreign|meltiply-deadbeef-run-1|cloudflare-dev/mediaprocessorcontainer|meltiply-deadbeef
 volume|meltiply-cloudflare_postgres|meltiply-cloudflare
 volume|meltiply-deadbeef_postgres|meltiply-deadbeef
 EOF
@@ -240,7 +233,7 @@ for id in c-own-postgres c-own-tempo c-proc-own; do
   assert_removed "$id"
 done
 assert_removed 'meltiply-cloudflare_postgres'
-for id in c-foreign c-prefix-sib c-proc-foreign c-owner-deadbeef c-owner-cafebabe; do
+for id in c-foreign c-prefix-sib c-proc-foreign; do
   assert_kept "$id"
 done
 assert_kept 'meltiply-deadbeef_postgres'
@@ -269,7 +262,7 @@ for id in c-own-postgres c-own-tempo c-proc-own; do
   assert_removed "$id"
 done
 assert_removed 'meltiply-cloudflare_postgres'
-for id in c-foreign c-prefix-sib c-proc-foreign c-owner-deadbeef c-owner-cafebabe; do
+for id in c-foreign c-prefix-sib c-proc-foreign; do
   assert_kept "$id"
 done
 assert_kept 'meltiply-deadbeef_postgres'
@@ -286,33 +279,17 @@ seed_resources
 : >"$COMMAND_LOG"
 (
   cd "$repo_fixture"
-  env MELTIPLY_DEVCONTAINER=1 COMPOSE_PROJECT_NAME=meltiply-deadbeef \
-    STUB_DOWN_NOOP=1 ./scripts/cloudflare-local/teardown.sh
+  env COMPOSE_PROJECT_NAME=meltiply-deadbeef STUB_DOWN_NOOP=1 ./scripts/cloudflare-local/teardown.sh
 ) >"$fixture/stdout3" 2>"$fixture/stderr3"
 
 for id in c-foreign c-proc-foreign; do
   assert_removed "$id"
 done
 assert_removed 'meltiply-deadbeef_postgres'
-for id in c-own-postgres c-own-tempo c-proc-own c-prefix-sib c-owner-deadbeef c-owner-cafebabe; do
+for id in c-own-postgres c-own-tempo c-proc-own c-prefix-sib; do
   assert_kept "$id"
 done
 assert_kept 'meltiply-cloudflare_postgres'
-
-: >"$COMMAND_LOG"
-if (
-  cd "$repo_fixture"
-  env -u COMPOSE_PROJECT_NAME MELTIPLY_DEVCONTAINER=1 \
-    ./scripts/cloudflare-local/teardown.sh
-) >"$fixture/stdout4" 2>"$fixture/stderr4"; then
-  echo "teardown ran in a devcontainer without COMPOSE_PROJECT_NAME" >&2
-  exit 1
-fi
-if [[ -s "$COMMAND_LOG" ]]; then
-  echo "teardown touched docker after failing identity validation" >&2
-  cat "$COMMAND_LOG" >&2
-  exit 1
-fi
 
 leaked_path="$fixture/ci-workspaces/previous/node_modules/.bin/wrangler"
 setsid bash -c 'exec -a "$1" sleep 30' _ "$leaked_path" &

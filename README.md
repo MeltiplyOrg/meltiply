@@ -14,7 +14,7 @@ The app focuses on **Posts**, **Analytics**, **Channels**, and named weekly **Qu
 
 ## Get started
 
-The devcontainer uses the VibeCode Essential image declared in [`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json) with Docker-in-Docker and a masked host socket. For manual setup use the Node.js version in [`.node-version`](.node-version) and Bun from [`package.json`](package.json); Docker Compose and Make are also required.
+Use the Node.js version in [`.node-version`](.node-version) and Bun from [`package.json`](package.json); Docker Compose and Make are also required.
 
 ```bash
 make setup

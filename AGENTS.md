@@ -39,7 +39,7 @@ smallest applicable check from the repository root:
 | Changed area                                                          | Required verification                                                                                                              |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Docs, instructions, comments                                          | Format changed files; `bun run docs:links` when links, headings, or paths change.                                                  |
-| Devcontainer, tool installation, development configuration            | Validate the configuration and smoke the affected tool/container.                                                                  |
+| Tool installation, development configuration                          | Validate the configuration and smoke the affected tool.                                                                            |
 | Frontend UI                                                           | `bun run --filter frontend-app check` or `bun run --filter frontend-public check`.                                                 |
 | Workers or shared packages                                            | `bun run --filter './packages/*' --filter './workers/*' type-check && bun run --filter './packages/*' --filter './workers/*' test` |
 | OpenAPI contracts                                                     | `bun run contract:check`                                                                                                           |

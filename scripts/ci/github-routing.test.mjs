@@ -83,7 +83,6 @@ test("default-branch pushes select only lanes with affected inputs", (t) => {
     [".github/workflows/selfhost-ci.yml", "frontend=true\ncloudflare=true\nselfhost=true\n"],
     ["scripts/ci/github-routing.mjs", "frontend=true\ncloudflare=true\nselfhost=true\n"],
     ["scripts/ci/github-paths.json", "frontend=true\ncloudflare=true\nselfhost=true\n"],
-    [".devcontainer/devcontainer.json", "frontend=true\ncloudflare=true\nselfhost=false\n"],
   ]) {
     const head = repo.commit(path);
     assert.equal(repo.route(push(before)), expected, path);

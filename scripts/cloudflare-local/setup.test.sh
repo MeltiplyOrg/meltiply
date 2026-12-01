@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-unset MELTIPLY_DEVCONTAINER
-
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 fixture="$(mktemp -d)"
 trap 'rm -rf "$fixture"' EXIT HUP INT TERM

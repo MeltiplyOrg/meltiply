@@ -5,8 +5,6 @@ cd "$(dirname "$0")/.."
 ROOT_DIR="$(pwd)"
 SMOKE_DIR="$ROOT_DIR/smoke"
 IMAGE="${SMOKE_IMAGE:-meltiply-processor-smoke${COMPOSE_PROJECT_NAME:+-$COMPOSE_PROJECT_NAME}}"
-# The host daemon resolves bind mounts against the host-identical checkout, not the
-# devcontainer's private /tmp.
 TMP="$(mktemp -d "$ROOT_DIR/.smoke-tmp.XXXXXX")"
 NETWORK="meltiply-processor-smoke-$(basename "$TMP")"
 TOKEN="${PROCESSOR_JOB_TOKEN:-smoke-$(dd if=/dev/urandom bs=8 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')}"

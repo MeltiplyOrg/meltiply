@@ -148,8 +148,8 @@ require_container_cgroup_limits() {
 
 # Prints this namespace's listener address on the route to Docker's gateway.
 #
-# Native hosts and Docker-in-Docker use their local bridge interface so processor
-# containers can reach the signed R2 listener without exposing management APIs.
+# Hosts use their local bridge interface so processor containers can reach the
+# signed R2 listener without exposing management APIs.
 #
 # @return 0 and print the local address, or 1 when it cannot be determined.
 docker_host_address() {

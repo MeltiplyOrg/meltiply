@@ -45,23 +45,6 @@ tunnels require `MELTIPLY_DEV_TUNNEL=1 make dev`; callback and webhook URLs must
 the chosen origin. For app-only iteration against an existing backend use
 `make frontend-boot`.
 
-Each devcontainer runs a dedicated Docker-in-Docker daemon with persistent
-`/var/lib/docker` and `/var/lib/containerd` volumes keyed by `${devcontainerId}`, so
-images, containers, networks, and application volumes are not shared with the host or
-sibling devcontainers. The Bun download cache stays shared. Use
-[`compose.sh`](scripts/cloudflare-local/compose.sh) so database and telemetry
-operations select the devcontainer overlay; its `host` network is the devcontainer's
-namespace, with PostgreSQL on port 5433. Do not install concurrently into the same
-checkout.
-
-The VibeCode Essential image is used directly, without a project image build. The
-config replaces its inherited host-socket mount with read-only `/dev/null`, and
-lifecycle hooks stop the inert socket proxy and start the bundled DinD daemon, so the
-real host socket is never exposed. Privileged DinD is not a security sandbox:
-containers still share the host kernel and the explicit host mounts stay accessible.
-Open only trusted checkouts. The workerd reverse-path repair logs to
-`/tmp/meltiply-container-network-<uid>/watcher.log`.
-
 ## Commands and testing
 
 `make help` lists daily workflows; `bun run` lists package checks and operational
@@ -86,10 +69,10 @@ holds a separate connection's row locks only during each scheduler call so the r
 `SKIP LOCKED` query skips baseline rows; release those locks before later
 provider-sync fixtures update shared data.
 
-Doctor and teardown regression scripts default to fixture-owned host topology;
-container scenarios set their identities explicitly. Keep process and port probes,
-Compose resources, tunnel credentials, home directories, and cgroup inputs inside the
-fixture so these checks cannot inspect or reap a developer's live stack.
+Doctor and teardown regression scripts use fixture-owned host topology. Keep process
+and port probes, Compose resources, tunnel credentials, home directories, and cgroup
+inputs inside the fixture so these checks cannot inspect or reap a developer's live
+stack.
 
 The native media processor runs as a `linux/amd64` Cloudflare Container using
 FFmpeg/libvips; ARM hosts need working amd64 emulation. Verify a real image with

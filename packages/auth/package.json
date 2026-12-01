@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@meltiply/domain": "workspace:*",
-    "better-auth": "^1.7.5",
-    "jose": "6.2.3"
+    "better-auth": "catalog:",
+    "jose": "catalog:"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "catalog:",

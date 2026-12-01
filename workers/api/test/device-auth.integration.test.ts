@@ -766,7 +766,7 @@ describe("browser verification and consent ownership", () => {
       clientId: "another-client",
     });
     expect(response.status).toBe(400);
-    expect(await deviceError(response)).toMatchObject({ error: "invalid_grant" });
+    expect(await deviceError(response)).toMatchObject({ error: "invalid_client" });
   });
 
   it("allows only one of two concurrent redemptions", async () => {

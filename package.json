@@ -186,7 +186,9 @@
     "vite-plus": "1.8.0",
     "zod": "4.6.7",
     "hono": "4.13.16",
-    "pg": "8.22.0"
+    "pg": "8.22.0",
+    "better-auth": "1.7.29",
+    "jose": "6.2.19"
   },
   "catalogs": {
     "typescript5": {

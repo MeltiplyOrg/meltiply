@@ -16,7 +16,7 @@ are implementation truth; reference demo features are not product requirements.
 | Responsibility                                               | Owner                                                                      |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Palette, self-hosted Geist fonts, density, radius, elevation | `frontend/shared/tokens.css` and shared CSS entrypoints                    |
-| Buttons, fields, menus, tabs, tables, dialogs, feedback      | `frontend/shared/src/components/ui`                                        |
+| Buttons, fields, menus, tabs, tables, dialogs, feedback      | `frontend/shared/src/components/ui` (`@ui-sdk/react` + `@ui-sdk/core`)     |
 | Shared status, navigation, and selection atoms               | `frontend/shared/src/components/atoms` and `primitives`                    |
 | Static Astro controls and the faceted brand mark             | `frontend/shared/src/components/public`                                    |
 | Icon sizing/hover/animation loop                             | `frontend/shared/animated-icons/icon-motion-frame.tsx`, `use-icon-loop.ts` |
@@ -53,6 +53,29 @@ contracts differ; deduplication is not a reason to invent a generic abstraction.
 There is one implemented animation path. New animation work extends the shared
 owners. Native reduced motion is an accessibility contract: shared WAAPI effects skip
 spatial travel under `prefers-reduced-motion: reduce`.
+
+### Behavior layer and migration pattern
+
+Interactive primitives in `frontend/shared/src/components/ui` delegate keyboard
+navigation, focus management, selection, dismissal, popups, and ARIA semantics to
+`@ui-sdk/react/<component>` and `@ui-sdk/core` (pinned in the root `package.json`
+`catalog`). Shared wrappers keep Meltiply's exported component APIs and visual tokens,
+so callers never import `@ui-sdk/*` directly.
+
+- Declare `@layer ui-sdk;` above `@import "tailwindcss";` in the app global stylesheet
+  so shared component utilities win over UI SDK's baseline layer.
+- Import each primitive from its explicit subpath (`@ui-sdk/react/tabs`,
+  `@ui-sdk/react/menu`, `@ui-sdk/react/select`, `@ui-sdk/react/dialog`).
+- Map callback signatures at the wrapper boundary (for example, narrowing nullable
+  `onValueChange` values or mapping `asChild` to UI SDK's `render` prop) so callers keep
+  their existing props.
+- Keep `motion.css` and `SlidingHighlight` intact by targeting UI SDK state attributes
+  (`data-selected`, `data-open`, `data-highlighted`, `data-checked`,
+  `data-starting-style`, `data-ending-style`) and preserving surface attributes where
+  shared stylesheets or callers read them.
+- Verify every migrated control with keyboard-only tests (arrows, Home/End, Escape,
+  focus return, typeahead as applicable), ARIA role/state/name checks, `axe-core`, and
+  visual review in both palettes at desktop and phone widths.
 
 ## Shared visual grammar
 

@@ -15,6 +15,7 @@ import { useI18n } from "@/lib/i18n";
 import { apiErrorCode, userFacingErrorMessage } from "@/lib/frontend-errors";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
+import { Skeleton } from "@meltiply/ui/skeleton";
 import { Alert } from "@meltiply/ui/alert";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 
@@ -104,7 +105,7 @@ function InvitationAcceptance(): React.ReactElement {
     : "/sign-in";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-page px-4 py-8 sm:px-8 sm:py-12">
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-8 sm:px-8 sm:py-12">
       <section className="w-full max-w-xl space-y-6 rounded-window border border-line bg-surface p-6 shadow-card sm:p-8">
         <div className="flex items-center gap-3 text-lg font-semibold tracking-tight text-ink">
           <BrandMark className="size-8" />
@@ -114,9 +115,12 @@ function InvitationAcceptance(): React.ReactElement {
         {!token ? (
           <Alert variant="destructive">{t("This invitation link is missing its token.")}</Alert>
         ) : preview.isPending ? (
-          <p role="status" className="text-sm text-ink-2">
-            {t("Checking invitation…")}
-          </p>
+          <div role="status" aria-busy="true" className="space-y-3">
+            <span className="sr-only">{t("Checking invitation…")}</span>
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-16 w-full" />
+          </div>
         ) : preview.error ? (
           <Alert variant="destructive">
             {t("This invitation is invalid, expired, or already used.")}
@@ -128,7 +132,7 @@ function InvitationAcceptance(): React.ReactElement {
                 <ShieldCheck className="size-3.5" aria-hidden="true" />
                 {t("Workspace invitation")}
               </span>
-              <h1 className="text-2xl font-semibold tracking-tight text-ink">
+              <h1 className="text-(length:--text-title) font-semibold leading-8 tracking-page-title text-ink">
                 {t("Join {workspace}", { workspace: preview.data.workspace_name })}
               </h1>
               <p className="text-sm leading-relaxed text-ink-2">

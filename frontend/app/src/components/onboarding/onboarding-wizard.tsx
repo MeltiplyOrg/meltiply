@@ -328,7 +328,7 @@ export function OnboardingWizard({
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-8 sm:px-8 sm:py-12">
-      <section className="w-full max-w-2xl space-y-6 rounded-window border border-line bg-surface p-6 sm:p-8">
+      <section className="w-full max-w-2xl space-y-6 rounded-window border border-line bg-surface p-6 shadow-card sm:p-8">
         <ol className="flex items-center gap-2 text-xs text-ink-3" aria-label={t("Setup progress")}>
           <li className="flex items-center gap-1">
             <Check className="size-3.5 text-green" aria-hidden="true" />

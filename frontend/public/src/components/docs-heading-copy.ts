@@ -43,10 +43,12 @@ export function initializeHeadingCopying(): void {
     actions.className = "docs-copy-actions";
     const retry = document.createElement("button");
     retry.type = "button";
+    retry.className = "button button-light button-small";
     retry.textContent = "Try again";
     retry.addEventListener("click", () => button.click());
     const dismiss = document.createElement("button");
     dismiss.type = "button";
+    dismiss.className = "button button-light button-small";
     dismiss.textContent = "Dismiss";
     dismiss.addEventListener("click", () => clearRecovery(true));
     actions.append(retry, dismiss);

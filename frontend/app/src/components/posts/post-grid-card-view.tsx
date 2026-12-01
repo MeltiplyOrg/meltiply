@@ -7,6 +7,7 @@ import { Skeleton } from "@meltiply/ui/skeleton";
 import { Empty, EmptyIcon, EmptyTitle, EmptyDescription } from "@meltiply/ui/empty";
 import { cn } from "@meltiply/ui/utils";
 import { useI18n } from "@/lib/i18n";
+import { brandProfileColorClass } from "@/types";
 import { PostCard } from "./post-card";
 import { useSmoothScrollContainer } from "@/components/layout/smooth-scroll";
 import {
@@ -68,7 +69,7 @@ export const PostGridCardView = React.memo(function PostGridCardView({
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
   }, [page]);
   const profiles = useMemo(
-    () => new Map(brandProfiles.map((profile) => [profile.id, profile.name])),
+    () => new Map(brandProfiles.map((profile) => [profile.id, profile])),
     [brandProfiles],
   );
   const selectablePosts = canSelect ? posts.filter(canSelect) : posts;
@@ -122,7 +123,7 @@ export const PostGridCardView = React.memo(function PostGridCardView({
     );
   return (
     <div ref={attachViewport} className={cn(GRID_VIEWPORT_CLASS, selectedIds.size > 0 && "pb-32")}>
-      <label className="mb-3 flex items-center gap-2 text-xs text-ink-3">
+      <label className="mb-3 flex items-center gap-2 text-xs text-ink-3 pointer-coarse:min-h-11">
         <Input
           type="checkbox"
           aria-label={t("Select all visible posts")}
@@ -133,22 +134,26 @@ export const PostGridCardView = React.memo(function PostGridCardView({
         {t("Select all posts")}
       </label>
       <div className={cn("grid gap-3", gridColumnClass)}>
-        {posts.map((post) => (
-          <PostCard
-            key={post.id}
-            post={post}
-            postId={post.id}
-            profileName={profiles.get(post.brandProfileId) ?? t("Unknown profile")}
-            selected={selectedIds.has(post.id)}
-            selectionDisabled={selectionDisabled || !(canSelect?.(post) ?? true)}
-            onToggleSelection={onToggleSelection}
-            canMutate={canMutate}
-            canDelete={canDelete(post)}
-            onViewDetails={onViewDetails}
-            onEdit={onEdit}
-            onDelete={onDelete}
-          />
-        ))}
+        {posts.map((post) => {
+          const profile = profiles.get(post.brandProfileId);
+          return (
+            <PostCard
+              key={post.id}
+              post={post}
+              postId={post.id}
+              profileName={profile?.name ?? t("Unknown profile")}
+              profileColorClass={profile ? brandProfileColorClass(profile.color) : "bg-line"}
+              selected={selectedIds.has(post.id)}
+              selectionDisabled={selectionDisabled || !(canSelect?.(post) ?? true)}
+              onToggleSelection={onToggleSelection}
+              canMutate={canMutate}
+              canDelete={canDelete(post)}
+              onViewDetails={onViewDetails}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          );
+        })}
       </div>
       {footer}
     </div>

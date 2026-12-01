@@ -48,10 +48,10 @@ html.theme-changing *::after {
   height: 1em;
 }
 [data-preference-icon="theme"] > [data-preference-glyph="moon"],
-:root.dark [data-preference-icon="theme"] > [data-preference-glyph="sun"] {
+:is(.dark, [data-palette="dark"]) [data-preference-icon="theme"] > [data-preference-glyph="sun"] {
   display: none;
 }
-:root.dark [data-preference-icon="theme"] > [data-preference-glyph="moon"] {
+:is(.dark, [data-palette="dark"]) [data-preference-icon="theme"] > [data-preference-glyph="moon"] {
   display: block;
 }
 

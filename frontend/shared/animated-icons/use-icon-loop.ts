@@ -3,6 +3,14 @@ import { useAnimation } from "motion/react";
 
 import { useReducedMotionPreference } from "../src/components/primitives/use-reduced-motion";
 
+async function resetAnimation(controls: ReturnType<typeof useAnimation>): Promise<void> {
+  try {
+    await controls.start("normal");
+  } catch (cause) {
+    if (cause instanceof Error) globalThis.reportError?.(cause);
+  }
+}
+
 export function useIconLoop(active: boolean, restMs: number = 2000) {
   const controls = useAnimation();
   const prefersReducedMotion = useReducedMotionPreference();
@@ -36,7 +44,7 @@ export function useIconLoop(active: boolean, restMs: number = 2000) {
         window.clearTimeout(timerRef.current);
         timerRef.current = null;
       }
-      controls.start("normal").catch(reportError);
+      void resetAnimation(controls);
       return;
     }
 
@@ -54,7 +62,7 @@ export function useIconLoop(active: boolean, restMs: number = 2000) {
       const runCycle = () => {
         if (!isCurrent()) return;
         if (!activeRef.current) {
-          controls.start("normal").catch(reportError);
+          void resetAnimation(controls);
           runningRef.current = false;
           return;
         }

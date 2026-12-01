@@ -1,6 +1,7 @@
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
 import { navigate } from "astro:transitions/client";
+import { prefersReducedMotion } from "@meltiply/ui/effects";
 
 let scroll: Lenis | undefined;
 let listenersBound = false;
@@ -17,6 +18,10 @@ function destroyScroll() {
 }
 
 function syncMotion() {
+  if (prefersReducedMotion()) {
+    destroyScroll();
+    return;
+  }
   scroll ??= new Lenis({
     autoRaf: true,
     anchors: false,
@@ -98,4 +103,5 @@ document.addEventListener("astro:before-preparation", destroyScroll);
 document.addEventListener("astro:page-load", loadPage);
 window.addEventListener("pagehide", destroyScroll);
 window.addEventListener("pageshow", loadPage);
+window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener("change", syncMotion);
 loadPage();

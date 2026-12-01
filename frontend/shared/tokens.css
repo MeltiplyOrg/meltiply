@@ -39,6 +39,7 @@
   --text-title: 23px;
   --tracking-title: -0.02em;
   --font-size-ui: 13.5px;
+  --font-size-field: 13px;
   --font-size-control: 12.5px;
   --font-size-micro: 11px;
   --icon-stroke: 1.8;
@@ -54,6 +55,8 @@
   --safe-content-bottom: max(2.5rem, var(--safe-area-bottom));
   --overlay-max-height: calc(100dvh - 1rem);
 
+  --z-selection-bar: 35;
+  --z-toolbar-panel: 45;
   --z-devbox: 2147483000;
   --z-devbox-overlay: calc(var(--z-devbox) + 1);
 
@@ -95,7 +98,7 @@
   --platform-instagram: #e4405f;
   --platform-tiktok: #000000;
   --platform-youtube: #ff0000;
-  --platform-linkedin: #0a66c2;
+  --platform-threads: #000000;
 
   --tooltip-bg: var(--ink);
   --tooltip-fg: var(--surface);
@@ -151,27 +154,56 @@
   --ink: #eceae5;
   --ink-2: #b5b2ab;
   --ink-3: #9a968f;
+  --charcoal: var(--ink-2);
   --line: #2c2b29;
   --line-strong: #3a3936;
   --line-soft: #252523;
+  --grid-line: var(--line);
   --accent: #8e9af3;
   --accent-ink: #8e9af3;
+  --accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
   --on-accent: #12131c;
   --green: #5cba86;
   --orange: #d8a443;
   --red: #e57d70;
   --teal: #58c0b6;
   --gray: #8f8b84;
+  --green-tint: color-mix(in srgb, var(--green) 11%, transparent);
+  --orange-tint: color-mix(in srgb, var(--orange) 12%, transparent);
+  --red-tint: color-mix(in srgb, var(--red) 10%, transparent);
+  --accent-tint-solid: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --green-tint-solid: color-mix(in srgb, var(--green) 11%, var(--surface));
+  --red-tint-solid: color-mix(in srgb, var(--red) 10%, var(--surface));
   --overlay: #000000;
   --ink-inverse: var(--canvas);
+  --platform-tiktok: #ffffff;
+  --platform-threads: #ffffff;
   --tooltip-bg: var(--ink);
   --tooltip-fg: var(--canvas);
   --tooltip-muted: var(--ink-2);
   --tooltip-border: var(--line-strong);
+  --shadow-hairline: 0 0 0 1px var(--line);
   --shadow-btn: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow-card: none;
   --shadow-raised: 0 4px 12px rgb(0 0 0 / 30%);
   --shadow-overlay: 0 16px 40px -10px rgb(0 0 0 / 60%);
   --shadow-inset-field: inset 0 1px 2px rgb(0 0 0 / 15%);
+  --background: var(--page);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--hover);
+  --secondary-foreground: var(--ink);
+  --muted: var(--inset);
+  --muted-foreground: var(--ink-2);
+  --accent-foreground: var(--on-accent);
+  --destructive: var(--red);
   --destructive-foreground: #151514;
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--accent);
 }

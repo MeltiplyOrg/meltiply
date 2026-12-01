@@ -22,6 +22,14 @@ const HONEYCOMB_ROWS: readonly BrandProfileColor[][] = (() => {
 
 const HEXAGON_POINTS = "14,1.5 26.5,8.75 26.5,23.25 14,30.5 1.5,23.25 1.5,8.75";
 
+function relativeLuminance(hex: string): number {
+  const channel = (offset: number) => {
+    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
 export function BrandProfileColorPicker({
   value,
   onChange,
@@ -109,6 +117,7 @@ export function BrandProfileColorPicker({
           <div key={rowIndex} data-hex-row>
             {row.map((color) => {
               const isSelected = value === color;
+              const isLightSwatch = relativeLuminance(color) > 0.18;
               return (
                 <Button
                   key={color}
@@ -127,7 +136,7 @@ export function BrandProfileColorPicker({
                   title={color}
                   onClick={() => onChange(color)}
                   className={cn(
-                    "group relative flex w-[var(--hex-w)] h-[var(--hex-h)] min-w-0 min-h-0 pointer-coarse:min-h-0 items-center justify-center p-0 cursor-pointer bg-transparent hover:bg-transparent transition-transform duration-150 focus:outline-none focus-visible:scale-110 focus-visible:ring-0 focus-visible:z-20 shrink-0 [&_svg]:size-full",
+                    "group relative flex w-[var(--hex-w)] h-[var(--hex-h)] min-w-0 min-h-0 pointer-coarse:min-h-0 items-center justify-center p-0 cursor-pointer bg-transparent hover:bg-transparent transition-transform duration-150 focus-visible:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:z-20 shrink-0 [&_svg]:size-full",
                     isSelected ? "z-10 scale-105" : "hover:scale-110 hover:z-10",
                   )}
                 >
@@ -155,7 +164,12 @@ export function BrandProfileColorPicker({
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         fill="none"
-                        className="text-primary-foreground drop-shadow-sm"
+                        className={cn(
+                          "drop-shadow-sm",
+                          isLightSwatch
+                            ? "text-ink dark:text-ink-inverse"
+                            : "text-ink-inverse dark:text-ink",
+                        )}
                       />
                     ) : null}
                   </svg>
@@ -175,11 +189,11 @@ export function BrandProfileColorPicker({
             )}
             aria-hidden="true"
           />
-          <span className="font-mono text-[11px] font-semibold text-ink uppercase tracking-wider">
+          <span className="font-mono text-(length:--font-size-micro) font-semibold text-ink uppercase tracking-wider">
             {value.toUpperCase()}
           </span>
         </div>
-        <span className="font-mono text-[10.5px] text-ink-3">
+        <span className="font-mono text-(length:--font-size-micro) text-ink-3">
           {BRAND_PROFILE_COLORS.indexOf(value) + 1} / {BRAND_PROFILE_COLORS.length}
         </span>
       </div>

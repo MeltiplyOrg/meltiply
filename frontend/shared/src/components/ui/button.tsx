@@ -1,9 +1,11 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
+import { Loader2 } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   asChild?: boolean;
+  loading?: boolean;
   variant?: "default" | "destructive" | "outline" | "secondary" | "ghost" | "link";
   size?: "default" | "sm" | "lg" | "icon";
 }
@@ -20,10 +22,10 @@ const variantStyles: Record<NonNullable<ButtonProps["variant"]>, string> = {
 };
 
 const sizeStyles: Record<NonNullable<ButtonProps["size"]>, string> = {
-  default: "h-[30px] px-[11px] text-[12.5px]",
-  sm: "h-[26px] px-2 text-xs",
-  lg: "h-9 px-3.5 text-[13.5px]",
-  icon: "size-[30px] pointer-coarse:min-w-11",
+  default: "h-(--control-height) px-[11px] text-(length:--font-size-control)",
+  sm: "h-(--control-height-sm) px-2 text-xs",
+  lg: "h-9 px-3.5 text-(length:--font-size-ui)",
+  icon: "size-(--control-height) pointer-coarse:min-w-11",
 };
 
 export function buttonVariants(options?: {
@@ -40,9 +42,40 @@ export function buttonVariants(options?: {
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size = "default", asChild = false, ...props }, ref) => {
+  (
+    {
+      className,
+      variant,
+      size = "default",
+      asChild = false,
+      loading = false,
+      disabled,
+      children,
+      ...props
+    },
+    ref,
+  ) => {
     const Comp = asChild ? Slot : "button";
-    return <Comp className={buttonVariants({ variant, size, className })} ref={ref} {...props} />;
+    const isDisabled = Boolean(disabled || loading);
+    return (
+      <Comp
+        className={buttonVariants({ variant, size, className })}
+        ref={ref}
+        aria-busy={loading || undefined}
+        disabled={!asChild ? isDisabled : undefined}
+        aria-disabled={asChild && isDisabled ? true : undefined}
+        {...props}
+      >
+        {loading && !asChild ? (
+          <>
+            <Loader2 className="animate-spin" aria-hidden="true" />
+            {children}
+          </>
+        ) : (
+          children
+        )}
+      </Comp>
+    );
   },
 );
 Button.displayName = "Button";

@@ -384,18 +384,18 @@ function EvilBrush({
 
       {/* Dim overlay – left */}
       <motion.div
-        className="bg-background/70 pointer-events-none absolute inset-y-0 left-0 rounded-l-md backdrop-blur-[2px]"
+        className="bg-surface/80 pointer-events-none absolute inset-y-0 left-0 rounded-l-control backdrop-blur-[2px]"
         style={{ width: leftOverlayWidth }}
       />
       {/* Dim overlay – right */}
       <motion.div
-        className="bg-background/70 pointer-events-none absolute inset-y-0 right-0 rounded-r-md backdrop-blur-[2px]"
+        className="bg-surface/80 pointer-events-none absolute inset-y-0 right-0 rounded-r-control backdrop-blur-[2px]"
         style={{ width: rightOverlayWidth }}
       />
 
       {/* Selected region – draggable to pan */}
       <motion.div
-        className="absolute inset-y-0 cursor-grab touch-none rounded-sm border active:cursor-grabbing"
+        className="border-line-strong absolute inset-y-0 cursor-grab touch-none rounded-chip border active:cursor-grabbing"
         style={{ left: leftPosition, width: selectedWidth }}
         {...bind("middle")}
       />
@@ -405,6 +405,12 @@ function EvilBrush({
         side="left"
         position={leftPosition}
         label={showLabels ? getLabel(range.startIndex) : undefined}
+        value={range.startIndex}
+        min={0}
+        max={Math.max(0, range.endIndex - minSpan)}
+        onKeyAdjust={(nextIndex) =>
+          commit({ startIndex: nextIndex, endIndex: range.endIndex }, "left")
+        }
         bind={bind("left")}
       />
 
@@ -413,6 +419,12 @@ function EvilBrush({
         side="right"
         position={rightPosition}
         label={showLabels ? getLabel(range.endIndex) : undefined}
+        value={range.endIndex}
+        min={Math.min(Math.max(0, totalPoints - 1), range.startIndex + minSpan)}
+        max={Math.max(0, totalPoints - 1)}
+        onKeyAdjust={(nextIndex) =>
+          commit({ startIndex: range.startIndex, endIndex: nextIndex }, "right")
+        }
         bind={bind("right")}
       />
     </div>
@@ -425,11 +437,19 @@ function BrushHandle({
   side,
   position,
   label,
+  value,
+  min,
+  max,
+  onKeyAdjust,
   bind,
 }: {
   side: "left" | "right";
   position: MotionValue<string>;
   label?: string;
+  value: number;
+  min: number;
+  max: number;
+  onKeyAdjust: (nextIndex: number) => void;
   bind: {
     onPointerDown: (e: React.PointerEvent) => void;
     onPointerMove: (e: React.PointerEvent) => void;
@@ -438,25 +458,50 @@ function BrushHandle({
 }) {
   const isLeft = side === "left";
 
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    const step = event.shiftKey ? 5 : 1;
+    if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      event.preventDefault();
+      onKeyAdjust(value - step);
+    } else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      event.preventDefault();
+      onKeyAdjust(value + step);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      onKeyAdjust(min);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      onKeyAdjust(max);
+    }
+  };
+
   return (
     <motion.div className="absolute inset-y-0 z-10" style={{ left: position }}>
       <div
+        role="slider"
+        tabIndex={0}
+        aria-label={isLeft ? "Selection start" : "Selection end"}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={label}
+        onKeyDown={handleKeyDown}
         className={cn(
-          "group absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center after:absolute after:inset-y-0 after:-left-4 after:w-11 after:content-['']",
+          "group absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center rounded-chip after:absolute after:inset-y-0 after:-left-4 after:w-11 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isLeft ? "" : "-translate-x-full",
         )}
         {...bind}
       >
         <div
           className={cn(
-            "bg-muted-foreground group-hover:bg-foreground relative flex h-4 w-1.5 items-center justify-center rounded-md transition-colors",
+            "bg-ink-3 group-hover:bg-ink group-focus-visible:bg-ink relative flex h-4 w-1.5 items-center justify-center rounded-control transition-colors",
             isLeft ? "-left-[5.5px]" : "-right-[5.5px]",
           )}
         >
           <div className="flex flex-col gap-[2px]">
-            <div className="bg-background/70 h-[2px] w-[2px] rounded-full" />
-            <div className="bg-background/70 h-[2px] w-[2px] rounded-full" />
-            <div className="bg-background/70 h-[2px] w-[2px] rounded-full" />
+            <div className="bg-surface/80 h-[2px] w-[2px] rounded-full" />
+            <div className="bg-surface/80 h-[2px] w-[2px] rounded-full" />
+            <div className="bg-surface/80 h-[2px] w-[2px] rounded-full" />
           </div>
         </div>
       </div>
@@ -464,7 +509,7 @@ function BrushHandle({
       {label && (
         <div
           className={cn(
-            "bg-foreground text-background pointer-events-none absolute -bottom-3 -translate-y-1/2 rounded-[3px] px-1 py-px text-[8px] leading-tight font-medium whitespace-nowrap opacity-0 group-hover:opacity-100",
+            "bg-ink text-ink-inverse pointer-events-none absolute -bottom-3 -translate-y-1/2 rounded-chip px-1.5 py-0.5 text-(length:--font-size-micro) leading-tight font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
             isLeft ? "left-1.5" : "right-1.5",
           )}
         >

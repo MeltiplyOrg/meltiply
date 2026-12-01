@@ -1,7 +1,10 @@
+import { useId, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Input } from "@meltiply/ui/input";
 import { Textarea } from "@meltiply/ui/textarea";
 import { Button } from "@meltiply/ui/button";
 import { Switch } from "@meltiply/ui/switch";
+import { cn } from "@meltiply/ui/utils";
 import type { PostTargetInput } from "@/types";
 import type { TranslationValues } from "@/lib/i18n";
 
@@ -16,6 +19,8 @@ interface Props {
 }
 
 export function InstagramContentFields({ settings, mediaKinds, update, updateMany, t }: Props) {
+  const [expanded, setExpanded] = useState(false);
+  const optionsId = useId();
   const method =
     settings.post_type ?? (mediaKinds.length === 1 && mediaKinds[0] === "video" ? "reel" : "feed");
   const content = settings.content ?? {};
@@ -128,129 +133,145 @@ export function InstagramContentFields({ settings, mediaKinds, update, updateMan
     );
   }
   return (
-    <details className="text-xs text-ink-3">
-      <summary className="cursor-pointer py-2">{t("Instagram content options")}</summary>
-      <div className="mt-3 flex flex-col gap-4">
-        {method === "story" ? (
-          <p>
-            {t(
-              "Stories do not accept a caption or signature. Use an empty caption override and no signature for this Channel.",
-            )}
-          </p>
-        ) : (
-          <>
-            <label className="flex flex-col gap-1">
-              {t("Collaborator usernames (up to three, comma separated)")}
-              <Input
-                value={content.collaborators?.join(", ") ?? ""}
-                onChange={(event) =>
-                  save({
-                    ...content,
-                    collaborators: event.target.value
-                      ? event.target.value.split(",").map((name) => name.trim())
-                      : undefined,
-                  })
-                }
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              {t("Facebook location ID (optional)")}
-              <Input
-                value={content.location_id ?? ""}
-                onChange={(event) =>
-                  save({ ...content, location_id: event.target.value || undefined })
-                }
-              />
-            </label>
-            <label className="flex min-h-12 items-center justify-between gap-3">
-              {t("AI Generated")}
-              <Switch
-                checked={content.is_ai_generated ?? false}
-                onCheckedChange={(value) => save({ ...content, is_ai_generated: value })}
-              />
-            </label>
-            {method === "reel" && (
-              <>
-                <label className="flex min-h-12 items-center justify-between gap-3">
-                  {t("Also share Reel to feed")}
-                  <Switch
-                    checked={content.share_to_feed ?? true}
-                    onCheckedChange={(value) => save({ ...content, share_to_feed: value })}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  {t("Reel cover image URL (JPEG, optional)")}
-                  <Input
-                    type="url"
-                    value={content.cover_url ?? ""}
-                    onChange={(event) =>
-                      save({ ...content, cover_url: event.target.value || undefined })
-                    }
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  {t("Original audio name (optional)")}
-                  <Input
-                    maxLength={255}
-                    value={content.audio_name ?? ""}
-                    onChange={(event) =>
-                      save({ ...content, audio_name: event.target.value || undefined })
-                    }
-                  />
-                </label>
-              </>
-            )}
-            {!carousel && mediaKinds[0] === "video" && (
+    <div className="text-xs text-ink-3">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-expanded={expanded}
+        aria-controls={optionsId}
+        onClick={() => setExpanded((current) => !current)}
+        className="-ml-2 justify-start gap-1.5 px-2 text-xs font-medium text-ink-3 hover:text-ink"
+      >
+        <ChevronRight
+          className={cn("size-3.5 transition-transform", expanded && "rotate-90")}
+          aria-hidden="true"
+        />
+        {t("Instagram content options")}
+      </Button>
+      {expanded && (
+        <div id={optionsId} className="mt-3 flex flex-col gap-4">
+          {method === "story" ? (
+            <p>
+              {t(
+                "Stories do not accept a caption or signature. Use an empty caption override and no signature for this Channel.",
+              )}
+            </p>
+          ) : (
+            <>
               <label className="flex flex-col gap-1">
-                {t("Thumbnail offset in milliseconds (optional)")}
+                {t("Collaborator usernames (up to three, comma separated)")}
                 <Input
-                  type="number"
-                  min={0}
-                  value={content.thumb_offset ?? ""}
+                  value={content.collaborators?.join(", ") ?? ""}
                   onChange={(event) =>
                     save({
                       ...content,
-                      thumb_offset:
-                        event.target.value === "" ? undefined : Number(event.target.value),
+                      collaborators: event.target.value
+                        ? event.target.value.split(",").map((name) => name.trim())
+                        : undefined,
                     })
                   }
                 />
               </label>
-            )}
-          </>
-        )}
-        {mediaKinds.map((kind, index) => {
-          const metadata =
-            settings.media_options?.[index] ??
-            (mediaKinds.length === 1
-              ? {
-                  ...(content.alt_text !== undefined ? { alt_text: content.alt_text } : {}),
-                  ...(content.user_tags !== undefined ? { user_tags: content.user_tags } : {}),
-                }
-              : {});
-          return (
-            <fieldset
-              key={index}
-              className="flex min-w-0 flex-col gap-3 rounded-control border border-line p-3"
-            >
-              <legend>{t("Attachment {number}", { number: index + 1 })}</legend>
-              {method !== "story" && kind === "image" && (
+              <label className="flex flex-col gap-1">
+                {t("Facebook location ID (optional)")}
+                <Input
+                  value={content.location_id ?? ""}
+                  onChange={(event) =>
+                    save({ ...content, location_id: event.target.value || undefined })
+                  }
+                />
+              </label>
+              <label className="flex min-h-12 items-center justify-between gap-3">
+                {t("AI Generated")}
+                <Switch
+                  checked={content.is_ai_generated ?? false}
+                  onCheckedChange={(value) => save({ ...content, is_ai_generated: value })}
+                />
+              </label>
+              {method === "reel" && (
+                <>
+                  <label className="flex min-h-12 items-center justify-between gap-3">
+                    {t("Also share Reel to feed")}
+                    <Switch
+                      checked={content.share_to_feed ?? true}
+                      onCheckedChange={(value) => save({ ...content, share_to_feed: value })}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    {t("Reel cover image URL (JPEG, optional)")}
+                    <Input
+                      type="url"
+                      value={content.cover_url ?? ""}
+                      onChange={(event) =>
+                        save({ ...content, cover_url: event.target.value || undefined })
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    {t("Original audio name (optional)")}
+                    <Input
+                      maxLength={255}
+                      value={content.audio_name ?? ""}
+                      onChange={(event) =>
+                        save({ ...content, audio_name: event.target.value || undefined })
+                      }
+                    />
+                  </label>
+                </>
+              )}
+              {!carousel && mediaKinds[0] === "video" && (
                 <label className="flex flex-col gap-1">
-                  {t("Image alt text")}
-                  <Textarea
-                    maxLength={1000}
-                    value={metadata.alt_text ?? ""}
+                  {t("Thumbnail offset in milliseconds (optional)")}
+                  <Input
+                    type="number"
+                    min={0}
+                    value={content.thumb_offset ?? ""}
                     onChange={(event) =>
-                      save({ ...metadata, alt_text: event.target.value || undefined }, index)
+                      save({
+                        ...content,
+                        thumb_offset:
+                          event.target.value === "" ? undefined : Number(event.target.value),
+                      })
                     }
                   />
                 </label>
               )}
-              {tags(metadata, kind, index)}
-            </fieldset>
-          );
-        })}
-      </div>
-    </details>
+            </>
+          )}
+          {mediaKinds.map((kind, index) => {
+            const metadata =
+              settings.media_options?.[index] ??
+              (mediaKinds.length === 1
+                ? {
+                    ...(content.alt_text !== undefined ? { alt_text: content.alt_text } : {}),
+                    ...(content.user_tags !== undefined ? { user_tags: content.user_tags } : {}),
+                  }
+                : {});
+            return (
+              <fieldset
+                key={index}
+                className="flex min-w-0 flex-col gap-3 rounded-control border border-line p-3"
+              >
+                <legend>{t("Attachment {number}", { number: index + 1 })}</legend>
+                {method !== "story" && kind === "image" && (
+                  <label className="flex flex-col gap-1">
+                    {t("Image alt text")}
+                    <Textarea
+                      maxLength={1000}
+                      value={metadata.alt_text ?? ""}
+                      onChange={(event) =>
+                        save({ ...metadata, alt_text: event.target.value || undefined }, index)
+                      }
+                    />
+                  </label>
+                )}
+                {tags(metadata, kind, index)}
+              </fieldset>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

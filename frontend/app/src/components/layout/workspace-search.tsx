@@ -68,14 +68,14 @@ export function WorkspaceSearch({
             "Find workspace pages and Brand Profiles. Search posts and channels from their page toolbar.",
           )}
         </CenterDialogDescription>
-        <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 pr-12">
+        <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 pr-14">
           <Search className="size-4 shrink-0 text-ink-3" />
           <Input
             aria-label={t("Search pages and Brand Profiles")}
             placeholder={t("Search pages and Brand Profiles…")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+            className="border-0 bg-transparent px-2 shadow-none"
           />
         </div>
         <div className="min-h-0 max-h-[55dvh] overflow-y-auto p-2" data-lenis-prevent>

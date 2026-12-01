@@ -8,7 +8,7 @@ export interface ControlIconProps {
   iconProps?: AnimatedIconProps;
 }
 
-const defaultControlSelector = "a, button, [role='tab'], .feature-card";
+const defaultControlSelector = "a, button, [role='tab']";
 
 export function ControlIcon({
   icon: Icon,

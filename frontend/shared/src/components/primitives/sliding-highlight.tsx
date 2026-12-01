@@ -5,9 +5,12 @@ import { useReducedMotionPreference } from "./use-reduced-motion";
 
 const ACTIVE_ATTRIBUTES = [
   "data-highlighted",
+  "data-focused",
+  "data-hovered",
   "data-state",
   "aria-pressed",
   "aria-checked",
+  "aria-selected",
   "data-selected",
 ];
 

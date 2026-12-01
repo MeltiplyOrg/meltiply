@@ -4,6 +4,7 @@ import {
   useChart,
 } from "@/components/evilcharts/ui/recharts-chart";
 import * as RechartsPrimitive from "recharts";
+import { Button } from "@meltiply/ui/button";
 import { cn } from "@meltiply/ui/utils";
 import * as React from "react";
 
@@ -69,26 +70,43 @@ function ChartLegendContent({
           // Get colors count for this item to determine gradient vs solid
           const colorsCount = itemConfig ? getColorsCount(itemConfig) : 1;
 
-          return (
-            <div
-              key={key}
-              className={cn(
-                "[&>svg]:text-muted-foreground flex items-center gap-1.5 transition-opacity [&>svg]:h-3 [&>svg]:w-3",
-                !isSelected && "opacity-30",
-                isClickable && "cursor-pointer",
-              )}
-              onClick={() => {
-                if (!isClickable) return;
-
-                onSelectChange?.(selected === key ? null : key);
-              }}
-            >
+          const legendContent = (
+            <>
               {itemConfig?.icon && !hideIcon ? (
                 <itemConfig.icon />
               ) : (
                 <LegendIndicator variant={variant} dataKey={key} colorsCount={colorsCount} />
               )}
               {itemConfig?.label}
+            </>
+          );
+
+          const itemClassName = cn(
+            "[&>svg]:text-ink-3 flex items-center gap-1.5 rounded-chip transition-opacity [&>svg]:h-3 [&>svg]:w-3",
+            !isSelected && "opacity-30",
+            isClickable &&
+              "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          );
+
+          if (isClickable) {
+            return (
+              <Button
+                key={key}
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={selected === key}
+                className={cn("h-auto px-1.5 py-0.5 font-normal", itemClassName)}
+                onClick={() => onSelectChange?.(selected === key ? null : key)}
+              >
+                {legendContent}
+              </Button>
+            );
+          }
+
+          return (
+            <div key={key} className={itemClassName}>
+              {legendContent}
             </div>
           );
         })}

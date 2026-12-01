@@ -24,8 +24,9 @@ import { RollingCount } from "@meltiply/ui/rolling-count";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@meltiply/ui/tabs";
 import { SegmentedControl } from "@meltiply/ui/segmented-control";
 import { BrandProfileDirectory } from "@/components/workspace/brand-profile-directory";
+import { Badge } from "@meltiply/ui/badge";
 import { Button } from "@meltiply/ui/button";
-import { Input } from "@meltiply/ui/input";
+import { Card } from "@meltiply/ui/card";
 
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { Alert } from "@meltiply/ui/alert";
@@ -65,12 +66,12 @@ import {
   TopToolbar,
   TopToolbarSearch,
   TopToolbarReset,
-  TopToolbarButton,
   TopToolbarFilters,
   TopToolbarFilterChips,
   TopToolbarFilterChip,
 } from "@/components/layout/top-toolbar";
-import { AlertCircle, Check, Plus, Search, Share2, Unplug, UserPlus } from "lucide-react";
+import { TopToolbarButton } from "@/components/primitives/top-toolbar-button";
+import { AlertCircle, Check, Plus, Share2, Unplug, UserPlus } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 
 interface PlatformPresentation {
@@ -664,13 +665,14 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
             )}
           >
             {isLoading ? (
-              <div className="space-y-2 px-4 pt-3.5 sm:px-6">
+              <div role="status" aria-busy="true" className="space-y-2 px-4 pt-3.5 sm:px-6">
+                <span className="sr-only">{t("Loading…")}</span>
                 {[0, 1, 2].map((key) => (
-                  <Skeleton key={key} className="h-16 rounded-control" />
+                  <Skeleton key={key} className="h-16 rounded-card" />
                 ))}
               </div>
             ) : accounts.length === 0 ? (
-              <Empty className="min-h-60 gap-3.5 border-0">
+              <Empty>
                 <EmptyIcon>
                   <Share2 className="size-5" />
                 </EmptyIcon>
@@ -693,7 +695,7 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
                 )}
               </Empty>
             ) : hasActiveFilter && totalMatchingAccounts === 0 ? (
-              <Empty className="min-h-60 gap-3.5 border-0">
+              <Empty>
                 <EmptyDescription>{t("No accounts match the active filters.")}</EmptyDescription>
                 <Button variant="link" onClick={resetAccountFilters}>
                   {t("Clear filters")}
@@ -767,21 +769,21 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
                 {t("Social Channels")}
               </label>
 
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-ink-3" />
-                <Input
-                  id="platform-search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t("Search platforms…")}
-                  className="pl-8 h-9 rounded-control border-line bg-surface text-[13px] shadow-inset-field"
-                />
-              </div>
+              <TopToolbarSearch
+                id="platform-search"
+                ariaLabel={null}
+                value={search}
+                onChange={setSearch}
+                placeholder={t("Search platforms…")}
+                className="sm:w-full"
+              />
 
               {filteredPlatforms.length === 0 ? (
-                <div className="p-8 text-center text-sm text-ink-2">
-                  {t("No platforms match “{query}”.", { query: search })}
-                </div>
+                <Empty className="min-h-40">
+                  <EmptyDescription>
+                    {t("No platforms match “{query}”.", { query: search })}
+                  </EmptyDescription>
+                </Empty>
               ) : (
                 <div className="flex flex-col gap-2.5 sm:max-h-[48dvh] sm:overflow-y-auto sm:overscroll-contain sm:pr-1">
                   {filteredPlatforms.map((platform) => {
@@ -798,22 +800,25 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
                     const isConnecting = connectingPlatform === platform.id;
 
                     return (
-                      <div
+                      <Card
                         key={platform.id}
-                        className="flex min-w-0 flex-col gap-3 rounded-card border border-line bg-surface p-3 transition-colors hover:border-line-strong sm:flex-row sm:items-center sm:justify-between"
+                        className="flex min-w-0 flex-col gap-3 p-3 shadow-none transition-colors hover:border-line-strong sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3">
                           <PlatformIcon provider={platform.id} className="size-8 shrink-0" />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-ink text-[13.5px]">
+                              <span className="text-(length:--font-size-ui) font-semibold text-ink">
                                 {platform.name}
                               </span>
-                              <span className="rounded-full bg-line/60 px-2 py-0.5 text-[10px] font-mono text-ink-3 uppercase">
+                              <Badge
+                                variant="secondary"
+                                className="font-mono text-(length:--font-size-micro) uppercase"
+                              >
                                 {platform.category}
-                              </span>
+                              </Badge>
                             </div>
-                            <p className="text-[12px] text-ink-2 truncate max-w-sm mt-0.5">
+                            <p className="mt-0.5 max-w-sm truncate text-xs text-ink-2">
                               {platform.description}
                             </p>
                           </div>
@@ -835,7 +840,6 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
                             variant="default"
                             disabled={connectUnavailable || isConnecting || noEligibleProfile}
                             onClick={() => void handleConnect(platform.id)}
-                            className="rounded-control text-xs font-semibold h-8 px-3.5 bg-primary text-primary-foreground shadow-btn hover:bg-primary/90"
                           >
                             {connectUnavailable
                               ? t("Unavailable")
@@ -846,7 +850,7 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
                                   : t("Connect")}
                           </Button>
                         </div>
-                      </div>
+                      </Card>
                     );
                   })}
                 </div>

@@ -53,6 +53,7 @@ import {
 } from "@meltiply/ui/dropdown-menu";
 import { Input } from "@meltiply/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@meltiply/ui/select";
+import { Skeleton } from "@meltiply/ui/skeleton";
 import { StatusPill } from "@meltiply/ui/status-pill";
 import { Switch } from "@meltiply/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@meltiply/ui/table";
@@ -161,9 +162,12 @@ export default function SettingsPage({
 
   if (isLoading) {
     return (
-      <p role="status" className="text-sm text-ink-2">
-        {t("Loading settings…")}
-      </p>
+      <div role="status" aria-busy="true" className="space-y-4">
+        <span className="sr-only">{t("Loading settings…")}</span>
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-32 w-full rounded-card" />
+        <Skeleton className="h-48 w-full rounded-card" />
+      </div>
     );
   }
 
@@ -221,20 +225,16 @@ export default function SettingsPage({
       }
     >
       {!embedded && (
-        <header className="space-y-2">
+        <div className="space-y-2">
           <span className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-ink-3">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
             {t("Administration")}
           </span>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("Settings")}</h1>
-          <p className="text-sm leading-relaxed text-ink-2">
-            {t(
-              "Manage who can access this installation, the shared workspace, and its audit trail.",
-            )}
-          </p>
-        </header>
+          <h1 className="text-(length:--text-title) font-semibold leading-8 tracking-page-title text-ink">
+            {t("Settings")}
+          </h1>
+        </div>
       )}
-
       {loadFailed && (
         <Alert variant="destructive">
           {t("Some settings could not be loaded. Try again in a moment.")}
@@ -303,11 +303,35 @@ export default function SettingsPage({
                   </TableHeader>
                   <TableBody>
                     {membersQuery.isPending ? (
-                      <TableRow>
-                        <TableCell colSpan={4} className="h-10 text-sm text-ink-2">
-                          <span role="status">{t("Loading members…")}</span>
-                        </TableCell>
-                      </TableRow>
+                      <>
+                        {[0, 1, 2].map((key) => (
+                          <TableRow key={key} aria-hidden="true">
+                            <TableCell>
+                              <div className="flex items-center gap-3">
+                                <Skeleton className="size-8 rounded-full" />
+                                <div className="space-y-1.5">
+                                  <Skeleton className="h-3.5 w-32" />
+                                  <Skeleton className="h-3 w-44" />
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Skeleton className="h-7 w-24" />
+                            </TableCell>
+                            <TableCell>
+                              <Skeleton className="h-5 w-16 rounded-chip" />
+                            </TableCell>
+                            <TableCell>
+                              <Skeleton className="ml-auto size-7" />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                        <TableRow className="sr-only">
+                          <TableCell colSpan={4}>
+                            <span role="status">{t("Loading members…")}</span>
+                          </TableCell>
+                        </TableRow>
+                      </>
                     ) : members.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="h-10 text-sm text-ink-2">
@@ -382,7 +406,7 @@ export default function SettingsPage({
 
           <section
             aria-labelledby="invitations-heading"
-            className="flex max-h-[35%] min-h-0 shrink-0 flex-col gap-2"
+            className="flex min-h-0 max-h-72 shrink-0 flex-col gap-2"
           >
             <div>
               <h2 id="invitations-heading" className="text-sm font-semibold text-ink">
@@ -912,7 +936,7 @@ function MemberRow({
           disabled={roleLocked}
         >
           <SelectTrigger
-            className="h-7 w-28"
+            className="w-28"
             aria-label={t("Role for {name}", { name: memberLabel(member) })}
           >
             <SelectValue />
@@ -951,7 +975,6 @@ function MemberRow({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-7"
                 aria-label={t("Actions for {name}", { name: memberLabel(member) })}
               >
                 <MoreHorizontal className="size-4" />

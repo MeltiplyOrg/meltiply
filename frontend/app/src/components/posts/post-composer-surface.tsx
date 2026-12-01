@@ -40,7 +40,7 @@ export function usePostComposerSurface({
       body: (
         <Suspense
           fallback={
-            <div role="status" className="flex flex-1 flex-col gap-4">
+            <div role="status" aria-busy="true" className="flex flex-1 flex-col gap-4">
               <span className="sr-only">{t("Loading posts…")}</span>
               <Skeleton className="h-6 w-40" />
               <Skeleton className="h-48 w-full" />

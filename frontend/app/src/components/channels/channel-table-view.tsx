@@ -1,6 +1,6 @@
 import React from "react";
 import { TooltipProvider } from "@meltiply/ui/tooltip";
-import { Input } from "@meltiply/ui/input";
+import { SelectionCheckbox } from "@meltiply/ui/input";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@meltiply/ui/table";
 import { useI18n } from "@/lib/i18n";
 import { platformDisplayName } from "@/lib/platforms";
@@ -11,7 +11,6 @@ import { cn } from "@meltiply/ui/utils";
 import {
   ChannelCopyValues,
   ChannelHealthControl,
-  ChannelSelectionCheckbox,
   ChannelSettingsAction,
   channelDisplayTitle,
 } from "./channel-shared";
@@ -61,12 +60,11 @@ export function ChannelTableView({
           </colgroup>
           <TableHeader>
             <TableRow>
-              <TableHead>
-                <Input
-                  type="checkbox"
+              <TableHead className="pointer-coarse:h-11">
+                <SelectionCheckbox
                   checked={allVisibleSelected}
                   disabled={selectionDisabled || channels.length === 0}
-                  aria-label={t("Select all visible channels")}
+                  label={t("Select all visible channels")}
                   onChange={onToggleVisibleSelection}
                 />
               </TableHead>
@@ -91,11 +89,11 @@ export function ChannelTableView({
                   data-selected={selected || undefined}
                 >
                   <TableCell>
-                    <ChannelSelectionCheckbox
+                    <SelectionCheckbox
                       checked={selected}
                       disabled={selectionDisabled}
                       label={t("Select channel")}
-                      onToggle={() => onToggleSelection(account.id)}
+                      onChange={() => onToggleSelection(account.id)}
                     />
                   </TableCell>
                   <TableCell>

@@ -60,7 +60,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 9px 11px;
-  border-radius: var(--radius-control, 8px);
+  border-radius: var(--radius-control, 6px);
   border: 1px solid var(--line);
   background: var(--inset);
   cursor: pointer;
@@ -75,7 +75,7 @@
 }
 
 [data-cookie-option][data-checked] {
-  border-color: color-mix(in oklch, var(--accent) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
   background: var(--accent-tint);
 }
 
@@ -120,7 +120,7 @@
   justify-content: center;
   min-height: 32px;
   padding: 6px 10px;
-  border-radius: var(--radius-control, 8px);
+  border-radius: var(--radius-control, 6px);
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
@@ -137,8 +137,8 @@
 }
 
 [data-cookie-btn="primary"] {
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--primary);
+  color: var(--on-accent);
   border: 1px solid transparent;
 }
 
@@ -174,6 +174,13 @@
 [data-cookie-controls] input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  [data-cookie-option],
+  [data-cookie-btn] {
+    min-height: 44px;
+  }
 }
 
 [data-sileo-toast][role="status"],

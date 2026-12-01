@@ -5,6 +5,7 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
+import { Skeleton } from "@meltiply/ui/skeleton";
 import { Alert } from "@meltiply/ui/alert";
 import { authClient } from "@/lib/auth-client";
 import { localDevOwnerSignIn } from "@/lib/dev-sign-in";
@@ -264,7 +265,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
   }, [mode]);
 
   return (
-    <section className="grid w-full max-w-3xl overflow-hidden rounded-window border border-line bg-surface lg:grid-cols-[0.8fr_1fr]">
+    <section className="grid w-full max-w-3xl overflow-hidden rounded-window border border-line bg-surface shadow-card lg:grid-cols-[0.8fr_1fr]">
       <aside className="flex flex-col justify-between gap-6 border-b border-line bg-canvas p-6 lg:gap-12 lg:border-r lg:border-b-0 lg:p-8">
         <div className="flex items-center gap-3 text-lg font-semibold tracking-tight text-ink">
           <BrandMark className="size-8" />
@@ -321,9 +322,12 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
           </p>
         )}
         {mode === "loading" ? (
-          <p role="status" className="text-sm text-ink-2">
-            {t("Checking installation…")}
-          </p>
+          <div role="status" aria-busy="true" className="space-y-4">
+            <span className="sr-only">{t("Checking installation…")}</span>
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-28" />
+          </div>
         ) : mode === "unavailable" ? (
           <Button
             onClick={() => {
@@ -500,6 +504,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
               <Button
                 type="button"
                 variant="link"
+                className="h-auto p-0 text-xs"
                 disabled={busy}
                 onClick={() => {
                   setBackup(!backup);

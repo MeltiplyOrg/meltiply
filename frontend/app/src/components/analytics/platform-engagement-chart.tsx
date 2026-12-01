@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import type { Language } from "@/lib/i18n";
 import { analyticsMetricLabel } from "./analytics-toolbar";
 import { formatAnalyticsInteger } from "./analytics-helpers";
+import { ChartTooltipPanel } from "./chart-tooltip-panel";
 import type { PlatformMetrics } from "@/types";
 
 const ENGAGEMENT_METRICS = ["likes", "comments", "shares"] as const;
@@ -62,27 +63,29 @@ function PlatformEngagementTooltip({
   const datum = payload?.[0]?.payload;
   if (!active || !datum) return <span className="p-4" />;
   return (
-    <div className="grid min-w-48 gap-1.5 rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs shadow-raised">
-      <div className="font-medium text-ink">{datum.label}</div>
-      {ENGAGEMENT_METRICS.map((metric) => (
-        <div key={metric} className="flex items-baseline justify-between gap-4">
-          <span className="text-ink-2">{analyticsMetricLabel(metric, t)}</span>
-          <span className="font-mono font-medium tabular-nums text-ink">
-            {formatAnalyticsInteger(datum[metric], language)}
-          </span>
-        </div>
-      ))}
-      <div className="flex items-baseline justify-between gap-4 border-t border-line pt-1">
-        <span className="text-ink-2">{t("Total engagement")}</span>
-        <span className="font-mono font-medium tabular-nums text-ink">
-          {formatAnalyticsInteger(datum.total, language)}
-        </span>
-      </div>
-      <div className="text-ink-3">
-        {t("{count} posts", { count: formatAnalyticsInteger(datum.destinations, language) })} ·{" "}
-        {t("Views")}: {formatAnalyticsInteger(datum.views, language)}
-      </div>
-    </div>
+    <ChartTooltipPanel
+      title={datum.label}
+      className="min-w-48"
+      rows={ENGAGEMENT_METRICS.map((metric) => ({
+        key: metric,
+        label: analyticsMetricLabel(metric, t),
+        value: formatAnalyticsInteger(datum[metric], language),
+      }))}
+      footer={
+        <>
+          <div className="flex items-baseline justify-between gap-4 border-t border-line pt-1">
+            <span className="text-ink-2">{t("Total engagement")}</span>
+            <span className="font-mono font-medium tabular-nums text-ink">
+              {formatAnalyticsInteger(datum.total, language)}
+            </span>
+          </div>
+          <div className="text-ink-3">
+            {t("{count} posts", { count: formatAnalyticsInteger(datum.destinations, language) })} ·{" "}
+            {t("Views")}: {formatAnalyticsInteger(datum.views, language)}
+          </div>
+        </>
+      }
+    />
   );
 }
 

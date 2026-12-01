@@ -12,15 +12,15 @@ type TooltipRoundness = "sm" | "md" | "lg" | "xl";
 type TooltipVariant = "default" | "frosted-glass";
 
 const roundnessMap: Record<TooltipRoundness, string> = {
-  sm: "rounded-sm",
-  md: "rounded-md",
-  lg: "rounded-lg",
-  xl: "rounded-xl",
+  sm: "rounded-control",
+  md: "rounded-control",
+  lg: "rounded-control",
+  xl: "rounded-card",
 };
 
 const variantMap: Record<TooltipVariant, string> = {
-  default: "bg-background",
-  "frosted-glass": "bg-background/70 backdrop-blur-sm",
+  default: "bg-surface",
+  "frosted-glass": "bg-surface/80 backdrop-blur-sm",
 };
 
 function ChartTooltipContent({
@@ -89,7 +89,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        "border-border/50 grid min-w-32 items-start gap-1.5 border px-2.5 py-1.5 text-xs shadow-xl",
+        "border-line grid min-w-32 items-start gap-1.5 border px-2.5 py-1.5 text-xs shadow-overlay",
         roundnessMap[roundness],
         variantMap[variant],
         className,
@@ -150,12 +150,10 @@ function ChartTooltipContent({
                     >
                       <div className="grid gap-1.5">
                         {nestLabel ? tooltipLabel : null}
-                        <span className="text-muted-foreground">
-                          {itemConfig?.label ?? item.name}
-                        </span>
+                        <span className="text-ink-2">{itemConfig?.label ?? item.name}</span>
                       </div>
                       {item.value != null && (
-                        <span className="text-foreground font-mono font-medium tabular-nums">
+                        <span className="text-ink font-mono font-medium tabular-nums">
                           {typeof item.value === "number"
                             ? item.value.toLocaleString()
                             : String(item.value)}

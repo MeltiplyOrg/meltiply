@@ -136,6 +136,7 @@
   if (preference !== null) root.setAttribute(preferenceAttribute, preference);
   else root.removeAttribute(preferenceAttribute);
   root.style.colorScheme = dark ? "dark" : "light";
+  root.setAttribute("data-palette", dark ? "dark" : "light");
   root.classList.toggle("dark", dark);
 
   // Server-rendered links are clickable before any island hydrates, so the transfer listener is

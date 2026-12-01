@@ -2,8 +2,11 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { CalendarClock, MoreHorizontal, Pencil, Plus, RotateCw, Trash2 } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
+import { Empty, EmptyDescription, EmptyIcon, EmptyTitle } from "@meltiply/ui/empty";
 import { Input } from "@meltiply/ui/input";
 import { Alert } from "@meltiply/ui/alert";
+import { Skeleton } from "@meltiply/ui/skeleton";
+import { toast } from "@meltiply/ui/toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@meltiply/ui/select";
 import {
   DropdownMenu,
@@ -100,6 +103,10 @@ function QueueEditor({
     try {
       if (queue) await update.mutateAsync({ id: queue.id, input });
       else await create.mutateAsync(input);
+      toast(queue ? t("Save Queue") : t("Create Queue"), {
+        description: name.trim(),
+        variant: "success",
+      });
       onSaved();
     } catch (cause) {
       setError(userFacingErrorMessage(cause, language));
@@ -264,7 +271,7 @@ function QueueActions({
           variant="ghost"
           size="icon"
           data-glide-ignore=""
-          className="relative z-10 size-8 shrink-0"
+          className="relative z-10 shrink-0"
           aria-label={t("Actions for {name}", { name: queue.name })}
         >
           <MoreHorizontal className="size-4" />
@@ -340,12 +347,21 @@ export default function QueuesPage() {
           brandProfileId: confirmation.queue.brand_profile_id,
         });
         if (selectedId === confirmation.queue.id) setSelectedId(null);
-      } else
+        toast(t("Delete Queue"), {
+          description: confirmation.queue.name,
+          variant: "success",
+        });
+      } else {
         await remove.mutateAsync({
           queueId: confirmation.queue.id,
           postId: confirmation.post.id,
           brandProfileId: confirmation.queue.brand_profile_id,
         });
+        toast(t("Remove from Queue"), {
+          description: confirmation.queue.name,
+          variant: "success",
+        });
+      }
       setConfirmOpen(false);
     } catch (cause) {
       setActionError(userFacingErrorMessage(cause, language));
@@ -418,7 +434,11 @@ export default function QueuesPage() {
           {!activeProfileId ? (
             <div className="p-4 sm:p-6">
               {workspaceLoading ? (
-                <p role="status">{t("Loading Queues…")}</p>
+                <div role="status" aria-busy="true" className="space-y-3">
+                  <span className="sr-only">{t("Loading Queues…")}</span>
+                  <Skeleton className="h-24 w-full rounded-card" />
+                  <Skeleton className="h-24 w-full rounded-card" />
+                </div>
               ) : (
                 <Alert>
                   {t(
@@ -433,13 +453,27 @@ export default function QueuesPage() {
               )}
             </div>
           ) : plans.isPending ? (
-            <p className="p-4 sm:p-6" role="status">
-              {t("Loading Queues…")}
-            </p>
+            <div role="status" aria-busy="true" className="space-y-3 p-4 sm:p-6">
+              <span className="sr-only">{t("Loading Queues…")}</span>
+              <Skeleton className="h-24 w-full rounded-card" />
+              <Skeleton className="h-24 w-full rounded-card" />
+            </div>
           ) : plans.error ? (
-            <Alert variant="destructive">{userFacingErrorMessage(plans.error, language)}</Alert>
+            <div className="p-4 sm:p-6">
+              <Alert variant="destructive">{userFacingErrorMessage(plans.error, language)}</Alert>
+            </div>
           ) : queues.length === 0 ? (
-            <p>{t("No Queues yet. Create a plan, then choose Queue in the composer.")}</p>
+            <div className="p-4 sm:p-6">
+              <Empty>
+                <EmptyIcon>
+                  <CalendarClock className="size-5" aria-hidden="true" />
+                </EmptyIcon>
+                <EmptyTitle>{t("Queues")}</EmptyTitle>
+                <EmptyDescription>
+                  {t("No Queues yet. Create a plan, then choose Queue in the composer.")}
+                </EmptyDescription>
+              </Empty>
+            </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
               <section

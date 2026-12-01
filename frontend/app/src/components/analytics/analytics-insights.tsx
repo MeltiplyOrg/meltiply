@@ -14,10 +14,18 @@ import {
   YAxis,
 } from "recharts";
 import { Badge } from "@meltiply/ui/badge";
-import { Button } from "@meltiply/ui/button";
+import { Empty, EmptyDescription } from "@meltiply/ui/empty";
 import { SegmentedControl } from "@meltiply/ui/segmented-control";
 import { Card, CardContent, CardHeader, CardTitle } from "@meltiply/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@meltiply/ui/table";
+import {
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@meltiply/ui/table";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
 import { platformDisplayName } from "@/lib/platforms";
 import { useI18n } from "@/lib/i18n";
@@ -29,6 +37,7 @@ import {
   formatAnalyticsWhole,
 } from "./analytics-helpers";
 import { analyticsFormatLabel, analyticsMetricLabel } from "./analytics-toolbar";
+import { ChartTooltipPanel } from "./chart-tooltip-panel";
 import type {
   AnalyticsBestTime,
   AnalyticsDashboard,
@@ -94,19 +103,17 @@ function ChartTooltip({ active, label, payload }: TooltipProps) {
   const { t, language } = useI18n();
   if (!active || !payload?.length) return null;
   return (
-    <div className="grid min-w-44 gap-1 rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs shadow-raised">
-      <div className="font-medium text-ink">{label}</div>
-      {payload.map((entry) => (
-        <div key={String(entry.dataKey)} className="flex items-baseline justify-between gap-4">
-          <span className="text-ink-2">{String(entry.name)}</span>
-          <span className="font-mono tabular-nums text-ink">
-            {typeof entry.value === "number"
-              ? formatAnalyticsInteger(entry.value, language)
-              : String(entry.value ?? t("Not measured"))}
-          </span>
-        </div>
-      ))}
-    </div>
+    <ChartTooltipPanel
+      title={label}
+      rows={payload.map((entry) => ({
+        key: String(entry.dataKey),
+        label: String(entry.name),
+        value:
+          typeof entry.value === "number"
+            ? formatAnalyticsInteger(entry.value, language)
+            : String(entry.value ?? t("Not measured")),
+      }))}
+    />
   );
 }
 
@@ -130,8 +137,27 @@ function InsightCard({
   );
 }
 
-function EmptyInsight({ message }: { message: string }) {
-  return <p className="py-10 text-center text-sm text-ink-2">{message}</p>;
+function EmptyInsight({
+  message,
+  title,
+  description,
+}: {
+  message: string;
+  title?: string;
+  description?: string;
+}) {
+  const body = (
+    <Empty className="min-h-40 p-6">
+      <EmptyDescription>{message}</EmptyDescription>
+    </Empty>
+  );
+  return title ? (
+    <InsightCard title={title} description={description}>
+      {body}
+    </InsightCard>
+  ) : (
+    body
+  );
 }
 
 const BUCKET_MONTH_FORMATS = new Map<Language, Intl.DateTimeFormat>();
@@ -421,6 +447,48 @@ function morphBarColumns(
   return applied;
 }
 
+function ScreenReaderSeriesTable({
+  caption,
+  rowHeader,
+  columns,
+  rows,
+  formatCell,
+}: {
+  caption: string;
+  rowHeader: string;
+  columns: readonly { key: string; label: string }[];
+  rows: readonly Record<string, number | string | null>[];
+  formatCell: (row: Record<string, number | string | null>, columnKey: string) => string;
+}) {
+  return (
+    <div className="sr-only">
+      <table>
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{rowHeader}</th>
+            {columns.map((column) => (
+              <th key={column.key} scope="col">
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={String(row.label)}>
+              <th scope="row">{row.label}</th>
+              {columns.map((column) => (
+                <td key={column.key}>{formatCell(row, column.key)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function PostsOverTimeChart({ dashboard }: { dashboard: AnalyticsDashboard }) {
   const { t, language } = useI18n();
   const [grouping, setGrouping] = useState<Grouping>("week");
@@ -444,7 +512,13 @@ export function PostsOverTimeChart({ dashboard }: { dashboard: AnalyticsDashboar
   }, [grouping, reduceMotion]);
 
   if (buckets.length === 0)
-    return <EmptyInsight message={t("No published posts in this range.")} />;
+    return (
+      <EmptyInsight
+        title={t("Posts over time")}
+        description={t("Publishing consistency by platform.")}
+        message={t("No published posts in this range.")}
+      />
+    );
   return (
     <InsightCard
       title={t("Posts over time")}
@@ -461,7 +535,7 @@ export function PostsOverTimeChart({ dashboard }: { dashboard: AnalyticsDashboar
           }}
         />
       </div>
-      <div ref={chartRef} className="h-64">
+      <div ref={chartRef} role="img" aria-label={t("Posts over time")} className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={buckets} margin={{ bottom: 0, left: 0, right: 0, top: 8 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
@@ -483,6 +557,16 @@ export function PostsOverTimeChart({ dashboard }: { dashboard: AnalyticsDashboar
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <ScreenReaderSeriesTable
+        caption={t("Posts over time")}
+        rowHeader={t("Date")}
+        columns={platforms.map((platform) => ({
+          key: platform,
+          label: platformDisplayName(platform),
+        }))}
+        rows={buckets}
+        formatCell={(row, key) => formatAnalyticsInteger(Number(row[key] ?? 0), language)}
+      />
     </InsightCard>
   );
 }
@@ -599,22 +683,21 @@ function TrendTooltip({ active, label, payload }: TooltipProps) {
   const row = payload[0]?.payload;
   if (!row) return null;
   return (
-    <div className="grid min-w-56 gap-1 rounded-control border border-line bg-surface px-2.5 py-1.5 text-xs shadow-raised">
-      <div className="font-medium text-ink">{label}</div>
-      {ANALYTICS_METRICS.map((metric) => {
+    <ChartTooltipPanel
+      title={label}
+      className="min-w-56"
+      rows={ANALYTICS_METRICS.flatMap((metric) => {
         const index = row[`${metric}_index`];
-        if (typeof index !== "number") return null;
-        return (
-          <div key={metric} className="flex items-baseline justify-between gap-4">
-            <span className="text-ink-2">{analyticsMetricLabel(metric, t)}</span>
-            <span className="font-mono tabular-nums text-ink">
-              {formatIndex(index, language)} ·{" "}
-              {formatAnalyticsInteger(Number(row[metric] ?? 0), language)}
-            </span>
-          </div>
-        );
+        if (typeof index !== "number") return [];
+        return [
+          {
+            key: metric,
+            label: analyticsMetricLabel(metric, t),
+            value: `${formatIndex(index, language)} · ${formatAnalyticsInteger(Number(row[metric] ?? 0), language)}`,
+          },
+        ];
       })}
-    </div>
+    />
   );
 }
 
@@ -638,7 +721,15 @@ export function PerformanceTrendChart({ dashboard }: { dashboard: AnalyticsDashb
   }, [grouping, reduceMotion]);
 
   if (data.length === 0 || metrics.length === 0)
-    return <EmptyInsight message={t("No measured changes in this range yet.")} />;
+    return (
+      <EmptyInsight
+        title={t("Performance trend")}
+        description={t(
+          "Cumulative measured change indexed to 100 at the first measured period. Hover for absolute values.",
+        )}
+        message={t("No measured changes in this range yet.")}
+      />
+    );
   return (
     <InsightCard
       title={t("Performance trend")}
@@ -687,31 +778,16 @@ export function PerformanceTrendChart({ dashboard }: { dashboard: AnalyticsDashb
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <div className="sr-only">
-        <table>
-          <caption>{t("Performance trend")}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t("Date")}</th>
-              {metrics.map((metric) => (
-                <th key={metric} scope="col">
-                  {analyticsMetricLabel(metric, t)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((row) => (
-              <tr key={String(row.label)}>
-                <th scope="row">{row.label}</th>
-                {metrics.map((metric) => (
-                  <td key={metric}>{formatAnalyticsInteger(Number(row[metric] ?? 0), language)}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ScreenReaderSeriesTable
+        caption={t("Performance trend")}
+        rowHeader={t("Date")}
+        columns={metrics.map((metric) => ({
+          key: metric,
+          label: analyticsMetricLabel(metric, t),
+        }))}
+        rows={data}
+        formatCell={(row, key) => formatAnalyticsInteger(Number(row[key] ?? 0), language)}
+      />
     </InsightCard>
   );
 }
@@ -729,74 +805,22 @@ function bestTimeValue(
   return row[metric];
 }
 
-export function BestTimeHeatmap({ dashboard }: { dashboard: AnalyticsDashboard }) {
+function BestTimeHeatmapGrid({
+  cells,
+  metric,
+  max,
+  weekdayLabels,
+}: {
+  cells: ReadonlyMap<string, AnalyticsBestTime>;
+  metric: HeatMetric;
+  max: number;
+  weekdayLabels: readonly { short: string; narrow: string }[];
+}) {
   const { t, language } = useI18n();
-  const [metric, setMetric] = useState<HeatMetric>("avg_engagement");
-  const cells = useMemo(
-    () => new Map(dashboard.best_times.map((row) => [`${row.day_of_week}:${row.hour}`, row])),
-    [dashboard.best_times],
-  );
-  const { max, best } = useMemo(() => {
-    let peak = 0;
-    let bestRow: AnalyticsBestTime | undefined;
-    let bestScore = -Infinity;
-    for (const row of dashboard.best_times) {
-      const value = bestTimeValue(row, metric);
-      if (value > peak) peak = value;
-      if (row.posts >= 2 && value > bestScore) {
-        bestScore = value;
-        bestRow = row;
-      }
-    }
-    return { max: peak, best: bestRow };
-  }, [dashboard.best_times, metric]);
-  const weekdayLabels = useMemo(() => {
-    const shortFmt = cachedDateFormat(WEEKDAY_SHORT_FORMATS, language, {
-      weekday: "short",
-      timeZone: "UTC",
-    });
-    const narrowFmt = cachedDateFormat(WEEKDAY_NARROW_FORMATS, language, {
-      weekday: "narrow",
-      timeZone: "UTC",
-    });
-    return WEEKDAYS.map((day) => {
-      const refDate = new Date(Date.UTC(2026, 0, 4 + day));
-      return { short: shortFmt.format(refDate), narrow: narrowFmt.format(refDate) };
-    });
-  }, [language]);
   const weekdayLabel = (day: number) => weekdayLabels[day]?.short ?? "";
   const weekdayNarrowLabel = (day: number) => weekdayLabels[day]?.narrow ?? "";
-  if (dashboard.best_times.length === 0) {
-    return <EmptyInsight message={t("No published posts in this range.")} />;
-  }
   return (
-    <InsightCard
-      title={t("Best time to post")}
-      description={t("Average performance by publication weekday and hour (UTC).")}
-    >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <SegmentedControl
-          options={HEAT_METRICS}
-          value={metric}
-          onChange={setMetric}
-          label={t("Metric")}
-          renderOption={(value) =>
-            value === "avg_engagement"
-              ? t("Engagement")
-              : analyticsMetricLabel(value === "avg_likes" ? "likes" : "views", t)
-          }
-        />
-        <p className="text-xs text-ink-3">
-          {best
-            ? t("Best slot: {day} {hour}:00 · {value} average · {posts} posts", {
-                day: weekdayLabel(best.day_of_week),
-                hour: String(best.hour).padStart(2, "0"),
-                value: formatAverage(bestTimeValue(best, metric), language),
-                posts: formatAnalyticsInteger(best.posts, language),
-              })
-            : t("Not enough measured posts to recommend a time.")}
-        </p>
-      </div>
+    <>
       <div data-best-time-heatmap="" className="min-w-0 overflow-x-auto">
         <div
           aria-hidden="true"
@@ -874,12 +898,88 @@ export function BestTimeHeatmap({ dashboard }: { dashboard: AnalyticsDashboard }
             </li>
           ))}
       </ul>
+    </>
+  );
+}
+
+export function BestTimeHeatmap({ dashboard }: { dashboard: AnalyticsDashboard }) {
+  const { t, language } = useI18n();
+  const [metric, setMetric] = useState<HeatMetric>("avg_engagement");
+  const cells = useMemo(
+    () => new Map(dashboard.best_times.map((row) => [`${row.day_of_week}:${row.hour}`, row])),
+    [dashboard.best_times],
+  );
+  const { max, best } = useMemo(() => {
+    let peak = 0;
+    let bestRow: AnalyticsBestTime | undefined;
+    let bestScore = -Infinity;
+    for (const row of dashboard.best_times) {
+      const value = bestTimeValue(row, metric);
+      if (value > peak) peak = value;
+      if (row.posts >= 2 && value > bestScore) {
+        bestScore = value;
+        bestRow = row;
+      }
+    }
+    return { max: peak, best: bestRow };
+  }, [dashboard.best_times, metric]);
+  const weekdayLabels = useMemo(() => {
+    const shortFmt = cachedDateFormat(WEEKDAY_SHORT_FORMATS, language, {
+      weekday: "short",
+      timeZone: "UTC",
+    });
+    const narrowFmt = cachedDateFormat(WEEKDAY_NARROW_FORMATS, language, {
+      weekday: "narrow",
+      timeZone: "UTC",
+    });
+    return WEEKDAYS.map((day) => {
+      const refDate = new Date(Date.UTC(2026, 0, 4 + day));
+      return { short: shortFmt.format(refDate), narrow: narrowFmt.format(refDate) };
+    });
+  }, [language]);
+  if (dashboard.best_times.length === 0) {
+    return (
+      <EmptyInsight
+        title={t("Best time to post")}
+        description={t("Average performance by publication weekday and hour (UTC).")}
+        message={t("No published posts in this range.")}
+      />
+    );
+  }
+  return (
+    <InsightCard
+      title={t("Best time to post")}
+      description={t("Average performance by publication weekday and hour (UTC).")}
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl
+          options={HEAT_METRICS}
+          value={metric}
+          onChange={setMetric}
+          label={t("Metric")}
+          renderOption={(value) =>
+            value === "avg_engagement"
+              ? t("Engagement")
+              : analyticsMetricLabel(value === "avg_likes" ? "likes" : "views", t)
+          }
+        />
+        <p className="text-xs text-ink-3">
+          {best
+            ? t("Best slot: {day} {hour}:00 · {value} average · {posts} posts", {
+                day: weekdayLabels[best.day_of_week]?.short ?? "",
+                hour: String(best.hour).padStart(2, "0"),
+                value: formatAverage(bestTimeValue(best, metric), language),
+                posts: formatAnalyticsInteger(best.posts, language),
+              })
+            : t("Not enough measured posts to recommend a time.")}
+        </p>
+      </div>
+      <BestTimeHeatmapGrid cells={cells} metric={metric} max={max} weekdayLabels={weekdayLabels} />
     </InsightCard>
   );
 }
 
-export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDashboard }) {
-  const { t, language } = useI18n();
+function buildFollowerSeries(dashboard: AnalyticsDashboard, language: Language) {
   const accountsByPlatform = new Map<Platform, { points: Map<string, number> }[]>();
   for (const account of dashboard.followers) {
     if (!PLATFORMS.includes(account.platform) || account.points.length === 0) continue;
@@ -889,9 +989,6 @@ export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDash
     const list = accountsByPlatform.get(account.platform) ?? [];
     list.push({ points });
     accountsByPlatform.set(account.platform, list);
-  }
-  if (accountsByPlatform.size === 0) {
-    return <EmptyInsight message={t("Follower history is not available yet.")} />;
   }
   const startDay = dashboard.range.start.slice(0, 10);
   const endDay = dashboard.range.end.slice(0, 10);
@@ -925,6 +1022,20 @@ export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDash
     }
     return row;
   });
+  return { data, followerPlatforms: [...accountsByPlatform.keys()] };
+}
+
+export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDashboard }) {
+  const { t, language } = useI18n();
+  const { data, followerPlatforms } = buildFollowerSeries(dashboard, language);
+  if (followerPlatforms.length === 0) {
+    return (
+      <EmptyInsight
+        title={t("Follower evolution")}
+        message={t("Follower history is not available yet.")}
+      />
+    );
+  }
   const comparableRows = platformRows(dashboard).filter((row) => row.followers !== null);
   const current = comparableRows.reduce((sum, row) => sum + (row.followers ?? 0), 0);
   const gainComplete = comparableRows.every((row) => row.follower_gain !== null);
@@ -940,7 +1051,7 @@ export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDash
       })} (${t("Not tracked")})`;
   return (
     <InsightCard title={t("Follower evolution")} description={description}>
-      <div className="h-64">
+      <div role="img" aria-label={t("Follower evolution")} className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ bottom: 0, left: 0, right: 8, top: 8 }}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
@@ -952,8 +1063,8 @@ export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDash
               tickFormatter={(value: number) => formatAnalyticsInteger(value, language)}
             />
             <Tooltip content={<ChartTooltip />} />
-            <Legend content={<PlatformLegend platforms={[...accountsByPlatform.keys()]} />} />
-            {[...accountsByPlatform.keys()].map((platform) => (
+            <Legend content={<PlatformLegend platforms={followerPlatforms} />} />
+            {followerPlatforms.map((platform) => (
               <Line
                 key={platform}
                 type="monotone"
@@ -968,6 +1079,18 @@ export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDash
           </LineChart>
         </ResponsiveContainer>
       </div>
+      <ScreenReaderSeriesTable
+        caption={t("Follower evolution")}
+        rowHeader={t("Date")}
+        columns={followerPlatforms.map((platform) => ({
+          key: platform,
+          label: platformDisplayName(platform),
+        }))}
+        rows={data}
+        formatCell={(row, key) =>
+          row[key] === undefined ? "—" : formatAnalyticsInteger(Number(row[key]), language)
+        }
+      />
     </InsightCard>
   );
 }
@@ -975,7 +1098,14 @@ export function FollowerEvolutionChart({ dashboard }: { dashboard: AnalyticsDash
 export function ContentFormatBreakdown({ dashboard }: { dashboard: AnalyticsDashboard }) {
   const { t, language } = useI18n();
   const rows = dashboard.formats.filter((row) => row.posts > 0);
-  if (rows.length === 0) return <EmptyInsight message={t("No published posts in this range.")} />;
+  if (rows.length === 0)
+    return (
+      <EmptyInsight
+        title={t("Content format breakdown")}
+        description={t("Posts, per-post averages, and totals stay separate.")}
+        message={t("No published posts in this range.")}
+      />
+    );
   const sorted = [...rows].sort((left, right) => right.avg_engagement - left.avg_engagement);
   const max = Math.max(1, ...sorted.map((row) => row.avg_engagement));
   return (
@@ -988,14 +1118,16 @@ export function ContentFormatBreakdown({ dashboard }: { dashboard: AnalyticsDash
           <li key={row.format} className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <Badge variant="outline" className="justify-center text-[10px]">
+                <Badge variant="outline" className="justify-center text-(length:--font-size-micro)">
                   {analyticsFormatLabel(row.format, t)}
                 </Badge>
                 <span className="truncate text-xs text-ink-2">
                   {t("{count} posts", { count: formatAnalyticsInteger(row.posts, language) })}
                 </span>
               </div>
-              {row === sorted[0] && <Badge className="text-[10px]">{t("Best")}</Badge>}
+              {row === sorted[0] && (
+                <Badge className="text-(length:--font-size-micro)">{t("Best")}</Badge>
+              )}
             </div>
             <dl className="grid grid-cols-3 gap-2 text-xs">
               <div>
@@ -1028,10 +1160,10 @@ export function ContentFormatBreakdown({ dashboard }: { dashboard: AnalyticsDash
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[11px] text-ink-3">
+      <p className="mt-3 text-(length:--font-size-micro) text-ink-3">
         {t("Bars compare average engagement per post.")}
       </p>
-      <p className="mt-1 text-[11px] text-ink-3">
+      <p className="mt-1 text-(length:--font-size-micro) text-ink-3">
         {t("Formats are derived from each published Distribution's frozen attachments.")}
       </p>
     </InsightCard>
@@ -1060,8 +1192,71 @@ const CONTENT_METRIC_KEYS: ReadonlySet<PlatformSortKey> = new Set([
   "engagement_rate",
 ]);
 
-export function PlatformBreakdownTable({ dashboard }: { dashboard: AnalyticsDashboard }) {
+function formatBreakdownCell(
+  row: AnalyticsPlatformBreakdown,
+  key: PlatformSortKey,
+  language: Language,
+) {
+  const raw = row[key];
+  if (raw === null) return "—";
+  if (key === "engagement_rate") return `${(Number(raw) * 100).toFixed(1)}%`;
+  if (key === "follower_gain")
+    return `${Number(raw) >= 0 ? "+" : ""}${formatAnalyticsInteger(Number(raw), language)}`;
+  return formatAnalyticsInteger(Number(raw), language);
+}
+
+function PlatformBreakdownRow({
+  row,
+  columns,
+  showSaves,
+  showClicks,
+}: {
+  row: AnalyticsPlatformBreakdown;
+  columns: readonly { key: PlatformSortKey; label: string }[];
+  showSaves: boolean;
+  showClicks: boolean;
+}) {
   const { t, language } = useI18n();
+  const awaitingSync = row.last_synced_at === null;
+  return (
+    <TableRow>
+      <TableCell>
+        <span className="flex items-center gap-2">
+          <PlatformIcon provider={row.platform} className="size-4" />
+          {platformDisplayName(row.platform)}
+        </span>
+      </TableCell>
+      {columns.map((column) => (
+        <TableCell key={column.key} className="whitespace-nowrap text-right font-mono tabular-nums">
+          {awaitingSync && CONTENT_METRIC_KEYS.has(column.key)
+            ? t("Awaiting sync")
+            : formatBreakdownCell(row, column.key, language)}
+        </TableCell>
+      ))}
+      {showSaves && (
+        <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
+          {awaitingSync
+            ? t("Awaiting sync")
+            : row.saves === null
+              ? t("Not tracked")
+              : formatAnalyticsInteger(row.saves, language)}
+        </TableCell>
+      )}
+      {showClicks && (
+        <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
+          {awaitingSync
+            ? t("Awaiting sync")
+            : row.clicks === null
+              ? t("Not tracked")
+              : formatAnalyticsInteger(row.clicks, language)}
+        </TableCell>
+      )}
+    </TableRow>
+  );
+}
+
+export function PlatformBreakdownTable({ dashboard }: { dashboard: AnalyticsDashboard }) {
+  const { t } = useI18n();
   const [sort, setSort] = useState<{ key: PlatformSortKey; direction: "asc" | "desc" }>({
     direction: "desc",
     key: "views",
@@ -1096,14 +1291,6 @@ export function PlatformBreakdownTable({ dashboard }: { dashboard: AnalyticsDash
       direction: current.key === key && current.direction === "desc" ? "asc" : "desc",
       key,
     }));
-  const value = (row: AnalyticsPlatformBreakdown, key: PlatformSortKey) => {
-    const raw = row[key];
-    if (raw === null) return "—";
-    if (key === "engagement_rate") return `${(Number(raw) * 100).toFixed(1)}%`;
-    if (key === "follower_gain")
-      return `${Number(raw) >= 0 ? "+" : ""}${formatAnalyticsInteger(Number(raw), language)}`;
-    return formatAnalyticsInteger(Number(raw), language);
-  };
   return (
     <div>
       <div className="overflow-x-auto">
@@ -1112,18 +1299,21 @@ export function PlatformBreakdownTable({ dashboard }: { dashboard: AnalyticsDash
             <TableRow>
               <TableHead className="whitespace-nowrap">{t("Platform")}</TableHead>
               {columns.map((column) => (
-                <TableHead key={column.key} className="whitespace-nowrap text-right">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto p-0 text-xs font-medium text-ink-3 hover:text-ink"
-                    aria-label={t("Sort by {metric}", { metric: column.label })}
-                    onClick={() => sortBy(column.key)}
-                  >
-                    {column.label}
-                  </Button>
-                </TableHead>
+                <SortableTableHead
+                  key={column.key}
+                  align="right"
+                  sorted={
+                    sort.key === column.key
+                      ? sort.direction === "asc"
+                        ? "ascending"
+                        : "descending"
+                      : false
+                  }
+                  aria-label={t("Sort by {metric}", { metric: column.label })}
+                  onSort={() => sortBy(column.key)}
+                >
+                  {column.label}
+                </SortableTableHead>
               ))}
               {showSaves && (
                 <TableHead className="whitespace-nowrap text-right">{t("Saves")}</TableHead>
@@ -1134,52 +1324,20 @@ export function PlatformBreakdownTable({ dashboard }: { dashboard: AnalyticsDash
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sorted.map((row) => {
-              const awaitingSync = row.last_synced_at === null;
-              return (
-                <TableRow key={row.platform}>
-                  <TableCell>
-                    <span className="flex items-center gap-2">
-                      <PlatformIcon provider={row.platform} className="size-4" />
-                      {platformDisplayName(row.platform)}
-                    </span>
-                  </TableCell>
-                  {columns.map((column) => (
-                    <TableCell
-                      key={column.key}
-                      className="whitespace-nowrap text-right font-mono tabular-nums"
-                    >
-                      {awaitingSync && CONTENT_METRIC_KEYS.has(column.key)
-                        ? t("Awaiting sync")
-                        : value(row, column.key)}
-                    </TableCell>
-                  ))}
-                  {showSaves && (
-                    <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
-                      {awaitingSync
-                        ? t("Awaiting sync")
-                        : row.saves === null
-                          ? t("Not tracked")
-                          : formatAnalyticsInteger(row.saves, language)}
-                    </TableCell>
-                  )}
-                  {showClicks && (
-                    <TableCell className="whitespace-nowrap text-right font-mono tabular-nums">
-                      {awaitingSync
-                        ? t("Awaiting sync")
-                        : row.clicks === null
-                          ? t("Not tracked")
-                          : formatAnalyticsInteger(row.clicks, language)}
-                    </TableCell>
-                  )}
-                </TableRow>
-              );
-            })}
+            {sorted.map((row) => (
+              <PlatformBreakdownRow
+                key={row.platform}
+                row={row}
+                columns={columns}
+                showSaves={showSaves}
+                showClicks={showClicks}
+              />
+            ))}
           </TableBody>
         </Table>
       </div>
       {untracked.length > 0 && (
-        <p className="px-4 pb-3 pt-2 text-[11px] text-ink-3">
+        <p className="px-4 pb-3 pt-2 text-(length:--font-size-micro) text-ink-3">
           {t("Not tracked by the connected providers: {metrics}.", {
             metrics: untracked.join(", "),
           })}

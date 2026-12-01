@@ -1,11 +1,19 @@
 import React, { Fragment, useMemo, useState } from "react";
-import { ArrowUpDown, ChevronDown, Paperclip, Plus } from "lucide-react";
+import { ChevronDown, Paperclip, Plus } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { RollingCount } from "@meltiply/ui/rolling-count";
-import { Input } from "@meltiply/ui/input";
+import { SelectionCheckbox } from "@meltiply/ui/input";
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { Empty, EmptyDescription } from "@meltiply/ui/empty";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@meltiply/ui/table";
+import {
+  SortableTableHead,
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@meltiply/ui/table";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
 import { useSmoothScrollContainer } from "@/components/layout/smooth-scroll";
 import { StatusBadge } from "./status-badge";
@@ -17,6 +25,7 @@ import { formatAnalyticsInteger } from "@/components/analytics/analytics-helpers
 import { normalizePostStatus, resolveRowCaption, resolveRowProviders } from "./posts-helpers";
 import { groupPostRows, type PostGroupBy } from "./post-groups";
 import { postAnalyticsColumns, type PostAnalyticsColumn } from "./post-view-options";
+import { brandProfileColorClass } from "@/types";
 import {
   SKELETON_TABLE_KEYS,
   type BrandProfile,
@@ -64,36 +73,13 @@ function PostRowCell({
   );
 }
 
-function PostSelectionCheckbox({
-  checked,
-  disabled,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  disabled: boolean | undefined;
-  label: string;
-  onChange: () => void;
-}) {
-  return (
-    <label className="flex items-center justify-center pointer-coarse:absolute pointer-coarse:inset-0">
-      <Input
-        type="checkbox"
-        aria-label={label}
-        checked={checked}
-        disabled={disabled}
-        onChange={onChange}
-      />
-    </label>
-  );
-}
-
 const PostTableRow = React.memo(function PostTableRow({
   post,
   selected,
   collapsed,
   selectionDisabled,
   profileName,
+  profileColorClass,
   showStatus,
   showChannels,
   showDate,
@@ -108,6 +94,7 @@ const PostTableRow = React.memo(function PostTableRow({
   collapsed: boolean;
   selectionDisabled: boolean | undefined;
   profileName: string;
+  profileColorClass: string;
   showStatus: boolean;
   showChannels: boolean;
   showDate: boolean;
@@ -145,7 +132,7 @@ const PostTableRow = React.memo(function PostTableRow({
         className="pl-4 pr-2 sm:pl-6"
         onClick={(event) => event.stopPropagation()}
       >
-        <PostSelectionCheckbox
+        <SelectionCheckbox
           checked={selected}
           disabled={selectionDisabled}
           label={t("Select post")}
@@ -202,7 +189,7 @@ const PostTableRow = React.memo(function PostTableRow({
       {showProfile && (
         <PostRowCell className="px-2">
           <span className="flex w-full min-w-0 items-center gap-1.5 truncate text-xs">
-            <span className="size-1.75 shrink-0 rounded-chip bg-accent" />
+            <span className={cn("size-1.75 shrink-0 rounded-chip", profileColorClass)} />
             {profileName}
           </span>
         </PostRowCell>
@@ -302,8 +289,8 @@ export const PostTableView = React.memo(function PostTableView({
     () => groupPostRows(posts, groupBy, brandProfiles),
     [posts, groupBy, brandProfiles],
   );
-  const profileNames = useMemo(
-    () => new Map(brandProfiles.map((profile) => [profile.id, profile.name])),
+  const profiles = useMemo(
+    () => new Map(brandProfiles.map((profile) => [profile.id, profile])),
     [brandProfiles],
   );
   const selectableIds = (canSelect ? posts.filter(canSelect) : posts).map((post) => post.id);
@@ -349,7 +336,7 @@ export const PostTableView = React.memo(function PostTableView({
         <TableHeader>
           <TableRow>
             <TableHead className="pointer-coarse:h-11">
-              <PostSelectionCheckbox
+              <SelectionCheckbox
                 checked={allSelected}
                 disabled={selectionDisabled || selectableIds.length === 0}
                 label={t("Select all visible posts")}
@@ -360,17 +347,19 @@ export const PostTableView = React.memo(function PostTableView({
             {showStatus && <TableHead>{t("Status")}</TableHead>}
             {showChannels && <TableHead>{t("Channels")}</TableHead>}
             {showDate && (
-              <TableHead>
-                <Button
-                  variant="ghost"
-                  className="h-auto justify-start p-0 text-xs font-medium text-ink-3"
-                  aria-label={t("Sort by date")}
-                  onClick={() => onSortChange(sortKey === "date-desc" ? "date-asc" : "date-desc")}
-                >
-                  {t("Publish date")}
-                  <ArrowUpDown className="size-3" />
-                </Button>
-              </TableHead>
+              <SortableTableHead
+                sorted={
+                  sortKey === "date-asc"
+                    ? "ascending"
+                    : sortKey === "date-desc"
+                      ? "descending"
+                      : false
+                }
+                aria-label={t("Sort by date")}
+                onSort={() => onSortChange(sortKey === "date-desc" ? "date-asc" : "date-desc")}
+              >
+                {t("Publish date")}
+              </SortableTableHead>
             )}
             {showProfile && <TableHead>{t("Brand Profile")}</TableHead>}
             {analyticsColumns.map((column) => (
@@ -405,7 +394,7 @@ export const PostTableView = React.memo(function PostTableView({
                     ? tStatus(group.status)
                     : group.id === "all"
                       ? t("All posts")
-                      : (profileNames.get(group.id) ?? t("Unknown profile"));
+                      : (profiles.get(group.id)?.name ?? t("Unknown profile"));
                   return (
                     <Fragment key={group.id}>
                       {groupBy !== "none" && (
@@ -441,26 +430,30 @@ export const PostTableView = React.memo(function PostTableView({
                           </TableCell>
                         </TableRow>
                       )}
-                      {group.posts.map((post) => (
-                        <PostTableRow
-                          key={post.id}
-                          post={post}
-                          selected={selectedIds.has(post.id)}
-                          collapsed={Boolean(isCollapsed)}
-                          selectionDisabled={selectionDisabled || !(canSelect?.(post) ?? true)}
-                          profileName={
-                            profileNames.get(post.brandProfileId) ?? t("Unknown profile")
-                          }
-                          showStatus={showStatus}
-                          showChannels={showChannels}
-                          showDate={showDate}
-                          showProfile={showProfile}
-                          analyticsColumns={analyticsColumns}
-                          timeZone={timeZone}
-                          onToggleSelection={onToggleSelection}
-                          onViewDetails={onViewDetails}
-                        />
-                      ))}
+                      {group.posts.map((post) => {
+                        const profile = profiles.get(post.brandProfileId);
+                        return (
+                          <PostTableRow
+                            key={post.id}
+                            post={post}
+                            selected={selectedIds.has(post.id)}
+                            collapsed={Boolean(isCollapsed)}
+                            selectionDisabled={selectionDisabled || !(canSelect?.(post) ?? true)}
+                            profileName={profile?.name ?? t("Unknown profile")}
+                            profileColorClass={
+                              profile ? brandProfileColorClass(profile.color) : "bg-line"
+                            }
+                            showStatus={showStatus}
+                            showChannels={showChannels}
+                            showDate={showDate}
+                            showProfile={showProfile}
+                            analyticsColumns={analyticsColumns}
+                            timeZone={timeZone}
+                            onToggleSelection={onToggleSelection}
+                            onViewDetails={onViewDetails}
+                          />
+                        );
+                      })}
                     </Fragment>
                   );
                 })}
@@ -481,7 +474,7 @@ export const PostTableView = React.memo(function PostTableView({
         </TableBody>
       </Table>
       {!isLoading && posts.length === 0 && (
-        <Empty className="sticky left-0 min-h-60 w-full gap-3.5 border-0 px-4">
+        <Empty className="sticky left-0 w-full px-4">
           <EmptyDescription>{t("No posts found matching the active filters.")}</EmptyDescription>
           {canCreate && (
             <Button variant="outline" onClick={onCreatePost}>

@@ -144,10 +144,10 @@ function ChannelOutcomeRow({
             <PlatformIcon provider={provider} className="size-4" />
           </span>
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-ink truncate">
+            <p className="text-(length:--font-size-control) font-medium text-ink truncate">
               {channelName ?? t("Unassigned channel")}
             </p>
-            <p className="text-[11px] text-ink-3 truncate">
+            <p className="text-(length:--font-size-micro) text-ink-3 truncate">
               {provider ? platformDisplayName(provider) : t("No platform")}
             </p>
           </div>
@@ -156,14 +156,14 @@ function ChannelOutcomeRow({
       </div>
 
       {!distribution && (
-        <p className="text-[11.5px] text-ink-2">
+        <p className="text-(length:--font-size-micro) text-ink-2">
           {t(
             "Saved destination — not scheduled yet. Scheduling or removing this Channel leaves every other Channel's result unchanged.",
           )}
         </p>
       )}
 
-      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11.5px]">
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-(length:--font-size-micro)">
         {scheduledLabel && (
           <div className="flex items-center gap-1.5 text-ink-2">
             <Clock className="size-3 text-ink-3" />
@@ -195,13 +195,13 @@ function ChannelOutcomeRow({
       </dl>
 
       {hasCaptionOverride && (
-        <p className="text-[11.5px] text-ink-2">
+        <p className="text-(length:--font-size-micro) text-ink-2">
           {t("This Channel publishes its own caption for the post.")}
         </p>
       )}
 
       {status === "needs_reconciliation" && (
-        <p className="flex items-start gap-1.5 text-[11.5px] text-orange">
+        <p className="flex items-start gap-1.5 text-(length:--font-size-micro) text-orange">
           <TriangleAlert className="size-3.5 shrink-0 mt-px" />
           {t(
             "This post's state could not be confirmed with the platform. It may need manual review.",
@@ -210,7 +210,7 @@ function ChannelOutcomeRow({
       )}
 
       {item.errorMessage && (
-        <p className="rounded-control border border-red/20 bg-red-tint px-2 py-1.5 text-[11.5px] text-red">
+        <p className="rounded-control border border-red/20 bg-red-tint px-2 py-1.5 text-(length:--font-size-micro) text-red">
           {item.errorMessage}
         </p>
       )}
@@ -252,7 +252,7 @@ function ChannelOutcomeRow({
           href={distribution.platform_url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-[11.5px] font-medium text-accent-ink hover:underline w-fit"
+          className="inline-flex items-center gap-1 text-(length:--font-size-micro) font-medium text-accent-ink hover:underline w-fit"
         >
           <ExternalLink className="size-3" />
           {t("View on {platform}", { platform: platformDisplayName(provider) })}
@@ -267,7 +267,7 @@ function ChannelOutcomeRow({
               size="sm"
               disabled={retry.isPending}
               onClick={applyRetry}
-              className="h-7 text-xs rounded-control gap-1"
+              className="gap-1"
             >
               <RotateCw className="size-3" />
               {retry.isPending ? t("Retrying…") : t("Retry")}
@@ -286,7 +286,7 @@ function ChannelOutcomeRow({
                   setRescheduleValue(toLocalInputValue(distribution.scheduled_at, timeZone));
                   setRescheduleOpen((open) => !open);
                 }}
-                className="h-7 text-xs rounded-control gap-1"
+                className="gap-1"
               >
                 <CalendarDays className="size-3" />
                 {t("Reschedule")}
@@ -295,7 +295,7 @@ function ChannelOutcomeRow({
                 variant="outline"
                 size="sm"
                 onClick={() => onRequestDelete([distribution.id])}
-                className="h-7 text-xs rounded-control text-destructive border-destructive/30 hover:bg-destructive/10 gap-1"
+                className="gap-1 text-destructive border-destructive/30 hover:bg-destructive/10"
               >
                 <Trash2 className="size-3" />
                 {t("Cancel")}
@@ -311,14 +311,13 @@ function ChannelOutcomeRow({
             type="datetime-local"
             value={rescheduleValue}
             onChange={(event) => setRescheduleValue(event.target.value)}
-            className="h-8 flex-1 rounded-control border border-line bg-page px-2 text-xs text-ink focus:border-line-strong focus:outline-none"
+            className="flex-1 bg-page"
           />
           <Button
             variant="default"
             size="sm"
             disabled={reschedule.isPending || !rescheduleValue}
             onClick={applyReschedule}
-            className="h-8 text-xs rounded-control"
           >
             {reschedule.isPending ? t("Saving…") : t("Apply")}
           </Button>
@@ -391,7 +390,7 @@ export function usePostDetailSurface({
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 gap-1.5 text-(length:--font-size-control)"
+              className="gap-1.5 text-(length:--font-size-control)"
               onClick={() => onEdit(post.id)}
             >
               <Edit3 className="size-3.5" />
@@ -402,7 +401,7 @@ export function usePostDetailSurface({
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 gap-1.5 text-(length:--font-size-control)"
+              className="gap-1.5 text-(length:--font-size-control)"
               onClick={() =>
                 onRequestDelete({
                   kind: "cancel-channels",
@@ -422,7 +421,7 @@ export function usePostDetailSurface({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-7 text-ink-3 hover:text-red"
+                  className="text-ink-3 hover:text-red"
                   aria-label={isDraft ? t("Delete draft") : t("Delete post")}
                   onClick={() =>
                     onRequestDelete({

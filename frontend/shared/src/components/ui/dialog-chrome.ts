@@ -5,5 +5,5 @@ export const dialogChrome = {
   header: "flex flex-col gap-1.5 text-left",
   footer: "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
   title: "text-base font-semibold text-ink",
-  description: "text-[13px] leading-relaxed text-ink-2",
+  description: "text-(length:--font-size-field) leading-relaxed text-ink-2",
 } as const;

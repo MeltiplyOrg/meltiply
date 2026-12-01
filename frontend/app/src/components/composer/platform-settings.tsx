@@ -1,6 +1,7 @@
 import React, { useEffect, useId } from "react";
 import { Input } from "@meltiply/ui/input";
 import { Button } from "@meltiply/ui/button";
+import { Card } from "@meltiply/ui/card";
 import { Switch } from "@meltiply/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@meltiply/ui/select";
 import { useSessionScope } from "@/hooks/use-session-scope";
@@ -129,14 +130,14 @@ function ProviderPanel({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="@container flex flex-col gap-4 rounded-control border border-line bg-surface p-4">
+    <Card className="@container flex flex-col gap-4 rounded-control p-4 shadow-none">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-ink flex items-center gap-2">
           {t("{name} Configuration", { name: channelName })}
         </span>
       </div>
       {children}
-    </div>
+    </Card>
   );
 }
 

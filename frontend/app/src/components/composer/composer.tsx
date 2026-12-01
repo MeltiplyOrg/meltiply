@@ -26,7 +26,6 @@ import { Textarea } from "@meltiply/ui/textarea";
 import { Switch } from "@meltiply/ui/switch";
 import { Input } from "@meltiply/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@meltiply/ui/select";
-import { PlatformIcon } from "@/components/primitives/platform-icon";
 import { Alert } from "@meltiply/ui/alert";
 import {
   CenterAlertDialog,
@@ -58,8 +57,8 @@ import {
   ChevronDown,
   Replace,
   Plus,
-  type LucideIcon,
 } from "lucide-react";
+import { ComposerSection } from "./composer-section";
 import type { ChannelIntegration } from "@/api/types";
 import type {
   Asset,
@@ -347,39 +346,6 @@ function restoredAttachmentRows(
     }
   }
   return rows;
-}
-
-function ComposerSection({
-  icon: Icon,
-  title,
-  action,
-  className,
-  children,
-}: {
-  icon?: LucideIcon | string;
-  title: string;
-  action?: React.ReactNode;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={cn("flex min-w-0 shrink-0 flex-col gap-3", className)}>
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {typeof Icon === "string" ? (
-            <PlatformIcon provider={Icon} className="size-4 shrink-0" />
-          ) : Icon ? (
-            <Icon className="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-          ) : null}
-          <h3 className="min-w-0 truncate text-(length:--font-size-ui) font-semibold text-ink">
-            {title}
-          </h3>
-        </div>
-        {action}
-      </header>
-      {children}
-    </section>
-  );
 }
 
 export interface ComposerProps {
@@ -1968,7 +1934,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
               size="icon"
               onClick={() => setErrorMessage(null)}
               aria-label={t("Dismiss")}
-              className="text-red hover:bg-red/20 size-7 p-0"
+              className="text-red hover:bg-red/20"
             >
               <X className="size-4" />
             </Button>
@@ -1991,7 +1957,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
               size="icon"
               onClick={() => setValidationErrors([])}
               aria-label={t("Dismiss")}
-              className="text-red hover:bg-red/20 size-7 p-0 self-end"
+              className="self-end text-red hover:bg-red/20"
             >
               <X className="size-4" />
             </Button>
@@ -2042,7 +2008,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
                     markDirty();
                   }}
                   autoGrow
-                  className="min-h-36 max-h-72 resize-none text-base font-normal bg-field"
+                  className="min-h-36 max-h-72 resize-none font-normal"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2 text-(length:--font-size-micro) text-ink-3">
                   <span>
@@ -2366,7 +2332,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
               >
                 <div className="flex flex-col gap-6">
                   <ComposerSection
-                    icon={channel.providerIdentifier}
+                    provider={channel.providerIdentifier}
                     title={targetLabelFor(channel)}
                   >
                     {distribution && (
@@ -2391,7 +2357,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
                           })
                         }
                         autoGrow
-                        className="min-h-36 max-h-72 resize-none text-sm"
+                        className="min-h-36 max-h-72 resize-none font-normal"
                       />
                       <span
                         className={cn(

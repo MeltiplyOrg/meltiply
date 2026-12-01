@@ -2,7 +2,6 @@ import React, { useCallback, useState } from "react";
 import { Check, Ellipsis, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { copyText } from "@meltiply/ui/copy-text";
 import { Button } from "@meltiply/ui/button";
-import { Input } from "@meltiply/ui/input";
 import {
   CenterDialog,
   CenterDialogContent,
@@ -252,33 +251,5 @@ export function ChannelSettingsAction({
         </div>
       </CenterDialogContent>
     </CenterDialog>
-  );
-}
-
-export interface ChannelSelectionCheckboxProps {
-  checked: boolean;
-  disabled?: boolean;
-  label: string;
-  onToggle: () => void;
-  className?: string;
-}
-
-export function ChannelSelectionCheckbox({
-  checked,
-  disabled = false,
-  label,
-  onToggle,
-  className,
-}: ChannelSelectionCheckboxProps): React.ReactElement {
-  return (
-    <Input
-      type="checkbox"
-      checked={checked}
-      disabled={disabled}
-      aria-label={label}
-      className={className}
-      onClick={(event) => event.stopPropagation()}
-      onChange={onToggle}
-    />
   );
 }

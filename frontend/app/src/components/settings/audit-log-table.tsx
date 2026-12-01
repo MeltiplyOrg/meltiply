@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { FilterSelect } from "@meltiply/ui/select";
+import { Skeleton } from "@meltiply/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@meltiply/ui/table";
 import { cn } from "@meltiply/ui/utils";
 import { useI18n } from "@/lib/i18n";
@@ -202,11 +203,32 @@ export function AuditLogTable({
             </TableHeader>
             <TableBody>
               {isPending ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="h-16 text-sm text-ink-2">
-                    <span role="status">{t("Loading audit entries…")}</span>
-                  </TableCell>
-                </TableRow>
+                <>
+                  {[0, 1, 2, 3].map((key) => (
+                    <TableRow key={key} aria-hidden="true">
+                      <TableCell>
+                        <Skeleton className="h-3.5 w-28" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-3.5 w-32" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-3.5 w-36" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="h-3.5 w-24" />
+                      </TableCell>
+                      <TableCell>
+                        <Skeleton className="ml-auto size-7" />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow className="sr-only">
+                    <TableCell colSpan={5}>
+                      <span role="status">{t("Loading audit entries…")}</span>
+                    </TableCell>
+                  </TableRow>
+                </>
               ) : entries.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="h-16 text-sm text-ink-2">
@@ -287,7 +309,7 @@ export function AuditLogTable({
                             <TableCell
                               id={`audit-details-${entry.id}`}
                               colSpan={5}
-                              className="h-auto bg-hover-2/50 py-3"
+                              className="h-auto bg-inset py-3"
                             >
                               {hasState ? (
                                 <div className="grid gap-3 sm:grid-cols-2">

@@ -58,12 +58,10 @@ const SidebarNavRow = forwardRef<
     />
   );
   return title ? (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>{row}</TooltipTrigger>
-        <TooltipContent side={collapsed ? "right" : "bottom"}>{title}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Tooltip>
+      <TooltipTrigger asChild>{row}</TooltipTrigger>
+      <TooltipContent side={collapsed ? "right" : "bottom"}>{title}</TooltipContent>
+    </Tooltip>
   ) : (
     row
   );
@@ -111,189 +109,191 @@ export function SidebarNav({
   const name = workspaceName ?? t("Meltiply Workspace");
   const handleSignOut = useWorkspaceSignOut();
   return (
-    <aside
-      ref={asideRef}
-      className={cn(
-        "relative flex h-full flex-col border-r border-line bg-canvas",
-        !collapsible ? "w-full" : collapsed ? "w-sidebar-collapsed" : "w-sidebar",
-        className,
-      )}
-      aria-label={t("Workspace navigation")}
-    >
-      <SidebarGlideHighlight containerRef={asideRef} snapThreshold={26} />
-      <div
-        className={cn("flex h-topbar shrink-0 items-center gap-2 px-3", !collapsible && "pr-12")}
+    <TooltipProvider>
+      <aside
+        ref={asideRef}
+        className={cn(
+          "relative flex h-full flex-col border-r border-line bg-canvas",
+          !collapsible ? "w-full" : collapsed ? "w-sidebar-collapsed" : "w-sidebar",
+          className,
+        )}
+        aria-label={t("Workspace navigation")}
       >
-        <BrandMark className="size-5.5 shrink-0 text-ink" />
-        {!collapsed && (
-          <>
-            <span
-              className="min-w-0 flex-1 truncate text-(length:--font-size-ui) font-semibold"
-              title={name}
-            >
-              {name}
-            </span>
-            {collapsible && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-6 shrink-0"
-                onClick={() => setCollapsed(true)}
-                aria-label={t("Collapse sidebar")}
-                title={t("Collapse sidebar")}
+        <SidebarGlideHighlight containerRef={asideRef} snapThreshold={26} />
+        <div
+          className={cn("flex h-topbar shrink-0 items-center gap-2 px-3", !collapsible && "pr-12")}
+        >
+          <BrandMark className="size-5.5 shrink-0 text-ink" />
+          {!collapsed && (
+            <>
+              <span
+                className="min-w-0 flex-1 truncate text-(length:--font-size-ui) font-semibold"
+                title={name}
               >
-                <PanelLeftClose className="size-3.5" />
-              </Button>
-            )}
-          </>
-        )}
-      </div>
-      <nav className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {collapsed && (
-          <SidebarNavRow
-            collapsed
-            className="mb-1"
-            onClick={() => setCollapsed(false)}
-            aria-label={t("Expand sidebar")}
-            title={t("Expand sidebar")}
-          >
-            <PanelLeftOpen className="size-4" />
+                {name}
+              </span>
+              {collapsible && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-6 shrink-0"
+                  onClick={() => setCollapsed(true)}
+                  aria-label={t("Collapse sidebar")}
+                  title={t("Collapse sidebar")}
+                >
+                  <PanelLeftClose className="size-3.5" />
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+        <nav className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          {collapsed && (
+            <SidebarNavRow
+              collapsed
+              className="mb-1"
+              onClick={() => setCollapsed(false)}
+              aria-label={t("Expand sidebar")}
+              title={t("Expand sidebar")}
+            >
+              <PanelLeftOpen className="size-4" />
+            </SidebarNavRow>
+          )}
+          {!collapsed && <div className={HEADING_CLASS}>{t("Workspace")}</div>}
+          {PRIMARY_NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.id} className="relative">
+                <SidebarNavRow
+                  collapsed={collapsed}
+                  active={currentView === item.id}
+                  onClick={() => onNavigate(item.id)}
+                  onMouseEnter={() => preloadDashboardRoute(item.id)}
+                  onFocus={() => preloadDashboardRoute(item.id)}
+                  onPointerDown={() => preloadDashboardRoute(item.id)}
+                  aria-current={currentView === item.id ? "page" : undefined}
+                  aria-label={t(item.label)}
+                  title={collapsed ? t(item.label) : undefined}
+                >
+                  <Icon className="size-4" />
+                  {!collapsed && <span>{t(item.label)}</span>}
+                </SidebarNavRow>
+              </div>
+            );
+          })}
+        </nav>
+        <div className="shrink-0 border-t border-line px-2 py-2">
+          <SidebarNavRow asChild collapsed={collapsed}>
+            <a
+              href="https://meltiply.com/docs"
+              target="_blank"
+              rel="noreferrer"
+              data-theme-link
+              aria-label={t("Help and resources")}
+              title={collapsed ? t("Help and resources") : undefined}
+            >
+              <CircleHelp className="size-4" />
+              {!collapsed && t("Help and resources")}
+            </a>
           </SidebarNavRow>
-        )}
-        {!collapsed && <div className={HEADING_CLASS}>{t("Workspace")}</div>}
-        {PRIMARY_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div key={item.id} className="relative">
+          {UTILITY_NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
               <SidebarNavRow
+                key={item.id}
                 collapsed={collapsed}
                 active={currentView === item.id}
                 onClick={() => onNavigate(item.id)}
                 onMouseEnter={() => preloadDashboardRoute(item.id)}
                 onFocus={() => preloadDashboardRoute(item.id)}
-                onPointerDown={() => preloadDashboardRoute(item.id)}
-                aria-current={currentView === item.id ? "page" : undefined}
                 aria-label={t(item.label)}
+                aria-current={currentView === item.id ? "page" : undefined}
                 title={collapsed ? t(item.label) : undefined}
               >
                 <Icon className="size-4" />
-                {!collapsed && <span>{t(item.label)}</span>}
+                {!collapsed && t(item.label)}
               </SidebarNavRow>
-            </div>
-          );
-        })}
-      </nav>
-      <div className="shrink-0 border-t border-line px-2 py-2">
-        <SidebarNavRow asChild collapsed={collapsed}>
-          <a
-            href="https://meltiply.com/docs"
-            target="_blank"
-            rel="noreferrer"
-            data-theme-link
-            aria-label={t("Help and resources")}
-            title={collapsed ? t("Help and resources") : undefined}
-          >
-            <CircleHelp className="size-4" />
-            {!collapsed && t("Help and resources")}
-          </a>
-        </SidebarNavRow>
-        {UTILITY_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          return (
-            <SidebarNavRow
-              key={item.id}
-              collapsed={collapsed}
-              active={currentView === item.id}
-              onClick={() => onNavigate(item.id)}
-              onMouseEnter={() => preloadDashboardRoute(item.id)}
-              onFocus={() => preloadDashboardRoute(item.id)}
-              aria-label={t(item.label)}
-              aria-current={currentView === item.id ? "page" : undefined}
-              title={collapsed ? t(item.label) : undefined}
-            >
-              <Icon className="size-4" />
-              {!collapsed && t(item.label)}
-            </SidebarNavRow>
-          );
-        })}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarNavRow
-              collapsed={collapsed}
-              glideTarget={false}
-              className="h-9"
+            );
+          })}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <SidebarNavRow
+                collapsed={collapsed}
+                glideTarget={false}
+                className="h-9"
+                aria-label={t("Account menu")}
+                title={collapsed ? t("Account menu") : undefined}
+              >
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  <AccountAvatar src={user?.avatarUrl} />
+                </span>
+                {!collapsed && (
+                  <>
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink">
+                      {user?.name || t("Creator")}
+                    </span>
+                    <ChevronsUpDown className="size-3.25 shrink-0 text-ink-3" />
+                  </>
+                )}
+              </SidebarNavRow>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              sideOffset={8}
+              highlight={false}
+              className="w-65"
               aria-label={t("Account menu")}
-              title={collapsed ? t("Account menu") : undefined}
             >
-              <span className="flex size-4 shrink-0 items-center justify-center">
-                <AccountAvatar src={user?.avatarUrl} />
-              </span>
-              {!collapsed && (
-                <>
-                  <span className="min-w-0 flex-1 truncate font-medium text-ink">
+              <div className="flex min-w-0 items-center gap-2.5 px-2 pb-2.5 pt-2">
+                <AccountAvatar src={user?.avatarUrl} className="size-8" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-(length:--font-size-ui) font-semibold">
                     {user?.name || t("Creator")}
-                  </span>
-                  <ChevronsUpDown className="size-3.25 shrink-0 text-ink-3" />
-                </>
-              )}
-            </SidebarNavRow>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="top"
-            align="start"
-            sideOffset={8}
-            highlight={false}
-            className="w-65"
-            aria-label={t("Account menu")}
-          >
-            <div className="flex min-w-0 items-center gap-2.5 px-2 pb-2.5 pt-2">
-              <AccountAvatar src={user?.avatarUrl} className="size-8" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-(length:--font-size-ui) font-semibold">
-                  {user?.name || t("Creator")}
+                  </div>
+                  <div className="truncate text-xs text-ink-3">{user?.email}</div>
                 </div>
-                <div className="truncate text-xs text-ink-3">{user?.email}</div>
               </div>
-            </div>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => onNavigate("settings", { search: "section=account" })}
-            >
-              <Settings className="size-3.75" />
-              {t("Account settings")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>{t("Theme")}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              variant="segment"
-              value={requestedTheme}
-              onValueChange={(value) => {
-                const theme = ACCOUNT_THEMES.find((option) => option.value === value);
-                if (theme) setTheme(theme.value);
-              }}
-              aria-label={t("Theme")}
-              className="mx-1.5 mb-1.5 flex"
-            >
-              {ACCOUNT_THEMES.map(({ value, icon: Icon }) => (
-                <DropdownMenuRadioItem
-                  key={value}
-                  value={value}
-                  variant="segment"
-                  onSelect={(event) => event.preventDefault()}
-                >
-                  <Icon className="size-3.25" aria-hidden="true" />
-                  {value === "light" ? t("Light") : value === "dark" ? t("Dark") : t("System")}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void handleSignOut()}>
-              <LogOut className="size-3.75" />
-              {t("Sign out")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </aside>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => onNavigate("settings", { search: "section=account" })}
+              >
+                <Settings className="size-3.75" />
+                {t("Account settings")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t("Theme")}</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                variant="segment"
+                value={requestedTheme}
+                onValueChange={(value) => {
+                  const theme = ACCOUNT_THEMES.find((option) => option.value === value);
+                  if (theme) setTheme(theme.value);
+                }}
+                aria-label={t("Theme")}
+                className="mx-1.5 mb-1.5 flex"
+              >
+                {ACCOUNT_THEMES.map(({ value, icon: Icon }) => (
+                  <DropdownMenuRadioItem
+                    key={value}
+                    value={value}
+                    variant="segment"
+                    onSelect={(event) => event.preventDefault()}
+                  >
+                    <Icon className="size-3.25" aria-hidden="true" />
+                    {value === "light" ? t("Light") : value === "dark" ? t("Dark") : t("System")}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void handleSignOut()}>
+                <LogOut className="size-3.75" />
+                {t("Sign out")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </aside>
+    </TooltipProvider>
   );
 }

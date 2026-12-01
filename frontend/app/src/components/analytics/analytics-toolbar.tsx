@@ -12,12 +12,12 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@melti
 import { cn } from "@meltiply/ui/utils";
 import {
   TopToolbar,
-  TopToolbarButton,
   TopToolbarFilterChip,
   TopToolbarFilterChips,
   TopToolbarFilters,
   TopToolbarReset,
 } from "@/components/layout/top-toolbar";
+import { TopToolbarButton } from "@/components/primitives/top-toolbar-button";
 import {
   BrandProfileSelect,
   brandProfileFilterLabel,

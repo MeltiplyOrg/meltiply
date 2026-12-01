@@ -243,8 +243,8 @@ export default function WorkspaceSettings() {
       <div
         ref={contentRef}
         className={cn(
-          "min-h-0 min-w-0 px-4 pb-20 pt-4 sm:px-6 sm:pt-6",
-          section === "administration" ? "overflow-hidden" : "overflow-y-auto",
+          "min-h-0 min-w-0 px-4 pt-4 sm:px-6 sm:pt-6",
+          section === "administration" ? "overflow-hidden pb-4 sm:pb-6" : "overflow-y-auto pb-20",
         )}
       >
         <div
@@ -273,7 +273,8 @@ export default function WorkspaceSettings() {
                       onClick={() => setTheme(theme)}
                       className={cn(
                         "h-auto w-48 max-w-full flex-col items-stretch gap-3 p-3",
-                        requestedTheme === theme && "border-accent ring-1 ring-accent",
+                        requestedTheme === theme &&
+                          "border-accent bg-accent-tint shadow-none hover:bg-accent-tint",
                       )}
                     >
                       <span

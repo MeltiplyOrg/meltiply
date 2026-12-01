@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert } from "@meltiply/ui/alert";
 import { Button } from "@meltiply/ui/button";
 import { Switch } from "@meltiply/ui/switch";
+import { toast } from "@meltiply/ui/toast";
 import { useWorkspace } from "@/context/workspace.context";
 import { useSessionScope } from "@/hooks/use-session-scope";
 import { useI18n } from "@/lib/i18n";
@@ -39,6 +40,10 @@ export function ReportingSettings(): React.ReactElement {
     try {
       await save.mutateAsync({ diagnostics, usage });
       setChoiceOverride(null);
+      toast(t("Improvement reporting"), {
+        description: t("Confirmed"),
+        variant: "success",
+      });
     } catch (cause) {
       setError(errorMessage(cause, t("Your choices could not be saved. Try again.")));
     }

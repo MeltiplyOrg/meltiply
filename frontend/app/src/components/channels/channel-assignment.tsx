@@ -4,11 +4,14 @@ import { AlertCircle, ArrowLeft, Check, Link2, Loader2 } from "lucide-react";
 import { Link } from "react-router";
 import { Alert } from "@meltiply/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@meltiply/ui/avatar";
+import { Badge } from "@meltiply/ui/badge";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
+import { ChannelIdentityLines } from "@/components/channels/channel-identity-lines";
+import { formatUsername } from "@/lib/format";
 import { useWorkspace } from "@/context/workspace.context";
 import { useSessionScope } from "@/hooks/use-session-scope";
 import { useI18n } from "@/lib/i18n";
@@ -163,7 +166,7 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
           </div>
           <h1
             id="channel-assignment-title"
-            className="text-2xl font-semibold leading-8 tracking-tight text-ink text-balance"
+            className="text-(length:--text-title) font-semibold leading-8 tracking-page-title text-ink text-balance"
           >
             {platformName
               ? t("Connect {platform}", { platform: platformName })
@@ -203,9 +206,9 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
                 </p>
               </div>
               {selection && selection.accounts.length > 1 ? (
-                <span className="shrink-0 rounded-full border border-line bg-page px-2.5 py-1 text-xs font-semibold text-ink-2">
+                <Badge variant="secondary" className="shrink-0">
                   {t("{count} accounts", { count: selection.accounts.length })}
-                </span>
+                </Badge>
               ) : null}
             </div>
 
@@ -274,16 +277,12 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
                             {(account.display_name?.slice(0, 2) ?? "CH").toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-ink">
-                            {account.display_name ?? t("Unnamed account")}
-                          </p>
-                          <p className="break-words text-xs text-ink-3">
-                            {account.username
-                              ? `${account.username.startsWith("@") ? account.username : `@${account.username}`} · ${t("ID: {id}", { id: account.id })}`
-                              : t("ID: {id}", { id: account.id })}
-                          </p>
-                        </div>
+                        <ChannelIdentityLines
+                          inlineMetadata
+                          name={account.display_name ?? t("Unnamed account")}
+                          usernameLabel={formatUsername(account.username) ?? undefined}
+                          idLabel={t("ID: {id}", { id: account.id })}
+                        />
                       </div>
 
                       <div
@@ -456,7 +455,7 @@ export function ChannelAssignment({
   onSuccess,
 }: ChannelAssignmentProps): React.ReactElement {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-page px-4 py-8 sm:py-12">
+    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-8 sm:py-12">
       <ChannelAssignmentContent selectionId={selectionId} onClose={onClose} onSuccess={onSuccess} />
     </main>
   );

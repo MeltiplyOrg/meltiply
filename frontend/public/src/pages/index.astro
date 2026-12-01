@@ -8,7 +8,6 @@ import SiteFooter from "../components/SiteFooter.astro";
 import Layout from "../components/layout.astro";
 import { LandingPreferences } from "../components/docs-preferences";
 import { HomeSearch } from "../components/search";
-import "../styles/docs.css";
 const appUrl = new URL(
   process.env.APP_URL?.trim() || "https://app.meltiply.com",
 );
@@ -132,6 +131,7 @@ const posts = [
           Get started <Icon name="arrow" />
         </a>
         <button
+          type="button"
           class="icon-button menu-toggle"
           aria-label="Open navigation"
           aria-expanded="false"
@@ -150,6 +150,9 @@ const posts = [
          <a href="#features">Why Meltiply</a>
          <a href="#workflow">How it works</a>
          <a href={signInUrl}>Log in</a>
+         <a class="button button-dark button-small mobile-nav-cta" href={signInUrl}>
+           Get started <Icon name="arrow" />
+         </a>
       </nav>
     </header>
 
@@ -234,6 +237,7 @@ const posts = [
               aria-label="Product preview"
             >
               <button
+                type="button"
                 id="tab-posts"
                 class="preview-tab"
                 role="tab"
@@ -246,6 +250,7 @@ const posts = [
                 <span class="sidebar-count">5</span>
               </button>
               <button
+                type="button"
                 id="tab-channels"
                 class="preview-tab"
                 role="tab"
@@ -297,27 +302,6 @@ const posts = [
                   <AnimatedIcon name="plus" client:idle />
                   Create a post
                 </a>
-              </div>
-              <div
-                class="publishing-summary"
-                aria-label="Demo publishing summary"
-              >
-                <div>
-                  <span class="summary-dot"></span>
-                  <strong>3</strong>
-                  <span>Scheduled</span>
-                </div>
-                <div>
-                  <span class="summary-dot summary-published"></span>
-                  <strong>1</strong>
-                  <span>Published</span>
-                </div>
-                <div>
-                  <span class="summary-dot summary-draft"></span>
-                  <strong>1</strong>
-                  <span>Draft</span>
-                </div>
-                <span class="summary-period">October 5–11, 2026</span>
               </div>
               <div class="publishing-body">
                 <div
@@ -380,6 +364,8 @@ const posts = [
                                 {
                                   "status-published":
                                     post.status === "Published",
+                                  "status-scheduled":
+                                    post.status === "Scheduled",
                                   "status-draft": post.status === "Draft",
                                 },
                               ]}
@@ -401,33 +387,11 @@ const posts = [
                     </tbody>
                   </table>
                 </div>
-                <aside class="delivery-note">
-                  <span class="delivery-icon">
-                    <Icon name="check" />
-                  </span>
-                  <h4>A plan that keeps moving.</h4>
-                  <p>
-                    Your scheduled posts, lined up for delivery. Your next idea,
-                    ready when you are.
-                  </p>
-                  <div class="delivery-step">
-                    <Icon name="check" />
-                    <span>Content prepared</span>
-                  </div>
-                  <div class="delivery-step">
-                    <Icon name="check" />
-                    <span>Channels selected</span>
-                  </div>
-                  <div class="delivery-step">
-                    <Icon name="clock" />
-                    <span>Waiting for publish time</span>
-                  </div>
-                  <span class="demo-label">Illustrative workflow</span>
-                </aside>
               </div>
               <div class="preview-footer">
                 <span>
-                  <Icon name="check" /> All demo changes saved
+                  <Icon name="check" /> All demo changes saved ·{" "}
+                  <span class="demo-label">Illustrative workflow</span>
                 </span>
                 <span>5 posts · 5 channels · one workspace</span>
               </div>
@@ -515,33 +479,11 @@ const posts = [
                     </tbody>
                   </table>
                 </div>
-                <aside class="delivery-note">
-                  <span class="delivery-icon">
-                    <Icon name="check" />
-                  </span>
-                  <h4>Connect once. Publish everywhere.</h4>
-                  <p>
-                    Each social account authorizes Meltiply directly and joins a
-                    Brand Profile, so every post knows exactly where it goes.
-                  </p>
-                  <div class="delivery-step">
-                    <Icon name="check" />
-                    <span>Account authorized</span>
-                  </div>
-                  <div class="delivery-step">
-                    <Icon name="check" />
-                    <span>Brand Profile assigned</span>
-                  </div>
-                  <div class="delivery-step">
-                    <Icon name="clock" />
-                    <span>Ready for your next post</span>
-                  </div>
-                  <span class="demo-label">Illustrative workflow</span>
-                </aside>
               </div>
               <div class="preview-footer">
                 <span>
-                  <Icon name="check" /> Sample accounts, not live connections
+                  <Icon name="check" /> Sample accounts, not live connections ·{" "}
+                  <span class="demo-label">Illustrative workflow</span>
                 </span>
                 <span>5 channels · 2 Brand Profiles</span>
               </div>
@@ -691,7 +633,9 @@ const posts = [
                 <span>
                   A thought worth sharing<small>Tomorrow at 10:00</small>
                 </span>
-                <span class="status">Scheduled</span>
+                <span class="status status-scheduled">
+                  <span />Scheduled
+                </span>
               </div>
               <span class="visual-caption">
                 <span class="connected-dot"></span> Choose when each post
@@ -844,6 +788,16 @@ const posts = [
         document.addEventListener("keydown", (event) => {
           if (event.key === "Escape" && mobileNav && !mobileNav.hidden)
             closeMenu(true);
+        }, { signal: lifetime.signal });
+        document.addEventListener("pointerdown", (event) => {
+          if (!mobileNav || mobileNav.hidden || !menuButton) return;
+          const target = event.target;
+          if (!(target instanceof Node)) return;
+          if (mobileNav.contains(target) || menuButton.contains(target)) return;
+          closeMenu();
+        }, { signal: lifetime.signal });
+        window.matchMedia("(min-width: 901px)").addEventListener("change", (event) => {
+          if (event.matches && mobileNav && !mobileNav.hidden) closeMenu();
         }, { signal: lifetime.signal });
         const tabs = Array.from(
           document.querySelectorAll<HTMLButtonElement>(".preview-tab"),

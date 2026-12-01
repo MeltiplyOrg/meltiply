@@ -45,7 +45,7 @@ const tokenVariableNames = [
   "--platform-instagram",
   "--platform-tiktok",
   "--platform-youtube",
-  "--platform-linkedin",
+  "--platform-threads",
   "--tooltip-bg",
   "--tooltip-fg",
   "--tooltip-muted",

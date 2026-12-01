@@ -19,9 +19,9 @@ import {
   TopToolbarFilters,
   TopToolbarFilterChips,
   TopToolbarFilterChip,
-  TopToolbarButton,
   TopToolbarReset,
 } from "@/components/layout/top-toolbar";
+import { TopToolbarButton } from "@/components/primitives/top-toolbar-button";
 import {
   BrandProfileFilterSelect,
   brandProfileFilterLabel,

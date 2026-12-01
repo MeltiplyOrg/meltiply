@@ -1,8 +1,16 @@
-import { ArrowDown } from "lucide-react";
 import { Badge } from "@meltiply/ui/badge";
 import { Button } from "@meltiply/ui/button";
+import { Empty, EmptyDescription } from "@meltiply/ui/empty";
 import { SegmentedControl } from "@meltiply/ui/segmented-control";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@meltiply/ui/table";
+import {
+  SortableTableHead,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@meltiply/ui/table";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
 import { platformDisplayName } from "@/lib/platforms";
 import { useI18n } from "@/lib/i18n";
@@ -56,13 +64,17 @@ function PlatformSummary({ row }: { row: AnalyticsPostRow }) {
         })}
       </span>
       {partial && (
-        <Badge variant="outline" className="px-1 py-0 text-[10px]" title={unsupported}>
+        <Badge
+          variant="outline"
+          className="px-1.5 py-0 text-(length:--font-size-micro)"
+          title={unsupported}
+        >
           {t("Partial")}
           <span className="sr-only">{` — ${unsupported}`}</span>
         </Badge>
       )}
       {awaitingSync > 0 && (
-        <Badge variant="outline" className="px-1 py-0 text-[10px]">
+        <Badge variant="outline" className="px-1.5 py-0 text-(length:--font-size-micro)">
           {t("Awaiting sync")} {formatAnalyticsInteger(awaitingSync, language)}/
           {formatAnalyticsInteger(row.destination_count, language)}
         </Badge>
@@ -93,22 +105,14 @@ function MetricHeader({
   const { t } = useI18n();
   const label = analyticsMetricLabel(metric, t);
   return (
-    <TableHead
-      aria-sort={activeMetric === metric ? "descending" : "none"}
-      className="whitespace-nowrap text-right"
+    <SortableTableHead
+      align="right"
+      sorted={activeMetric === metric ? "descending" : false}
+      aria-label={t("Sort by {metric}", { metric: label })}
+      onSort={() => onMetricChange(metric)}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onMetricChange(metric)}
-        aria-label={t("Sort by {metric}", { metric: label })}
-        className="h-6 gap-1 whitespace-nowrap px-1 text-xs font-medium text-ink-3 hover:text-ink"
-      >
-        {label}
-        {activeMetric === metric && <ArrowDown className="size-3" aria-hidden="true" />}
-      </Button>
-    </TableHead>
+      {label}
+    </SortableTableHead>
   );
 }
 
@@ -126,9 +130,9 @@ export function TopPostsTable({
   return (
     <div className="flex flex-col gap-3">
       {posts.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-ink-2">
-          {t("No published posts in this range.")}
-        </p>
+        <Empty className="min-h-40">
+          <EmptyDescription>{t("No published posts in this range.")}</EmptyDescription>
+        </Empty>
       ) : (
         <>
           <div className="hidden overflow-x-auto lg:block">

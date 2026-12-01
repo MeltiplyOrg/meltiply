@@ -1,4 +1,6 @@
 import type { ComponentProps } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { Button } from "@meltiply/ui/button";
 import { cn } from "@meltiply/ui/utils";
 
 export function Table({
@@ -46,6 +48,55 @@ export function TableHead({ className, ...props }: ComponentProps<"th">) {
       )}
       {...props}
     />
+  );
+}
+
+export function SortableTableHead({
+  children,
+  sorted = false,
+  align = "left",
+  className,
+  buttonClassName,
+  onSort,
+  "aria-label": ariaLabel,
+  ...props
+}: Omit<ComponentProps<"th">, "onClick"> & {
+  sorted?: false | "ascending" | "descending";
+  align?: "left" | "right";
+  buttonClassName?: string;
+  onSort: () => void;
+}) {
+  const Icon = sorted === "ascending" ? ArrowUp : sorted === "descending" ? ArrowDown : ArrowUpDown;
+  return (
+    <TableHead
+      aria-sort={sorted === false ? "none" : sorted}
+      className={cn(
+        "whitespace-nowrap pointer-coarse:h-11",
+        align === "right" && "text-right",
+        className,
+      )}
+      {...props}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={onSort}
+        aria-label={ariaLabel}
+        className={cn(
+          "h-6 gap-1 whitespace-nowrap px-1 text-xs font-medium text-ink-3 hover:text-ink pointer-coarse:min-h-11",
+          align === "left" ? "-ml-1 justify-start" : "-mr-1 ml-auto",
+          sorted !== false && "text-ink",
+          buttonClassName,
+        )}
+      >
+        {children}
+        <Icon
+          className={cn("size-3 shrink-0", sorted === false && "opacity-60")}
+          aria-hidden="true"
+        />
+      </Button>
+    </TableHead>
   );
 }
 

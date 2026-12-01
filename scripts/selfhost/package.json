@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "miniflare": "5.20261006.0-alpha",
+    "miniflare": "5.20261129.0-beta",
     "nodemailer": "10.2.1",
     "pg": "8.22.0",
     "zod": "4.6.7"

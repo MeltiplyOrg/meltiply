@@ -33,7 +33,7 @@ export function parseDotEnv(content) {
   return result;
 }
 
-export function decodeTunnelAccountId(rawToken) {
+export function decodeTunnelPayload(rawToken) {
   if (!rawToken || typeof rawToken !== "string") return undefined;
   const parts = rawToken.trim().split(/\s+/);
   const token = parts.at(-1);
@@ -42,12 +42,17 @@ export function decodeTunnelAccountId(rawToken) {
     const normalized = token.replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
     const parsed = JSON.parse(Buffer.from(padded, "base64").toString("utf8"));
-    return typeof parsed?.a === "string" && accountIdPattern.test(parsed.a)
-      ? parsed.a.toLowerCase()
-      : undefined;
+    return parsed && typeof parsed === "object" ? parsed : undefined;
   } catch {
     return undefined;
   }
+}
+
+export function decodeTunnelAccountId(rawToken) {
+  const parsed = decodeTunnelPayload(rawToken);
+  return typeof parsed?.a === "string" && accountIdPattern.test(parsed.a)
+    ? parsed.a.toLowerCase()
+    : undefined;
 }
 
 function stripDomainHost(domainOrPattern) {
@@ -140,16 +145,50 @@ export function createCloudflareClient({ apiToken, fetchImpl = fetch, baseUrl = 
         body: JSON.stringify(payload),
         method: "POST",
       }),
+    createDnsRecord: (zoneId, payload) =>
+      request(`/zones/${zoneId}/dns_records`, {
+        body: JSON.stringify(payload),
+        method: "POST",
+      }),
     createReusablePolicy: (accountId, payload) =>
       request(`/accounts/${accountId}/access/policies`, {
         body: JSON.stringify(payload),
         method: "POST",
       }),
+    createTunnel: (accountId, payload) =>
+      request(`/accounts/${accountId}/cfd_tunnel`, {
+        body: JSON.stringify(payload),
+        method: "POST",
+      }),
+    getTunnel: (accountId, tunnelId) => request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}`),
+    getTunnelConfig: (accountId, tunnelId) =>
+      request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`),
+    getTunnelToken: (accountId, tunnelId) =>
+      request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/token`),
     listAccessApps: (accountId) => request(`/accounts/${accountId}/access/apps`),
     listAccounts: () => request("/accounts"),
+    listDnsRecords: (zoneId, name) =>
+      request(`/zones/${zoneId}/dns_records?${new URLSearchParams({ name }).toString()}`),
     listReusablePolicies: (accountId) => request(`/accounts/${accountId}/access/policies`),
+    listTunnels: (accountId, name) => {
+      const params = new URLSearchParams({ is_deleted: "false" });
+      if (name) params.set("name", name);
+      return request(`/accounts/${accountId}/cfd_tunnel?${params.toString()}`);
+    },
+    listZones: (name) =>
+      request(name ? `/zones?${new URLSearchParams({ name }).toString()}` : "/zones"),
     updateAccessApp: (accountId, appId, payload) =>
       request(`/accounts/${accountId}/access/apps/${appId}`, {
+        body: JSON.stringify(payload),
+        method: "PUT",
+      }),
+    updateDnsRecord: (zoneId, recordId, payload) =>
+      request(`/zones/${zoneId}/dns_records/${recordId}`, {
+        body: JSON.stringify(payload),
+        method: "PUT",
+      }),
+    updateTunnelConfig: (accountId, tunnelId, payload) =>
+      request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`, {
         body: JSON.stringify(payload),
         method: "PUT",
       }),
@@ -257,7 +296,7 @@ export async function resolveAccountId(client, { explicitAccountId, tunnelAccoun
   throw new Error(`Multiple Cloudflare accounts found (${choices}). Pass --account-id.`);
 }
 
-async function readOptionalEnvFile(filePath) {
+export async function readOptionalEnvFile(filePath) {
   try {
     return parseDotEnv(await readFile(filePath, "utf8"));
   } catch (error) {

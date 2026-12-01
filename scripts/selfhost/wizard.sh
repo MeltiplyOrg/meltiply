@@ -3,9 +3,10 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 env_file="${SELFHOST_ENV_FILE:-.env.selfhost}"
+skip_tunnel=false
 
 usage() {
-  printf 'usage: %s [--env-file <path>]\n' "$0"
+  printf 'usage: %s [--env-file <path>] [--skip-tunnel]\n' "$0"
 }
 
 while (($# > 0)); do
@@ -26,6 +27,10 @@ while (($# > 0)); do
         usage >&2
         exit 2
       fi
+      shift
+      ;;
+    --skip-tunnel)
+      skip_tunnel=true
       shift
       ;;
     -h|--help)
@@ -400,13 +405,19 @@ if [[ -n "$(get_env "AUTH_SETUP_SECRET")" || -n "$(get_env "BETTER_AUTH_SECRET")
   printf '  TOKEN_ENCRYPTION_KEY  : %s\n' "$(mask_secret "$(get_env "TOKEN_ENCRYPTION_KEY")")"
 fi
 
-print_section "Step 1/8: Public Base URL & Cloudflare Tunnel"
-printf 'No host ports are exposed; all traffic travels outbound-only through Cloudflare Tunnel.\n'
-printf 'Portal: https://one.dash.cloudflare.com/ (Networks -> Tunnels)\n'
-printf 'Point your public hostname to: http://runtime:8080 (or http://127.0.0.1:8080)\n'
-printf 'Guide: docs/self-hosting.md#https-and-public-callbacks\n'
-prompt_plain "APP_URL" "Public base URL (e.g. https://dev.meltiply.com)" "" validate_http_origin
-prompt_secret "CLOUDFLARED_TUNNEL_TOKEN" "Cloudflare Tunnel token" true
+if [[ "$skip_tunnel" == true && -n "$(get_env "APP_URL")" && -n "$(get_env "CLOUDFLARED_TUNNEL_TOKEN")" ]]; then
+  print_section "Step 1/8: Public Base URL & Cloudflare Tunnel (Configured)"
+  printf '  APP_URL                  : %s\n' "$(get_env "APP_URL")"
+  printf '  CLOUDFLARED_TUNNEL_TOKEN : %s\n' "$(mask_secret "$(get_env "CLOUDFLARED_TUNNEL_TOKEN")")"
+else
+  print_section "Step 1/8: Public Base URL & Cloudflare Tunnel"
+  printf 'No host ports are exposed; all traffic travels outbound-only through Cloudflare Tunnel.\n'
+  printf 'Portal: https://one.dash.cloudflare.com/ (Networks -> Tunnels)\n'
+  printf 'Point your public hostname to: http://runtime:8080 (or http://127.0.0.1:8080)\n'
+  printf 'Guide: docs/self-hosting.md#https-and-public-callbacks\n'
+  prompt_plain "APP_URL" "Public base URL (e.g. https://dev.meltiply.com)" "" validate_http_origin
+  prompt_secret "CLOUDFLARED_TUNNEL_TOKEN" "Cloudflare Tunnel token" true
+fi
 
 print_section "Step 2/8: Email / SMTP (Optional)"
 printf 'Enables email verification, password reset links, and member invitations.\n'

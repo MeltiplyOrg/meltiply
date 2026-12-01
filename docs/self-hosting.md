@@ -120,7 +120,9 @@ Linux amd64 and ARM64, with native CI builds and complete Compose smoke checks o
 both architectures; no emulation is required. SMTP is optional; without it the
 installation disables email verification.
 
-From the repository root:
+From the repository root, run `./scripts/selfhost/setup.sh` for a single guided
+setup (Compose check, random secrets, Cloudflare Tunnel/DNS/Access lockdown,
+SMTP/social OAuth walkthrough, and startup), or configure manually:
 
 ```bash
 node scripts/selfhost/configure.mjs

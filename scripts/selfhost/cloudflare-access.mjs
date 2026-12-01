@@ -160,6 +160,14 @@ export function createCloudflareClient({ apiToken, fetchImpl = fetch, baseUrl = 
         body: JSON.stringify(payload),
         method: "POST",
       }),
+    getRateLimitRuleset: async (zoneId) => {
+      try {
+        return await request(`/zones/${zoneId}/rulesets/phases/http_ratelimit/entrypoint`);
+      } catch (error) {
+        if (error?.status === 404) return { rules: [] };
+        throw error;
+      }
+    },
     getTunnel: (accountId, tunnelId) => request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}`),
     getTunnelConfig: (accountId, tunnelId) =>
       request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`),
@@ -177,6 +185,11 @@ export function createCloudflareClient({ apiToken, fetchImpl = fetch, baseUrl = 
     },
     listZones: (name) =>
       request(name ? `/zones?${new URLSearchParams({ name }).toString()}` : "/zones"),
+    putRateLimitRuleset: (zoneId, payload) =>
+      request(`/zones/${zoneId}/rulesets/phases/http_ratelimit/entrypoint`, {
+        body: JSON.stringify(payload),
+        method: "PUT",
+      }),
     updateAccessApp: (accountId, appId, payload) =>
       request(`/accounts/${accountId}/access/apps/${appId}`, {
         body: JSON.stringify(payload),
@@ -191,6 +204,11 @@ export function createCloudflareClient({ apiToken, fetchImpl = fetch, baseUrl = 
       request(`/accounts/${accountId}/cfd_tunnel/${tunnelId}/configurations`, {
         body: JSON.stringify(payload),
         method: "PUT",
+      }),
+    updateZoneSetting: (zoneId, setting, value) =>
+      request(`/zones/${zoneId}/settings/${setting}`, {
+        body: JSON.stringify({ value }),
+        method: "PATCH",
       }),
   };
 }

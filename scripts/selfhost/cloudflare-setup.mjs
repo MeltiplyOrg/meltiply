@@ -170,37 +170,137 @@ export async function ensureTunnelDnsRecord(
   return { action: "updated", record, target };
 }
 
-async function ensureRootEmailProtection(client, { accountId, email, hostname }) {
+function isDenyEveryonePolicy(policy) {
+  return (
+    policy?.decision === "deny" &&
+    Array.isArray(policy.include) &&
+    policy.include.some((rule) => rule && typeof rule === "object" && Object.hasOwn(rule, "everyone"))
+  );
+}
+
+export async function ensureRootEmailProtection(client, { accountId, email, hostname }) {
+  const emails = String(email)
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  if (emails.length === 0) throw new Error("At least one email is required for --protect-email");
+
   const policies = (await client.listReusablePolicies(accountId)) ?? [];
+  const allowInclude = emails.map((addr) => ({ email: { email: addr } }));
   let allowPolicy = policies.find(
     (policy) =>
       policy?.decision === "allow" &&
       Array.isArray(policy.include) &&
-      policy.include.some((rule) => rule?.email?.email?.toLowerCase() === email.toLowerCase()),
+      emails.every((addr) =>
+        policy.include.some((rule) => rule?.email?.email?.toLowerCase() === addr),
+      ),
   );
   if (!allowPolicy) {
     allowPolicy = await client.createReusablePolicy(accountId, {
       decision: "allow",
-      include: [{ email: { email } }],
-      name: `Meltiply Allow (${email})`,
+      include: allowInclude,
+      name: `Meltiply Allow (${emails.join(", ")})`,
     });
   }
+  let denyPolicy = policies.find(isDenyEveryonePolicy);
+  if (!denyPolicy) {
+    denyPolicy = await client.createReusablePolicy(accountId, {
+      decision: "deny",
+      include: [{ everyone: {} }],
+      name: "Meltiply Default Deny",
+    });
+  }
+  const desiredPolicies = [
+    { id: allowPolicy.id, precedence: 1 },
+    { id: denyPolicy.id, precedence: 2 },
+  ];
   const apps = (await client.listAccessApps(accountId)) ?? [];
   const existing = apps.find(
     (app) => app?.type === "self_hosted" && appDomains(app).some((d) => d.toLowerCase() === hostname.toLowerCase()),
   );
   if (existing) {
-    return { action: "unchanged", app: existing, policy: allowPolicy };
+    const existingIds = (existing.policies ?? []).map((p) => p.id);
+    if (existingIds.includes(allowPolicy.id)) {
+      return { action: "unchanged", app: existing, emails, policy: allowPolicy };
+    }
+    const app = await client.updateAccessApp(accountId, existing.id, {
+      destinations: existing.destinations ?? [{ type: "public", uri: hostname }],
+      domain: existing.domain || hostname,
+      name: existing.name || `Meltiply Dashboard (${hostname})`,
+      policies: desiredPolicies,
+      session_duration: existing.session_duration || "168h",
+      type: "self_hosted",
+    });
+    return { action: "updated", app, emails, policy: allowPolicy };
   }
   const app = await client.createAccessApp(accountId, {
     destinations: [{ type: "public", uri: hostname }],
     domain: hostname,
     name: `Meltiply Dashboard (${hostname})`,
-    policies: [{ id: allowPolicy.id, precedence: 1 }],
+    policies: desiredPolicies,
     session_duration: "168h",
     type: "self_hosted",
   });
-  return { action: "created", app, policy: allowPolicy };
+  return { action: "created", app, emails, policy: allowPolicy };
+}
+
+export async function ensureZoneHardening(client, { hostname, zoneId }) {
+  const settingsUpdated = [];
+  const skippedPermissions = [];
+  for (const [setting, value] of [
+    ["always_use_https", "on"],
+    ["min_tls_version", "1.2"],
+    ["automatic_https_rewrites", "on"],
+  ]) {
+    try {
+      await client.updateZoneSetting(zoneId, setting, value);
+      settingsUpdated.push(`${setting}=${value}`);
+    } catch (error) {
+      if (isAuthError(error)) skippedPermissions.push("Zone -> Zone Settings -> Edit");
+      else throw error;
+    }
+  }
+
+  let rateLimitAction = "skipped";
+  const description = `Meltiply auth brute-force guard (${hostname})`;
+  const expression = `(http.host eq "${hostname}" and starts_with(http.request.uri.path, "/api/auth/"))`;
+  try {
+    const ruleset = await client.getRateLimitRuleset(zoneId);
+    const existingRules = Array.isArray(ruleset?.rules) ? ruleset.rules : [];
+    const alreadyPresent = existingRules.some(
+      (rule) => rule?.description === description || rule?.expression === expression,
+    );
+    if (alreadyPresent) {
+      rateLimitAction = "unchanged";
+    } else {
+      const nextRules = [
+        ...existingRules,
+        {
+          action: "block",
+          description,
+          enabled: true,
+          expression,
+          ratelimit: {
+            characteristics: ["cf.colo.id", "ip.src"],
+            mitigation_timeout: 10,
+            period: 10,
+            requests_per_period: 15,
+          },
+        },
+      ];
+      await client.putRateLimitRuleset(zoneId, { rules: nextRules });
+      rateLimitAction = "created";
+    }
+  } catch (error) {
+    if (isAuthError(error)) skippedPermissions.push("Zone -> Zone WAF -> Edit");
+    else rateLimitAction = `skipped (${error.message})`;
+  }
+
+  return {
+    missingPermissions: [...new Set(skippedPermissions)],
+    rateLimitAction,
+    settingsUpdated,
+  };
 }
 
 export function updateDotEnvContent(existingContent, updates) {
@@ -304,6 +404,7 @@ export async function runCloudflareSetup(
     bypassMedia = true,
     existingTunnelId,
     forceDns = false,
+    hardenZone = false,
     hostname,
     protectEmail,
     tunnelName,
@@ -371,6 +472,12 @@ export async function runCloudflareSetup(
     }
   }
 
+  let zoneHardeningResult;
+  if (hardenZone && zone?.id) {
+    zoneHardeningResult = await ensureZoneHardening(client, { hostname, zoneId: zone.id });
+    missingPermissions.push(...zoneHardeningResult.missingPermissions);
+  }
+
   if (writeEnv && tunnelResult?.token) {
     await writeEnv({
       APP_URL: `https://${hostname}`,
@@ -395,6 +502,7 @@ export async function runCloudflareSetup(
         }
       : undefined,
     zone: zone ? { id: zone.id, name: zone.name } : undefined,
+    zoneHardening: zoneHardeningResult,
   };
 }
 
@@ -404,6 +512,7 @@ function parseArgs(argv) {
     bypassMedia: true,
     envFile: ".env.selfhost",
     forceDns: false,
+    hardenZone: false,
     help: false,
     inspect: false,
     json: false,
@@ -416,6 +525,7 @@ function parseArgs(argv) {
     else if (arg === "--apply") args.apply = true;
     else if (arg === "--inspect") args.inspect = true;
     else if (arg === "--force-dns") args.forceDns = true;
+    else if (arg === "--harden-zone") args.hardenZone = true;
     else if (arg === "--no-bypass-media") args.bypassMedia = false;
     else if (arg === "--json") args.json = true;
     else if (arg === "--token-url") args.tokenUrl = true;
@@ -443,7 +553,8 @@ function usageText() {
     "  --apply                   Provision/reconcile Tunnel, DNS, Access bypass, and .env.selfhost",
     "  --app-url <url>           Public base URL (for example https://dev.meltiply.com)",
     "  --tunnel-name <name>      Custom Cloudflare Tunnel name",
-    "  --protect-email <email>   Protect the dashboard root hostname for this email in Zero Trust",
+    "  --protect-email <emails>  Lock down dashboard root in Zero Trust (comma-separated emails)",
+    "  --harden-zone             Enable Always HTTPS, TLS 1.2+, and /api/auth/ rate limiting",
     "  --no-bypass-media         Skip creating the /api/v1/provider-media/* bypass rule",
     "  --force-dns               Update an existing non-matching DNS record for the hostname",
     "  --env-file <path>         Self-host env file (default: .env.selfhost)",
@@ -579,6 +690,7 @@ export async function main(argv = process.argv.slice(2)) {
     bypassMedia: args.bypassMedia,
     existingTunnelId,
     forceDns: args.forceDns,
+    hardenZone: args.hardenZone,
     hostname,
     protectEmail: args.protectEmail,
     tunnelName: args.tunnelName,
@@ -604,7 +716,14 @@ export async function main(argv = process.argv.slice(2)) {
       `Zone: ${summary.zone ? `${summary.zone.name} (${summary.zone.id})` : "unavailable"}`,
       `Tunnel: ${summary.tunnel ? `${summary.tunnel.name} (${summary.tunnel.id}) [${summary.tunnel.action}, ingress=${summary.tunnel.ingressAction}]` : "skipped"}`,
       `DNS: ${summary.dns ? `${summary.dns.action} -> ${summary.dns.target}` : "skipped"}`,
+      `Dashboard Access lock: ${summary.rootAccess ? `${summary.rootAccess.action} (${summary.rootAccess.emails.join(", ")})` : "unchanged/skipped"}`,
       `Media bypass: ${summary.mediaBypass ? `${summary.mediaBypass.bypassDomain} [${summary.mediaBypass.action}]` : "skipped"}`,
+      ...(summary.zoneHardening
+        ? [
+            `Zone TLS/HTTPS: ${summary.zoneHardening.settingsUpdated.join(", ") || "skipped"}`,
+            `Auth rate limit: ${summary.zoneHardening.rateLimitAction}`,
+          ]
+        : []),
       `Probe ${postProbe.url}: HTTP ${postProbe.status}${postProbe.blockedByAccess ? " (propagating — retry in a few seconds)" : " (bypass active)"}`,
       ...(summary.missingPermissions.length > 0
         ? [

@@ -6,8 +6,10 @@ import { test } from "node:test";
 
 import {
   CLOUDFLARE_MINIMAL_TOKEN_URL,
+  ensureRootEmailProtection,
   ensureTunnel,
   ensureTunnelDnsRecord,
+  ensureZoneHardening,
   findZoneForHostname,
   mergeTunnelIngress,
   runCloudflareSetup,
@@ -150,4 +152,57 @@ test("handles local-managed tunnel cleanly without calling updateTunnelConfig", 
   assert.equal(result.action, "reused");
   assert.equal(result.ingressAction, "local_managed");
   assert.equal(result.token, "local-tok");
+});
+
+test("creates reusable allow+deny root protection and hardens TLS/auth rate limit", async () => {
+  const createdPolicies = [];
+  let createdApp;
+  const root = await ensureRootEmailProtection(
+    {
+      listReusablePolicies: async () => [],
+      createReusablePolicy: async (_acc, payload) => {
+        const policy = { id: `pol-${createdPolicies.length + 1}`, ...payload };
+        createdPolicies.push(policy);
+        return policy;
+      },
+      listAccessApps: async () => [],
+      createAccessApp: async (_acc, payload) => {
+        createdApp = { id: "app-root", ...payload };
+        return createdApp;
+      },
+    },
+    { accountId: "acc-1", email: "owner@example.com, team@example.com", hostname: "app.example.com" },
+  );
+  assert.equal(root.action, "created");
+  assert.deepEqual(createdPolicies[0].include, [
+    { email: { email: "owner@example.com" } },
+    { email: { email: "team@example.com" } },
+  ]);
+  assert.equal(createdPolicies[1].decision, "deny");
+  assert.deepEqual(createdApp.policies, [
+    { id: "pol-1", precedence: 1 },
+    { id: "pol-2", precedence: 2 },
+  ]);
+
+  const settingsCalls = [];
+  let putRulesetPayload;
+  const hardened = await ensureZoneHardening(
+    {
+      updateZoneSetting: async (_zone, setting, value) => {
+        settingsCalls.push([setting, value]);
+      },
+      getRateLimitRuleset: async () => ({ rules: [] }),
+      putRateLimitRuleset: async (_zone, payload) => {
+        putRulesetPayload = payload;
+      },
+    },
+    { hostname: "app.example.com", zoneId: "zone-1" },
+  );
+  assert.deepEqual(settingsCalls, [
+    ["always_use_https", "on"],
+    ["min_tls_version", "1.2"],
+    ["automatic_https_rewrites", "on"],
+  ]);
+  assert.equal(hardened.rateLimitAction, "created");
+  assert.match(putRulesetPayload.rules[0].expression, /\/api\/auth\//);
 });

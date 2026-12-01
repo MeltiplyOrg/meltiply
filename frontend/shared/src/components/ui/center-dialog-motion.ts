@@ -191,6 +191,47 @@ function morphHandoff(
   arriving.visible = start;
 }
 
+function handleDialogStateMutation(surface: DialogSurface): void {
+  const { element } = surface;
+  if (element.dataset.state === "open" && element.hasAttribute("data-dialog-covered")) {
+    const previous = neighbourSurface(
+      surface,
+      (candidate) =>
+        candidate.element.dataset.state === "open" &&
+        !candidate.element.hasAttribute("data-dialog-covered") &&
+        candidate.element.isConnected,
+    );
+    const to = restingBox(surface);
+    const from = previous === undefined ? null : restingBox(previous);
+    if (previous !== undefined && from !== null && to !== null && sharesCenter(from, to)) {
+      morphHandoff(surface, previous, from, to);
+    }
+    return;
+  }
+  if (element.dataset.state !== "closed" || element.dataset.dialogMotion === "morph-out") return;
+  const successor = neighbourSurface(
+    surface,
+    (candidate) => candidate.element.dataset.state === "open" && candidate.element.isConnected,
+  );
+  if (successor === undefined) return;
+  const from = restingBox(surface);
+  const to = restingBox(successor);
+  if (from === null || to === null || !sharesCenter(from, to)) return;
+  morphHandoff(successor, surface, from, to);
+}
+
+function uncoverCoveredNeighbour(surface: DialogSurface): void {
+  if (surface.element.dataset.dialogMotion === "morph-out") return;
+  const covered = neighbourSurface(
+    surface,
+    (candidate) =>
+      candidate.element.dataset.state === "open" &&
+      candidate.element.hasAttribute("data-dialog-covered") &&
+      candidate.element.isConnected,
+  );
+  if (covered !== undefined) coverSurface(covered, false);
+}
+
 export function useCenterDialogMorph<T extends HTMLElement>(
   forwardedRef: React.ForwardedRef<T>,
 ): React.RefCallback<T> {
@@ -226,34 +267,7 @@ export function useCenterDialogMorph<T extends HTMLElement>(
       }
     }
 
-    const observer = new MutationObserver(() => {
-      if (element.dataset.state === "open" && element.hasAttribute("data-dialog-covered")) {
-        const previous = neighbourSurface(
-          surface,
-          (candidate) =>
-            candidate.element.dataset.state === "open" &&
-            !candidate.element.hasAttribute("data-dialog-covered") &&
-            candidate.element.isConnected,
-        );
-        const to = restingBox(surface);
-        const from = previous === undefined ? null : restingBox(previous);
-        if (previous !== undefined && from !== null && to !== null && sharesCenter(from, to)) {
-          morphHandoff(surface, previous, from, to);
-        }
-        return;
-      }
-      if (element.dataset.state !== "closed" || element.dataset.dialogMotion === "morph-out")
-        return;
-      const successor = neighbourSurface(
-        surface,
-        (candidate) => candidate.element.dataset.state === "open" && candidate.element.isConnected,
-      );
-      if (successor === undefined) return;
-      const from = restingBox(surface);
-      const to = restingBox(successor);
-      if (from === null || to === null || !sharesCenter(from, to)) return;
-      morphHandoff(successor, surface, from, to);
-    });
+    const observer = new MutationObserver(() => handleDialogStateMutation(surface));
     observer.observe(element, { attributes: true, attributeFilter: ["data-state"] });
 
     const releaseTrack = (event: AnimationEvent): void => {
@@ -266,16 +280,7 @@ export function useCenterDialogMorph<T extends HTMLElement>(
     return () => {
       element.querySelectorAll("[data-dialog-snapshot]").forEach((node) => node.remove());
       restoreHiddenAria(surface);
-      if (element.dataset.dialogMotion !== "morph-out") {
-        const covered = neighbourSurface(
-          surface,
-          (candidate) =>
-            candidate.element.dataset.state === "open" &&
-            candidate.element.hasAttribute("data-dialog-covered") &&
-            candidate.element.isConnected,
-        );
-        if (covered !== undefined) coverSurface(covered, false);
-      }
+      uncoverCoveredNeighbour(surface);
       observer.disconnect();
       resize?.disconnect();
       element.removeEventListener("animationend", releaseTrack);

@@ -4,6 +4,10 @@ declare global {
   var __UI_SDK_STRICT__: boolean | undefined;
 }
 
+function hasSupportsMethod(value: typeof globalThis.CSS): value is typeof globalThis.CSS {
+  return typeof value.supports === "function";
+}
+
 if (typeof window !== "undefined") {
   globalThis.__UI_SDK_STRICT__ = true;
 
@@ -34,7 +38,7 @@ if (typeof window !== "undefined") {
       writable: true,
       value: { supports: () => false },
     });
-  } else if (typeof globalThis.CSS.supports !== "function") {
+  } else if (!hasSupportsMethod(globalThis.CSS)) {
     globalThis.CSS.supports = () => false;
   }
 

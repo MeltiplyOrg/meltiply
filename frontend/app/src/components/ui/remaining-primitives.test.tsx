@@ -30,11 +30,16 @@ async function expectAxeClean(container: HTMLElement) {
 describe("Switch", () => {
   it("toggles on Space, ignores Enter, supports uncontrolled state, and passes axe", async () => {
     const onCheckedChange = vi.fn();
-    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    const onSubmit = vi.fn();
     const switchRef = React.createRef<HTMLButtonElement>();
 
     const { container } = render(
-      <form onSubmit={onSubmit}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+      >
         <label htmlFor="digest-switch">Weekly digest</label>
         <Switch
           ref={switchRef}
@@ -247,14 +252,19 @@ describe("Button", () => {
 
 describe("QueueTimezonePicker", () => {
   it("renders inline, ranks substring before gap matches, prevents Enter form submit, and selects via ArrowDown + Enter", async () => {
-    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    const onSubmit = vi.fn();
     const onChange = vi.fn();
 
     function PickerHarness() {
       const [zone, setZone] = React.useState("UTC");
       return (
         <I18nProvider>
-          <form onSubmit={onSubmit}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSubmit();
+            }}
+          >
             <QueueTimezonePicker
               value={zone}
               disabled={false}

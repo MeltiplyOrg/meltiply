@@ -31,6 +31,23 @@ function findAutoFocusTarget(
   return container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? container;
 }
 
+function isFocusResolver(value: DialogInitialFocus): value is () => HTMLElement | null | undefined {
+  return typeof value === "function";
+}
+
+function resolveRequestedInitialFocus(
+  requested: DialogInitialFocus,
+  content: HTMLElement | null,
+  preferClose: boolean,
+): HTMLElement | null {
+  if (isFocusResolver(requested)) return requested() ?? null;
+  if (requested instanceof HTMLElement) return requested;
+  if (requested === "content") return content;
+  if (requested === "none") return null;
+  if (requested === "auto") return findAutoFocusTarget(content, preferClose);
+  return content?.querySelector<HTMLElement>(requested) ?? content;
+}
+
 export function useDialogOpenerFocus({
   defaultInitialFocus = "auto",
   preferCloseOnAuto = false,
@@ -47,11 +64,7 @@ export function useDialogOpenerFocus({
   onOpenAutoFocus?: DialogAutoFocusEventHandler;
   onCloseAutoFocus?: DialogAutoFocusEventHandler;
   contentRef: React.RefObject<HTMLElement | null>;
-}): {
-  captureOpener: (node: HTMLElement | null) => void;
-  initialFocus: DialogInitialFocus;
-  finalFocus: DialogFinalFocus;
-} {
+}) {
   const openerRef = React.useRef<HTMLElement | null>(null);
   const onOpenAutoFocusRef = React.useRef(onOpenAutoFocus);
   const onCloseAutoFocusRef = React.useRef(onCloseAutoFocus);
@@ -82,14 +95,7 @@ export function useDialogOpenerFocus({
           ? directed
           : contentRef.current;
       }
-      if (typeof requested === "function") return requested();
-      if (requested instanceof HTMLElement) return requested;
-      if (requested === "content") return contentRef.current;
-      if (requested === "none") return null;
-      if (requested === "auto") {
-        return findAutoFocusTarget(contentRef.current, preferCloseOnAuto);
-      }
-      return contentRef.current?.querySelector<HTMLElement>(requested) ?? contentRef.current;
+      return resolveRequestedInitialFocus(requested, contentRef.current, preferCloseOnAuto);
     };
   }, [contentRef, defaultInitialFocus, hasOpenAutoFocus, initialFocus, preferCloseOnAuto]);
 

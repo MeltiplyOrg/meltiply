@@ -585,7 +585,15 @@ export function PostsView({
       {postsQuery.isFetchNextPageError && (
         <Alert variant="destructive" className="max-w-md items-center justify-between">
           <span>{t("An error has occurred.")}</span>
-          <Button size="sm" variant="outline" onClick={() => void postsQuery.fetchNextPage()}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void (viewMode === "grid"
+                ? nextGridPage()
+                : postsQuery.fetchNextPage({ cancelRefetch: false }))
+            }
+          >
             {t("Try again")}
           </Button>
         </Alert>

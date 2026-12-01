@@ -323,7 +323,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
         )}
         {mode === "loading" ? (
           <div role="status" aria-busy="true" className="space-y-4">
-            <span className="sr-only">{t("Checking installation…")}</span>
+            <p className="text-sm text-ink-2">{t("Checking installation…")}</p>
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-full" />
             <Skeleton className="h-9 w-28" />

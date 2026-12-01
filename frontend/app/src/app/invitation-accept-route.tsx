@@ -116,7 +116,7 @@ function InvitationAcceptance(): React.ReactElement {
           <Alert variant="destructive">{t("This invitation link is missing its token.")}</Alert>
         ) : preview.isPending ? (
           <div role="status" aria-busy="true" className="space-y-3">
-            <span className="sr-only">{t("Checking invitation…")}</span>
+            <p className="text-sm text-ink-2">{t("Checking invitation…")}</p>
             <Skeleton className="h-4 w-32" />
             <Skeleton className="h-8 w-3/4" />
             <Skeleton className="h-16 w-full" />

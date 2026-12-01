@@ -45,7 +45,6 @@ export function QueueTimezonePicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   useEffect(() => {
@@ -56,7 +55,7 @@ export function QueueTimezonePicker({
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
-      const container = scrollRef.current;
+      const container = listRef.current;
       const selected = container?.querySelector<HTMLElement>('[aria-selected="true"]');
       if (!container || !selected) return;
       container.scrollTop =
@@ -65,7 +64,7 @@ export function QueueTimezonePicker({
     return () => cancelAnimationFrame(frame);
   }, [open]);
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    if (listRef.current) listRef.current.scrollTop = 0;
   }, [search]);
   const matches = useMemo(
     () =>
@@ -128,11 +127,11 @@ export function QueueTimezonePicker({
               }}
             />
           </div>
-          <div ref={scrollRef} className="relative h-60 overflow-y-auto overscroll-contain">
+          <div className="relative overflow-hidden">
             <SlidingHighlight
-              containerRef={scrollRef}
+              containerRef={listRef}
               itemSelector="[data-menu-item]"
-              activeSelector=":is([data-focused], [data-hovered], [aria-selected='true'])"
+              activeSelector="[data-focused], [data-hovered], [aria-selected='true']"
               deferUntilInteraction
             />
             <ListBox
@@ -141,7 +140,7 @@ export function QueueTimezonePicker({
               selectionMode="single"
               selectedKeys={[value]}
               items={matches}
-              className="outline-none"
+              className="h-60 overflow-y-auto overscroll-contain outline-none"
               onSelectionChange={(keys) => {
                 if (keys === "all") return;
                 const zone = keys.values().next().value;

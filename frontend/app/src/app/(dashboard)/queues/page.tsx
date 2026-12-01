@@ -435,7 +435,7 @@ export default function QueuesPage() {
             <div className="p-4 sm:p-6">
               {workspaceLoading ? (
                 <div role="status" aria-busy="true" className="space-y-3">
-                  <span className="sr-only">{t("Loading Queues…")}</span>
+                  <p className="text-sm text-ink-2">{t("Loading Queues…")}</p>
                   <Skeleton className="h-24 w-full rounded-card" />
                   <Skeleton className="h-24 w-full rounded-card" />
                 </div>
@@ -454,7 +454,7 @@ export default function QueuesPage() {
             </div>
           ) : plans.isPending ? (
             <div role="status" aria-busy="true" className="space-y-3 p-4 sm:p-6">
-              <span className="sr-only">{t("Loading Queues…")}</span>
+              <p className="text-sm text-ink-2">{t("Loading Queues…")}</p>
               <Skeleton className="h-24 w-full rounded-card" />
               <Skeleton className="h-24 w-full rounded-card" />
             </div>

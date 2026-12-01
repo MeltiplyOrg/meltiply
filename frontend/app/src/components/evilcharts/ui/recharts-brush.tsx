@@ -231,15 +231,15 @@ function EvilBrush({
   useEffect(() => {
     if (!isControlled) {
       setInternalRange((prev) => {
-        const adjusted = {
-          startIndex: Math.min(prev.startIndex, Math.max(0, totalPoints - 1)),
-          endIndex: Math.min(prev.endIndex, Math.max(0, totalPoints - 1)),
-        };
+        const maxIndex = Math.max(0, totalPoints - 1);
+        const endIndex = Math.min(prev.endIndex, maxIndex);
+        const startIndex = Math.min(prev.startIndex, Math.max(0, endIndex - minSpan));
+        const adjusted = { startIndex, endIndex };
         lastCommittedRef.current = adjusted;
         return adjusted;
       });
     }
-  }, [totalPoints, isControlled]);
+  }, [totalPoints, minSpan, isControlled]);
 
   // ── Clamping & committing ───────────────────────────────────────────────
 
@@ -476,7 +476,7 @@ function BrushHandle({
   };
 
   return (
-    <motion.div className="absolute inset-y-0 z-10" style={{ left: position }}>
+    <motion.div className="group absolute inset-y-0 z-10" style={{ left: position }}>
       <div
         role="slider"
         tabIndex={0}
@@ -487,14 +487,14 @@ function BrushHandle({
         aria-valuetext={label}
         onKeyDown={handleKeyDown}
         className={cn(
-          "group absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center rounded-chip after:absolute after:inset-y-0 after:-left-4 after:w-11 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "absolute inset-y-0 flex w-3 cursor-ew-resize touch-none items-center justify-center rounded-chip after:absolute after:inset-y-0 after:-left-4 after:w-11 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isLeft ? "" : "-translate-x-full",
         )}
         {...bind}
       >
         <div
           className={cn(
-            "bg-ink-3 group-hover:bg-ink group-focus-visible:bg-ink relative flex h-4 w-1.5 items-center justify-center rounded-control transition-colors",
+            "bg-ink-3 group-hover:bg-ink group-has-[:focus-visible]:bg-ink relative flex h-4 w-1.5 items-center justify-center rounded-control transition-colors",
             isLeft ? "-left-[5.5px]" : "-right-[5.5px]",
           )}
         >
@@ -509,7 +509,7 @@ function BrushHandle({
       {label && (
         <div
           className={cn(
-            "bg-ink text-ink-inverse pointer-events-none absolute -bottom-3 -translate-y-1/2 rounded-chip px-1.5 py-0.5 text-(length:--font-size-micro) leading-tight font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+            "bg-ink text-ink-inverse pointer-events-none absolute -bottom-3 -translate-y-1/2 rounded-chip px-1.5 py-0.5 text-(length:--font-size-micro) leading-tight font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100",
             isLeft ? "left-1.5" : "right-1.5",
           )}
         >

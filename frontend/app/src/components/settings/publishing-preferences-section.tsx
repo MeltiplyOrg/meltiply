@@ -617,7 +617,10 @@ export function PublishingPreferencesSection(): React.ReactElement {
               setEmailError(null);
               patchRecipient(index, recipient);
             }}
-            onRemoveRecipient={removeRecipient}
+            onRemoveRecipient={(index) => {
+              setEmailError(null);
+              removeRecipient(index);
+            }}
             onAddRecipient={addRecipient}
           />
         </div>

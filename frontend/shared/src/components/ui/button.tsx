@@ -51,12 +51,20 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       loading = false,
       disabled,
       children,
+      onClick,
       ...props
     },
     ref,
   ) => {
     const Comp = asChild ? Slot : "button";
     const isDisabled = Boolean(disabled || loading);
+    const handleClick: React.MouseEventHandler<HTMLButtonElement> | undefined =
+      asChild && isDisabled
+        ? (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        : onClick;
     return (
       <Comp
         className={buttonVariants({ variant, size, className })}
@@ -64,6 +72,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         disabled={!asChild ? isDisabled : undefined}
         aria-disabled={asChild && isDisabled ? true : undefined}
+        onClick={handleClick}
         {...props}
       >
         {loading && !asChild ? (

@@ -163,7 +163,7 @@ export default function SettingsPage({
   if (isLoading) {
     return (
       <div role="status" aria-busy="true" className="space-y-4">
-        <span className="sr-only">{t("Loading settings…")}</span>
+        <p className="text-sm text-ink-2">{t("Loading settings…")}</p>
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-32 w-full rounded-card" />
         <Skeleton className="h-48 w-full rounded-card" />
@@ -326,8 +326,8 @@ export default function SettingsPage({
                             </TableCell>
                           </TableRow>
                         ))}
-                        <TableRow className="sr-only">
-                          <TableCell colSpan={4}>
+                        <TableRow>
+                          <TableCell colSpan={4} className="text-sm text-ink-2">
                             <span role="status">{t("Loading members…")}</span>
                           </TableCell>
                         </TableRow>

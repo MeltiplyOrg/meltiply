@@ -7,6 +7,9 @@ const commentedCodePattern =
 const toolDirectivePattern =
   /^\s*(?:prettier-ignore|eslint-|oxlint-|@ts-|istanbul|c8|v8|vite-ignore|webpackChunkName|@vite-ignore|#__PURE__|@__PURE__|global\s)/;
 const messageClassifierMethods = new Set(["includes", "startsWith", "endsWith", "match", "test"]);
+const bareHostnameLiteralPattern = /^(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i;
+const urlishTextPattern = /(?:url|uri|href|location|host|domain|origin|redirect)/i;
+const hostSubstringMethods = new Set(["includes", "startsWith", "endsWith"]);
 const docCommentAllowedPattern = /\/packages\/[^/]+\/src\//;
 const generatedPattern = /\/generated\//;
 const vendoredPattern = /\/frontend\/app\/src\/components\/evilcharts\//;
@@ -456,6 +459,26 @@ const codebasePlugin = {
           ) {
             report(node);
           }
+        },
+      }),
+    ),
+
+    "no-bare-host-substring": rule(
+      "Do not validate URLs or hosts with bare domain substring matching. Parse the URL and compare hostname labels with an exact match or dot-prefixed suffix.",
+      (context, report) => ({
+        CallExpression(node) {
+          const callee = node.callee;
+          if (
+            callee.type !== "MemberExpression" ||
+            callee.computed ||
+            !hostSubstringMethods.has(callee.property?.name) ||
+            node.arguments[0]?.type !== "Literal" ||
+            !bareHostnameLiteralPattern.test(node.arguments[0].value) ||
+            !urlishTextPattern.test(context.sourceCode.getText(callee.object))
+          ) {
+            return;
+          }
+          report(node);
         },
       }),
     ),

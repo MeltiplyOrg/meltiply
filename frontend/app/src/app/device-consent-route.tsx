@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useSearchParamsState } from "@/lib/navigation";
 import { can, isWorkspaceRole } from "@meltiply/domain";
 import { CheckCircle2, Loader2, MonitorSmartphone, ShieldAlert, XCircle } from "lucide-react";
@@ -152,13 +152,21 @@ export default function DeviceConsentRoute(): React.ReactElement {
   );
 }
 
-function DeviceConsentSurface(): React.ReactElement {
+function DeviceConsentSurface(): React.ReactElement | null {
   const { isSignedIn } = useMeltiplyAuth();
   const [params] = useSearchParamsState();
+  const navigate = useNavigate();
   const [initialCode] = useState(() => normalizeDeviceUserCode(params.get("user_code") ?? ""));
-  if (!isSignedIn) {
-    return <Navigate replace to="/sign-in" search={{ redirect: deviceReturnPath(initialCode) }} />;
-  }
+  useEffect(() => {
+    if (!isSignedIn) {
+      void navigate({
+        replace: true,
+        search: { redirect: deviceReturnPath(initialCode) },
+        to: "/sign-in",
+      });
+    }
+  }, [initialCode, isSignedIn, navigate]);
+  if (!isSignedIn) return null;
   return <DeviceConsent initialCode={initialCode} />;
 }
 

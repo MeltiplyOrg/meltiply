@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useLocation } from "@tanstack/react-router";
-import { TestMemoryRouter } from "@/test/router";
+import { renderTestRoutes } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -113,12 +113,22 @@ function LocationProbe(): React.ReactElement {
   );
 }
 
-function renderRoute(entry: string) {
-  return render(
-    <TestMemoryRouter initialEntries={[entry]}>
+function DeviceRouteWithProbe(): React.ReactElement {
+  return (
+    <>
       <DeviceConsentRoute />
       <LocationProbe />
-    </TestMemoryRouter>,
+    </>
+  );
+}
+
+function renderRoute(entry: string) {
+  return renderTestRoutes(
+    [
+      { component: DeviceRouteWithProbe, path: "/device" },
+      { component: LocationProbe, path: "/sign-in" },
+    ],
+    [entry],
   );
 }
 
@@ -155,7 +165,7 @@ describe("device consent route", () => {
     state.auth.isSignedIn = false;
     const methods = installDeviceFetch();
 
-    renderRoute("/device?user_code=abc-234");
+    await renderRoute("/device?user_code=abc-234");
 
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/sign-in"));
     expect(redirectTarget()).toBe("/device?user_code=ABC234");
@@ -165,7 +175,7 @@ describe("device consent route", () => {
   it("verifies a prefilled user code, displays the request, and never approves on load", async () => {
     const methods = installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
 
     const heading = await screen.findByRole("heading", { name: "Approve melti-cli?" });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -202,7 +212,7 @@ describe("device consent route", () => {
   it("accepts a manually entered user code and keeps it in the review URL", async () => {
     const methods = installDeviceFetch();
 
-    renderRoute("/device");
+    await renderRoute("/device");
     expect(screen.queryByRole("button", { name: "Approve melti-cli" })).not.toBeInTheDocument();
     const slots = screen.getAllByRole("textbox");
     expect(slots).toHaveLength(6);
@@ -229,7 +239,7 @@ describe("device consent route", () => {
   it("denies a request without requiring the matching-code confirmation", async () => {
     const methods = installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
     await screen.findByRole("heading", { name: "Approve melti-cli?" });
     fireEvent.click(screen.getByRole("button", { name: "Deny request" }));
 
@@ -244,7 +254,7 @@ describe("device consent route", () => {
     };
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
     await screen.findByRole("heading", { name: "Approve melti-cli?" });
 
     expect(screen.getByText("Viewer", { selector: "dd" })).toBeInTheDocument();
@@ -258,7 +268,7 @@ describe("device consent route", () => {
       jsonResponse({ error: "invalid_request", error_description: "Invalid user code" }, 400);
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
 
     await screen.findByText(
       "That code doesn't match an active request. Check the code in your terminal and try again.",
@@ -280,7 +290,7 @@ describe("device consent route", () => {
       jsonResponse({ error: "expired_token", error_description: "User code has expired" }, 400);
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
 
     await screen.findByText(
       "This code has expired. Run melti-cli auth login again to get a new code.",
@@ -291,7 +301,7 @@ describe("device consent route", () => {
     state.review = () => jsonResponse({ status: "approved", user_code: "ABC234" });
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
 
     await screen.findByRole("heading", { name: "This request was already approved" });
     expect(screen.queryByRole("button", { name: "Approve melti-cli" })).not.toBeInTheDocument();
@@ -302,7 +312,7 @@ describe("device consent route", () => {
     state.review = () => jsonResponse({ status: "pending", user_code: "ABC234" });
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
 
     await screen.findByText(
       "This request is bound to another account or browser session. Return to the browser session that verified it; if that session is unavailable, run melti-cli auth login again for a new code.",
@@ -323,7 +333,7 @@ describe("device consent route", () => {
       );
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
     await screen.findByRole("heading", { name: "Approve melti-cli?" });
     confirmMatchingCode();
     fireEvent.click(screen.getByRole("button", { name: "Approve melti-cli" }));
@@ -342,7 +352,7 @@ describe("device consent route", () => {
       );
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
     await screen.findByRole("heading", { name: "Approve melti-cli?" });
     confirmMatchingCode();
     fireEvent.click(screen.getByRole("button", { name: "Approve melti-cli" }));
@@ -374,7 +384,7 @@ describe("device consent route", () => {
       );
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
     await screen.findByRole("heading", { name: "Approve melti-cli?" });
     confirmMatchingCode();
     fireEvent.click(screen.getByRole("button", { name: "Approve melti-cli" }));
@@ -389,7 +399,7 @@ describe("device consent route", () => {
       jsonResponse({ error: "unauthorized", error_description: "Authentication required" }, 401);
     installDeviceFetch();
 
-    renderRoute("/device?user_code=ABC234");
+    await renderRoute("/device?user_code=ABC234");
     await screen.findByRole("heading", { name: "Approve melti-cli?" });
     confirmMatchingCode();
     fireEvent.click(screen.getByRole("button", { name: "Approve melti-cli" }));

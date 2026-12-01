@@ -6,8 +6,6 @@ import { cn } from "@meltiply/ui/utils";
 import { useI18n } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
 
-export { TopToolbarButton } from "@/components/primitives/top-toolbar-button";
-
 const MENU_EXIT_MS = 120;
 
 const NESTED_LAYER_SELECTOR =
@@ -39,7 +37,7 @@ export function TopToolbarSearch({
   onChange: (value: string) => void;
   placeholder: string;
   id?: string;
-  ariaLabel?: string;
+  ariaLabel?: string | null;
   className?: string;
 }) {
   const { t } = useI18n();
@@ -51,7 +49,7 @@ export function TopToolbarSearch({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        aria-label={ariaLabel ?? placeholder}
+        aria-label={ariaLabel === undefined ? placeholder : (ariaLabel ?? undefined)}
         className="h-control-sm border-line pl-7 pr-7 text-xs"
       />
       {value && (
@@ -187,7 +185,7 @@ export function TopToolbarFilters({
           aria-label={t("Filters")}
           data-menu-surface=""
           data-state={open && !closing ? "open" : "closed"}
-          className="absolute left-4 top-full z-30 mt-1 max-h-none w-140 max-w-[calc(100%-2rem)] overflow-hidden sm:left-6 sm:max-w-[calc(100%-3rem)]"
+          className="absolute left-4 top-full z-(--z-toolbar-panel) mt-1 flex max-h-[min(420px,70dvh)] w-140 max-w-[calc(100%-2rem)] flex-col overflow-hidden sm:left-6 sm:max-w-[calc(100%-3rem)]"
         >
           <div className="flex min-h-8 items-center justify-between px-2 py-1">
             <h2 data-menu-label="" className="flex-1">
@@ -230,7 +228,7 @@ export function TopToolbarFilters({
                   <span className="text-right text-(length:--font-size-micro) text-ink-3">
                     {index === 0 ? t("Where") : t("and")}
                   </span>
-                  <span className="hidden h-control-sm items-center truncate rounded-chip border border-line bg-field px-2 text-xs sm:flex">
+                  <span className="hidden h-control-sm items-center truncate rounded-control border border-line-strong bg-field px-2 text-xs sm:flex">
                     {field.label}
                   </span>
                   <span className="hidden text-center text-xs text-ink-3 sm:block">{t("is")}</span>
@@ -276,7 +274,7 @@ export function TopToolbarFilters({
                   key={field.id}
                   variant="outline"
                   size="sm"
-                  className="h-5 rounded-chip px-1.5 text-(length:--font-size-micro) font-normal shadow-none"
+                  className="rounded-chip px-2 text-(length:--font-size-micro) font-normal shadow-none"
                   aria-label={t("Add {label} filter", { label: field.label })}
                   onClick={() => {
                     pendingFocusField.current = field.id;

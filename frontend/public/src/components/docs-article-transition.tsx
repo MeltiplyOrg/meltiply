@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { effectEasing } from "@meltiply/ui/effects";
+import { effectEasing, prefersReducedMotion } from "@meltiply/ui/effects";
 
 const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -102,6 +102,7 @@ function createArticleTransition(): ArticleTransition {
   const prepare = (event: DocumentEventMap["astro:before-preparation"]) => {
     if (event.from.pathname === event.to.pathname) return;
     reset();
+    if (prefersReducedMotion()) return;
     const article = document.getElementById("nd-page");
     if (!article) return;
     const sections = articleSections(article);
@@ -156,6 +157,7 @@ function createArticleTransition(): ArticleTransition {
   const reveal = () => {
     if (!pending) return;
     reset();
+    if (prefersReducedMotion()) return;
     const article = document.getElementById("nd-page");
     if (!article) return;
     const sections = articleSections(article);

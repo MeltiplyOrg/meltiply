@@ -10,6 +10,7 @@ import { toast } from "@meltiply/ui/toast";
 import { Alert } from "@meltiply/ui/alert";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
+import { Skeleton } from "@meltiply/ui/skeleton";
 import { Switch } from "@meltiply/ui/switch";
 import { Textarea } from "@meltiply/ui/textarea";
 import type {
@@ -34,6 +35,157 @@ function draftOf(data: PublishingPreferences | undefined): PublishingPreferences
     : null;
 }
 
+function validateEmailNotifications(
+  draft: PublishingPreferencesUpdate,
+  t: (message: string) => string,
+): string | null {
+  const email = draft.notifications.channels.email;
+  if (!email.enabled) return null;
+  if (email.recipients.length === 0) return t("Add at least one recipient before enabling email.");
+  if (email.recipients.some((recipient) => recipient.trim().length === 0)) {
+    return t("Enter an email address for every recipient.");
+  }
+  return null;
+}
+
+function EmailRecipientRow({
+  fieldId,
+  index,
+  recipient,
+  emailError,
+  saving,
+  onPatchRecipient,
+  onRemoveRecipient,
+}: {
+  fieldId: string;
+  index: number;
+  recipient: string;
+  emailError: string | null;
+  saving: boolean;
+  onPatchRecipient: (index: number, recipient: string) => void;
+  onRemoveRecipient: (index: number) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex items-end gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <label htmlFor={`${fieldId}-recipient-${index}`} className="text-xs font-medium text-ink-3">
+          {t("Recipient {number}", { number: index + 1 })}
+        </label>
+        <Input
+          id={`${fieldId}-recipient-${index}`}
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          maxLength={254}
+          value={recipient}
+          aria-invalid={emailError !== null && recipient.trim().length === 0 ? true : undefined}
+          disabled={saving}
+          placeholder="name@example.com"
+          onChange={(event) => onPatchRecipient(index, event.target.value)}
+        />
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={t("Remove recipient {number}", { number: index + 1 })}
+        disabled={saving}
+        onClick={() => onRemoveRecipient(index)}
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </div>
+  );
+}
+
+interface EmailNotificationFieldProps {
+  email: PublishingPreferencesUpdate["notifications"]["channels"]["email"];
+  emailAvailable: boolean;
+  emailError: string | null;
+  saving: boolean;
+  onToggle: (checked: boolean) => void;
+  onPatchRecipient: (index: number, recipient: string) => void;
+  onRemoveRecipient: (index: number) => void;
+  onAddRecipient: () => void;
+}
+
+function EmailNotificationField({
+  email,
+  emailAvailable,
+  emailError,
+  saving,
+  onToggle,
+  onPatchRecipient,
+  onRemoveRecipient,
+  onAddRecipient,
+}: EmailNotificationFieldProps) {
+  const { t } = useI18n();
+  const fieldId = useId();
+  return (
+    <div className="rounded-control border border-line p-3">
+      <label className="flex min-h-11 items-center justify-between gap-4">
+        <span className="text-sm">
+          {t("Email")}
+          <span className="block text-xs text-ink-3">
+            {emailAvailable
+              ? t("Send alerts to one or more email addresses.")
+              : t("Email delivery is not configured for this installation.")}
+          </span>
+        </span>
+        <Switch
+          aria-label={t("Email notifications")}
+          checked={emailAvailable && email.enabled}
+          disabled={saving || !emailAvailable}
+          onCheckedChange={onToggle}
+        />
+      </label>
+      {emailAvailable && email.enabled && (
+        <div className="mt-3 space-y-3 border-t border-line pt-3">
+          <div>
+            <p className="text-xs font-medium text-ink-3">{t("Email recipients")}</p>
+            <p className="mt-1 text-xs text-ink-2">
+              {t("The first recipient appears in To; the rest are blind-copied.")}
+            </p>
+          </div>
+          {email.recipients.map((recipient, index) => (
+            <EmailRecipientRow
+              key={index}
+              fieldId={fieldId}
+              index={index}
+              recipient={recipient}
+              emailError={emailError}
+              saving={saving}
+              onPatchRecipient={onPatchRecipient}
+              onRemoveRecipient={onRemoveRecipient}
+            />
+          ))}
+          {email.recipients.length === 0 && (
+            <p className="text-xs text-ink-2">
+              {t("Add at least one recipient before enabling email.")}
+            </p>
+          )}
+          {emailError && (
+            <p role="alert" className="text-xs text-red">
+              {emailError}
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={saving || email.recipients.length >= 20}
+            onClick={onAddRecipient}
+          >
+            <Plus className="size-4" />
+            {t("Add recipient")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PublishingPreferencesSection(): React.ReactElement {
   const { t } = useI18n();
   const scope = useSessionScope();
@@ -44,7 +196,7 @@ export function PublishingPreferencesSection(): React.ReactElement {
     value: PublishingPreferencesUpdate;
   } | null>(null);
   const [saving, setSaving] = useState(false);
-  const emailFieldId = useId();
+  const [emailError, setEmailError] = useState<string | null>(null);
   const browserTimeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const draft: PublishingPreferencesUpdate | null =
     edited && edited.source === query.data ? edited.value : draftOf(query.data);
@@ -65,9 +217,11 @@ export function PublishingPreferencesSection(): React.ReactElement {
   }
   if (query.isPending || draft === null) {
     return (
-      <p role="status" className="text-sm text-ink-2">
-        {t("Loading publishing preferences…")}
-      </p>
+      <div role="status" aria-busy="true" className="space-y-4">
+        <span className="sr-only">{t("Loading publishing preferences…")}</span>
+        <Skeleton className="h-24 w-full rounded-card" />
+        <Skeleton className="h-40 w-full rounded-card" />
+      </div>
     );
   }
 
@@ -184,20 +338,13 @@ export function PublishingPreferencesSection(): React.ReactElement {
   async function save() {
     if (draft === null || saving) return;
     const email = draft.notifications.channels.email;
-    if (email.enabled && email.recipients.length === 0) {
-      toast(t("Add at least one recipient before enabling email."), {
-        description: t("Email recipients"),
-        variant: "error",
-      });
+    const recipientError = validateEmailNotifications(draft, t);
+    if (recipientError) {
+      setEmailError(recipientError);
+      toast(recipientError, { description: recipientError, variant: "error" });
       return;
     }
-    if (email.enabled && email.recipients.some((recipient) => recipient.trim().length === 0)) {
-      toast(t("Enter an email address for every recipient."), {
-        description: t("Remove blank recipients before enabling email."),
-        variant: "error",
-      });
-      return;
-    }
+    setEmailError(null);
     setSaving(true);
     try {
       const templates = draft.signature_templates.map((template, position) => ({
@@ -443,99 +590,39 @@ export function PublishingPreferencesSection(): React.ReactElement {
               />
             </label>
           ))}
-          <div className="rounded-control border border-line p-3">
-            <label className="flex min-h-11 items-center justify-between gap-4">
-              <span className="text-sm">
-                {t("Email")}
-                <span className="block text-xs text-ink-3">
-                  {emailAvailable
-                    ? t("Send alerts to one or more email addresses.")
-                    : t("Email delivery is not configured for this installation.")}
-                </span>
-              </span>
-              <Switch
-                aria-label={t("Email notifications")}
-                checked={emailAvailable && draft.notifications.channels.email.enabled}
-                disabled={saving || !emailAvailable}
-                onCheckedChange={(checked) =>
-                  setDraft((current) =>
-                    current === null
-                      ? current
-                      : {
-                          ...current,
-                          notifications: {
-                            ...current.notifications,
-                            channels: {
-                              email: {
-                                ...current.notifications.channels.email,
-                                enabled: checked,
-                              },
-                            },
+          <EmailNotificationField
+            email={draft.notifications.channels.email}
+            emailAvailable={emailAvailable}
+            emailError={emailError}
+            saving={saving}
+            onToggle={(checked) =>
+              setDraft((current) =>
+                current === null
+                  ? current
+                  : {
+                      ...current,
+                      notifications: {
+                        ...current.notifications,
+                        channels: {
+                          email: {
+                            ...current.notifications.channels.email,
+                            enabled: checked,
                           },
                         },
-                  )
-                }
-              />
-            </label>
-            {emailAvailable && draft.notifications.channels.email.enabled && (
-              <div className="mt-3 space-y-3 border-t border-line pt-3">
-                <div>
-                  <p className="text-xs font-medium text-ink-3">{t("Email recipients")}</p>
-                  <p className="mt-1 text-xs text-ink-2">
-                    {t("The first recipient appears in To; the rest are blind-copied.")}
-                  </p>
-                </div>
-                {draft.notifications.channels.email.recipients.map((recipient, index) => (
-                  <div key={index} className="flex items-end gap-2">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <label
-                        htmlFor={`${emailFieldId}-recipient-${index}`}
-                        className="text-xs font-medium text-ink-3"
-                      >
-                        {t("Recipient {number}", { number: index + 1 })}
-                      </label>
-                      <Input
-                        id={`${emailFieldId}-recipient-${index}`}
-                        type="email"
-                        autoComplete="email"
-                        inputMode="email"
-                        maxLength={254}
-                        value={recipient}
-                        disabled={saving}
-                        placeholder="name@example.com"
-                        onChange={(event) => patchRecipient(index, event.target.value)}
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("Remove recipient {number}", { number: index + 1 })}
-                      disabled={saving}
-                      onClick={() => removeRecipient(index)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                ))}
-                {draft.notifications.channels.email.recipients.length === 0 && (
-                  <p className="text-xs text-ink-2">
-                    {t("Add at least one recipient before enabling email.")}
-                  </p>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={saving || draft.notifications.channels.email.recipients.length >= 20}
-                  onClick={addRecipient}
-                >
-                  <Plus className="size-4" />
-                  {t("Add recipient")}
-                </Button>
-              </div>
-            )}
-          </div>
+                      },
+                    },
+              )
+            }
+            onPatchRecipient={(index, recipient) => {
+              setEmailError(null);
+              patchRecipient(index, recipient);
+            }}
+            onRemoveRecipient={(index) => {
+              setEmailError(null);
+              removeRecipient(index);
+            }}
+            onAddRecipient={addRecipient}
+          />
         </div>
       </div>
 

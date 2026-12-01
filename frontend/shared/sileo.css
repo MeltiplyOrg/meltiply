@@ -41,8 +41,8 @@
 
   --sileo-fill: var(--surface);
   --sileo-border: var(--line-strong);
-  --sileo-shadow-sm: oklch(0 0 0 / 0.05);
-  --sileo-shadow-lg: oklch(0 0 0 / 0.12);
+  --sileo-shadow-sm: color-mix(in srgb, var(--overlay) 5%, transparent);
+  --sileo-shadow-lg: color-mix(in srgb, var(--overlay) 12%, transparent);
 
   --sileo-state-success: var(--green);
   --sileo-state-success-tint: var(--green-tint);
@@ -56,10 +56,9 @@
   --sileo-state-info-tint: var(--accent-tint);
 }
 
-:root.dark {
-  --sileo-border: oklch(1 0 0 / 0.15);
-  --sileo-shadow-sm: oklch(0 0 0 / 0.28);
-  --sileo-shadow-lg: oklch(0 0 0 / 0.44);
+:is(.dark, [data-palette="dark"]) {
+  --sileo-shadow-sm: color-mix(in srgb, var(--overlay) 28%, transparent);
+  --sileo-shadow-lg: color-mix(in srgb, var(--overlay) 44%, transparent);
 }
 
 [data-sileo-toast] {
@@ -326,8 +325,8 @@
   height: 28px;
   padding: 0 10px;
   margin-top: 10px;
-  border-radius: var(--radius-chip, 6px);
-  border: 1px solid color-mix(in oklch, var(--sileo-tone, var(--ink)) 22%, transparent);
+  border-radius: var(--radius-chip, 4px);
+  border: 1px solid color-mix(in srgb, var(--sileo-tone, var(--ink)) 22%, transparent);
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -340,7 +339,7 @@
 }
 
 [data-sileo-button]:hover {
-  background-color: color-mix(in oklch, var(--sileo-tone, var(--ink)) 20%, transparent);
+  background-color: color-mix(in srgb, var(--sileo-tone, var(--ink)) 20%, transparent);
 }
 
 [data-sileo-button]:active {
@@ -350,6 +349,14 @@
 [data-sileo-button]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  [data-sileo-button] {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 14px;
+  }
 }
 
 [data-sileo-icon="spin"] {

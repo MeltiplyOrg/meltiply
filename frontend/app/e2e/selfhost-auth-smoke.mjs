@@ -249,6 +249,10 @@ export async function ownerBrowserSession({ origin, email, password, setupSecret
     security = page.getByRole("region", { name: "Account security" });
     await security.getByLabel("Current password", { exact: true }).fill(recoveredPassword);
     await security.getByRole("button", { name: "Disable two-factor", exact: true }).click();
+    await page
+      .getByRole("alertdialog", { name: "Disable two-factor", exact: true })
+      .getByRole("button", { name: "Disable two-factor", exact: true })
+      .click();
     await page.waitForURL(/\/sign-in/);
     await signIn(recoveredPassword);
     await page.waitForURL(/\/posts/);

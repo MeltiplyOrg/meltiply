@@ -11,6 +11,7 @@ import { TopToolbarButton } from "@/components/primitives/top-toolbar-button";
 
 import { Button } from "@meltiply/ui/button";
 import { ChannelAvatar } from "@/components/channels/channel-avatar";
+import { ChannelIdentityLines } from "@/components/channels/channel-identity-lines";
 import { formatUsername } from "@/lib/format";
 import { RollingCount } from "@meltiply/ui/rolling-count";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
@@ -24,48 +25,6 @@ export interface DestinationSelectorProps {
   onProfilesChange: (ids: string[]) => void;
   onNavigate?: (view: WorkspaceView, options?: { search?: string }) => void;
   onAddChannel?: () => void;
-}
-
-function ChannelIdentityLines({
-  channel,
-  profileName,
-  usernameLabel,
-  mutedClass,
-  idLabel,
-}: {
-  channel: ChannelIntegration;
-  profileName: string;
-  usernameLabel: string;
-  mutedClass?: string;
-  idLabel: string;
-}) {
-  return (
-    <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-      <span className="flex w-full min-w-0 items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate text-left font-medium">{channel.name}</span>
-        <span className={cn("shrink-0 text-(length:--font-size-micro)", mutedClass)}>
-          {platformDisplayName(channel.providerIdentifier)}
-        </span>
-      </span>
-      <span
-        className={cn(
-          "w-full whitespace-normal break-all text-left text-(length:--font-size-micro)",
-          mutedClass,
-        )}
-      >
-        {usernameLabel}
-      </span>
-      <span className="text-left text-(length:--font-size-micro)">{profileName}</span>
-      <span
-        className={cn(
-          "w-full whitespace-normal break-all text-left font-mono text-(length:--font-size-micro)",
-          mutedClass,
-        )}
-      >
-        {idLabel}
-      </span>
-    </span>
-  );
 }
 
 export function DestinationSelector({
@@ -143,7 +102,7 @@ export function DestinationSelector({
             variant="ghost"
             size="sm"
             onClick={handleAddChannel}
-            className="h-7 gap-1.5 px-2 text-(length:--font-size-control)"
+            className="gap-1.5 text-(length:--font-size-control)"
           >
             <Plus className="size-3.5" />
             <span>{t("Add Channel")}</span>
@@ -176,7 +135,7 @@ export function DestinationSelector({
               variant="outline"
               size="sm"
               onClick={handleAddChannel}
-              className="h-7 gap-1.5 px-2 text-(length:--font-size-control)"
+              className="gap-1.5 text-(length:--font-size-control)"
             >
               <Plus className="size-3.5" />
               <span>{t("Connect a channel")}</span>
@@ -221,10 +180,18 @@ export function DestinationSelector({
                     return (
                       <Tooltip key={channel.id}>
                         <TooltipTrigger asChild>
-                          <div className="flex cursor-not-allowed select-none items-center gap-2 rounded-control border border-line bg-inset p-2 text-(length:--font-size-control) text-ink-3">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-disabled="true"
+                            onClick={(event) => event.preventDefault()}
+                            className="h-auto w-full cursor-not-allowed justify-start gap-2 rounded-control border border-line bg-inset p-2 text-(length:--font-size-control) font-normal text-ink-3 hover:bg-inset hover:text-ink-3 active:bg-inset"
+                          >
                             {avatar}
                             <ChannelIdentityLines
-                              channel={channel}
+                              name={channel.name}
+                              platformLabel={platformDisplayName(channel.providerIdentifier)}
                               profileName={profileName}
                               usernameLabel={usernameLabel}
                               idLabel={idLabel}
@@ -234,7 +201,7 @@ export function DestinationSelector({
                                 {channel.disabled ? t("Disabled") : t("Expired")}
                               </span>
                             )}
-                          </div>
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent>
                           <p>{statusInfo?.reason ?? t("Channel is unavailable")}</p>
@@ -260,11 +227,12 @@ export function DestinationSelector({
                     >
                       {avatar}
                       <ChannelIdentityLines
-                        channel={channel}
+                        name={channel.name}
+                        platformLabel={platformDisplayName(channel.providerIdentifier)}
                         profileName={profileName}
                         usernameLabel={usernameLabel}
                         idLabel={idLabel}
-                        mutedClass={isSelected ? "text-accent-ink/70" : "text-ink-3"}
+                        mutedClassName={isSelected ? "text-accent-ink/70" : "text-ink-3"}
                       />
                       <span
                         aria-hidden="true"

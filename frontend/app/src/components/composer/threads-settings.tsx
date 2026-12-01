@@ -1,9 +1,11 @@
-import { useId } from "react";
+import { useId, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Input } from "@meltiply/ui/input";
 import { Textarea } from "@meltiply/ui/textarea";
 import { Button } from "@meltiply/ui/button";
 import { Switch } from "@meltiply/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@meltiply/ui/select";
+import { cn } from "@meltiply/ui/utils";
 import type { PostTargetInput } from "@/types";
 import type { TranslationValues } from "@/lib/i18n";
 
@@ -79,6 +81,7 @@ export function threadsTargetOptions(
 
 export function ThreadsPublishingFields({ settings, update, updateMany, mediaKinds, t }: Props) {
   const id = useId();
+  const [accountOptionsOpen, setAccountOptionsOpen] = useState(false);
   const method = threadsMethod(settings);
   const attachment = settings.text_attachment;
   const methods = [
@@ -432,65 +435,81 @@ export function ThreadsPublishingFields({ settings, update, updateMany, mediaKin
           >
             {t("Add caption spoiler")}
           </Button>
-          <details className="text-xs text-ink-3">
-            <summary className="cursor-pointer py-2">{t("Account-gated options")}</summary>
-            <div className="mt-2 flex flex-col gap-3">
-              <p>
-                {t(
-                  "Location and Instagram cross-sharing require their optional permissions. Country restrictions require an eligible Threads account. The provider may reject unavailable features.",
-                )}
-              </p>
-              <label className="flex flex-col gap-1">
-                {t("Location ID")}
-                <Input
-                  value={settings.location_id ?? ""}
-                  onChange={(event) => update("location_id", event.target.value || undefined)}
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                {t("Allowed country codes (comma separated)")}
-                <Input
-                  value={settings.allowlisted_country_codes?.join(", ") ?? ""}
-                  onChange={(event) =>
-                    update(
-                      "allowlisted_country_codes",
-                      event.target.value
-                        ? event.target.value
-                            .toUpperCase()
-                            .split(",")
-                            .map((value) => value.trim())
-                        : undefined,
-                    )
+          <div className="text-xs text-ink-3">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={accountOptionsOpen}
+              aria-controls={`${id}-account-options`}
+              onClick={() => setAccountOptionsOpen((current) => !current)}
+              className="-ml-2 justify-start gap-1.5 px-2 text-xs font-medium text-ink-3 hover:text-ink"
+            >
+              <ChevronRight
+                className={cn("size-3.5 transition-transform", accountOptionsOpen && "rotate-90")}
+                aria-hidden="true"
+              />
+              {t("Account-gated options")}
+            </Button>
+            {accountOptionsOpen && (
+              <div id={`${id}-account-options`} className="mt-2 flex flex-col gap-3">
+                <p>
+                  {t(
+                    "Location and Instagram cross-sharing require their optional permissions. Country restrictions require an eligible Threads account. The provider may reject unavailable features.",
+                  )}
+                </p>
+                <label className="flex flex-col gap-1">
+                  {t("Location ID")}
+                  <Input
+                    value={settings.location_id ?? ""}
+                    onChange={(event) => update("location_id", event.target.value || undefined)}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  {t("Allowed country codes (comma separated)")}
+                  <Input
+                    value={settings.allowlisted_country_codes?.join(", ") ?? ""}
+                    onChange={(event) =>
+                      update(
+                        "allowlisted_country_codes",
+                        event.target.value
+                          ? event.target.value
+                              .toUpperCase()
+                              .split(",")
+                              .map((value) => value.trim())
+                          : undefined,
+                      )
+                    }
+                  />
+                </label>
+                <label htmlFor={`${id}-cross`}>{t("Share to Instagram Story")}</label>
+                <Select
+                  value={
+                    settings.crossreshare_to_ig_dark_mode
+                      ? "dark"
+                      : settings.crossreshare_to_ig
+                        ? "light"
+                        : "off"
                   }
-                />
-              </label>
-              <label htmlFor={`${id}-cross`}>{t("Share to Instagram Story")}</label>
-              <Select
-                value={
-                  settings.crossreshare_to_ig_dark_mode
-                    ? "dark"
-                    : settings.crossreshare_to_ig
-                      ? "light"
-                      : "off"
-                }
-                onValueChange={(value) =>
-                  updateMany({
-                    crossreshare_to_ig: value === "light",
-                    crossreshare_to_ig_dark_mode: value === "dark",
-                  })
-                }
-              >
-                <SelectTrigger id={`${id}-cross`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="off">{t("Off")}</SelectItem>
-                  <SelectItem value="light">{t("Light")}</SelectItem>
-                  <SelectItem value="dark">{t("Dark")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </details>
+                  onValueChange={(value) =>
+                    updateMany({
+                      crossreshare_to_ig: value === "light",
+                      crossreshare_to_ig_dark_mode: value === "dark",
+                    })
+                  }
+                >
+                  <SelectTrigger id={`${id}-cross`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="off">{t("Off")}</SelectItem>
+                    <SelectItem value="light">{t("Light")}</SelectItem>
+                    <SelectItem value="dark">{t("Dark")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
         </>
       )}
     </>

@@ -55,6 +55,7 @@ function commitTheme(theme: Theme): void {
   applyThemeImmediately(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", theme === "dark");
+    root.setAttribute("data-palette", theme);
     root.style.colorScheme = theme;
   });
 }
@@ -140,8 +141,12 @@ export function createThemeController(): ThemeController {
     media?.addEventListener("change", onSystemChange);
 
     if (committedTheme() !== snapshot.theme) commitTheme(snapshot.theme);
-    else if (document.documentElement.style.colorScheme === "")
-      document.documentElement.style.colorScheme = snapshot.theme;
+    else {
+      if (document.documentElement.getAttribute("data-palette") !== snapshot.theme)
+        document.documentElement.setAttribute("data-palette", snapshot.theme);
+      if (document.documentElement.style.colorScheme === "")
+        document.documentElement.style.colorScheme = snapshot.theme;
+    }
 
     stopRunning = () => {
       running = false;

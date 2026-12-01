@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
 import { copyText } from "@meltiply/ui/copy-text";
+import { toast } from "@meltiply/ui/toast";
 import {
   CenterAlertDialog,
   CenterAlertDialogAction,
@@ -53,6 +54,7 @@ export function BroadcastControls({ distributionId }: { distributionId: string }
       pending.current?.abort();
       setInfo(null);
       setConfirmEnd(false);
+      toast(t("Broadcast ended"), { description: t("Confirmed"), variant: "success" });
     } catch {
       setError(
         t(

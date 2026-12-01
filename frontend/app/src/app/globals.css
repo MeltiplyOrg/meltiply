@@ -7,7 +7,7 @@
 
 @source "../../../shared";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark, .dark *, [data-palette="dark"], [data-palette="dark"] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -51,14 +51,17 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
+  --color-charcoal: var(--charcoal);
 
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-line-soft: var(--line-soft);
+  --color-grid-line: var(--grid-line);
 
   --color-accent-ink: var(--accent-ink);
   --color-accent-tint: var(--accent-tint);
   --color-accent-tint-solid: var(--accent-tint-solid);
+  --color-on-accent: var(--on-accent);
   --color-green: var(--green);
   --color-green-tint: var(--green-tint);
   --color-green-tint-solid: var(--green-tint-solid);
@@ -67,12 +70,14 @@
   --color-red: var(--red);
   --color-red-tint: var(--red-tint);
   --color-red-tint-solid: var(--red-tint-solid);
+  --color-teal: var(--teal);
+  --color-gray: var(--gray);
 
   --color-platform-facebook: var(--platform-facebook);
   --color-platform-instagram: var(--platform-instagram);
   --color-platform-tiktok: var(--platform-tiktok);
   --color-platform-youtube: var(--platform-youtube);
-  --color-platform-linkedin: var(--platform-linkedin);
+  --color-platform-threads: var(--platform-threads);
 
   --color-tooltip-bg: var(--tooltip-bg);
   --color-tooltip-fg: var(--tooltip-fg);
@@ -283,7 +288,7 @@
   min-height: 0;
   flex-direction: column;
   gap: 10px;
-  padding: 22px 16px 0;
+  padding: 16px 16px 0;
   background: var(--surface);
 }
 

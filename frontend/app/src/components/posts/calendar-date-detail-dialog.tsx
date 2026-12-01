@@ -1,8 +1,10 @@
 import React from "react";
 import { CalendarDays, Edit3, Trash2, Plus, Info } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
+import { Card } from "@meltiply/ui/card";
+import { Empty, EmptyDescription } from "@meltiply/ui/empty";
 import { RollingCount } from "@meltiply/ui/rolling-count";
-import { Input } from "@meltiply/ui/input";
+import { SelectionCheckbox } from "@meltiply/ui/input";
 import {
   CenterDialog,
   CenterDialogContent,
@@ -79,9 +81,8 @@ export const CalendarDateDetailDialog = React.memo(function CalendarDateDetailDi
         <div className="flex flex-col gap-3 py-3">
           {selectableIds.length > 0 && (
             <div className="flex items-center gap-2">
-              <Input
-                type="checkbox"
-                aria-label={t("Select all posts for this day")}
+              <SelectionCheckbox
+                label={t("Select all posts for this day")}
                 checked={allDaySelected}
                 disabled={selectionDisabled}
                 onChange={() => onSetSelection(selectableIds, !allDaySelected)}
@@ -92,9 +93,11 @@ export const CalendarDateDetailDialog = React.memo(function CalendarDateDetailDi
             </div>
           )}
           {posts.length === 0 ? (
-            <div className="py-8 text-center text-ink-3 text-sm">
-              {t("No posts scheduled for this day yet. Click below to schedule one.")}
-            </div>
+            <Empty className="min-h-36 p-6">
+              <EmptyDescription>
+                {t("No posts scheduled for this day yet. Click below to schedule one.")}
+              </EmptyDescription>
+            </Empty>
           ) : (
             posts.map((row) => {
               const preview = resolveRowPreviewAttachment(row);
@@ -104,19 +107,15 @@ export const CalendarDateDetailDialog = React.memo(function CalendarDateDetailDi
               const providers = resolveRowProviders(row);
 
               return (
-                <div
-                  key={row.id}
-                  className="rounded-card border border-line bg-page p-3 flex flex-col gap-2.5"
-                >
+                <Card key={row.id} className="bg-page p-3 flex flex-col gap-2.5 shadow-none">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-1 min-w-0 items-start gap-2.5">
-                      <Input
-                        type="checkbox"
-                        aria-label={t("Select post")}
+                      <SelectionCheckbox
+                        label={t("Select post")}
                         checked={selectedIds.has(row.id)}
                         disabled={selectionDisabled || !(canSelect?.(row) ?? true)}
                         onChange={() => onToggleSelection(row.id)}
-                        className="mt-0.5"
+                        className="mt-0.5 pointer-coarse:-mt-2.5"
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
@@ -148,7 +147,7 @@ export const CalendarDateDetailDialog = React.memo(function CalendarDateDetailDi
                       variant="outline"
                       size="sm"
                       onClick={() => onViewDetails(row.id)}
-                      className="h-7 text-xs rounded-control gap-1"
+                      className="gap-1"
                     >
                       <Info className="size-3" />
                       {t("Details")}
@@ -158,7 +157,7 @@ export const CalendarDateDetailDialog = React.memo(function CalendarDateDetailDi
                         variant="outline"
                         size="sm"
                         onClick={() => onEdit(row.id)}
-                        className="h-7 text-xs rounded-control gap-1"
+                        className="gap-1"
                       >
                         <Edit3 className="size-3" />
                         {t("Edit")}
@@ -169,25 +168,25 @@ export const CalendarDateDetailDialog = React.memo(function CalendarDateDetailDi
                         variant="outline"
                         size="sm"
                         onClick={() => onDelete(row.id)}
-                        className="h-7 text-xs rounded-control text-destructive border-destructive/30 hover:bg-destructive/10"
+                        className="text-destructive border-destructive/30 hover:bg-destructive/10"
                       >
                         <Trash2 className="size-3" />
                         {t("Delete")}
                       </Button>
                     )}
                   </div>
-                </div>
+                </Card>
               );
             })
           )}
         </div>
 
         <CenterDialogFooter className="flex items-center justify-between sm:justify-between w-full">
-          <Button variant="outline" onClick={onClose} className="rounded-control">
+          <Button variant="outline" onClick={onClose}>
             {t("Close")}
           </Button>
           {canMutate && (
-            <Button variant="default" onClick={onScheduleNew} className="rounded-control gap-1.5">
+            <Button variant="default" onClick={onScheduleNew}>
               <Plus className="size-4" />
               {t("Schedule post for this date")}
             </Button>

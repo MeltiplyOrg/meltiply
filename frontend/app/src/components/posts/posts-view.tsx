@@ -583,9 +583,20 @@ export function PostsView({
   const pagination = !isLoading && viewMode !== "calendar" && (
     <div className="flex flex-col items-center gap-2 py-4">
       {postsQuery.isFetchNextPageError && (
-        <p role="alert" className="text-xs text-red">
-          {t("An error has occurred.")}
-        </p>
+        <Alert variant="destructive" className="max-w-md items-center justify-between">
+          <span>{t("An error has occurred.")}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void (viewMode === "grid"
+                ? nextGridPage()
+                : postsQuery.fetchNextPage({ cancelRefetch: false }))
+            }
+          >
+            {t("Try again")}
+          </Button>
+        </Alert>
       )}
       {viewMode === "grid" ? (
         <nav aria-label={t("Posts")} className="flex flex-wrap items-center justify-center gap-2">

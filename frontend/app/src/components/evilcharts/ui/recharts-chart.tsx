@@ -1,5 +1,6 @@
 import * as RechartsPrimitive from "recharts";
 import { cn } from "@meltiply/ui/utils";
+import { useI18n } from "@/lib/i18n";
 import * as React from "react";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -107,7 +108,7 @@ function ChartContainer({
         data-chart={chartId}
         className={cn(
           "min-h-0 w-full flex-1",
-          "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border relative flex flex-col justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
+          "[&_.recharts-cartesian-axis-tick_text]:fill-ink-3 [&_.recharts-cartesian-grid_line]:stroke-line [&_.recharts-curve.recharts-tooltip-cursor]:stroke-line [&_.recharts-polar-grid_*]:stroke-line [&_.recharts-radial-bar-background-sector]:fill-inset [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-inset [&_.recharts-reference-line_*]:stroke-line relative flex flex-col justify-center text-xs [&_.recharts-dot]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           !footer && "aspect-video",
           className,
         )}
@@ -127,15 +128,22 @@ function ChartContainer({
 }
 
 function LoadingIndicator({ isLoading }: { isLoading: boolean }) {
+  const { t } = useI18n();
   if (!isLoading) {
     return null;
   }
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-      <div className="text-primary bg-background flex items-center justify-center gap-2 rounded-md border px-2 py-0.5 text-sm">
-        <div className="border-border border-t-primary h-3 w-3 animate-spin rounded-full border" />
-        <span>Loading</span>
+    <div
+      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+      role="status"
+    >
+      <div className="text-ink bg-surface border-line flex items-center justify-center gap-2 rounded-control border px-2.5 py-1 text-(length:--font-size-ui) shadow-card">
+        <div
+          className="border-line border-t-accent h-3 w-3 animate-spin rounded-full border"
+          aria-hidden="true"
+        />
+        <span>{t("Loading…")}</span>
       </div>
     </div>
   );

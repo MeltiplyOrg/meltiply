@@ -3,6 +3,7 @@ import { ListBox, ListBoxItem } from "react-aria-components";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
+import { SlidingHighlight } from "@meltiply/ui/sliding-highlight";
 import { useI18n } from "@/lib/i18n";
 
 const nonAlphanumericPattern = /[^a-z0-9]/g;
@@ -54,10 +55,11 @@ export function QueueTimezonePicker({
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
-      const list = listRef.current;
-      const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (!list || !selected) return;
-      list.scrollTop = selected.offsetTop - (list.clientHeight - selected.offsetHeight) / 2;
+      const container = listRef.current;
+      const selected = container?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (!container || !selected) return;
+      container.scrollTop =
+        selected.offsetTop - (container.clientHeight - selected.offsetHeight) / 2;
     });
     return () => cancelAnimationFrame(frame);
   }, [open]);
@@ -125,36 +127,47 @@ export function QueueTimezonePicker({
               }}
             />
           </div>
-          <ListBox
-            ref={listRef}
-            aria-label={fieldLabel}
-            selectionMode="single"
-            selectedKeys={[value]}
-            items={matches}
-            className="relative h-60 overflow-y-auto overscroll-contain outline-none"
-            onSelectionChange={(keys) => {
-              if (keys === "all") return;
-              const zone = keys.values().next().value;
-              if (typeof zone === "string" && zones.includes(zone)) {
-                onChange(zone);
-                close();
-              }
-            }}
-            renderEmptyState={() => (
-              <p className="px-2 py-4 text-sm text-ink-3">{t("No timezones found.")}</p>
-            )}
-          >
-            {(zone) => (
-              <ListBoxItem
-                id={zone.id}
-                textValue={zone.id}
-                className="flex min-h-8 cursor-default items-center justify-between gap-2 rounded-control px-2 text-(length:--font-size-control) outline-none data-[focused]:bg-hover pointer-coarse:min-h-11"
-              >
-                <span>{zone.id.replaceAll("_", " ")}</span>
-                {zone.id === value && <Check className="size-3.5 shrink-0 text-accent" />}
-              </ListBoxItem>
-            )}
-          </ListBox>
+          <div className="relative overflow-hidden">
+            <SlidingHighlight
+              containerRef={listRef}
+              itemSelector="[data-menu-item]"
+              activeSelector="[data-focused], [data-hovered], [aria-selected='true']"
+              deferUntilInteraction
+            />
+            <ListBox
+              ref={listRef}
+              aria-label={fieldLabel}
+              selectionMode="single"
+              selectedKeys={[value]}
+              items={matches}
+              className="h-60 overflow-y-auto overscroll-contain outline-none"
+              onSelectionChange={(keys) => {
+                if (keys === "all") return;
+                const zone = keys.values().next().value;
+                if (typeof zone === "string" && zones.includes(zone)) {
+                  onChange(zone);
+                  close();
+                }
+              }}
+              renderEmptyState={() => (
+                <p className="px-2 py-4 text-sm text-ink-3">{t("No timezones found.")}</p>
+              )}
+            >
+              {(zone) => (
+                <ListBoxItem
+                  id={zone.id}
+                  textValue={zone.id}
+                  data-menu-item=""
+                  className="cursor-default pr-8"
+                >
+                  <span className="truncate">{zone.id.replaceAll("_", " ")}</span>
+                  <span data-menu-indicator="">
+                    {zone.id === value && <Check className="size-3.5" aria-hidden="true" />}
+                  </span>
+                </ListBoxItem>
+              )}
+            </ListBox>
+          </div>
         </div>
       )}
     </div>

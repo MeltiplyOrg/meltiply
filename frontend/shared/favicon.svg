@@ -1,18 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 146">
   <style>
-    /* Current BrandMark geometry and palette; browser chrome follows the OS theme. */
     :root {
-      fill: oklch(0.247 0.006 258.361);
+      fill: #1d1c1a;
     }
     .accent {
-      fill: oklch(0.626 0.205 254.947);
+      fill: #4b5bd6;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        fill: oklch(0.964 0.002 247.839);
+        fill: #eceae5;
       }
       .accent {
-        fill: oklch(0.68 0.173 253.301);
+        fill: #8e9af3;
       }
     }
   </style>

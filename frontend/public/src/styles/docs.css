@@ -1,151 +1,6 @@
-@import "tailwindcss";
-@import "fumadocs-ui/css/neutral.css";
+@import "./public-theme.css";
+@import "./search-prefs.css";
 @import "fumadocs-ui/css/preset.css";
-
-@import "@meltiply/ui/tokens.css";
-@import "@meltiply/ui/motion.css";
-
-html {
-  scroll-behavior: auto;
-  scrollbar-width: none;
-}
-
-html::-webkit-scrollbar {
-  display: none;
-}
-
-@custom-variant dark (&:is(.dark, .dark *));
-
-@theme inline {
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
-
-  --color-fd-background: var(--page);
-  --color-fd-foreground: var(--ink);
-  --color-fd-muted: var(--inset);
-  --color-fd-muted-foreground: var(--ink-2);
-  --color-fd-popover: var(--surface);
-  --color-fd-popover-foreground: var(--ink);
-  --color-fd-card: var(--surface);
-  --color-fd-card-foreground: var(--ink);
-  --color-fd-border: var(--line);
-  --color-fd-primary: var(--accent);
-  --color-fd-primary-foreground: var(--on-accent);
-  --color-fd-secondary: var(--canvas);
-  --color-fd-secondary-foreground: var(--ink);
-  --color-fd-accent: var(--hover);
-  --color-fd-accent-foreground: var(--ink);
-  --color-fd-ring: var(--accent);
-  --color-fd-overlay: var(--overlay-dim);
-
-  --color-fd-info: var(--accent);
-  --color-fd-success: var(--green);
-  --color-fd-warning: var(--orange);
-  --color-fd-error: var(--red);
-  --color-fd-idea: var(--orange);
-  --color-fd-diff-add: var(--green-tint);
-  --color-fd-diff-add-symbol: var(--green);
-  --color-fd-diff-remove: var(--red-tint);
-  --color-fd-diff-remove-symbol: var(--red);
-
-  --radius-sm: var(--radius-chip);
-  --radius-md: var(--radius-chip);
-  --radius-lg: var(--radius-control);
-  --radius-xl: var(--radius-card);
-  --radius-2xl: var(--radius-window);
-  --radius-3xl: 9999px;
-  --radius-4xl: 9999px;
-
-  --shadow-hairline: var(--shadow-hairline);
-  --shadow-btn: var(--shadow-btn);
-  --shadow-card: var(--shadow-card);
-  --shadow-raised: var(--shadow-raised);
-  --shadow-overlay: var(--shadow-overlay);
-  --shadow-inset-field: var(--shadow-inset-field);
-}
-
-:root {
-  --overlay-dim: color-mix(in oklab, var(--overlay) 28%, transparent);
-
-  --color-fd-background: var(--page);
-  --color-fd-foreground: var(--ink);
-  --color-fd-muted: var(--inset);
-  --color-fd-muted-foreground: var(--ink-2);
-  --color-fd-popover: var(--surface);
-  --color-fd-popover-foreground: var(--ink);
-  --color-fd-card: var(--surface);
-  --color-fd-card-foreground: var(--ink);
-  --color-fd-border: var(--line);
-  --color-fd-primary: var(--accent);
-  --color-fd-primary-foreground: var(--on-accent);
-  --color-fd-secondary: var(--canvas);
-  --color-fd-secondary-foreground: var(--ink);
-  --color-fd-accent: var(--hover);
-  --color-fd-accent-foreground: var(--ink);
-  --color-fd-ring: var(--accent);
-  --color-fd-overlay: var(--overlay-dim);
-  --color-fd-info: var(--accent);
-  --color-fd-success: var(--green);
-  --color-fd-warning: var(--orange);
-  --color-fd-error: var(--red);
-  --color-fd-idea: var(--orange);
-  --color-fd-diff-add: var(--green-tint);
-  --color-fd-diff-add-symbol: var(--green);
-  --color-fd-diff-remove: var(--red-tint);
-  --color-fd-diff-remove-symbol: var(--red);
-}
-
-.dark {
-  --overlay-dim: color-mix(in oklab, var(--overlay) 55%, transparent);
-}
-
-.dark #nd-sidebar {
-  --color-fd-muted: var(--inset);
-  --color-fd-secondary: var(--canvas);
-  --color-fd-muted-foreground: var(--ink-2);
-}
-
-@layer base {
-  * {
-    border-color: var(--line);
-  }
-
-  body {
-    background-color: var(--page);
-    font-family: var(--font-sans);
-    font-feature-settings:
-      "cv11",
-      "ss01",
-      "rlig" 1,
-      "calt" 1;
-  }
-
-  a:focus-visible,
-  button:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  summary:focus-visible,
-  textarea:focus-visible,
-  [role="button"]:focus-visible,
-  [tabindex]:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  ::selection {
-    background-color: color-mix(in oklab, var(--accent) 22%, transparent);
-  }
-
-  pre,
-  code,
-  samp {
-    font-family: var(--font-mono);
-  }
-}
-
-html {
-  scrollbar-gutter: stable;
-}
 
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
@@ -320,111 +175,11 @@ div:has(+ aside#nd-sidebar-mobile) {
   min-height: 44px;
 }
 
-:is(#nd-sidebar, #nd-sidebar-mobile) .docs-brand [data-brand-mark] {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-}
-
-.docs-prefs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.docs-pref-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-control);
-  background: none;
-  font: inherit;
-  color: var(--ink-3);
-  cursor: pointer;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease;
-}
-
-.docs-pref-button:hover {
-  color: var(--ink);
-}
-
-.docs-pref-button:hover .docs-pref-button-icon {
-  stroke-width: 2.5;
-}
-
-.docs-pref-button[aria-pressed="true"],
-.docs-pref-button[aria-pressed="true"]:hover {
-  background-color: var(--accent-tint);
-  color: var(--accent-ink);
-}
-
-.docs-pref-button-icon {
-  width: 16px;
-  height: 16px;
-  font-size: 14px;
-}
-
-@media (max-width: 47.999rem) {
-  .docs-pref-button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
 @media (pointer: coarse) {
-  .docs-pref-button,
   .docs-nav-item {
     min-width: 44px;
     min-height: 44px;
   }
-}
-
-button[data-search] {
-  color: var(--ink-3);
-  border-radius: var(--radius-control);
-  transition:
-    background-color 160ms ease,
-    color 160ms ease;
-}
-
-button[data-search-full] {
-  display: none !important;
-}
-
-button[data-search]:hover {
-  background-color: var(--hover);
-  color: var(--ink);
-}
-
-body > [data-state]:not(aside):not([role="dialog"]) {
-  background-color: var(--overlay-dim);
-}
-
-body > [role="dialog"] {
-  border-color: var(--line);
-  box-shadow: var(--shadow-overlay);
-}
-
-[role="dialog"] [role="option"] {
-  transition:
-    background-color 160ms ease,
-    color 160ms ease;
-}
-
-[role="dialog"] [role="option"][aria-selected="true"] {
-  background-color: var(--hover-2);
-  color: var(--ink);
-}
-
-[role="dialog"] [role="option"][aria-selected="true"] mark {
-  color: var(--accent-ink);
 }
 
 #nd-page {
@@ -767,7 +522,7 @@ body > [role="dialog"] {
 .docs-article-skeleton > span {
   position: absolute;
   border-radius: 4px;
-  background: color-mix(in oklch, var(--ink-3) 22%, var(--inset));
+  background: color-mix(in srgb, var(--ink-3) 22%, var(--inset));
   animation: docs-article-stream 1200ms ease-in-out infinite;
 }
 
@@ -803,6 +558,12 @@ body > [role="dialog"] {
 [data-docs-heading] > button[data-docs-copy-state],
 [data-docs-heading] > button:focus-visible {
   opacity: 1;
+}
+
+[data-docs-heading] > button[data-docs-copy-state="copying"] {
+  cursor: progress;
+  opacity: 0.75;
+  pointer-events: none;
 }
 
 [data-docs-heading] > button[data-docs-copy-state="copied"] {

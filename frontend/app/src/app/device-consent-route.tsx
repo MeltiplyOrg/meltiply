@@ -335,7 +335,7 @@ function DeviceConsent({ initialCode }: { initialCode: string }): React.ReactEle
       <section
         aria-busy={busy}
         className={cn(
-          "w-full overflow-hidden rounded-window border border-line bg-surface",
+          "w-full overflow-hidden rounded-window border border-line bg-surface shadow-card",
           review ? "max-w-4xl" : "max-w-xl",
         )}
       >
@@ -557,7 +557,7 @@ function DeviceConsent({ initialCode }: { initialCode: string }): React.ReactEle
                   )}
                 </p>
 
-                <label className="flex items-start gap-2.5 text-sm text-ink">
+                <label className="flex items-start gap-2.5 text-sm text-ink pointer-coarse:min-h-11 pointer-coarse:items-center">
                   <Input
                     type="checkbox"
                     className="mt-0.5"

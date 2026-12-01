@@ -5,9 +5,12 @@ import { useReducedMotionPreference } from "./use-reduced-motion";
 
 const ACTIVE_ATTRIBUTES = [
   "data-highlighted",
+  "data-focused",
+  "data-hovered",
   "data-state",
   "aria-pressed",
   "aria-checked",
+  "aria-selected",
   "data-selected",
 ];
 
@@ -39,6 +42,139 @@ function isSameBox(a: ItemBox, b: ItemBox): boolean {
   );
 }
 
+function measureRelativeBox(parent: HTMLElement, item: HTMLElement): ItemBox {
+  const parentRect = parent.getBoundingClientRect();
+  const itemRect = item.getBoundingClientRect();
+  return {
+    top: itemRect.top - parentRect.top + parent.scrollTop,
+    left: itemRect.left - parentRect.left + parent.scrollLeft,
+    width: itemRect.width,
+    height: itemRect.height,
+  };
+}
+
+function findActiveItem(container: HTMLElement, activeSelector: string): HTMLElement | null {
+  for (const raw of activeSelector.split(",")) {
+    const selector = raw.trim();
+    if (!selector) continue;
+    const match = container.querySelector<HTMLElement>(selector);
+    if (match) return match;
+  }
+  return null;
+}
+
+interface ContainerSubscriptionOptions {
+  container: HTMLElement;
+  itemSelector: string;
+  activeSelector: string;
+  deferUntilInteraction: boolean;
+  mountedRef: React.RefObject<boolean>;
+  hasInteractedRef: React.RefObject<boolean>;
+  activeItemRef: React.RefObject<HTMLElement | null>;
+  resizeObserverRef: React.RefObject<ResizeObserver | null>;
+  commit: (item: HTMLElement | null, moves: boolean) => void;
+}
+
+function attachInteractionListeners(
+  container: HTMLElement,
+  itemSelector: string,
+  hasInteractedRef: React.RefObject<boolean>,
+  activeItemRef: React.RefObject<HTMLElement | null>,
+  commit: (item: HTMLElement | null, moves: boolean) => void,
+): () => void {
+  const interactionRoot =
+    container.closest<HTMLElement>("[data-radix-popper-content-wrapper]") ??
+    container.parentElement ??
+    container;
+  const handlePointerMove = (event: PointerEvent) => {
+    hasInteractedRef.current = true;
+    const item =
+      document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(itemSelector) ??
+      null;
+    if (!item || !container.contains(item) || item === activeItemRef.current) return;
+    commit(item, true);
+  };
+  const handlePointerLeave = () => {
+    hasInteractedRef.current = false;
+    commit(null, false);
+  };
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.target instanceof Node && interactionRoot.contains(event.target)) {
+      hasInteractedRef.current = true;
+    }
+  };
+  container.addEventListener("pointermove", handlePointerMove);
+  container.addEventListener("pointerleave", handlePointerLeave);
+  document.addEventListener("keydown", handleKeyDown);
+  return () => {
+    container.removeEventListener("pointermove", handlePointerMove);
+    container.removeEventListener("pointerleave", handlePointerLeave);
+    document.removeEventListener("keydown", handleKeyDown);
+  };
+}
+
+function subscribeHighlightContainer({
+  container,
+  itemSelector,
+  activeSelector,
+  deferUntilInteraction,
+  mountedRef,
+  hasInteractedRef,
+  activeItemRef,
+  resizeObserverRef,
+  commit,
+}: ContainerSubscriptionOptions): () => void {
+  const syncActive = () => {
+    const item = findActiveItem(container, activeSelector);
+    if (item) commit(item, item !== activeItemRef.current);
+  };
+  const remeasure = () => {
+    if (activeItemRef.current) commit(activeItemRef.current, false);
+  };
+  const observer = new MutationObserver(() => {
+    if (deferUntilInteraction && !hasInteractedRef.current) return;
+    syncActive();
+  });
+  observer.observe(container, {
+    attributes: true,
+    attributeFilter: ACTIVE_ATTRIBUTES,
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  if (typeof ResizeObserver !== "undefined" && resizeObserverRef.current === null) {
+    resizeObserverRef.current = new ResizeObserver(remeasure);
+  }
+  resizeObserverRef.current?.observe(container);
+  container.addEventListener("scroll", remeasure, { passive: true });
+  window.addEventListener("resize", remeasure);
+  const remeasureIfMounted = () => {
+    if (mountedRef.current) remeasure();
+  };
+  document.fonts?.ready.then(remeasureIfMounted, remeasureIfMounted);
+  let detachInteraction: (() => void) | null = null;
+  if (deferUntilInteraction) {
+    detachInteraction = attachInteractionListeners(
+      container,
+      itemSelector,
+      hasInteractedRef,
+      activeItemRef,
+      commit,
+    );
+  } else {
+    syncActive();
+  }
+  return () => {
+    mountedRef.current = false;
+    observer.disconnect();
+    resizeObserverRef.current?.disconnect();
+    resizeObserverRef.current = null;
+    container.removeEventListener("scroll", remeasure);
+    window.removeEventListener("resize", remeasure);
+    detachInteraction?.();
+  };
+}
+
 const TRAVEL_SPRING = { type: "spring", stiffness: 450, damping: 32, mass: 0.8 } as const;
 
 const NO_TRAVEL = { duration: 0 } as const;
@@ -52,16 +188,56 @@ export interface SlidingHighlightProps {
   className?: string;
 }
 
-export function SlidingHighlight({
+interface HighlightMotion {
+  box: ItemBox;
+  travel: Travel;
+  travelling: boolean;
+  pending: ItemBox | null;
+}
+
+function resolveHighlightMotion(
+  axis: "x" | "y",
+  nextBox: ItemBox,
+  anchor: ItemBox | null,
+  moves: boolean,
+): HighlightMotion {
+  const travelling = moves && anchor !== null && anchor.width > BOX_EPSILON;
+  if (!travelling || !anchor) {
+    return {
+      box: nextBox,
+      travel: axis === "y" ? { x: 0, y: nextBox.top, scaleX: 1 } : SETTLED,
+      travelling: false,
+      pending: null,
+    };
+  }
+  if (axis === "y") {
+    return {
+      box: nextBox,
+      travel: { x: 0, y: nextBox.top, scaleX: 1 },
+      travelling: true,
+      pending: null,
+    };
+  }
+  return {
+    box: anchor,
+    travel: { x: nextBox.left - anchor.left, y: 0, scaleX: nextBox.width / anchor.width },
+    travelling: true,
+    pending: nextBox,
+  };
+}
+
+function useSlidingHighlightController({
   containerRef,
-  itemSelector = "[data-dropdown-item]",
-  activeSelector = "[data-highlighted]",
-  axis = "y",
-  deferUntilInteraction = false,
-  className,
-}: SlidingHighlightProps) {
-  const prefersReducedMotion = useReducedMotionPreference();
-  const travelTransition = prefersReducedMotion ? NO_TRAVEL : TRAVEL_SPRING;
+  itemSelector,
+  activeSelector,
+  axis,
+  deferUntilInteraction,
+}: Required<
+  Pick<
+    SlidingHighlightProps,
+    "containerRef" | "itemSelector" | "activeSelector" | "axis" | "deferUntilInteraction"
+  >
+>) {
   const mountedRef = useRef(true);
   const [box, setBox] = useState<ItemBox | null>(null);
   const [travel, setTravel] = useState<Travel>(SETTLED);
@@ -73,7 +249,6 @@ export function SlidingHighlight({
   const targetRef = useRef<ItemBox | null>(null);
   const pendingRef = useRef<ItemBox | null>(null);
   const travelRef = useRef<Travel>(SETTLED);
-  const isVisibleRef = useRef(false);
   const hasInteractedRef = useRef(false);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
@@ -100,53 +275,19 @@ export function SlidingHighlight({
         activeItemRef.current = null;
         targetRef.current = null;
         pendingRef.current = null;
-        isVisibleRef.current = false;
         commitGeometry(null, SETTLED, false);
         setIsVisible(false);
         return;
       }
-
-      const containerRect = container.getBoundingClientRect();
-      const itemRect = item.getBoundingClientRect();
-      const nextBox: ItemBox = {
-        top: itemRect.top - containerRect.top + container.scrollTop,
-        left: itemRect.left - containerRect.left + container.scrollLeft,
-        width: itemRect.width,
-        height: itemRect.height,
-      };
-
+      const nextBox = measureRelativeBox(highlightRef.current?.parentElement ?? container, item);
       if (!moves && targetRef.current && isSameBox(targetRef.current, nextBox)) return;
-
-      const anchor = anchorRef.current;
-      const travelling = moves && anchor !== null && anchor.width > BOX_EPSILON;
       targetRef.current = nextBox;
       activeItemRef.current = item;
-      isVisibleRef.current = true;
       resizeObserverRef.current?.observe(item);
       setIsVisible(true);
-
-      if (!travelling || !anchor) {
-        commitGeometry(
-          nextBox,
-          axis === "y" ? { x: 0, y: nextBox.top, scaleX: 1 } : SETTLED,
-          false,
-        );
-        pendingRef.current = null;
-        return;
-      }
-
-      if (axis === "y") {
-        commitGeometry(nextBox, { x: 0, y: nextBox.top, scaleX: 1 }, true);
-        pendingRef.current = null;
-        return;
-      }
-
-      pendingRef.current = nextBox;
-      commitGeometry(
-        anchor,
-        { x: nextBox.left - anchor.left, y: 0, scaleX: nextBox.width / anchor.width },
-        true,
-      );
+      const motion = resolveHighlightMotion(axis, nextBox, anchorRef.current, moves);
+      pendingRef.current = motion.pending;
+      commitGeometry(motion.box, motion.travel, motion.travelling);
     },
     [axis, commitGeometry, resolveContainer],
   );
@@ -165,84 +306,40 @@ export function SlidingHighlight({
     mountedRef.current = true;
     const container = resolveContainer();
     if (!container) return;
-
-    const activeItem = () => container.querySelector<HTMLElement>(activeSelector);
-    const syncActive = () => {
-      const item = activeItem();
-      if (item) commit(item, item !== activeItemRef.current);
-    };
-    const remeasure = () => {
-      const item = activeItemRef.current;
-      if (item) commit(item, false);
-    };
-
-    const interactionRoot =
-      container.closest<HTMLElement>("[data-radix-popper-content-wrapper]") ??
-      container.parentElement ??
-      container;
-    const handlePointerMove = (event: PointerEvent) => {
-      hasInteractedRef.current = true;
-      const item =
-        document
-          .elementFromPoint(event.clientX, event.clientY)
-          ?.closest<HTMLElement>(itemSelector) ?? null;
-      if (!item || !container.contains(item) || item === activeItemRef.current) return;
-      commit(item, true);
-    };
-    const handlePointerLeave = () => {
-      hasInteractedRef.current = false;
-      commit(null, false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof Node && interactionRoot.contains(event.target)) {
-        hasInteractedRef.current = true;
-      }
-    };
-
-    const observer = new MutationObserver(() => {
-      if (deferUntilInteraction && !hasInteractedRef.current) return;
-      syncActive();
+    return subscribeHighlightContainer({
+      container,
+      itemSelector,
+      activeSelector,
+      deferUntilInteraction,
+      mountedRef,
+      hasInteractedRef,
+      activeItemRef,
+      resizeObserverRef,
+      commit,
     });
-    observer.observe(container, {
-      attributes: true,
-      attributeFilter: ACTIVE_ATTRIBUTES,
-      childList: true,
-      characterData: true,
-      subtree: true,
+  }, [activeSelector, commit, deferUntilInteraction, itemSelector, resolveContainer]);
+
+  return { highlightRef, box, travel, isTravelling, isVisible, handleTravelComplete };
+}
+
+export function SlidingHighlight({
+  containerRef,
+  itemSelector = "[data-dropdown-item]",
+  activeSelector = "[data-highlighted]",
+  axis = "y",
+  deferUntilInteraction = false,
+  className,
+}: SlidingHighlightProps) {
+  const prefersReducedMotion = useReducedMotionPreference();
+  const travelTransition = prefersReducedMotion ? NO_TRAVEL : TRAVEL_SPRING;
+  const { highlightRef, box, travel, isTravelling, isVisible, handleTravelComplete } =
+    useSlidingHighlightController({
+      containerRef,
+      itemSelector,
+      activeSelector,
+      axis,
+      deferUntilInteraction,
     });
-
-    if (typeof ResizeObserver !== "undefined" && resizeObserverRef.current === null) {
-      resizeObserverRef.current = new ResizeObserver(remeasure);
-    }
-    resizeObserverRef.current?.observe(container);
-
-    container.addEventListener("scroll", remeasure, { passive: true });
-    window.addEventListener("resize", remeasure);
-    const remeasureIfMounted = () => {
-      if (mountedRef.current) remeasure();
-    };
-    document.fonts?.ready.then(remeasureIfMounted, remeasureIfMounted);
-
-    if (deferUntilInteraction) {
-      container.addEventListener("pointermove", handlePointerMove);
-      container.addEventListener("pointerleave", handlePointerLeave);
-      document.addEventListener("keydown", handleKeyDown);
-    } else {
-      syncActive();
-    }
-
-    return () => {
-      mountedRef.current = false;
-      observer.disconnect();
-      resizeObserverRef.current?.disconnect();
-      resizeObserverRef.current = null;
-      container.removeEventListener("scroll", remeasure);
-      window.removeEventListener("resize", remeasure);
-      container.removeEventListener("pointermove", handlePointerMove);
-      container.removeEventListener("pointerleave", handlePointerLeave);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [activeSelector, commit, containerRef, deferUntilInteraction, itemSelector, resolveContainer]);
 
   return (
     <LazyMotion features={domAnimation} strict>

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { prefersReducedMotion } from "@meltiply/ui/effects";
 
 const planePath =
   "M21 3 C18.67 9 16.33 15 14 21 C13 18.67 12 16.33 11 14 C8.33 12.67 5.67 11.33 3 10 C9 7.67 15 5.33 21 3 Z";
@@ -55,6 +56,10 @@ export function createLoadingPlane(marker: HTMLElement) {
   };
 
   const restore = async () => {
+    if (prefersReducedMotion()) {
+      cancel();
+      return;
+    }
     const outlineStyle = getComputedStyle(outline);
     const start = {
       d: outlineStyle.d,

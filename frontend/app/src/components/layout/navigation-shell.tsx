@@ -90,8 +90,7 @@ export function NavigationShell({ currentView, onNavigate, children }: Navigatio
         <main
           id="workspace-content"
           tabIndex={-1}
-          data-lenis-prevent
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-surface"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface"
         >
           <div className="flex h-full min-h-0 w-full min-w-0 flex-col">{children}</div>
         </main>

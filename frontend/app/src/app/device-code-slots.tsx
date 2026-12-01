@@ -50,7 +50,7 @@ export function DeviceCodeSlots({
   return (
     <div role="group" aria-label="User code" className="flex justify-center gap-1.5">
       {characters.map((character, index) => (
-        <div key={index} className="w-10 shrink-0">
+        <div key={index} className="w-10 shrink-0 pointer-coarse:w-11">
           <Input
             ref={(element) => {
               slots.current[index] = element;

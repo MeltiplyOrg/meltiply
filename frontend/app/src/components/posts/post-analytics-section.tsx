@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@meltiply/ui/card";
 import { Button } from "@meltiply/ui/button";
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { formatAnalyticsInteger } from "@/components/analytics/analytics-helpers";
+import { ChartTooltipPanel } from "@/components/analytics/chart-tooltip-panel";
 import { useSessionScope } from "@/hooks/use-session-scope";
 import { usePostAnalyticsHistory } from "@/lib/queries";
 import { useI18n } from "@/lib/i18n";
@@ -67,7 +68,11 @@ function PostTimeline({
           </p>
         ) : (
           <>
-            <div className="h-52 text-[11px] text-ink-3" role="img" aria-label={title}>
+            <div
+              className="h-52 text-(length:--font-size-micro) text-ink-3"
+              role="img"
+              aria-label={title}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--line)" />
@@ -91,13 +96,18 @@ function PostTimeline({
                     stroke="var(--ink-3)"
                   />
                   <Tooltip
-                    labelFormatter={(value) => dateTime.format(Number(value))}
-                    formatter={(value) => formatAnalyticsInteger(Number(value), language)}
-                    contentStyle={{
-                      background: "var(--surface)",
-                      borderColor: "var(--line)",
-                      borderRadius: "var(--radius-control)",
-                      color: "var(--ink)",
+                    content={({ active, label, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      return (
+                        <ChartTooltipPanel
+                          title={dateTime.format(Number(label))}
+                          rows={payload.map((entry) => ({
+                            key: String(entry.dataKey),
+                            label: String(entry.name),
+                            value: formatAnalyticsInteger(Number(entry.value ?? 0), language),
+                          }))}
+                        />
+                      );
                     }}
                   />
                   <Legend iconType="plainline" />
@@ -215,18 +225,18 @@ export function PostAnalyticsSection({ analytics }: { analytics: PostAnalyticsSu
               </>
             )}
           </div>
-          <p className="mt-2 text-[11px] text-ink-3">
+          <p className="mt-2 text-(length:--font-size-micro) text-ink-3">
             {t(
               "Cumulative stored measurements, not live activity. Reach is not deduplicated across channels.",
             )}
           </p>
           {history.data?.some((item) => item.snapshots.length === 500) && (
-            <p className="mt-1 text-[11px] text-ink-3">
+            <p className="mt-1 text-(length:--font-size-micro) text-ink-3">
               {t("Showing the first 500 stored measurements per channel.")}
             </p>
           )}
           {analytics.untracked.length > 0 && (
-            <p className="mt-1 text-[11px] text-ink-3">
+            <p className="mt-1 text-(length:--font-size-micro) text-ink-3">
               {t("Not tracked by the connected providers: {metrics}.", {
                 metrics: analytics.untracked.map((id) => labels.get(id) ?? id).join(", "),
               })}

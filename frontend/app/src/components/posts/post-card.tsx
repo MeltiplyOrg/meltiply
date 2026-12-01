@@ -10,8 +10,9 @@ import {
   Share2,
 } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
-import { Input } from "@meltiply/ui/input";
+import { SelectionCheckbox } from "@meltiply/ui/input";
 import { Card, CardFooter } from "@meltiply/ui/card";
+import { cn } from "@meltiply/ui/utils";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
 import { useI18n } from "@/lib/i18n";
 import { usePublishingTimeZone } from "@/context/publishing-timezone.context";
@@ -41,6 +42,7 @@ const CARD_METRICS = [
 export interface PostCardProps extends PostActionsProps {
   post: PostRow;
   profileName: string;
+  profileColorClass?: string;
   selected: boolean;
   selectionDisabled?: boolean;
   onToggleSelection: (postId: string) => void;
@@ -51,6 +53,7 @@ export const PostCard = React.memo(function PostCard({
   post,
   postId,
   profileName,
+  profileColorClass = "bg-accent",
   selected,
   selectionDisabled,
   onToggleSelection,
@@ -75,7 +78,7 @@ export const PostCard = React.memo(function PostCard({
       data-selected={selected || undefined}
     >
       <div className="flex min-w-0 max-w-[calc(100%-24px)] items-center gap-1.5 truncate text-(length:--font-size-micro) text-ink-3">
-        <span className="size-1.75 shrink-0 rounded-chip bg-accent" />
+        <span className={cn("size-1.75 shrink-0 rounded-chip", profileColorClass)} />
         <span>{profileName}</span>
       </div>
       <Button
@@ -128,13 +131,12 @@ export const PostCard = React.memo(function PostCard({
             {attachments}
           </span>
         )}
-        <Input
-          type="checkbox"
-          className="relative z-10 ml-auto size-3.25"
-          aria-label={t("Select post")}
+        <SelectionCheckbox
+          className="relative z-10 ml-auto pointer-coarse:-my-2.5 pointer-coarse:-mr-2"
+          inputClassName="size-3.25"
+          label={t("Select post")}
           checked={selected}
           disabled={selectionDisabled}
-          onClick={(event) => event.stopPropagation()}
           onChange={() => onToggleSelection(postId)}
         />
       </div>

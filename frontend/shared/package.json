@@ -45,6 +45,7 @@
     "./preference-icons": "./preference-icons.tsx",
     "./animated-icons": "./animated-icons/index.ts",
     "./effects": "./effects.ts",
+    "./platform-icons": "./platform-icons.ts",
     "./utils": "./utils.ts",
     "./copy-text": "./copy-text.ts",
     "./fonts/geist-400.woff2": "./fonts/geist-400.woff2",

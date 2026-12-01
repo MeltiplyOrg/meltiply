@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
+import { Card } from "@meltiply/ui/card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
 import { cn } from "@meltiply/ui/utils";
 import { useI18n } from "@/lib/i18n";
@@ -42,10 +43,10 @@ export function MetricCards({
           const compactOnPhone = isCompactOnPhone(value);
           const compact = formatAnalyticsCompact(value, language);
           return (
-            <div
+            <Card
               key={card.key}
               className={cn(
-                "min-w-0 rounded-control border border-line bg-surface px-3 py-2.5",
+                "min-w-0 rounded-control px-3 py-2.5 shadow-none",
                 card.key === "post_count" && "col-span-2 sm:col-span-1",
               )}
             >
@@ -74,7 +75,7 @@ export function MetricCards({
                 <span className={compactOnPhone ? "hidden sm:inline" : undefined}>{exact}</span>
                 {compactOnPhone && <span className="sm:hidden">{compact}</span>}
               </dd>
-            </div>
+            </Card>
           );
         })}
       </dl>

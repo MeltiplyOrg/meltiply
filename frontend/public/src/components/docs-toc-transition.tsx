@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { prefersReducedMotion } from "@meltiply/ui/effects";
 import { createLoadingPlane, DocsTocPlane } from "./docs-toc-plane";
 
 const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -150,7 +151,7 @@ function animateContents(
 }
 function scrollGuideToTop(signal: AbortSignal, maxMs: number): Promise<void> {
   if (signal.aborted || (window.scrollY === 0 && window.scrollX === 0)) return Promise.resolve();
-  if (document.hidden) {
+  if (document.hidden || prefersReducedMotion()) {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     return Promise.resolve();
   }
@@ -270,7 +271,7 @@ function createContentsTransition(marker: HTMLElement): ContentsTransition {
         }
       : undefined;
     reset();
-    if (!rail || !list || rail.getClientRects().length === 0) {
+    if (!rail || !list || rail.getClientRects().length === 0 || prefersReducedMotion()) {
       const loader = event.loader;
       event.loader = async () => {
         await Promise.all([loader(), scrollGuideToTop(event.signal, scrollBudgetMs)]);
@@ -325,6 +326,10 @@ function createContentsTransition(marker: HTMLElement): ContentsTransition {
   const reveal = () => {
     if (!pending) return;
     reset(true);
+    if (prefersReducedMotion()) {
+      loadingPlane.hide();
+      return;
+    }
     const rail = document.getElementById("nd-toc");
     const list = rail?.querySelector<HTMLElement>("[data-docs-toc-list]");
     if (!rail || !list || rail.getClientRects().length === 0) {

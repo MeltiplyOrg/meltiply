@@ -1,5 +1,6 @@
 import React from "react";
 import { Share2 } from "lucide-react";
+import { resolvePlatformIconSpec } from "@meltiply/ui/platform-icons";
 import { cn } from "@meltiply/ui/utils";
 
 export interface PlatformIconProps {
@@ -7,54 +8,32 @@ export interface PlatformIconProps {
   className?: string;
 }
 
-const platformIcons = [
-  ["threads", "threads"],
-  ["pinterest", "pinterest"],
-  ["reddit", "reddit"],
-  ["telegram", "telegram"],
-  ["bluesky", "bluesky"],
-  ["mastodon", "mastodon"],
-  ["discord", "discord"],
-  ["medium", "medium"],
-  ["wordpress", "wordpress"],
-  ["facebook", "facebook"],
-  ["instagram", "instagram"],
-  ["tiktok", "tiktok"],
-  ["youtube", "youtube"],
-  ["twitter", "x"],
-  ["x", "x"],
-  ["linkedin", "linkedin"],
-] as const;
-
 export const PlatformIcon = React.memo(function PlatformIcon({
   provider,
   className = "size-4",
 }: PlatformIconProps) {
-  const normalizedProvider = provider.toLowerCase();
-  const icon = platformIcons.find(([matcher]) => normalizedProvider.includes(matcher));
-  if (!icon) return <Share2 aria-hidden="true" className={cn(className, "text-ink-3")} />;
+  const spec = resolvePlatformIconSpec(provider);
+  if (!spec) return <Share2 aria-hidden="true" className={cn(className, "text-ink-3")} />;
 
-  const slug = icon[1];
-  const themed = slug === "threads" || slug === "tiktok";
   return (
     <span
       aria-hidden="true"
       className={cn("inline-flex shrink-0 items-center justify-center", className)}
     >
       <img
-        src={`/icons/platforms/${slug}${themed ? "-light" : ""}.svg`}
+        src={spec.lightSrc}
         alt=""
         decoding="async"
         draggable={false}
         className={cn(
           "size-full object-contain",
-          themed && "dark:hidden",
-          (slug === "x" || slug === "medium") && "dark:invert",
+          spec.darkSrc && "dark:hidden",
+          spec.invertInDark && "dark:invert",
         )}
       />
-      {themed && (
+      {spec.darkSrc && (
         <img
-          src={`/icons/platforms/${slug}-dark.svg`}
+          src={spec.darkSrc}
           alt=""
           draggable={false}
           className="hidden size-full object-contain dark:block"

@@ -264,12 +264,7 @@ export const PostCalendarGridView = React.memo(function PostCalendarGridView({
             {mode === "week" && (
               <span className="flex flex-wrap items-center gap-1.5 text-(length:--font-size-micro) text-ink-3">
                 <StatusBadge status={status} />
-                <time dateTime={row.date}>
-                  {new Date(row.date).toLocaleTimeString(language, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </time>
+                <time dateTime={row.date}>{timeLabel.format(new Date(row.date))}</time>
               </span>
             )}
           </Button>
@@ -312,7 +307,7 @@ export const PostCalendarGridView = React.memo(function PostCalendarGridView({
               ref={scrollRef}
               className={cn(
                 "min-h-0 flex-1 overflow-auto overscroll-contain",
-                selectionActive && "pb-24",
+                selectionActive && "pb-32",
               )}
             >
               <div

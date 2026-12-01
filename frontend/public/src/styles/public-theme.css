@@ -1,0 +1,173 @@
+@import "tailwindcss";
+@import "@meltiply/ui/tokens.css";
+@import "@meltiply/ui/motion.css";
+@import "@meltiply/ui/public.css";
+
+@custom-variant dark (&:is(.dark, .dark *, [data-palette="dark"], [data-palette="dark"] *));
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --spacing-control: var(--control-height);
+  --spacing-control-sm: var(--control-height-sm);
+
+  --color-page: var(--page);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-inset: var(--inset);
+  --color-hover: var(--hover);
+  --color-hover-2: var(--hover-2);
+  --color-field: var(--field);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-soft: var(--line-soft);
+
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-tint: var(--accent-tint);
+  --color-on-accent: var(--on-accent);
+  --color-green: var(--green);
+  --color-green-tint: var(--green-tint);
+  --color-orange: var(--orange);
+  --color-orange-tint: var(--orange-tint);
+  --color-red: var(--red);
+  --color-red-tint: var(--red-tint);
+
+  --color-fd-background: var(--page);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--inset);
+  --color-fd-muted-foreground: var(--ink-2);
+  --color-fd-popover: var(--surface);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--surface);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--line);
+  --color-fd-primary: var(--accent);
+  --color-fd-primary-foreground: var(--on-accent);
+  --color-fd-secondary: var(--canvas);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: var(--hover);
+  --color-fd-accent-foreground: var(--ink);
+  --color-fd-ring: var(--accent);
+  --color-fd-overlay: var(--overlay-dim);
+
+  --color-fd-info: var(--accent);
+  --color-fd-success: var(--green);
+  --color-fd-warning: var(--orange);
+  --color-fd-error: var(--red);
+  --color-fd-idea: var(--orange);
+  --color-fd-diff-add: var(--green-tint);
+  --color-fd-diff-add-symbol: var(--green);
+  --color-fd-diff-remove: var(--red-tint);
+  --color-fd-diff-remove-symbol: var(--red);
+
+  --radius-chip: var(--radius-chip);
+  --radius-control: var(--radius-control);
+  --radius-card: var(--radius-card);
+  --radius-window: var(--radius-window);
+  --radius-sm: var(--radius-chip);
+  --radius-md: var(--radius-chip);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-window);
+  --radius-3xl: 9999px;
+  --radius-4xl: 9999px;
+
+  --shadow-hairline: var(--shadow-hairline);
+  --shadow-btn: var(--shadow-btn);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+  --shadow-inset-field: var(--shadow-inset-field);
+}
+
+:root {
+  --overlay-dim: color-mix(in srgb, var(--overlay) 28%, transparent);
+}
+
+:is(.dark, [data-palette="dark"]) {
+  --overlay-dim: color-mix(in srgb, var(--overlay) 55%, transparent);
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  html {
+    scroll-behavior: auto;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings:
+      "cv11",
+      "ss01",
+      "rlig" 1,
+      "calt" 1;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  summary:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    color: var(--ink);
+    background-color: var(--accent-tint);
+  }
+
+  pre,
+  code,
+  samp {
+    font-family: var(--font-mono);
+  }
+
+  .platform-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .platform-icon-mark {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .platform-icon-dark {
+    display: none;
+  }
+
+  :is(.dark, [data-palette="dark"]) .platform-icon-light {
+    display: none;
+  }
+
+  :is(.dark, [data-palette="dark"]) .platform-icon-dark {
+    display: block;
+  }
+
+  :is(.dark, [data-palette="dark"]) .platform-icon-invert {
+    filter: invert(1);
+  }
+}

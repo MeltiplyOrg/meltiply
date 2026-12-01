@@ -1,0 +1,102 @@
+@import "fumadocs-ui/css/lib/base.css";
+@import "fumadocs-ui/css/generated/shared.css";
+
+.docs-prefs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.docs-pref-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.docs-pref-button:hover {
+  background-color: var(--hover);
+  color: var(--ink);
+}
+
+.docs-pref-button:active {
+  background-color: var(--hover-2);
+}
+
+.docs-pref-button[aria-pressed="true"],
+.docs-pref-button[aria-pressed="true"]:hover {
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+}
+
+.docs-pref-button-icon {
+  width: 17px;
+  height: 17px;
+}
+
+@media (max-width: 47.999rem) {
+  .docs-pref-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .docs-pref-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+button[data-search] {
+  color: var(--ink-3);
+  border-radius: var(--radius-control);
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+button[data-search-full] {
+  display: none !important;
+}
+
+button[data-search]:hover {
+  background-color: var(--hover);
+  color: var(--ink);
+}
+
+body > [data-state]:not(aside):not([role="dialog"]) {
+  background-color: var(--overlay-dim);
+}
+
+body > [role="dialog"] {
+  border-color: var(--line);
+  box-shadow: var(--shadow-overlay);
+}
+
+[role="dialog"] [role="option"] {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+[role="dialog"] [role="option"][aria-selected="true"] {
+  background-color: var(--hover-2);
+  color: var(--ink);
+}
+
+[role="dialog"] [role="option"][aria-selected="true"] mark {
+  color: var(--accent-ink);
+}

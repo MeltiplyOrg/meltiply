@@ -79,20 +79,18 @@ function AnalyticsEmpty({
 }) {
   const { t } = useI18n();
   return (
-    <AnalyticsBody>
-      <Empty>
-        <EmptyIcon>
-          <BarChart3 className="size-5" />
-        </EmptyIcon>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-        {showChannelsLink && (
-          <Button asChild variant="outline" size="sm" className="mt-4">
-            <Link to="/channels">{t("Open Channels")}</Link>
-          </Button>
-        )}
-      </Empty>
-    </AnalyticsBody>
+    <Empty>
+      <EmptyIcon>
+        <BarChart3 className="size-5" />
+      </EmptyIcon>
+      <EmptyTitle>{title}</EmptyTitle>
+      <EmptyDescription>{description}</EmptyDescription>
+      {showChannelsLink && (
+        <Button asChild variant="outline" size="sm" className="mt-4">
+          <Link to="/channels">{t("Open Channels")}</Link>
+        </Button>
+      )}
+    </Empty>
   );
 }
 

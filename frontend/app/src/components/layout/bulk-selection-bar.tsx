@@ -28,7 +28,7 @@ export function BulkSelectionBar({
   if (count <= 0) return null;
   return createPortal(
     <div
-      className="fixed bottom-[max(24px,env(safe-area-inset-bottom))] left-1/2 z-40 w-max max-w-[calc(100vw-24px)] -translate-x-1/2"
+      className="fixed bottom-[max(24px,env(safe-area-inset-bottom))] left-1/2 z-(--z-selection-bar) w-max max-w-[calc(100vw-24px)] -translate-x-1/2"
       data-selection-dock=""
       role="region"
       aria-label={t("Selection actions")}

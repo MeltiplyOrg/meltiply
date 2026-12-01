@@ -81,7 +81,13 @@ export default function DefaultSearchDialog(props: SharedProps) {
                 <SearchDialogInput />
                 <SearchDialogClose />
               </SearchDialogHeader>
-              <SearchDialogList items={query.data !== "empty" ? query.data : null} />
+              {query.error ? (
+                <p role="alert" className="px-4 py-3 text-sm text-red">
+                  Unable to load documentation search right now.
+                </p>
+              ) : (
+                <SearchDialogList items={query.data !== "empty" ? query.data : null} />
+              )}
             </SearchDialogContent>
           </>,
           document.body,

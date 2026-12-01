@@ -34,6 +34,10 @@ const appUrl = process.env.APP_URL?.trim() || "https://app.meltiply.com";
           "dark",
           currentRoot.classList.contains("dark"),
         );
+        nextRoot.setAttribute(
+          "data-palette",
+          currentRoot.classList.contains("dark") ? "dark" : "light",
+        );
         nextRoot.style.colorScheme = currentRoot.style.colorScheme;
         nextRoot.toggleAttribute(
           "data-cookie-functional",

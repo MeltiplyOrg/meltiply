@@ -22,7 +22,9 @@ interface EffectTiming {
 const activeEffects = new Set<Animation>();
 const elementEffects = new WeakMap<Element, Animation>();
 
-function prefersReducedMotion(view: Window | null): boolean {
+export function prefersReducedMotion(
+  view: Window | null = typeof window === "undefined" ? null : window,
+): boolean {
   return view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 

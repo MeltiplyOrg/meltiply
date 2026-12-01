@@ -4,6 +4,16 @@ import { useBeforeUnload, useBlocker } from "react-router";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
 import { Alert } from "@meltiply/ui/alert";
+import {
+  CenterAlertDialog,
+  CenterAlertDialogAction,
+  CenterAlertDialogCancel,
+  CenterAlertDialogContent,
+  CenterAlertDialogDescription,
+  CenterAlertDialogFooter,
+  CenterAlertDialogHeader,
+  CenterAlertDialogTitle,
+} from "@meltiply/ui/center-alert-dialog";
 import { useMeltiplyAuth } from "./auth-provider";
 import { authClient } from "@/lib/auth-client";
 import { useI18n } from "@/lib/i18n";
@@ -19,6 +29,7 @@ export function AccountSecurity(): React.ReactElement {
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
   const departureBlocked = busy || enrollment !== null;
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -122,7 +133,7 @@ export function AccountSecurity(): React.ReactElement {
                   "Store these somewhere safe before continuing. Each code works once. New codes invalidate the previous set.",
                 )}
               </p>
-              <pre className="select-text rounded-control border border-line bg-inset p-3 text-sm text-ink">
+              <pre className="select-text rounded-control border border-line bg-inset p-3 font-mono text-sm text-ink">
                 {enrollment.backupCodes?.join("\n")}
               </pre>
             </div>
@@ -146,19 +157,21 @@ export function AccountSecurity(): React.ReactElement {
                   onChange={(event) => setCode(event.target.value)}
                   disabled={busy}
                 />
-                <Button type="submit" disabled={busy}>
-                  {t("I saved my codes — verify")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    void act("cancel");
-                  }}
-                >
-                  {t("Cancel enrollment")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={busy}>
+                    {t("I saved my codes — verify")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      void act("cancel");
+                    }}
+                  >
+                    {t("Cancel enrollment")}
+                  </Button>
+                </div>
               </form>
             ) : (
               <Button
@@ -201,10 +214,15 @@ export function AccountSecurity(): React.ReactElement {
                     {t("Replace backup codes")}
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     disabled={busy}
                     onClick={() => {
-                      void act("disable");
+                      if (!password) {
+                        setError(t("Enter your current password to continue."));
+                        return;
+                      }
+                      setError(null);
+                      setConfirmDisableOpen(true);
                     }}
                   >
                     {t("Disable two-factor")}
@@ -250,6 +268,34 @@ export function AccountSecurity(): React.ReactElement {
           </>
         )}
       </div>
+      <CenterAlertDialog
+        open={confirmDisableOpen}
+        onOpenChange={(open) => !busy && setConfirmDisableOpen(open)}
+      >
+        <CenterAlertDialogContent>
+          <CenterAlertDialogHeader>
+            <CenterAlertDialogTitle>{t("Disable two-factor")}</CenterAlertDialogTitle>
+            <CenterAlertDialogDescription>
+              {t(
+                "Protect the only account for this installation. Changes to your password or authenticator sign out previous sessions.",
+              )}
+            </CenterAlertDialogDescription>
+          </CenterAlertDialogHeader>
+          <CenterAlertDialogFooter>
+            <CenterAlertDialogCancel disabled={busy}>{t("Cancel")}</CenterAlertDialogCancel>
+            <CenterAlertDialogAction
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault();
+                setConfirmDisableOpen(false);
+                void act("disable");
+              }}
+            >
+              {t("Disable two-factor")}
+            </CenterAlertDialogAction>
+          </CenterAlertDialogFooter>
+        </CenterAlertDialogContent>
+      </CenterAlertDialog>
     </section>
   );
 }

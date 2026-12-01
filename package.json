@@ -18,6 +18,7 @@
     "db:migrate": "./scripts/cloudflare-local/database.sh migrate",
     "db:seed": "./scripts/cloudflare-local/database.sh seed",
     "db:lock": "node scripts/ci/migration-lock.mjs --write",
+    "catalog:check": "node scripts/ci/catalog-drift.mjs",
     "preview:seed": "bun scripts/lib/preview-seed.ts",
     "reset": "./scripts/cloudflare-local/reset.sh",
     "contract:lint": "redocly lint meltiply@v1 --config packages/contracts/redocly.yaml",
@@ -58,7 +59,7 @@
     "cloudflare:check": "bun run contract:check && bun run storage:s3:check && bun run lint && bun run lint:dead && bun run format-check:cloudflare && bun run --filter frontend-app check && bun run --filter frontend-public check && vp run --cache --filter './packages/*' --filter './workers/*' --concurrency-limit 1 type-check && vp run --filter './packages/*' --filter './workers/*' --concurrency-limit 1 test && vp run --cache --filter './packages/*' --filter './workers/*' --concurrency-limit 1 build && bun run test:integration && bun run test:tooling && bun run test:local-setup && bun run test:wrangler-env && bun run test:teardown && bun run test:dev && bun run test:doctor && bun run test:k6-runner && bun run security:supply-chain && node scripts/infra/cost-model.mjs --check && bun run docs:links",
     "format": "vp fmt",
     "format-check": "vp fmt --check",
-    "lint": "vp lint . --type-aware --deny-warnings && ast-grep scan && node lint/astro-ui-contract.mjs && node scripts/ci/migration-lock.mjs",
+    "lint": "vp lint . --type-aware --deny-warnings && ast-grep scan && node lint/astro-ui-contract.mjs && node scripts/ci/catalog-drift.mjs && node scripts/ci/migration-lock.mjs",
     "lint:dead": "knip -c lint/knip.json",
     "audit:rules": "effect-tsgo oxlint -c oxlint.audit.config.ts --type-aware --deny-warnings packages workers frontend scripts lint",
     "audit:new:code": "node scripts/ci/slop-ratchet.mjs code",
@@ -117,7 +118,7 @@
     "local:teardown": "./scripts/cloudflare-local/teardown.sh"
   },
   "dependencies": {
-    "pg": "8.22.0"
+    "pg": "catalog:"
   },
   "devDependencies": {
     "@ast-grep/cli": "0.51.3",
@@ -143,16 +144,19 @@
     "typescript-language-server": "^5.3.0",
     "vite-plus": "catalog:",
     "wrangler": "catalog:",
-    "zod": "4.6.5"
+    "zod": "catalog:"
   },
   "overrides": {
     "@hono/node-server": "1.19.17",
+    "@types/pg": {
+      "@types/node": "catalog:"
+    },
     "brace-expansion@<2.0.0": "1.1.18",
     "brace-expansion@>=2.0.0 <3.0.0": "2.1.4",
     "brace-expansion@>=4.0.0 <6.0.0": "5.0.9",
     "esbuild": "0.28.1",
     "fast-uri": "3.1.5",
-    "hono": "4.13.11",
+    "hono": "catalog:",
     "ip-address": "10.5.0",
     "js-yaml": "4.3.1",
     "nanoid": "3.3.18",
@@ -179,7 +183,15 @@
     "@ui-sdk/core": "0.1.0-beta.23",
     "@ui-sdk/react": "0.1.0-beta.23",
     "wrangler": "4.148.0",
-    "vite-plus": "1.8.0"
+    "vite-plus": "1.8.0",
+    "zod": "4.6.7",
+    "hono": "4.13.16",
+    "pg": "8.22.0"
+  },
+  "catalogs": {
+    "typescript5": {
+      "typescript": "5.9.3"
+    }
   },
   "patchedDependencies": {
     "@shadcn/lint@0.1.0": "patches/@shadcn%2Flint@0.1.0.patch"

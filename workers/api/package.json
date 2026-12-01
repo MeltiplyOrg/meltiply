@@ -23,8 +23,8 @@
     "@meltiply/secrets": "workspace:*",
     "@meltiply/storage": "workspace:*",
     "effect": "4.1.7",
-    "hono": "4.13.16",
-    "zod": "4.6.6"
+    "hono": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",

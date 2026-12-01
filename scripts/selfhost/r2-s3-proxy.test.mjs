@@ -162,3 +162,31 @@ test("allows OPTIONS preflight without SigV4 credentials", () => {
   assert.equal(result.url.pathname, `${MINIFLARE_R2_S3_PATH_PREFIX}/meltiply-assets/k`);
   assert.equal(result.headers.get("MF-Proxy-Shared-Secret"), proxySecret);
 });
+
+test("supports loopback processor origin and preserves conditional write headers", () => {
+  const nowMs = Date.UTC(2026, 11, 1, 12, 0, 0);
+  const url = signPresigned({
+    contentType: "video/mp4",
+    host: "127.0.0.1:8080",
+    method: "PUT",
+    nowMs,
+    origin: "http://127.0.0.1:8080",
+    pathname: `${SELFHOST_R2_S3_PATH_PREFIX}/meltiply-assets/rendition.mp4`,
+  });
+  const result = rewriteAndSignR2S3Request({
+    accessKeyId,
+    headers: new Headers({
+      "content-type": "video/mp4",
+      host: "127.0.0.1:8080",
+      "if-none-match": "*",
+    }),
+    method: "PUT",
+    nowMs,
+    proxySecret,
+    secretAccessKey,
+    url,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.url.origin, "http://127.0.0.1:8080");
+  assert.equal(result.headers.get("if-none-match"), "*");
+});

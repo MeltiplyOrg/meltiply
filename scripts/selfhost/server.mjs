@@ -260,6 +260,15 @@ function diagnosticBindings() {
   return granted;
 }
 
+function workerBindings(name) {
+  if (name === "api") return bindings;
+  if (name === "automation") {
+    return r2Credentials ? { ...bindings, R2_ENDPOINT: "http://127.0.0.1:8080" } : bindings;
+  }
+  if (name === "diagnostics") return diagnosticBindings();
+  return { ENVIRONMENT: bindings.ENVIRONMENT, VERSION: bindings.VERSION };
+}
+
 function worker(name) {
   const built = metadata[name];
   return {
@@ -268,12 +277,7 @@ function worker(name) {
     scriptPath: resolve(dist, name, built.entry),
     compatibilityDate: built.compatibilityDate,
     compatibilityFlags: built.compatibilityFlags,
-    bindings:
-      name === "api" || name === "automation"
-        ? bindings
-        : name === "diagnostics"
-          ? diagnosticBindings()
-          : { ENVIRONMENT: bindings.ENVIRONMENT, VERSION: bindings.VERSION },
+    bindings: workerBindings(name),
   };
 }
 const proxySecret = randomBytes(32).toString("hex");
@@ -401,9 +405,20 @@ async function dispatch() {
 
 async function proxyRequest(incoming, outgoing) {
   try {
-    const origin = config.APP_URL;
+    const appOrigin = new URL(config.APP_URL).origin;
+    const incomingHost = typeof incoming.headers.host === "string" ? incoming.headers.host : "";
+    const remoteAddress = incoming.socket.remoteAddress ?? "";
+    const isLoopbackClient =
+      remoteAddress === "127.0.0.1" ||
+      remoteAddress === "::1" ||
+      remoteAddress === "::ffff:127.0.0.1";
+    const isLoopbackR2S3 =
+      isLoopbackClient &&
+      incomingHost === "127.0.0.1:8080" &&
+      (incoming.url ?? "").startsWith(`${SELFHOST_R2_S3_PATH_PREFIX}/`);
+    const origin = isLoopbackR2S3 ? "http://127.0.0.1:8080" : appOrigin;
     const url = new URL(incoming.url ?? "/", origin);
-    if (url.origin !== new URL(origin).origin) {
+    if (url.origin !== origin) {
       outgoing.writeHead(400).end();
       return;
     }

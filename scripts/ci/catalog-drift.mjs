@@ -81,16 +81,19 @@ function violation(path, section, name, actual, candidates, useCatalogReferences
   return `${path}: ${section}.${name} declares ${JSON.stringify(actual)}; use ${expectation(candidates, useCatalogReferences)}`;
 }
 
+function matchesCatalog(candidates, actual, useCatalogReferences) {
+  return candidates.some((candidate) =>
+    useCatalogReferences ? candidate.reference === actual : candidate.version === actual,
+  );
+}
+
 export function manifestViolations({ entries, manifest, path, useCatalogReferences }) {
   const violations = [];
   for (const section of dependencySections) {
     for (const [name, actual] of Object.entries(manifest[section] ?? {})) {
       const candidates = entries.get(name);
       if (!candidates) continue;
-      const valid = useCatalogReferences
-        ? candidates.some((candidate) => candidate.reference === actual)
-        : candidates.some((candidate) => candidate.version === actual);
-      if (!valid) {
+      if (!matchesCatalog(candidates, actual, useCatalogReferences)) {
         violations.push(violation(path, section, name, actual, candidates, useCatalogReferences));
       }
     }
@@ -98,10 +101,7 @@ export function manifestViolations({ entries, manifest, path, useCatalogReferenc
   for (const { actual, key, name } of overrideDeclarations(manifest.overrides ?? {})) {
     const candidates = entries.get(name);
     if (!candidates) continue;
-    const valid = useCatalogReferences
-      ? candidates.some((candidate) => candidate.reference === actual)
-      : candidates.some((candidate) => candidate.version === actual);
-    if (!valid) {
+    if (!matchesCatalog(candidates, actual, useCatalogReferences)) {
       violations.push(violation(path, "overrides", key, actual, candidates, useCatalogReferences));
     }
   }
@@ -112,7 +112,7 @@ function readManifest(path) {
   return manifestSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 }
 
-export function workspaceManifestPaths(root, rootManifest) {
+function workspaceManifestPaths(root, rootManifest) {
   const workspacePatterns = Array.isArray(rootManifest.workspaces)
     ? rootManifest.workspaces
     : (rootManifest.workspaces?.packages ?? []);
@@ -134,7 +134,7 @@ export function catalogDrift(root = repositoryRoot) {
     violations.push(
       ...manifestViolations({
         entries,
-        manifest: readManifest(join(root, path)),
+        manifest: path === "package.json" ? rootManifest : readManifest(join(root, path)),
         path,
         useCatalogReferences: true,
       }),

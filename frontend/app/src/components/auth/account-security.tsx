@@ -1,5 +1,5 @@
 import { errorMessage } from "@meltiply/domain";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useBlocker } from "@tanstack/react-router";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
@@ -38,10 +38,12 @@ export function AccountSecurity(): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
+  const signingOut = useRef(false);
   const departureBlocked = busy || enrollment !== null;
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
       departureBlocked &&
+      !signingOut.current &&
       (current.pathname !== next.pathname || searchKey(current.search) !== searchKey(next.search)),
     enableBeforeUnload: departureBlocked,
     withResolver: true,
@@ -49,6 +51,12 @@ export function AccountSecurity(): React.ReactElement {
   useEffect(() => {
     if (blocker.status === "blocked" && !departureBlocked) blocker.reset();
   }, [blocker, departureBlocked]);
+
+  const signOutAfterSecurityChange = async () => {
+    signingOut.current = true;
+    if (blocker.status === "blocked") blocker.reset();
+    await signOut();
+  };
 
   const act = async (
     action: "enable" | "disable" | "generate-backup-codes" | "confirm" | "password" | "cancel",
@@ -63,10 +71,10 @@ export function AccountSecurity(): React.ReactElement {
     try {
       if (action === "confirm") {
         await authClient.verifySecondFactor(code.trim());
-        await signOut();
+        await signOutAfterSecurityChange();
       } else if (action === "password") {
         await authClient.changePassword({ currentPassword: password, newPassword });
-        await signOut();
+        await signOutAfterSecurityChange();
       } else {
         const result = await authClient.manageTwoFactor(
           action === "cancel" ? "disable" : action,
@@ -74,7 +82,7 @@ export function AccountSecurity(): React.ReactElement {
         );
         if (action === "disable" || action === "cancel") {
           setEnrollment(null);
-          await signOut();
+          await signOutAfterSecurityChange();
         } else setEnrollment(result);
       }
     } catch (cause) {
@@ -182,7 +190,7 @@ export function AccountSecurity(): React.ReactElement {
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  signOut().catch(() => {
+                  signOutAfterSecurityChange().catch(() => {
                     setError(
                       t("Could not confirm server sign-out. Sign in again to check your sessions."),
                     );

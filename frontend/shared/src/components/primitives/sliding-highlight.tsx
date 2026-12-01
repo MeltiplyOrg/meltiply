@@ -188,12 +188,19 @@ export interface SlidingHighlightProps {
   className?: string;
 }
 
+interface HighlightMotion {
+  box: ItemBox;
+  travel: Travel;
+  travelling: boolean;
+  pending: ItemBox | null;
+}
+
 function resolveHighlightMotion(
   axis: "x" | "y",
   nextBox: ItemBox,
   anchor: ItemBox | null,
   moves: boolean,
-): { box: ItemBox; travel: Travel; travelling: boolean; pending: ItemBox | null } {
+): HighlightMotion {
   const travelling = moves && anchor !== null && anchor.width > BOX_EPSILON;
   if (!travelling || !anchor) {
     return {

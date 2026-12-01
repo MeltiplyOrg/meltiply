@@ -98,12 +98,14 @@ export async function activeBrandProfileName(page: Page, profileName?: string): 
     await option.click();
     await expect(option).toBeChecked();
     await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
   } else {
     await page.getByRole("option", { name, exact: true }).click();
   }
   fixtureBrandProfileNames.set(page, name);
-  await disclosure.click();
-  await expect(page.getByRole("group", { name: "Filters", exact: true })).toBeHidden();
+  const filters = page.getByRole("group", { name: "Filters", exact: true });
+  if ((await filters.getAttribute("data-state")) === "open") await disclosure.click();
+  await expect(filters).toBeHidden();
   return name;
 }
 

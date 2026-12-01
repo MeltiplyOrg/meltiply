@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ListBox, ListBoxItem } from "react-aria-components";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
+import { Listbox, ListboxItem, ListboxItemIndicator } from "@meltiply/ui/listbox";
 import { SlidingHighlight } from "@meltiply/ui/sliding-highlight";
 import { useI18n } from "@/lib/i18n";
 
@@ -45,12 +45,28 @@ export function QueueTimezonePicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   useEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
   useEffect(() => () => onOpenChange?.(false), [onOpenChange]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      const panel = panelRef.current;
+      if (!panel || !(event.target instanceof Node) || !panel.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      setSearch("");
+      triggerRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
   const zones = useMemo(() => [...new Set([value, ...TIMEZONES])].sort(), [value]);
   useEffect(() => {
     if (!open) return;
@@ -100,15 +116,11 @@ export function QueueTimezonePicker({
       </Button>
       {open && (
         <div
+          ref={panelRef}
           id={panelId}
           data-menu-surface=""
           data-state="open"
           className="w-full max-h-none overflow-visible p-2"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.stopPropagation();
-            close();
-          }}
         >
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" />
@@ -128,45 +140,40 @@ export function QueueTimezonePicker({
             />
           </div>
           <div className="relative overflow-hidden">
-            <SlidingHighlight
-              containerRef={listRef}
-              itemSelector="[data-menu-item]"
-              activeSelector="[data-focused], [data-hovered], [aria-selected='true']"
-              deferUntilInteraction
-            />
-            <ListBox
-              ref={listRef}
-              aria-label={fieldLabel}
-              selectionMode="single"
-              selectedKeys={[value]}
-              items={matches}
-              className="h-60 overflow-y-auto overscroll-contain outline-none"
-              onSelectionChange={(keys) => {
-                if (keys === "all") return;
-                const zone = keys.values().next().value;
-                if (typeof zone === "string" && zones.includes(zone)) {
-                  onChange(zone);
-                  close();
-                }
-              }}
-              renderEmptyState={() => (
-                <p className="px-2 py-4 text-sm text-ink-3">{t("No timezones found.")}</p>
-              )}
-            >
-              {(zone) => (
-                <ListBoxItem
-                  id={zone.id}
-                  textValue={zone.id}
-                  data-menu-item=""
-                  className="cursor-default pr-8"
+            {matches.length === 0 ? (
+              <p className="px-2 py-4 text-sm text-ink-3">{t("No timezones found.")}</p>
+            ) : (
+              <>
+                <SlidingHighlight
+                  containerRef={listRef}
+                  itemSelector="[data-menu-item]"
+                  activeSelector="[data-highlighted], [aria-selected='true']"
+                  deferUntilInteraction
+                />
+                <Listbox
+                  ref={listRef}
+                  aria-label={fieldLabel}
+                  activation="manual"
+                  value={value}
+                  className="h-60 overflow-y-auto overscroll-contain outline-none"
+                  onValueChange={(zone) => {
+                    if (zone && zones.includes(zone)) {
+                      onChange(zone);
+                      close();
+                    }
+                  }}
                 >
-                  <span className="truncate">{zone.id.replaceAll("_", " ")}</span>
-                  <span data-menu-indicator="">
-                    {zone.id === value && <Check className="size-3.5" aria-hidden="true" />}
-                  </span>
-                </ListBoxItem>
-              )}
-            </ListBox>
+                  {matches.map((zone) => (
+                    <ListboxItem key={zone.id} value={zone.id} label={zone.id}>
+                      <span className="truncate">{zone.id.replaceAll("_", " ")}</span>
+                      <ListboxItemIndicator>
+                        <Check className="size-3.5" aria-hidden="true" />
+                      </ListboxItemIndicator>
+                    </ListboxItem>
+                  ))}
+                </Listbox>
+              </>
+            )}
           </div>
         </div>
       )}

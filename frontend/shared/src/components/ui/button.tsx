@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Slot } from "@radix-ui/react-slot";
+import { renderElement } from "@ui-sdk/react/primitive";
 import { Loader2 } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 
@@ -41,6 +41,11 @@ export function buttonVariants(options?: {
   );
 }
 
+function blockDisabledClick(event: React.MouseEvent<HTMLElement>) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -56,26 +61,37 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
-    const Comp = asChild ? Slot : "button";
     const isDisabled = Boolean(disabled || loading);
-    const handleClick: React.MouseEventHandler<HTMLButtonElement> | undefined =
-      asChild && isDisabled
-        ? (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        : onClick;
+    const mergedClassName = buttonVariants({ variant, size, className });
+
+    if (asChild) {
+      if (!React.isValidElement<React.HTMLAttributes<HTMLElement>>(children)) {
+        return null;
+      }
+      const slotProps = {
+        ...props,
+        className: mergedClassName,
+        ref,
+        "aria-busy": loading || undefined,
+        "aria-disabled": isDisabled ? true : undefined,
+        onClick: isDisabled ? undefined : onClick,
+      };
+      const target = isDisabled
+        ? React.cloneElement(children, { onClick: blockDisabledClick })
+        : children;
+      return renderElement("button", slotProps, target);
+    }
+
     return (
-      <Comp
-        className={buttonVariants({ variant, size, className })}
+      <button
+        className={mergedClassName}
         ref={ref}
         aria-busy={loading || undefined}
-        disabled={!asChild ? isDisabled : undefined}
-        aria-disabled={asChild && isDisabled ? true : undefined}
-        onClick={handleClick}
+        disabled={isDisabled}
+        onClick={onClick}
         {...props}
       >
-        {loading && !asChild ? (
+        {loading ? (
           <>
             <Loader2 className="animate-spin" aria-hidden="true" />
             {children}
@@ -83,7 +99,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ) : (
           children
         )}
-      </Comp>
+      </button>
     );
   },
 );

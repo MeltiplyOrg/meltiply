@@ -144,7 +144,12 @@ export default defineConfig(({ mode, command }) => {
         : {},
     build: uiPreview ? { outDir: "dist/ui-preview" } : {},
     plugins: lazyPlugins(() => [
-      tanstackRouter({ target: "react", autoCodeSplitting: true }),
+      tanstackRouter({
+        target: "react",
+        autoCodeSplitting: true,
+        quoteStyle: "double",
+        semicolons: true,
+      }),
       react(),
       uiPreview && previewContractPlugin(),
       !uiPreview &&

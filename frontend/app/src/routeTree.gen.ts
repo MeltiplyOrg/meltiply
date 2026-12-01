@@ -331,7 +331,8 @@ const SignInRouteChildren: SignInRouteChildren = {
   SignInIndexRoute: SignInIndexRoute,
 };
 
-const SignInRouteWithChildren = SignInRoute._addFileChildren(SignInRouteChildren);
+const SignInRouteWithChildren =
+  SignInRoute._addFileChildren(SignInRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,

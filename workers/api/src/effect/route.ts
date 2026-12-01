@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { ActiveOrganizationRequiredError, type RequestContext } from "@meltiply/domain";
 import { ProviderAdapterError } from "@meltiply/providers";
 
@@ -17,11 +17,8 @@ function classifyRouteError(
   throw cause;
 }
 
-function isPromiseLike<A>(value: unknown): value is PromiseLike<A> {
-  if (value === null || (typeof value !== "object" && typeof value !== "function")) {
-    return false;
-  }
-  return typeof Reflect.get(value, "then") === "function";
+function isPromiseLike<A>(value: PromiseLike<A> | A): value is PromiseLike<A> {
+  return Predicate.isPromiseLike(value);
 }
 
 export function fromPromise<A>(

@@ -30,7 +30,7 @@ export const CLOUDFLARE_MINIMAL_TOKEN_URL =
   `https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=${encodeURIComponent(minimalSetupPermissionGroups)}` +
   `&name=${encodeURIComponent("Meltiply Self-Host Setup")}`;
 
-export const MINIMAL_TOKEN_PERMISSIONS = [
+const MINIMAL_TOKEN_PERMISSIONS = [
   "Zone -> Zone -> Read",
   "Zone -> DNS -> Edit",
   "Zone -> Zone Settings -> Edit",
@@ -57,7 +57,9 @@ export async function findZoneForHostname(client, hostname, accountId) {
     const matched = zones.find(
       (zone) =>
         zone?.name?.toLowerCase() === candidate &&
-        (!accountId || !zone?.account?.id || zone.account.id.toLowerCase() === accountId.toLowerCase()),
+        (!accountId ||
+          !zone?.account?.id ||
+          zone.account.id.toLowerCase() === accountId.toLowerCase()),
     );
     if (matched) return matched;
   }
@@ -75,7 +77,11 @@ export function mergeTunnelIngress(existingConfig, hostname, serviceUrl) {
       rule &&
       typeof rule === "object" &&
       rule.hostname !== hostname &&
-      !(rule.hostname === undefined && rule.path === undefined && String(rule.service ?? "").startsWith("http_status:")),
+      !(
+        rule.hostname === undefined &&
+        rule.path === undefined &&
+        String(rule.service ?? "").startsWith("http_status:")
+      ),
   );
   return {
     config: {
@@ -135,10 +141,7 @@ export async function ensureTunnel(
   return { action, ingressAction, token, tunnel };
 }
 
-export async function ensureTunnelDnsRecord(
-  client,
-  { force = false, hostname, tunnelId, zoneId },
-) {
+export async function ensureTunnelDnsRecord(client, { force = false, hostname, tunnelId, zoneId }) {
   const target = `${tunnelId}.cfargotunnel.com`;
   const existingRecords = (await client.listDnsRecords(zoneId, hostname)) ?? [];
   const exact = existingRecords.find(
@@ -154,7 +157,11 @@ export async function ensureTunnelDnsRecord(
     });
     return { action: "created", record, target };
   }
-  if (exact.type === "CNAME" && exact.content?.toLowerCase() === target.toLowerCase() && exact.proxied) {
+  if (
+    exact.type === "CNAME" &&
+    exact.content?.toLowerCase() === target.toLowerCase() &&
+    exact.proxied
+  ) {
     return { action: "unchanged", record: exact, target };
   }
   if (!force) {
@@ -178,7 +185,9 @@ function isDenyEveryonePolicy(policy) {
   return (
     policy?.decision === "deny" &&
     Array.isArray(policy.include) &&
-    policy.include.some((rule) => rule && typeof rule === "object" && Object.hasOwn(rule, "everyone"))
+    policy.include.some(
+      (rule) => rule && typeof rule === "object" && Object.hasOwn(rule, "everyone"),
+    )
   );
 }
 
@@ -220,7 +229,9 @@ export async function ensureRootEmailProtection(client, { accountId, email, host
   ];
   const apps = (await client.listAccessApps(accountId)) ?? [];
   const existing = apps.find(
-    (app) => app?.type === "self_hosted" && appDomains(app).some((d) => d.toLowerCase() === hostname.toLowerCase()),
+    (app) =>
+      app?.type === "self_hosted" &&
+      appDomains(app).some((d) => d.toLowerCase() === hostname.toLowerCase()),
   );
   if (existing) {
     const existingIds = (existing.policies ?? []).map((p) => p.id);
@@ -346,7 +357,7 @@ export async function writeEnvValues(envFile, updates) {
   await rename(tempPath, resolved);
 }
 
-export async function inspectAccountCapabilities(client, { accountId, hostname }) {
+async function inspectAccountCapabilities(client, { accountId, hostname }) {
   const report = {
     accessApps: { ok: false },
     dnsRecords: { ok: false },
@@ -365,7 +376,11 @@ export async function inspectAccountCapabilities(client, { accountId, hostname }
       const records = (await client.listDnsRecords(zone.id, hostname)) ?? [];
       report.dnsRecords = { count: records.length, ok: true, records };
     } catch (error) {
-      report.dnsRecords = { error: error.message, ok: false, missingPermission: isAuthError(error) };
+      report.dnsRecords = {
+        error: error.message,
+        ok: false,
+        missingPermission: isAuthError(error),
+      };
     }
   }
   try {
@@ -461,7 +476,8 @@ export async function runCloudflareSetup(
         hostname,
       });
     } catch (error) {
-      if (isAuthError(error)) missingPermissions.push("Account -> Access: Apps and Policies -> Edit");
+      if (isAuthError(error))
+        missingPermissions.push("Account -> Access: Apps and Policies -> Edit");
       else throw error;
     }
   }
@@ -471,7 +487,8 @@ export async function runCloudflareSetup(
     try {
       mediaBypassResult = await ensureMediaBypassApp(client, { accountId, hostname });
     } catch (error) {
-      if (isAuthError(error)) missingPermissions.push("Account -> Access: Apps and Policies -> Edit");
+      if (isAuthError(error))
+        missingPermissions.push("Account -> Access: Apps and Policies -> Edit");
       else throw error;
     }
   }
@@ -578,7 +595,7 @@ async function promptText(question) {
   }
 }
 
-export async function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.help) {
     stdout.write(`${usageText()}\n`);
@@ -746,8 +763,10 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  main().catch((error) => {
+  try {
+    await main();
+  } catch (error) {
     stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
-  });
+  }
 }

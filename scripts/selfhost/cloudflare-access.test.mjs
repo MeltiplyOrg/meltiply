@@ -33,7 +33,11 @@ test("matches exact, wildcard, and subpath Access app domains against hostname",
   const apps = [
     { id: "1", type: "self_hosted", domain: "*.meltiply.com" },
     { id: "2", type: "self_hosted", domain: "docs.meltiply.com" },
-    { id: "3", type: "self_hosted", self_hosted_domains: ["dev.meltiply.com/api/v1/provider-media/*"] },
+    {
+      id: "3",
+      type: "self_hosted",
+      self_hosted_domains: ["dev.meltiply.com/api/v1/provider-media/*"],
+    },
   ];
   assert.deepEqual(
     findMatchingApps(apps, "dev.meltiply.com").map((app) => app.id),
@@ -58,7 +62,9 @@ test("creates reusable bypass policy and self-hosted /api/v1/provider-media/* ap
       calls.push(["createPolicy", payload]);
       return { id: "pol-1", ...payload };
     },
-    listAccessApps: async () => [{ id: "app-root", name: "Dev Site", type: "self_hosted", domain: "dev.meltiply.com" }],
+    listAccessApps: async () => [
+      { id: "app-root", name: "Dev Site", type: "self_hosted", domain: "dev.meltiply.com" },
+    ],
     createAccessApp: async (_accountId, payload) => {
       calls.push(["createApp", payload]);
       return { id: "app-media", ...payload };
@@ -122,7 +128,8 @@ test("probes /api/v1/provider-media/test to distinguish Access login redirect fr
   const redirected = await probeMediaBypass("https://dev.meltiply.com", async () => ({
     status: 302,
     headers: new Headers({
-      location: "https://meltiply-docs-pages.cloudflareaccess.com/cdn-cgi/access/login/dev.meltiply.com",
+      location:
+        "https://meltiply-docs-pages.cloudflareaccess.com/cdn-cgi/access/login/dev.meltiply.com",
     }),
   }));
   assert.equal(redirected.blockedByAccess, true);

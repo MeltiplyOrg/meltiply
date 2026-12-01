@@ -100,7 +100,7 @@ export function findMatchingApps(apps, hostname) {
   return apps.filter((app) => appDomains(app).some((entry) => matchesHost(entry, hostname)));
 }
 
-export function isBypassEveryonePolicy(policy) {
+function isBypassEveryonePolicy(policy) {
   if (!policy || policy.decision !== "bypass") return false;
   if (!Array.isArray(policy.include) || policy.include.length === 0) return false;
   if (Array.isArray(policy.exclude) && policy.exclude.length > 0) return false;
@@ -110,7 +110,11 @@ export function isBypassEveryonePolicy(policy) {
   );
 }
 
-export function createCloudflareClient({ apiToken, fetchImpl = fetch, baseUrl = "https://api.cloudflare.com/client/v4" }) {
+export function createCloudflareClient({
+  apiToken,
+  fetchImpl = fetch,
+  baseUrl = "https://api.cloudflare.com/client/v4",
+}) {
   async function request(path, init = {}) {
     const response = await fetchImpl(`${baseUrl}${path}`, {
       ...init,
@@ -129,7 +133,9 @@ export function createCloudflareClient({ apiToken, fetchImpl = fetch, baseUrl = 
     }
     if (!response.ok || data?.success === false) {
       const messages = Array.isArray(data?.errors)
-        ? data.errors.map((err) => `${err.code ?? response.status}: ${err.message ?? "error"}`).join("; ")
+        ? data.errors
+            .map((err) => `${err.code ?? response.status}: ${err.message ?? "error"}`)
+            .join("; ")
         : `HTTP ${response.status}`;
       const error = new Error(`Cloudflare API error on ${path}: ${messages}`);
       error.status = response.status;
@@ -213,7 +219,7 @@ export function createCloudflareClient({ apiToken, fetchImpl = fetch, baseUrl = 
   };
 }
 
-export async function findOrCreateBypassPolicy(client, accountId) {
+async function findOrCreateBypassPolicy(client, accountId) {
   const existing = (await client.listReusablePolicies(accountId)) ?? [];
   const matched = existing.find(isBypassEveryonePolicy);
   if (matched) return { created: false, policy: matched };
@@ -310,7 +316,9 @@ export async function resolveAccountId(client, { explicitAccountId, tunnelAccoun
       "Could not auto-detect Cloudflare Account ID. Set CF_ACCESS_ACCOUNT_ID or pass --account-id.",
     );
   }
-  const choices = accounts.map((account) => `${account.name ?? "unnamed"} (${account.id})`).join(", ");
+  const choices = accounts
+    .map((account) => `${account.name ?? "unnamed"} (${account.id})`)
+    .join(", ");
   throw new Error(`Multiple Cloudflare accounts found (${choices}). Pass --account-id.`);
 }
 
@@ -387,7 +395,7 @@ async function promptChoice(question) {
   }
 }
 
-export async function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   if (args.help) {
     stdout.write(`${usageText()}\n`);
@@ -451,7 +459,9 @@ export async function main(argv = process.argv.slice(2)) {
   const preProbe = await probeMediaBypass(appUrl);
 
   if (!args.apply && !args.inspect && stdin.isTTY && !args.json) {
-    stdout.write(`Account: ${accountId}\nTarget hostname: ${hostname}\nMatching Zero Trust apps:\n`);
+    stdout.write(
+      `Account: ${accountId}\nTarget hostname: ${hostname}\nMatching Zero Trust apps:\n`,
+    );
     if (matchingApps.length === 0) stdout.write("  (none)\n");
     else for (const app of matchingApps) stdout.write(`  ${formatAppSummary(app)}\n`);
     stdout.write(
@@ -517,8 +527,10 @@ export async function main(argv = process.argv.slice(2)) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  main().catch((error) => {
+  try {
+    await main();
+  } catch (error) {
     stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
-  });
+  }
 }

@@ -75,7 +75,10 @@ function parseAmzDate(value) {
 
 function safeHexEqual(left, right) {
   if (!/^[0-9a-f]{64}$/i.test(left) || !/^[0-9a-f]{64}$/i.test(right)) return false;
-  return timingSafeEqual(Buffer.from(left.toLowerCase(), "hex"), Buffer.from(right.toLowerCase(), "hex"));
+  return timingSafeEqual(
+    Buffer.from(left.toLowerCase(), "hex"),
+    Buffer.from(right.toLowerCase(), "hex"),
+  );
 }
 
 function normalizeHeaderValue(value) {
@@ -148,7 +151,11 @@ function parseAuthorizationHeader(headerValue) {
   const signedHeaders = fields.get("SignedHeaders");
   const signature = fields.get("Signature");
   if (!credential || !signedHeaders || !signature) return undefined;
-  return { credential, signature, signedHeaders: signedHeaders.split(";").map((name) => name.trim().toLowerCase()) };
+  return {
+    credential,
+    signature,
+    signedHeaders: signedHeaders.split(";").map((name) => name.trim().toLowerCase()),
+  };
 }
 
 function verifyIncomingS3Request({ method, url, headers, accessKeyId, secretAccessKey, nowMs }) {
@@ -160,7 +167,8 @@ function verifyIncomingS3Request({ method, url, headers, accessKeyId, secretAcce
     const payloadHash = headers.get("x-amz-content-sha256");
     if (!parsed || !amzDate || !payloadHash) return { ok: false, status: 403 };
     const dateInfo = parseAmzDate(amzDate);
-    if (!dateInfo || Math.abs(nowMs - dateInfo.millis) > maxSkewMs) return { ok: false, status: 403 };
+    if (!dateInfo || Math.abs(nowMs - dateInfo.millis) > maxSkewMs)
+      return { ok: false, status: 403 };
     const scopeInfo = parseCredentialScope(parsed.credential, accessKeyId, dateInfo.date);
     if (!scopeInfo) return { ok: false, status: 403 };
     const expected = computeSigV4({
@@ -191,7 +199,11 @@ function verifyIncomingS3Request({ method, url, headers, accessKeyId, secretAcce
   if (algorithm !== "AWS4-HMAC-SHA256") return { ok: false, status: 403 };
   if (!/^\d+$/.test(expiresRaw)) return { ok: false, status: 403 };
   const expiresSeconds = Number(expiresRaw);
-  if (!Number.isSafeInteger(expiresSeconds) || expiresSeconds < 1 || expiresSeconds > maxPresignSeconds) {
+  if (
+    !Number.isSafeInteger(expiresSeconds) ||
+    expiresSeconds < 1 ||
+    expiresSeconds > maxPresignSeconds
+  ) {
     return { ok: false, status: 403 };
   }
   const dateInfo = parseAmzDate(amzDate);
@@ -201,7 +213,9 @@ function verifyIncomingS3Request({ method, url, headers, accessKeyId, secretAcce
   }
   const scopeInfo = parseCredentialScope(credential, accessKeyId, dateInfo.date);
   if (!scopeInfo) return { ok: false, status: 403 };
-  const queryEntries = [...url.searchParams.entries()].filter(([name]) => name !== "X-Amz-Signature");
+  const queryEntries = [...url.searchParams.entries()].filter(
+    ([name]) => name !== "X-Amz-Signature",
+  );
   const signedHeaderNames = signedHeadersRaw
     .split(";")
     .map((name) => name.trim().toLowerCase())

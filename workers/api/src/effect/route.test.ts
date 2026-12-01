@@ -1,17 +1,15 @@
-import { RequestContext } from "@meltiply/domain";
+import { RequestContext, type RequestContextData } from "@meltiply/domain";
 import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../api-errors";
 import { fromPromise } from "./route";
 
-const testContext = {
-  environment: "test",
+const testContext: RequestContextData = {
   requestId: "req-1",
-  service: "api",
+  session: null,
   traceId: "trace-1",
-  version: "test",
-} as const;
+};
 
 function runRoute<A, E>(effect: Effect.Effect<A, E, RequestContext>): Promise<A> {
   return Effect.runPromise(Effect.provideService(effect, RequestContext, testContext));

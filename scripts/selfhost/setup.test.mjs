@@ -4,9 +4,41 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { parseEnv } from "node:util";
 
 const scriptPath = resolve(import.meta.dirname, "setup.sh");
 const wizardPath = resolve(import.meta.dirname, "wizard.sh");
+
+test("configure.mjs --ci fills every variable Compose requires", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "meltiply-configure-"));
+  try {
+    const envFile = join(dir, ".env.selfhost");
+    const run = spawnSync(
+      process.execPath,
+      [resolve(import.meta.dirname, "configure.mjs"), "--ci"],
+      {
+        encoding: "utf8",
+        env: { ...process.env, SELFHOST_ENV_FILE: envFile },
+      },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    const values = parseEnv(await readFile(envFile, "utf8"));
+    const compose = await readFile(
+      resolve(import.meta.dirname, "../../compose.selfhost.yml"),
+      "utf8",
+    );
+    const required = [...compose.matchAll(/\$\{(?<name>\w+):\?/gu)].map(
+      (match) => match.groups.name,
+    );
+    assert.ok(required.length > 0);
+    assert.deepEqual(
+      required.filter((name) => !values[name]),
+      [],
+    );
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+});
 
 test("setup.sh passes bash syntax check and prints usage cleanly", () => {
   const syntax = spawnSync("bash", ["-n", scriptPath], { encoding: "utf8" });

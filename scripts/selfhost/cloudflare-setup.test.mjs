@@ -24,7 +24,13 @@ test("walks hostname labels to match Cloudflare zone", async () => {
       listZones: async (name) => {
         seen.push(name);
         return name === "meltiply.com"
-          ? [{ account: { id: "6553d58b06a5f8d493c6860c59e66fe5" }, id: "zone-1", name: "meltiply.com" }]
+          ? [
+              {
+                account: { id: "6553d58b06a5f8d493c6860c59e66fe5" },
+                id: "zone-1",
+                name: "meltiply.com",
+              },
+            ]
           : [];
       },
     },
@@ -61,7 +67,9 @@ test("creates remotely-managed tunnel, configures ingress, DNS CNAME, and media 
   const writtenEnv = {};
   const fakeClient = {
     listZones: async (name) =>
-      name === "meltiply.com" ? [{ account: { id: "acc-1" }, id: "zone-1", name: "meltiply.com" }] : [],
+      name === "meltiply.com"
+        ? [{ account: { id: "acc-1" }, id: "zone-1", name: "meltiply.com" }]
+        : [],
     listTunnels: async () => [],
     createTunnel: async (_acc, payload) => {
       calls.push(["createTunnel", payload]);
@@ -109,7 +117,13 @@ test("reports DNS conflict cleanly unless --force-dns is passed and preserves 06
   const conflict = await ensureTunnelDnsRecord(
     {
       listDnsRecords: async () => [
-        { content: "old.example.com", id: "rec-1", name: "app.meltiply.com", proxied: true, type: "CNAME" },
+        {
+          content: "old.example.com",
+          id: "rec-1",
+          name: "app.meltiply.com",
+          proxied: true,
+          type: "CNAME",
+        },
       ],
     },
     { hostname: "app.meltiply.com", tunnelId: "tun-1", zoneId: "zone-1" },
@@ -176,7 +190,11 @@ test("creates reusable allow+deny root protection and hardens TLS/auth rate limi
         return createdApp;
       },
     },
-    { accountId: "acc-1", email: "owner@example.com, team@example.com", hostname: "app.example.com" },
+    {
+      accountId: "acc-1",
+      email: "owner@example.com, team@example.com",
+      hostname: "app.example.com",
+    },
   );
   assert.equal(root.action, "created");
   assert.deepEqual(createdPolicies[0].include, [

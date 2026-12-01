@@ -429,6 +429,26 @@ ruleTester.run("meltiply/no-worker-effect-run", rule("no-worker-effect-run"), {
   ],
 });
 
+ruleTester.run("meltiply/no-instanceof-promise", rule("no-instanceof-promise"), {
+  valid: [
+    {
+      code: "const isThenable = typeof Reflect.get(value, 'then') === 'function';",
+      filename: workerFile,
+    },
+    {
+      code: "if (cause instanceof CoreApiError) handle();",
+      filename: workerFile,
+    },
+  ],
+  invalid: [
+    {
+      code: "if (result instanceof Promise) await result;",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+  ],
+});
+
 ruleTester.run("meltiply/no-naive-redirect-prefix", rule("no-naive-redirect-prefix"), {
   valid: [
     {

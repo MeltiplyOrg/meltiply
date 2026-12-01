@@ -457,6 +457,7 @@ export default defineConfig({
           "meltiply/no-workerd-fs-module-cache": "error",
           "meltiply/no-throw-in-effect-gen": "error",
           "meltiply/no-worker-effect-run": "error",
+          "meltiply/no-instanceof-promise": "error",
           "meltiply/no-naive-redirect-prefix": "error",
           "meltiply/no-history-comments": "error",
           "meltiply/no-jsdoc-type-tags": "error",

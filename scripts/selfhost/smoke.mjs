@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { ownerBrowserSession } from "../../frontend/app/e2e/selfhost-auth-smoke.mjs";
 import { cacheSmoke } from "../lib/cache-smoke.mjs";
+import { parseJsonc } from "../lib/jsonc.mjs";
 
 const hexPattern = /^[0-9a-f]+$/u;
 
@@ -163,9 +164,15 @@ execFileSync(
     maxBuffer: 1024 * 1024,
   },
 );
+const requirementsCompatibilityDate = parseJsonc(
+  await readFile("workers/api/wrangler.test.jsonc", "utf8"),
+  "workers/api/wrangler.test.jsonc",
+).compatibility_date;
 compose(
   "exec",
   "-T",
+  "-e",
+  `MELTIPLY_WORKER_COMPATIBILITY_DATE=${requirementsCompatibilityDate}`,
   "-e",
   "REQUIREMENTS_SMOKE_BUNDLE=/tmp/cache-proof/worker.js",
   "-e",

@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -175,14 +176,13 @@ jobs:
       - name: Prepare deterministic populated stack
         run: bun run setup --skip-dependencies --skip-image-pull
       - name: Install Chromium
-        run: bun run --cwd frontend/app --no-install playwright install --with-deps chromium
-      - name: Measure production publishing journeys
+        run: bun run --cwd frontend/app --no-install playwright install --only-shell chromium
+      - name: Measure publishing journeys, then exercise publishing preferences
         env:
+          MELTIPLY_E2E_PERFORMANCE: "1"
           MELTIPLY_E2E_START_PUBLIC: "1"
           MELTIPLY_E2E_PUBLIC_BASE_URL: http://127.0.0.1:4321
-        run: bun run --cwd frontend/app test:performance
-      - name: Exercise publishing preferences in the browser
-        run: bun run --cwd frontend/app test:e2e e2e/publishing-preferences.spec.ts --project chromium
+        run: bun run --cwd frontend/app test:e2e e2e/performance.spec.ts e2e/publishing-preferences.spec.ts --project performance --project chromium
       - name: Upload traces and reports
         if: always()
         uses: actions/upload-artifact@v7.0.2

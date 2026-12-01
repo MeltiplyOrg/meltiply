@@ -11,13 +11,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-p
 import { RuntimeStatus } from "@/components/layout/runtime-status";
 import { runtimeStatusEvent, type RuntimeStatusDetail } from "@/lib/runtime-events";
 
-const navigation = vi.hoisted(() => ({ push: vi.fn() }));
-
-vi.mock("react-router", async (importOriginal) => ({
-  ...(await importOriginal()),
-  useNavigate: () => navigation.push,
-}));
-
 vi.mock("@/components/auth/auth-provider", () => ({
   useMeltiplyAuth: () => ({
     isSignedIn: true,
@@ -46,7 +39,6 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   server.resetHandlers();
-  navigation.push.mockReset();
 });
 
 afterAll(() => {

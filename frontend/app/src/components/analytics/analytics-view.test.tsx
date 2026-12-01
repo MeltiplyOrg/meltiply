@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { AnalyticsView } from "./analytics-view";
 import type { AnalyticsSummary, PlatformMetrics } from "@/types";
 
-const navigate = vi.hoisted(() => vi.fn<(to: string) => void>());
+const navigate = vi.hoisted(() => vi.fn<(options: { href: string }) => void>());
 const invalidateQueries = vi.hoisted(() => vi.fn());
 const setSelectedBrandProfileId = vi.hoisted(() => vi.fn());
 const refetch = vi.hoisted(() => ({
@@ -43,8 +43,8 @@ const state = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("react-router", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("react-router")>()),
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => navigate,
 }));
 vi.mock("@/lib/navigation", () => ({
@@ -265,9 +265,9 @@ function connectedAccount(platform: string) {
 
 function renderView() {
   return render(
-    <MemoryRouter>
+    <TestMemoryRouter>
       <AnalyticsView />
-    </MemoryRouter>,
+    </TestMemoryRouter>,
   );
 }
 
@@ -318,7 +318,8 @@ describe("analytics view", () => {
     fireEvent.click(screen.getByTitle("Reset filters"));
     expect(setSelectedBrandProfileId).toHaveBeenCalledWith(null);
     expect(navigate).toHaveBeenCalledOnce();
-    const query = new URL(navigate.mock.lastCall?.[0] ?? "", "https://meltiply.local").searchParams;
+    const query = new URL(navigate.mock.lastCall?.[0].href ?? "", "https://meltiply.local")
+      .searchParams;
     expect(query.get("metric")).toBe("likes");
     expect(query.get("range")).toBe("30d");
     expect(query.has("account")).toBe(false);
@@ -380,7 +381,7 @@ describe("analytics view", () => {
     const topPosts = screen.getByRole("heading", { name: "Top posts" }).closest(".rounded-card");
     if (!topPosts) throw new Error("Top posts card missing");
     fireEvent.click(within(topPosts as HTMLElement).getByRole("button", { name: "Sort by Likes" }));
-    expect(navigate).toHaveBeenCalledWith("/analytics?metric=likes&range=30d");
+    expect(navigate).toHaveBeenCalledWith({ href: "/analytics?metric=likes&range=30d" });
   });
 
   it("honors a shared range, metric, and platform from the URL", () => {

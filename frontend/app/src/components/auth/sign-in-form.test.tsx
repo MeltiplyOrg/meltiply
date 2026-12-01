@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as authClientModule from "@/lib/auth-client";
@@ -29,9 +29,9 @@ describe("SignInForm development prefill", () => {
     vi.spyOn(authClientModule.authClient, "setupStatus").mockResolvedValue({ initialized: true });
 
     render(
-      <MemoryRouter initialEntries={["/sign-in"]}>
+      <TestMemoryRouter initialEntries={["/sign-in"]}>
         <SignInForm />
-      </MemoryRouter>,
+      </TestMemoryRouter>,
     );
 
     await waitFor(() => {
@@ -45,9 +45,9 @@ describe("SignInForm development prefill", () => {
     vi.spyOn(authClientModule.authClient, "setupStatus").mockResolvedValue({ initialized: true });
 
     render(
-      <MemoryRouter initialEntries={["/sign-in"]}>
+      <TestMemoryRouter initialEntries={["/sign-in"]}>
         <SignInForm />
-      </MemoryRouter>,
+      </TestMemoryRouter>,
     );
 
     await waitFor(() => {
@@ -62,9 +62,9 @@ describe("SignInForm development prefill", () => {
     vi.spyOn(authClientModule.authClient, "setupStatus").mockResolvedValue({ initialized: false });
 
     render(
-      <MemoryRouter initialEntries={["/sign-in"]}>
+      <TestMemoryRouter initialEntries={["/sign-in"]}>
         <SignInForm />
-      </MemoryRouter>,
+      </TestMemoryRouter>,
     );
 
     await waitFor(() => {

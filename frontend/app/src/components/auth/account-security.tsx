@@ -1,6 +1,6 @@
 import { errorMessage } from "@meltiply/domain";
 import React, { useEffect, useState } from "react";
-import { useBeforeUnload, useBlocker } from "react-router";
+import { useBlocker } from "@tanstack/react-router";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
 import { Alert } from "@meltiply/ui/alert";
@@ -18,6 +18,14 @@ import { useMeltiplyAuth } from "./auth-provider";
 import { authClient } from "@/lib/auth-client";
 import { useI18n } from "@/lib/i18n";
 
+function searchKey(search: Record<string, unknown>): string {
+  return JSON.stringify(
+    Object.keys(search)
+      .sort()
+      .map((key) => [key, search[key]]),
+  );
+}
+
 export function AccountSecurity(): React.ReactElement {
   const { user, signOut } = useMeltiplyAuth();
   const { t } = useI18n();
@@ -31,20 +39,16 @@ export function AccountSecurity(): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [confirmDisableOpen, setConfirmDisableOpen] = useState(false);
   const departureBlocked = busy || enrollment !== null;
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) =>
       departureBlocked &&
-      (currentLocation.pathname !== nextLocation.pathname ||
-        currentLocation.search !== nextLocation.search),
-  );
-  useEffect(() => {
-    if (blocker.state === "blocked" && !departureBlocked) blocker.reset();
-  }, [blocker, departureBlocked]);
-  useBeforeUnload((event) => {
-    if (!departureBlocked) return;
-    event.preventDefault();
-    event.returnValue = "";
+      (current.pathname !== next.pathname || searchKey(current.search) !== searchKey(next.search)),
+    enableBeforeUnload: departureBlocked,
+    withResolver: true,
   });
+  useEffect(() => {
+    if (blocker.status === "blocked" && !departureBlocked) blocker.reset();
+  }, [blocker, departureBlocked]);
 
   const act = async (
     action: "enable" | "disable" | "generate-backup-codes" | "confirm" | "password" | "cancel",
@@ -88,7 +92,7 @@ export function AccountSecurity(): React.ReactElement {
         )}
       </p>
       {error && <Alert variant="destructive">{error}</Alert>}
-      {blocker.state === "blocked" && (
+      {blocker.status === "blocked" && (
         <Alert variant="destructive">
           {t("Finish or cancel the current security action before leaving this section.")}
         </Alert>

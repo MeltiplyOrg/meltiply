@@ -1111,36 +1111,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@remix-run/route-pattern@0.22.1
-License: MIT
-Repository: git+https://github.com/remix-run/remix.git
-Homepage: https://github.com/remix-run/remix/tree/main/packages/route-pattern#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-MIT License
-
-Copyright (c) 2025 Shopify Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-================================================================================
 @standard-schema/spec@1.1.0
 License: MIT
 Repository: https://github.com/standard-schema/standard-schema
@@ -1438,10 +1408,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/query-core@5.101.4
+@tanstack/history@1.162.5
 License: MIT
-Repository: git+https://github.com/TanStack/query.git
-Homepage: https://tanstack.com/query
+Repository: git+https://github.com/TanStack/router.git
+Homepage: https://tanstack.com/router
 --------------------------------------------------------------------------------
 File: LICENSE
 
@@ -1468,6 +1438,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
+@tanstack/query-core@5.101.4
+License: MIT
+Repository: git+https://github.com/TanStack/query.git
+Homepage: https://tanstack.com/query
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to @tanstack/history@1.162.5 (LICENSE).
+
+================================================================================
 @tanstack/react-query@5.101.4
 License: MIT
 Repository: git+https://github.com/TanStack/query.git
@@ -1475,7 +1455,67 @@ Homepage: https://tanstack.com/query
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @tanstack/query-core@5.101.4 (LICENSE).
+License text: identical to @tanstack/history@1.162.5 (LICENSE).
+
+================================================================================
+@tanstack/react-router@1.170.46
+License: MIT
+Repository: git+https://github.com/TanStack/router.git
+Homepage: https://tanstack.com/router
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to @tanstack/history@1.162.5 (LICENSE).
+
+================================================================================
+@tanstack/react-store@0.11.4
+License: MIT
+Repository: https://github.com/TanStack/store.git
+Homepage: https://tanstack.com/store
+--------------------------------------------------------------------------------
+File: LICENSE
+
+MIT License
+
+Copyright (c) 2021 Tanner Linsley
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+@tanstack/router-core@1.171.39
+License: MIT
+Repository: git+https://github.com/TanStack/router.git
+Homepage: https://tanstack.com/router
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to @tanstack/history@1.162.5 (LICENSE).
+
+================================================================================
+@tanstack/store@0.11.3
+License: MIT
+Repository: git+https://github.com/TanStack/store.git
+Homepage: https://tanstack.com/store
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to @tanstack/react-store@0.11.4 (LICENSE).
 
 ================================================================================
 @types/d3-array@3.2.2
@@ -2359,6 +2399,74 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ================================================================================
+isbot@5.2.5
+License: Unlicense
+Repository: git+https://github.com/omrilotan/isbot.git
+Homepage: https://isbot.js.org
+--------------------------------------------------------------------------------
+File: AUTHORS
+
+omrilotan (https://github.com/omrilotan)
+gorangajic (https://github.com/gorangajic)
+deedeeh (https://github.com/deedeeh)
+dependabot[bot] (https://github.com/apps/dependabot)
+itayganor (https://github.com/itayganor)
+franzmoro (https://github.com/franzmoro)
+webinista (https://github.com/webinista)
+LeaVerou (https://github.com/LeaVerou)
+maximn (https://github.com/maximn)
+rynmsh (https://github.com/rynmsh)
+jonathanlotan (https://github.com/jonathanlotan)
+oskarrisberg (https://github.com/oskarrisberg)
+ArkadyFukzon (https://github.com/ArkadyFukzon)
+simonecorsi (https://github.com/simonecorsi)
+viraptor (https://github.com/viraptor)
+timbowhite (https://github.com/timbowhite)
+chinesedfan (https://github.com/chinesedfan)
+deadlypants1973 (https://github.com/deadlypants1973)
+dependabot-preview[bot] (https://github.com/apps/dependabot-preview)
+drewbard (https://github.com/drewbard)
+interisti (https://github.com/interisti)
+kieranstartup (https://github.com/kieranstartup)
+lirantal (https://github.com/lirantal)
+migara (https://github.com/migara)
+neraks (https://github.com/neraks)
+niftylettuce (https://github.com/niftylettuce)
+wcho (https://github.com/wcho)
+0x7f (https://github.com/0x7f)
+mhluska (https://github.com/mhluska)
+hijarian (https://github.com/hijarian)
+
+File: LICENSE
+
+# Unlicense
+
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <http://unlicense.org/>
+
+================================================================================
 lenis@1.3.26
 License: MIT
 Repository: git+https://github.com/darkroomengineering/lenis.git
@@ -2646,37 +2754,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-react-router@8.5.1
-License: MIT
-Repository: https://github.com/remix-run/react-router
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-MIT License
-
-Copyright (c) React Training LLC 2015-2019
-Copyright (c) Remix Software Inc. 2020-2021
-Copyright (c) Shopify Inc. 2022-2023
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-================================================================================
 recharts@3.8.0
 License: MIT
 Repository: git+https://github.com/recharts/recharts.git
@@ -2764,6 +2841,32 @@ Homepage: https://react.dev/
 File: LICENSE
 
 License text: identical to react@19.2.4 (LICENSE).
+
+================================================================================
+seroval@1.8.3
+License: MIT
+Repository: https://github.com/lxsmnsyc/seroval.git
+Homepage: https://seroval.vercel.app
+--------------------------------------------------------------------------------
+File: LICENSE
+
+MIT License Copyright (c) 2025 Alexis Munsayac <alexis.munsayac@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice (including the next paragraph) shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+================================================================================
+seroval-plugins@1.8.0
+License: MIT
+Repository: https://github.com/lxsmnsyc/seroval.git
+Homepage: https://seroval.vercel.app/docs/using-plugins
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to seroval@1.8.3 (LICENSE).
 
 ================================================================================
 tailwind-merge@3.6.0

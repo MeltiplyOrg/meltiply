@@ -2,9 +2,11 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+
+import { renderTestRoutes } from "@/test/router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import DashboardLayout from "../../app/(dashboard)/layout";
@@ -70,36 +72,35 @@ function LocationProbe(): React.ReactElement {
   const navigate = useNavigate();
   return (
     <div>
-      <output data-testid="location">{`${location.pathname}${location.search}`}</output>
-      <button type="button" onClick={() => void navigate("/posts?view=calendar")}>
+      <output data-testid="location">{`${location.pathname}${location.searchStr}`}</output>
+      <button type="button" onClick={() => void navigate({ href: "/posts?view=calendar" })}>
         Show Posts calendar
       </button>
-      <button type="button" onClick={() => void navigate("/settings?section=security")}>
+      <button type="button" onClick={() => void navigate({ href: "/settings?section=security" })}>
         Show security
       </button>
-      <button type="button" onClick={() => void navigate("/analytics-archive")}>
+      <button type="button" onClick={() => void navigate({ href: "/analytics-archive" })}>
         Show unknown page
       </button>
     </div>
   );
 }
 
-function renderWorkspace(entry = "/posts"): void {
-  render(
+function WorkspaceProbe(): React.ReactElement {
+  return (
     <I18nProvider>
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route element={<DashboardLayout />}>
-            <Route path="/posts" element={<LocationProbe />} />
-            <Route path="/analytics" element={<LocationProbe />} />
-            <Route path="/channels" element={<LocationProbe />} />
-            <Route path="/queues" element={<LocationProbe />} />
-            <Route path="/settings" element={<LocationProbe />} />
-            <Route path="*" element={<LocationProbe />} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </I18nProvider>,
+      <DashboardLayout>
+        <LocationProbe />
+      </DashboardLayout>
+    </I18nProvider>
+  );
+}
+
+async function renderWorkspace(entry = "/posts"): Promise<void> {
+  const workspacePaths = ["/posts", "/analytics", "/channels", "/queues", "/settings", "$"];
+  await renderTestRoutes(
+    workspacePaths.map((path) => ({ path, component: WorkspaceProbe })),
+    [entry],
   );
 }
 
@@ -143,7 +144,7 @@ afterEach(() => {
 
 describe("workspace navigation selection", () => {
   it("follows pathname changes and stays truthful on query-only navigation", async () => {
-    renderWorkspace();
+    await renderWorkspace();
     const location = screen.getByTestId("location");
     const posts = screen.getByRole("button", { name: "Posts" });
     expect(posts).toHaveAttribute("aria-current", "page");
@@ -186,7 +187,7 @@ describe("workspace navigation selection", () => {
   });
 
   it("shares destinations and theme preferences with the mobile drawer", async () => {
-    renderWorkspace();
+    await renderWorkspace();
     const opener = screen.getByRole("button", { name: "Open navigation menu" });
     opener.focus();
     fireEvent.click(opener);
@@ -232,11 +233,11 @@ describe("workspace navigation selection", () => {
     expect(opener).toHaveFocus();
   });
 
-  it("localizes the fallback workspace name and navigation labels", () => {
+  it("localizes the fallback workspace name and navigation labels", async () => {
     writeCookieConsent({ functional: true });
     window.localStorage.setItem("meltiply.language", "de");
 
-    renderWorkspace();
+    await renderWorkspace();
 
     expect(screen.getByText("Meltiply Arbeitsbereich")).toBeVisible();
     expect(screen.getByRole("button", { name: "Kontomenü" })).toBeVisible();

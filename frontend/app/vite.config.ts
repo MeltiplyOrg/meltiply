@@ -1,4 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
@@ -143,6 +144,7 @@ export default defineConfig(({ mode, command }) => {
         : {},
     build: uiPreview ? { outDir: "dist/ui-preview" } : {},
     plugins: lazyPlugins(() => [
+      tanstackRouter({ target: "react", autoCodeSplitting: true }),
       react(),
       uiPreview && previewContractPlugin(),
       !uiPreview &&

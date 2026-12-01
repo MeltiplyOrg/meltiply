@@ -3,7 +3,8 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { useLocation } from "@tanstack/react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -107,17 +108,17 @@ function LocationProbe(): React.ReactElement {
   return (
     <output data-testid="location">
       {location.pathname}
-      {location.search}
+      {location.searchStr}
     </output>
   );
 }
 
 function renderRoute(entry: string) {
   return render(
-    <MemoryRouter initialEntries={[entry]}>
+    <TestMemoryRouter initialEntries={[entry]}>
       <DeviceConsentRoute />
       <LocationProbe />
-    </MemoryRouter>,
+    </TestMemoryRouter>,
   );
 }
 

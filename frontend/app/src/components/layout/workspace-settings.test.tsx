@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { I18nProvider } from "@/lib/i18n";
@@ -127,9 +127,9 @@ function restoreLayoutMetrics(): void {
 function SettingsRouteFixture() {
   return (
     <I18nProvider>
-      <MemoryRouter initialEntries={["/settings?section=security"]}>
+      <TestMemoryRouter initialEntries={["/settings?section=security"]}>
         <WorkspaceSettings />
-      </MemoryRouter>
+      </TestMemoryRouter>
     </I18nProvider>
   );
 }

@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
@@ -195,13 +195,13 @@ describe("Better Auth JWT session lifecycle", () => {
     });
 
     render(
-      <MemoryRouter>
+      <TestMemoryRouter>
         <AppAuthProvider>
           <RequireAuth>
             <div>protected content</div>
           </RequireAuth>
         </AppAuthProvider>
-      </MemoryRouter>,
+      </TestMemoryRouter>,
     );
 
     await waitFor(() => {

@@ -1,6 +1,7 @@
 import { errorMessage } from "@meltiply/domain";
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParamsState } from "@/lib/navigation";
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 import { Button } from "@meltiply/ui/button";
@@ -27,7 +28,7 @@ type Mode = "loading" | "unavailable" | "setup" | "signin" | "recovery" | "reset
 function useOwnerEntry({ onSuccess, redirectTo = "/posts" }: SignInFormProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useSearchParamsState();
   const [resetToken] = useState(() => params.get("token"));
   const [linkError] = useState(() => params.has("error"));
   const [mode, setMode] = useState<Mode>("loading");
@@ -94,7 +95,7 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts" }: SignInFormProps) {
 
   const complete = () => {
     if (onSuccess) onSuccess();
-    else void navigate(redirectTo, { replace: true });
+    else void navigate({ href: redirectTo, replace: true });
   };
 
   const derivedLabel = (name.trim() || email.trim().split("@")[0] || "Meltiply").slice(0, 180);

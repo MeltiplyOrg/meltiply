@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Navigate } from "react-router";
+import { Navigate } from "@tanstack/react-router";
 
 import { authClient, type AuthUser } from "@/lib/auth-client";
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";

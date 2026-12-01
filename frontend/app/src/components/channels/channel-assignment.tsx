@@ -1,7 +1,7 @@
 import { errorMessage } from "@meltiply/domain";
 import { useCallback, useState } from "react";
 import { AlertCircle, ArrowLeft, Check, Link2, Loader2 } from "lucide-react";
-import { Link } from "react-router";
+import { Link } from "@tanstack/react-router";
 import { Alert } from "@meltiply/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@meltiply/ui/avatar";
 import { Badge } from "@meltiply/ui/badge";

@@ -1,11 +1,11 @@
-import { useSearchParams } from "react-router";
+import { useSearchParamsState } from "@/lib/navigation";
 
 import { AuthBoundary } from "@/components/auth/auth-boundary";
 import { SignInForm } from "@/components/auth/sign-in-form";
 import { sameOriginPath } from "@/lib/navigation";
 
 export default function SignInRoute(): React.ReactElement {
-  const [params] = useSearchParams();
+  const [params] = useSearchParamsState();
   const redirectTo = sameOriginPath(params.get("redirect")) ?? "/posts";
   return (
     <AuthBoundary>

@@ -1,6 +1,6 @@
 import { useCallback, type ComponentType } from "react";
 import { CalendarClock, ChartColumn, PenSquare, Settings, Share2 } from "lucide-react";
-import { useLocation, useNavigate, useSearchParams as useRouterSearchParams } from "react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 
 const leadingSlashPattern = /^\//;
 
@@ -43,7 +43,7 @@ export function resolveWorkspaceView(pathname: string): WorkspaceView {
   return WORKSPACE_NAV_ITEMS.find((item) => item.path === `/${segment}`)?.id ?? "posts";
 }
 
-export function workspaceViewPath(view: WorkspaceView): string {
+export function workspaceViewPath(view: WorkspaceView): `/${WorkspaceView}` {
   return workspaceNavItem(view).path;
 }
 
@@ -56,7 +56,7 @@ export function useWorkspaceNavigate(): (
     (view, options) => {
       const search = options?.search ?? "";
       const query = !search || search.startsWith("?") ? search : `?${search}`;
-      void navigate(`${workspaceViewPath(view)}${query}`);
+      void navigate({ href: `${workspaceViewPath(view)}${query}` });
     },
     [navigate],
   );
@@ -75,6 +75,30 @@ export function usePathname(): string {
   return useLocation().pathname;
 }
 
+function useCurrentSearchString(): string {
+  return useLocation({ select: (location) => location.searchStr });
+}
+
 export function useSearchParams(): URLSearchParams {
-  return useRouterSearchParams()[0];
+  return new URLSearchParams(useCurrentSearchString());
+}
+
+export function useSearchParamsState(): readonly [
+  URLSearchParams,
+  (next: Record<string, string>, options?: { replace?: boolean }) => void,
+] {
+  const pathname = usePathname();
+  const search = useCurrentSearchString();
+  const navigate = useNavigate();
+  const setSearchParams = useCallback(
+    (next: Record<string, string>, options?: { replace?: boolean }) => {
+      const params = new URLSearchParams(next).toString();
+      void navigate({
+        href: `${pathname}${params ? `?${params}` : ""}`,
+        replace: options?.replace,
+      });
+    },
+    [navigate, pathname],
+  );
+  return [new URLSearchParams(search), setSearchParams];
 }

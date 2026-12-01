@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link } from "@tanstack/react-router";
 import {
   CalendarDays,
   CalendarClock,

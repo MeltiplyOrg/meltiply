@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ChannelIntegration } from "@/api/types";
 import type { BrandProfile, OAuthSelection, OAuthSelectionConfirmRequest } from "@/types";
@@ -127,13 +127,13 @@ afterEach(() => {
 
 function renderAssignment() {
   return render(
-    <MemoryRouter>
+    <TestMemoryRouter>
       <ChannelAssignment
         selectionId="ticket-1"
         onClose={actions.onClose}
         onSuccess={actions.onSuccess}
       />
-    </MemoryRouter>,
+    </TestMemoryRouter>,
   );
 }
 

@@ -799,6 +799,116 @@ describe("eager outbox relay through the Automation entrypoint", () => {
     expect((batches[0] ?? []).map((message) => message.body.event_id)).toEqual([eventId]);
     expect(query.mock.calls[0]?.[1]).toEqual([50, 10, 120]);
   });
+
+  it("eagerly relays follow-up outbox work once per processed distribution batch and skips unrelated or failed batches", async () => {
+    const relay = vi
+      .fn()
+      .mockReturnValueOnce(Effect.succeed({ claimed: 1, dead: 0, failed: 0, published: 1 }))
+      .mockReturnValueOnce(Effect.fail(classifyJobError(new TypeError("relay offline"))));
+    const distributionProcessor = vi
+      .fn()
+      .mockReturnValueOnce(Effect.succeed("processed" as const))
+      .mockReturnValueOnce(Effect.succeed("skipped" as const))
+      .mockReturnValueOnce(Effect.succeed("processed" as const))
+      .mockReturnValueOnce(
+        Effect.fail(new RetryableJobError({ message: "db temporarily unavailable" })),
+      );
+    const distributionBody: OutboxMessage = {
+      aggregate_id: "00000000-0000-4000-8000-000000000010",
+      event_id: "00000000-0000-4000-8000-000000000011",
+      organization_id: "00000000-0000-4000-8000-000000000001",
+      payload: { distribution_id: "00000000-0000-4000-8000-000000000010" },
+      topic: "distribution.publish.requested",
+      type: "outbox.event",
+      version: 1,
+    };
+    const handler = createAutomationHandler({
+      assetProcessorFor: () => ({
+        process: vi.fn().mockReturnValue(Effect.succeed("processed" as const)),
+        runMaintenance: idleAssetMaintenance(),
+      }),
+      distributionProcessor,
+      relay,
+    });
+
+    const assetBatch = createMessageBatch("meltiply-asset-processing-test", [
+      {
+        attempts: 1,
+        body: {
+          ...distributionBody,
+          payload: { asset_id: distributionBody.aggregate_id },
+          topic: "asset.processing.requested",
+        },
+        id: "asset-no-relay",
+        timestamp: new Date("2026-01-01T00:00:00Z"),
+      },
+    ]);
+    const assetCtx = createExecutionContext();
+    await handler.queue?.(assetBatch, env, assetCtx);
+    await getQueueResult(assetBatch, assetCtx);
+    expect(relay).not.toHaveBeenCalled();
+
+    const firstBatch = createMessageBatch("meltiply-publish-instagram-test", [
+      {
+        attempts: 1,
+        body: distributionBody,
+        id: "dist-1",
+        timestamp: new Date("2026-01-01T00:00:00Z"),
+      },
+      {
+        attempts: 1,
+        body: {
+          ...distributionBody,
+          event_id: "00000000-0000-4000-8000-000000000012",
+          topic: "distribution.reconcile.requested",
+        },
+        id: "dist-2",
+        timestamp: new Date("2026-01-01T00:00:00Z"),
+      },
+    ]);
+    const firstCtx = createExecutionContext();
+    await handler.queue?.(firstBatch, env, firstCtx);
+    const firstResult = await getQueueResult(firstBatch, firstCtx);
+    expect(firstResult.explicitAcks).toEqual(["dist-1", "dist-2"]);
+    expect(relay).toHaveBeenCalledTimes(1);
+
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const secondBatch = createMessageBatch("meltiply-publish-instagram-test", [
+      {
+        attempts: 1,
+        body: { ...distributionBody, topic: "distribution.reconcile.requested" },
+        id: "dist-relay-error",
+        timestamp: new Date("2026-01-01T00:00:00Z"),
+      },
+    ]);
+    const secondCtx = createExecutionContext();
+    await handler.queue?.(secondBatch, env, secondCtx);
+    const secondResult = await getQueueResult(secondBatch, secondCtx);
+    expect(secondResult.explicitAcks).toEqual(["dist-relay-error"]);
+    expect(relay).toHaveBeenCalledTimes(2);
+    expect(logRecords(error)).toContainEqual(
+      expect.objectContaining({
+        context: expect.objectContaining({
+          error_code: "outbox_eager_relay_failed",
+          event: "outbox_eager_relay",
+        }),
+      }),
+    );
+
+    const failedBatch = createMessageBatch("meltiply-publish-instagram-test", [
+      {
+        attempts: 1,
+        body: distributionBody,
+        id: "dist-db-retry",
+        timestamp: new Date("2026-01-01T00:00:00Z"),
+      },
+    ]);
+    const failedCtx = createExecutionContext();
+    await handler.queue?.(failedBatch, env, failedCtx);
+    const failedResult = await getQueueResult(failedBatch, failedCtx);
+    expect(failedResult.retryMessages).toEqual([{ msgId: "dist-db-retry" }]);
+    expect(relay).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("channel revocation queue dispatch", () => {

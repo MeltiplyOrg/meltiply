@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 
 import { runCommand } from "./command-runner.mjs";
 import {
@@ -21,6 +21,13 @@ import { runReleaseCli } from "./release.mjs";
 const gitSha = "a".repeat(40);
 const authenticatedHyperdriveId = "1".repeat(32);
 const systemHyperdriveId = "2".repeat(32);
+const preflightWranglerVersion = "9.9.9";
+const preflightRepoRoot = await mkdtemp(path.join(tmpdir(), "meltiply-release-preflight-"));
+await writeFile(
+  path.join(preflightRepoRoot, "package.json"),
+  JSON.stringify({ catalog: { wrangler: preflightWranglerVersion } }),
+);
+after(() => rm(preflightRepoRoot, { force: true, recursive: true }));
 
 function releaseInput(overrides = {}) {
   return {
@@ -116,7 +123,7 @@ function successfulPreflightCommand(command, args) {
     return Promise.resolve({ code: 0, stderr: "", stdout: "" });
   }
   if (command === "bun") {
-    return Promise.resolve({ code: 0, stderr: "", stdout: "4.148.0\n" });
+    return Promise.resolve({ code: 0, stderr: "", stdout: `${preflightWranglerVersion}\n` });
   }
   throw new Error(`unexpected command: ${command} ${args.join(" ")}`);
 }
@@ -623,7 +630,7 @@ test("connected preflight requires matching Cloudflare and TLS database credenti
     preflightRelease({
       environment: {},
       offline: false,
-      repoRoot: "/repo",
+      repoRoot: preflightRepoRoot,
       runCommand: successfulPreflightCommand,
       spec,
     }),
@@ -637,7 +644,7 @@ test("connected preflight requires matching Cloudflare and TLS database credenti
         MELTIPLY_SYSTEM_DATABASE_URL: "postgresql://system:password@db.example.com/meltiply",
       },
       offline: false,
-      repoRoot: "/repo",
+      repoRoot: preflightRepoRoot,
       runCommand: successfulPreflightCommand,
       spec,
     }),
@@ -704,7 +711,7 @@ test("connected preflight rejects missing, unsafe, and misresolved database role
           CLOUDFLARE_API_TOKEN: "set",
         },
         offline: false,
-        repoRoot: "/repo",
+        repoRoot: preflightRepoRoot,
         runCommand: successfulPreflightCommand,
         spec,
       }),
@@ -715,7 +722,7 @@ test("connected preflight rejects missing, unsafe, and misresolved database role
 
 test("preflight records verified roles online and an explicit credential-free offline skip", async () => {
   const spec = validateReleaseSpec(releaseInput());
-  const common = { repoRoot: "/repo", runCommand: successfulPreflightCommand, spec };
+  const common = { repoRoot: preflightRepoRoot, runCommand: successfulPreflightCommand, spec };
   const online = await preflightRelease({
     ...common,
     clientFactory: roleClientFactory(),
@@ -751,7 +758,7 @@ test("preflight database connection errors never disclose protected credentials"
         CLOUDFLARE_API_TOKEN: "set",
       },
       offline: false,
-      repoRoot: "/repo",
+      repoRoot: preflightRepoRoot,
       runCommand: successfulPreflightCommand,
       spec,
     }),
@@ -776,7 +783,7 @@ test("the preflight CLI forwards the protected database client seam", async (con
       CLOUDFLARE_ACCOUNT_ID: input.runtime.r2_account_id,
       CLOUDFLARE_API_TOKEN: "set",
     },
-    repoRoot: directory,
+    repoRoot: preflightRepoRoot,
     runCommand: successfulPreflightCommand,
   });
   assert.equal(result.database_roles.status, "verified");
@@ -820,7 +827,7 @@ test("preflight fails closed on checkout and toolchain drift", async () => {
     preflightRelease({
       environment: {},
       offline: true,
-      repoRoot: "/repo",
+      repoRoot: preflightRepoRoot,
       runCommand(command, args) {
         if (command === "git" && args[0] === "status") {
           return Promise.resolve({
@@ -839,7 +846,7 @@ test("preflight fails closed on checkout and toolchain drift", async () => {
     preflightRelease({
       environment: {},
       offline: true,
-      repoRoot: "/repo",
+      repoRoot: preflightRepoRoot,
       runCommand(command, args) {
         if (command === "bun") {
           return Promise.resolve({ code: 0, stderr: "", stdout: "4.113.0\n" });
@@ -848,13 +855,13 @@ test("preflight fails closed on checkout and toolchain drift", async () => {
       },
       spec,
     }),
-    /release requires Wrangler 4\.148\.0/,
+    /release requires Wrangler 9\.9\.9/,
   );
   await assert.rejects(
     preflightRelease({
       environment: {},
       offline: true,
-      repoRoot: "/repo",
+      repoRoot: preflightRepoRoot,
       runCommand(command, args) {
         if (command === "git" && args[0] === "rev-parse") {
           return Promise.resolve({ code: 0, stderr: "", stdout: `${"f".repeat(40)}\n` });
@@ -870,7 +877,7 @@ test("preflight fails closed on checkout and toolchain drift", async () => {
       await preflightRelease({
         environment: {},
         offline: true,
-        repoRoot: "/repo",
+        repoRoot: preflightRepoRoot,
         runCommand: successfulPreflightCommand,
         spec,
       })
@@ -924,6 +931,7 @@ test("production CLI preflight and rendering retain the selected installation", 
   await writeFile(iacOutputsPath, JSON.stringify(outputs));
   const preflight = await runReleaseCli(["preflight", "--offline", "--input", inputPath], {
     environment: {},
+    repoRoot: preflightRepoRoot,
     runCommand: successfulPreflightCommand,
   });
   assert.equal(preflight.environment, "production");

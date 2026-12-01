@@ -2,7 +2,7 @@
   "$schema": "../../../node_modules/wrangler/config-schema.json",
   "name": "meltiply-api-local",
   "main": "index.ts",
-  "compatibility_date": "2026-07-18",
+  "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
   // Acceptance runs boot faster than the production local stack: the controlled
   // entry answers the fixture namespace directly and never re-enters the

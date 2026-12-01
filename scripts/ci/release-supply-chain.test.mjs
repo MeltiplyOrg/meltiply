@@ -43,6 +43,7 @@ test("images and indexes are signed, attested, and verified before release tags"
   assert.match(release, /indexes:[\s\S]*needs: preflight-image/u);
   assert.match(release, /release-tags:[\s\S]*needs: preflight-index/u);
   assert.match(release, /published_digest" != "\$signed_digest/u);
+  assert.match(release, /"\$image@\$amd64_digest" "\$image@\$arm64_digest"/u);
 });
 
 test("jobs using repository verification scripts check out the release revision", () => {

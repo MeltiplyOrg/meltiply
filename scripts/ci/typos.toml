@@ -4,6 +4,7 @@ extend-exclude = [
   "**/worker-configuration.d.ts",
   "frontend/app/src/lib/i18n.tsx",
   "frontend/app/src/locales",
+  "scripts/i18n/locks.json",
 ]
 
 [default]

@@ -1,4 +1,4 @@
-import base from "../../.dependency-cruiser.mjs";
+import base from "./dependency-cruiser.mjs";
 
 export default {
   ...base,

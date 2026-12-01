@@ -6,7 +6,7 @@ The repository uses a single-context layout.
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root.
+- **`docs/CONTEXT.md`**.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence or suggest creating them upfront. Create them lazily when terms or decisions actually get resolved.
@@ -14,9 +14,9 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 ## File structure
 
 ```text
-/
+docs/
 ├── CONTEXT.md
-└── docs/adr/          created lazily when decisions are recorded
+└── adr/               created lazily when decisions are recorded
 ```
 
 ## Use the glossary's vocabulary

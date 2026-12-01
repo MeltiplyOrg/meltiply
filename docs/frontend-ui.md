@@ -5,8 +5,8 @@ The interface adapts [Gr8r Studio](https://github.com/gr8rstudio/gr8r-studio) at
 its written permission covers this reuse and sublicenses the adapted material under the
 project's license. See [third-party notices](../THIRD_PARTY_NOTICES.md).
 
-Use [product UI intent](../PRODUCT.md#modular-consistent-surfaces) for behavior, the
-[visual system](../DESIGN.md) for reusable design rules, [layout](frontend-layout.md)
+Use [product UI intent](PRODUCT.md#modular-consistent-surfaces) for behavior, the
+[visual system](DESIGN.md) for reusable design rules, [layout](frontend-layout.md)
 for geometry/scroll boundaries, and the [capability inventory](frontend-capabilities.md)
 for shipped workflows. Components and [`tokens.css`](../frontend/shared/tokens.css)
 are implementation truth; reference demo features are not product requirements.

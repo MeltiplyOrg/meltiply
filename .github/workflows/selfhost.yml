@@ -41,7 +41,7 @@ jobs:
           bun run setup --skip-dependencies --skip-image-pull
           bun run cloudflare:check
           bun run docs:links
-          bunx --no-install vp fmt scripts/selfhost compose.selfhost.yml .github/workflows/selfhost.yml .github/workflows/selfhost-ci.yml knip.json README.md docs/self-hosting.md docs/public-ci.md --check
+          bunx --no-install vp fmt scripts/selfhost compose.selfhost.yml .github/workflows/selfhost.yml .github/workflows/selfhost-ci.yml lint/knip.json README.md docs/self-hosting.md docs/public-ci.md --check
 
   publish:
     name: Publish verified image layers (${{ matrix.platform.arch }})

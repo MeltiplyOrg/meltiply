@@ -42,9 +42,8 @@ function runCheck(root) {
     copyFileSync(fileURLToPath(new URL(name, import.meta.url)), join(scripts, name));
   }
   symlinkSync(join(repositoryRoot, "node_modules"), join(checkout, "node_modules"), "dir");
-  mkdirSync(join(checkout, ".shipi18n"), { recursive: true });
   writeFileSync(
-    join(checkout, ".shipi18n", "locks.json"),
+    join(scripts, "locks.json"),
     JSON.stringify({
       version: 1,
       locked: {

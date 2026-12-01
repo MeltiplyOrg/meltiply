@@ -2,7 +2,7 @@
 
 Layout and scroll boundaries for the current Gr8r-adapted interface. Use
 [shared UI ownership](frontend-ui.md) for implementation seams and
-[product conventions](../PRODUCT.md#modular-consistent-surfaces) for supported
+[product conventions](PRODUCT.md#modular-consistent-surfaces) for supported
 behavior. Exact values come from [`tokens.css`](../frontend/shared/tokens.css), not a
 parallel page theme.
 

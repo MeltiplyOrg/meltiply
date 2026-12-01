@@ -15,7 +15,7 @@ Preserve the current warm, compact Gr8r-adapted interface and Meltiply's real pu
 
 Every element in scope resolves to an owner before UI is written: each control, panel, and surface cites the shared owner it extends, and only a genuine contract gap produces a new one.
 
-1. Read [product UI intent](../../../PRODUCT.md#modular-consistent-surfaces), [the visual system](../../../DESIGN.md), [shared ownership](../../../docs/frontend-ui.md), [layout](../../../docs/frontend-layout.md), and the [capability inventory](../../../docs/frontend-capabilities.md).
+1. Read [product UI intent](../../../docs/PRODUCT.md#modular-consistent-surfaces), [the visual system](../../../docs/DESIGN.md), [shared ownership](../../../docs/frontend-ui.md), [layout](../../../docs/frontend-layout.md), and the [capability inventory](../../../docs/frontend-capabilities.md).
 2. Match each element against the ownership sources — `frontend/shared/package.json` exports, the canonical tables in [`lint/ui-contract-lib.mjs`](../../../lint/ui-contract-lib.mjs), and `frontend/shared/src/components/**` — then read the matched component, its variants, and one real caller. Trace exported interfaces through the language server.
 3. Extend the matched owner through its variant, size, prop, or slot where its contract carries the variation. Add a shared owner only when the contract genuinely differs and a second surface needs it; keep composition, real data, permissions, labels, pending state, and actions in the consuming feature. Name the owner you extend, or the gap you fill, before editing.
 

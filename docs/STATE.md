@@ -45,7 +45,7 @@ of production readiness or live Provider approval.
   explicit user approval; avoid unrelated architectural rewrites.
 - **Persistent data now**: Apply the persistent-installation safeguards below before
   the first live user. Local or staging data is not automatically disposable.
-- **Acceptance evidence**: Use the [MVP release checklist](docs/release-acceptance.md)
+- **Acceptance evidence**: Use the [MVP release checklist](release-acceptance.md)
   for the exact release candidate. Controlled-Provider tests do not establish live
   Provider acceptance; unavailable or untested capabilities stay unavailable.
 - **Promotion**: Move to `production` only when the checklist's release decision is

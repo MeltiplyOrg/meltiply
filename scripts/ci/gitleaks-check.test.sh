@@ -13,7 +13,7 @@ assert_scan() {
   printf 'PROCESSOR_JOB_TOKEN: "%s"\n' "$value" > "$directory/$file"
   git -C "$directory" add .
   git -C "$directory" -c user.name=Fixture -c user.email=fixture@example.test commit -qm fixture
-  gitleaks detect --source "$directory" --config "$repo_root/.gitleaks.toml" \
+  gitleaks detect --source "$directory" --config "$repo_root/scripts/ci/gitleaks.toml" \
     --log-opts=--all --no-banner --redact --verbose > "$directory/scan.log" 2>&1 || status=$?
   if [ "$status" -ne "$expected" ]; then
     printf '%s: expected exit %s, got %s\n' "$name" "$expected" "$status" >&2

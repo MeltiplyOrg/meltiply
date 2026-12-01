@@ -1,8 +1,8 @@
 # Meltiply agent instructions
 
-Read [STATE.md](STATE.md) before refactors, schema changes, or data resets. It owns
-compatibility and migration rules. [CONTEXT.md](CONTEXT.md) owns domain terms,
-[PRODUCT.md](PRODUCT.md) product intent, [DESIGN.md](DESIGN.md) the visual system.
+Read [STATE.md](docs/STATE.md) before refactors, schema changes, or data resets. It owns
+compatibility and migration rules. [CONTEXT.md](docs/CONTEXT.md) owns domain terms,
+[PRODUCT.md](docs/PRODUCT.md) product intent, [DESIGN.md](docs/DESIGN.md) the visual system.
 Inspect code for current layout.
 
 ## Documentation discipline
@@ -108,7 +108,7 @@ dishonest test, and it agrees with the rules and invariants already in force.
 
 ## Conditional guidance
 
-- **Frontend:** read [product UI intent](PRODUCT.md#modular-consistent-surfaces),
+- **Frontend:** read [product UI intent](docs/PRODUCT.md#modular-consistent-surfaces),
   [shared ownership](docs/frontend-ui.md), [layout](docs/frontend-layout.md), and the
   [capability inventory](docs/frontend-capabilities.md) for the affected flow. Treat
   the current Gr8r-adapted components as visual truth. Inspect
@@ -134,5 +134,5 @@ dishonest test, and it agrees with the rules and invariants already in force.
 - **Issues:** infer the repository from the Git remote; see the
   [issue workflow](docs/agents/issue-tracker.md) and
   [triage labels](docs/agents/triage-labels.md).
-- **Domain records:** root `CONTEXT.md` and `docs/adr/`; see
+- **Domain records:** `docs/CONTEXT.md` and `docs/adr/`; see
   [domain documentation](docs/agents/domain.md).

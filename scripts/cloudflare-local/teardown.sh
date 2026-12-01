@@ -3,7 +3,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-compose_file="$repo_root/compose.dev.yml"
+compose_file="$repo_root/scripts/cloudflare-local/compose.yml"
 project_name="${COMPOSE_PROJECT_NAME:-meltiply-cloudflare}"
 
 frontend_port="${MELTIPLY_FRONTEND_PORT:-${FRONTEND_DEV_PORT:-3000}}"

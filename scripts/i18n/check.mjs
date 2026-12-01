@@ -8,7 +8,7 @@ import { shipi18nBin } from "./shipi18n.mjs";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const defaultLocaleRoot = join(repositoryRoot, "frontend/app/src/locales");
-const locksPath = join(repositoryRoot, ".shipi18n/locks.json");
+const locksPath = join(repositoryRoot, "scripts/i18n/locks.json");
 
 export function runCheck({ localeRoot = defaultLocaleRoot } = {}) {
   const root = resolve(localeRoot);

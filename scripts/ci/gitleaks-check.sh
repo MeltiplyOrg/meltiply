@@ -13,13 +13,13 @@ canary_prefix='xoxb-'
 canary_marker='123456789012-'
 canary_body='123456789012-abcdefghijklmnopqrstuvwx'
 if printf 'token=%s%s%s\n' "$canary_prefix" "$canary_marker" "$canary_body" \
-  | gitleaks detect --pipe --config .gitleaks.toml --no-banner --redact \
+  | gitleaks detect --pipe --config scripts/ci/gitleaks.toml --no-banner --redact \
     >/dev/null 2>&1; then
   echo "gitleaks canary was not detected" >&2
   exit 1
 fi
 
-scan_args=(detect --config .gitleaks.toml --redact --verbose)
+scan_args=(detect --config scripts/ci/gitleaks.toml --redact --verbose)
 range="--all"
 echo "secret scan: $range"
 scan_args+=(--log-opts="$range")

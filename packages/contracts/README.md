@@ -91,7 +91,7 @@ Default-branch validation still compares against the latest release tag.
 For a removal, first publish its deprecation and announce the earliest removal
 version/date in the changelog. Record the honored window and replacement in the
 breaking release; never silently remove a published operation. Follow
-[STATE.md](../../STATE.md) for deployed-client and rollout compatibility. An
+[STATE.md](../../docs/STATE.md) for deployed-client and rollout compatibility. An
 exact-change review token records the reviewed span; it does not authorize an
 immediate incompatible cutover during stabilization or production.
 

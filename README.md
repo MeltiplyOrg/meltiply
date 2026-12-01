@@ -53,7 +53,7 @@ durable queues, SMTP delivery, native media processing, and optional TLS.
 Both targets can be installed before Provider app review; connections and
 publishing remain unavailable while their acceptance flags are false.
 
-[`compose.dev.yml`](compose.dev.yml) provides only the development database and optional observability services; it is not the production deployment.
+[`compose.yml`](scripts/cloudflare-local/compose.yml) provides only the development database and optional observability services; it is not the production deployment.
 
 ## Common commands
 
@@ -85,7 +85,7 @@ Bun monorepo. Cloudflare Workers provide the API and asynchronous publishing pip
 ## Contributors and coding agents
 
 - **Contributors:** [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup, workflow, and pull requests.
-- **Coding agents:** [`AGENTS.md`](AGENTS.md) for repository rules and verification; [`CONTEXT.md`](CONTEXT.md) for domain terms, [`PRODUCT.md`](PRODUCT.md) for product intent, [`STATE.md`](STATE.md) before refactors, schema changes, or data resets.
+- **Coding agents:** [`AGENTS.md`](AGENTS.md) for repository rules and verification; [`CONTEXT.md`](docs/CONTEXT.md) for domain terms, [`PRODUCT.md`](docs/PRODUCT.md) for product intent, [`STATE.md`](docs/STATE.md) before refactors, schema changes, or data resets.
 - **UI work:** [shared UI ownership](docs/frontend-ui.md), [layout](docs/frontend-layout.md), [capability inventory](docs/frontend-capabilities.md).
 - **API work:** [`packages/contracts/README.md`](packages/contracts/README.md) for OpenAPI and generated clients.
 - **UI translations:** [`docs/i18n.md`](docs/i18n.md).

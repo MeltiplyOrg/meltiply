@@ -10,7 +10,7 @@ assert_spelling() {
   local directory="$fixtures/$name" status=0
   mkdir -p "$directory"
   printf '%s\n' "$text" > "$directory/$filename"
-  typos --config "$repo_root/.typos.toml" "$directory/$filename" \
+  typos --config "$repo_root/scripts/ci/typos.toml" "$directory/$filename" \
     > "$directory/check.log" 2>&1 || status=$?
   if [ "$status" -ne "$expected" ]; then
     printf '%s: expected exit %s, got %s\n' "$name" "$expected" "$status" >&2

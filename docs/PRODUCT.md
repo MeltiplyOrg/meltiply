@@ -40,7 +40,7 @@ contract with documented local equivalents. Neither target is part of the guaran
 - Core surfaces: Posts (composition, scheduling, publishing outcomes), Analytics
   (read-only performance for a published cohort), Channels (Platform accounts and Brand
   Profiles). Removed capabilities are recorded in the
-  [frontend capability inventory](docs/frontend-capabilities.md).
+  [frontend capability inventory](frontend-capabilities.md).
 - Queue messages are at-least-once: consumers stay idempotent, back off on transient
   failures, and route poison pills to DLQs.
 
@@ -74,10 +74,10 @@ language across app, landing, and docs. The user selected this visual world;
 reference task/team/billing examples do not become Meltiply capabilities. Keep
 Meltiply's faceted mark and actual provider identities.
 
-[`frontend/shared/tokens.css`](frontend/shared/tokens.css) owns the implemented palette,
+[`frontend/shared/tokens.css`](../frontend/shared/tokens.css) owns the implemented palette,
 fonts, density, radius, and elevation. For rules that govern implementation, see
-[the visual system](DESIGN.md), [shared UI ownership](docs/frontend-ui.md), and
-[layout](docs/frontend-layout.md); this document owns intent only.
+[the visual system](DESIGN.md), [shared UI ownership](frontend-ui.md), and
+[layout](frontend-layout.md); this document owns intent only.
 
 #### Calm Workbench
 
@@ -91,7 +91,7 @@ fonts, density, radius, and elevation. For rules that govern implementation, see
 
 #### Modular, Consistent Surfaces
 
-- [`@meltiply/ui`](frontend/shared) owns canonical controls, tokens, icons, dialogs,
+- [`@meltiply/ui`](../frontend/shared) owns canonical controls, tokens, icons, dialogs,
   feedback, consent, and animation recipes. Extend the owner rather than cloning
   controls or page CSS.
 - Features own real data, permissions, selection, async outcomes, labels, and actions.

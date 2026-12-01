@@ -1,7 +1,7 @@
 # MVP release acceptance
 
 Use this checklist to decide whether an exact release candidate can serve persistent
-live users under [STATE.md](../STATE.md). Checked items apply only to the candidate
+live users under [STATE.md](STATE.md). Checked items apply only to the candidate
 identified in the evidence below; they do not establish live acceptance. The
 [capability inventory](frontend-capabilities.md) defines the shipped scope; this
 checklist does not add features.

@@ -31,7 +31,7 @@ chmod +x \
   "$repo_fixture/scripts/cloudflare-local/teardown.sh" \
   "$repo_fixture/scripts/cloudflare-local/compose.sh"
 
-cat >"$repo_fixture/compose.dev.yml" <<'EOF'
+cat >"$repo_fixture/scripts/cloudflare-local/compose.yml" <<'EOF'
 name: meltiply-cloudflare
 services:
   postgres:

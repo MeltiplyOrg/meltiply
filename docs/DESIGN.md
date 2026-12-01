@@ -94,7 +94,7 @@ actions instead of reference demo features.
 ## Colors
 
 Warm paper neutrals with an indigo/periwinkle action accent. Frontmatter records
-representative light and dark values; [shared tokens](frontend/shared/tokens.css) own the
+representative light and dark values; [shared tokens](../frontend/shared/tokens.css) own the
 complete semantic mapping and theme overrides.
 
 - **Indigo action accent:** primary buttons, focus, selected control emphasis. Dark
@@ -150,7 +150,7 @@ composition: **Shared Content**, media, and each selected channel's customizatio
 continuous editor beside a compact 340px destinations/publishing column on wide panels.
 The editor scrolls independently while destinations and timing stay in view, and the
 draft's save state and single publishing action stay pinned below. The split follows the
-panel's width, not the viewport. See [layout ownership](docs/frontend-layout.md).
+panel's width, not the viewport. See [layout ownership](frontend-layout.md).
 
 ## Elevation & Depth
 
@@ -175,12 +175,12 @@ shapes — do not impose card geometry on them.
 
 ### Buttons and fields
 
-Canonical [Button](frontend/shared/src/components/ui/button.tsx) owns primary,
+Canonical [Button](../frontend/shared/src/components/ui/button.tsx) owns primary,
 destructive, outline, secondary, ghost, and link variants with shared
 hover/active/disabled/focus states. Default controls are 30px, small 26px, large 36px.
-[Input](frontend/shared/src/components/ui/input.tsx) owns field fill, strong boundary,
+[Input](../frontend/shared/src/components/ui/input.tsx) owns field fill, strong boundary,
 accent focus, and native checkbox/radio exceptions;
-[Textarea](frontend/shared/src/components/ui/textarea.tsx) adds `autoGrow`, with the
+[Textarea](../frontend/shared/src/components/ui/textarea.tsx) adds `autoGrow`, with the
 caller keeping both bounds through `min-h`/`max-h`. Keep visible labels and validation
 in the consuming feature.
 
@@ -202,7 +202,7 @@ a defect.
 
 ### Cards and metadata
 
-[Card](frontend/shared/src/components/ui/card.tsx) supplies the shared opaque surface,
+[Card](../frontend/shared/src/components/ui/card.tsx) supplies the shared opaque surface,
 quiet line, corners, and restrained shadow. Metadata badges and status atoms use their
 existing variants; do not turn every label into an action or give inert metadata
 invented keyboard behavior.

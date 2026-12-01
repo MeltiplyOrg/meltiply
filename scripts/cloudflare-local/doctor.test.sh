@@ -13,7 +13,7 @@ cp "$repo_root/scripts/cloudflare-local/doctor.sh" \
   "$fixture/scripts/cloudflare-local/doctor.sh"
 cp "$repo_root/scripts/cloudflare-local/compose.sh" \
   "$fixture/scripts/cloudflare-local/compose.sh"
-printf 'services: {}\n' >"$fixture/compose.dev.yml"
+printf 'services: {}\n' >"$fixture/scripts/cloudflare-local/compose.yml"
 chmod +x \
   "$fixture/scripts/cloudflare-local/doctor.sh" \
   "$fixture/scripts/cloudflare-local/compose.sh"
@@ -71,21 +71,21 @@ case "$*" in
     printf 'Name:      default\nPlatforms: %s\n' "${STUB_BUILDX_PLATFORMS:-linux/amd64}"
     exit 0
     ;;
-  compose\ -f\ *--profile\ observability\ config\ --services)
+  compose\ --project-directory\ *--profile\ observability\ config\ --services)
     printf 'grafana\nloki\npostgres\nprometheus\npushgateway\ntempo\n'
     exit 0
     ;;
-  compose\ -f\ *config\ --services)
+  compose\ --project-directory\ *config\ --services)
     printf 'postgres\n'
     exit 0
     ;;
-  compose\ -f\ *ps\ --status\ running*)
+  compose\ --project-directory\ *ps\ --status\ running*)
     if [[ "$state" == *"pg-running"* ]]; then
       printf 'meltiply-cloudflare-postgres-1\n'
     fi
     exit 0
     ;;
-  compose\ -f\ *exec\ -T*psql*)
+  compose\ --project-directory\ *exec\ -T*psql*)
     if [[ "$state" == *"pg-queries"* || "$state" == *"pg-ok"* ]]; then
       printf ' ?column? \n---------\n        1\n(1 row)\n'
       exit 0

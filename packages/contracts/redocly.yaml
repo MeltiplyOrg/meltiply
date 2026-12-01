@@ -1,8 +1,8 @@
 apis:
   meltiply@v1:
-    root: ./packages/contracts/openapi.yaml
+    root: ./openapi.yaml
     x-openapi-ts:
-      output: ./packages/contracts/src/generated/schema.ts
+      output: ./src/generated/schema.ts
 
 extends:
   - recommended-strict

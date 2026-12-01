@@ -9,7 +9,7 @@ Run an end-to-end release cleanly without skipping gates, colliding on tags, or 
 
 ## 1. Classify target and confirm scope
 
-1. Read [STATE.md](../../../STATE.md) to check the active lifecycle state (`developing`, `stabilizing`, or `production`) and compatibility constraints.
+1. Read [STATE.md](../../../docs/STATE.md) to check the active lifecycle state (`developing`, `stabilizing`, or `production`) and compatibility constraints.
 2. Check existing releases, tags, and recent default-branch CI status:
 
    ```bash

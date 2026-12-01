@@ -1,6 +1,5 @@
 import * as React from "react";
 import {
-  createMenuController,
   Menu,
   MenuCheckboxItem,
   MenuContent,
@@ -10,11 +9,9 @@ import {
   MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
-  type MenuController,
 } from "@ui-sdk/react/menu";
 import { Check } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
-import { useLegacyDialogEscapeBridge } from "../primitives/legacy-dialog-escape";
 import { SlidingHighlight } from "../primitives/sliding-highlight";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
 import {
@@ -23,28 +20,14 @@ import {
   SEGMENTED_TRACK,
 } from "../primitives/segmented-chrome";
 
-const MenuControllerContext = React.createContext<MenuController | null>(null);
-
 type MenuProps = React.ComponentPropsWithoutRef<typeof Menu>;
 
 export interface DropdownMenuProps extends Omit<MenuProps, "onOpenChange"> {
   onOpenChange?: (open: boolean) => void;
 }
 
-export function DropdownMenu({ onOpenChange, controller, children, ...props }: DropdownMenuProps) {
-  const [fallbackController] = React.useState(() => createMenuController());
-  const activeController = controller ?? fallbackController;
-  return (
-    <MenuControllerContext.Provider value={activeController}>
-      <Menu
-        controller={activeController}
-        onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}
-        {...props}
-      >
-        {children}
-      </Menu>
-    </MenuControllerContext.Provider>
-  );
+export function DropdownMenu({ onOpenChange, ...props }: DropdownMenuProps) {
+  return <Menu onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined} {...props} />;
 }
 
 type DropdownMenuTriggerProps = Omit<
@@ -121,8 +104,6 @@ type DropdownMenuContentProps = Omit<
 export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContentProps>(
   ({ className, sideOffset = 4, highlight = true, children, ...props }, ref) => {
     const [contentRef, setRefs] = useForwardedRef(ref);
-    const controller = React.useContext(MenuControllerContext);
-    useLegacyDialogEscapeBridge(contentRef, controller);
 
     return (
       <MenuContent

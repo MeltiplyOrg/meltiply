@@ -1,16 +1,10 @@
 import * as React from "react";
 import {
-  createPopoverController,
   Popover as PopoverRoot,
   PopoverContent as PopoverContentPrimitive,
   PopoverTrigger as PopoverTriggerPrimitive,
-  type PopoverController,
 } from "@ui-sdk/react/popover";
 import { cn } from "@meltiply/ui/utils";
-import { useLegacyDialogEscapeBridge } from "../primitives/legacy-dialog-escape";
-import { useForwardedRef } from "../primitives/use-forwarded-ref";
-
-const PopoverControllerContext = React.createContext<PopoverController | null>(null);
 
 type PopoverRootProps = React.ComponentPropsWithoutRef<typeof PopoverRoot>;
 
@@ -18,19 +12,12 @@ export interface PopoverProps extends Omit<PopoverRootProps, "onOpenChange"> {
   onOpenChange?: (open: boolean) => void;
 }
 
-export function Popover({ onOpenChange, controller, children, ...props }: PopoverProps) {
-  const [fallbackController] = React.useState(() => createPopoverController());
-  const activeController = controller ?? fallbackController;
+export function Popover({ onOpenChange, ...props }: PopoverProps) {
   return (
-    <PopoverControllerContext.Provider value={activeController}>
-      <PopoverRoot
-        controller={activeController}
-        onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}
-        {...props}
-      >
-        {children}
-      </PopoverRoot>
-    </PopoverControllerContext.Provider>
+    <PopoverRoot
+      onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}
+      {...props}
+    />
   );
 }
 
@@ -66,23 +53,18 @@ type PopoverContentProps = Omit<
 };
 
 export const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
-  ({ className, sideOffset = 6, collisionPadding = 16, ...props }, ref) => {
-    const [contentRef, setRefs] = useForwardedRef(ref);
-    const controller = React.useContext(PopoverControllerContext);
-    useLegacyDialogEscapeBridge(contentRef, controller);
-    return (
-      <PopoverContentPrimitive
-        ref={setRefs}
-        sideOffset={sideOffset}
-        collisionPadding={collisionPadding}
-        render={(contentProps, state) => (
-          <div {...contentProps} data-state={state.open ? "open" : "closed"} />
-        )}
-        data-menu-surface=""
-        className={cn("z-50 max-w-[calc(100vw-2rem)]", className)}
-        {...props}
-      />
-    );
-  },
+  ({ className, sideOffset = 6, collisionPadding = 16, ...props }, ref) => (
+    <PopoverContentPrimitive
+      ref={ref}
+      sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
+      render={(contentProps, state) => (
+        <div {...contentProps} data-state={state.open ? "open" : "closed"} />
+      )}
+      data-menu-surface=""
+      className={cn("z-50 max-w-[calc(100vw-2rem)]", className)}
+      {...props}
+    />
+  ),
 );
 PopoverContent.displayName = "PopoverContent";

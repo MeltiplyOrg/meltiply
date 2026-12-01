@@ -1,77 +1,213 @@
 import * as React from "react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
+import {
+  Dialog as DialogRoot,
+  DialogBackdrop as DialogBackdropPrimitive,
+  DialogClose as DialogClosePrimitive,
+  DialogContent as DialogContentPrimitive,
+  DialogDescription as DialogDescriptionPrimitive,
+  DialogTitle as DialogTitlePrimitive,
+  DialogTrigger as DialogTriggerPrimitive,
+} from "@ui-sdk/react/dialog";
 import { X } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
+import { useForwardedRef } from "../primitives/use-forwarded-ref";
 import { useCenterDialogMorph } from "./center-dialog-motion";
-import { useDialogOpenerFocus } from "./dialog-opener-focus";
+import { useDialogOpenerFocus, type DialogAutoFocusEventHandler } from "./dialog-opener-focus";
 import { Button } from "./button";
 import { dialogChrome } from "./dialog-chrome";
 
-export const CenterDialog = DialogPrimitive.Root;
-
-export const CenterDialogTrigger = DialogPrimitive.Trigger;
-
-const DialogPortal = DialogPrimitive.Portal;
-
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Overlay
-    ref={ref}
-    data-dialog-backdrop=""
-    className={cn(dialogChrome.backdrop, className)}
-    {...props}
-  />
-));
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
-
-export interface CenterDialogContentProps extends React.ComponentPropsWithoutRef<
-  typeof DialogPrimitive.Content
-> {
-  closeLabel?: string;
+interface DialogDismissHandlers {
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  onInteractOutside?: (event: Event) => void;
 }
 
-export const CenterDialogContent = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Content>,
-  CenterDialogContentProps
->(
-  (
-    { className, children, closeLabel = "Close", onOpenAutoFocus, onCloseAutoFocus, ...props },
-    ref,
-  ) => {
-    const boxRef = useCenterDialogMorph(ref);
-    const openerFocus = useDialogOpenerFocus(onOpenAutoFocus, onCloseAutoFocus);
+const CenterDialogDismissContext =
+  React.createContext<React.MutableRefObject<DialogDismissHandlers> | null>(null);
+
+type DialogRootProps = React.ComponentPropsWithoutRef<typeof DialogRoot>;
+
+export interface CenterDialogProps extends Omit<DialogRootProps, "onOpenChange"> {
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function CenterDialog({ onOpenChange, children, ...props }: CenterDialogProps) {
+  const dismissHandlersRef = React.useRef<DialogDismissHandlers>({});
+  return (
+    <CenterDialogDismissContext.Provider value={dismissHandlersRef}>
+      <DialogRoot
+        onOpenChange={(next, details) => {
+          if (
+            !next &&
+            details.reason === "escape-key" &&
+            dismissHandlersRef.current.onEscapeKeyDown
+          ) {
+            const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+            dismissHandlersRef.current.onEscapeKeyDown(event);
+            if (event.defaultPrevented) {
+              details.cancel();
+              return;
+            }
+          }
+          if (
+            !next &&
+            details.reason === "outside-press" &&
+            dismissHandlersRef.current.onInteractOutside
+          ) {
+            const event = new Event("interact-outside", { cancelable: true });
+            dismissHandlersRef.current.onInteractOutside(event);
+            if (event.defaultPrevented) {
+              details.cancel();
+              return;
+            }
+          }
+          onOpenChange?.(next);
+        }}
+        {...props}
+      >
+        {children}
+      </DialogRoot>
+    </CenterDialogDismissContext.Provider>
+  );
+}
+
+type CenterDialogTriggerProps = Omit<
+  React.ComponentPropsWithoutRef<typeof DialogTriggerPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+  asChild?: boolean;
+};
+
+export const CenterDialogTrigger = React.forwardRef<HTMLButtonElement, CenterDialogTriggerProps>(
+  ({ asChild = false, children, render, ...props }, ref) => {
+    if (asChild && React.isValidElement(children)) {
+      return <DialogTriggerPrimitive ref={ref} render={children} {...props} />;
+    }
     return (
-      <DialogPortal>
-        <DialogOverlay />
-        <DialogPrimitive.Content
-          ref={boxRef}
-          className={cn(dialogChrome.surface, "max-w-lg", className)}
-          data-dialog-surface=""
-          data-lenis-prevent=""
-          {...props}
-          onOpenAutoFocus={openerFocus.onOpenAutoFocus}
-          onCloseAutoFocus={openerFocus.onCloseAutoFocus}
-        >
-          {children}
-          <DialogPrimitive.Close asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={closeLabel}
-              className="absolute right-2 top-2 size-8 pointer-coarse:size-11"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          </DialogPrimitive.Close>
-        </DialogPrimitive.Content>
-      </DialogPortal>
+      <DialogTriggerPrimitive ref={ref} render={render} {...props}>
+        {children}
+      </DialogTriggerPrimitive>
     );
   },
 );
-CenterDialogContent.displayName = DialogPrimitive.Content.displayName;
+CenterDialogTrigger.displayName = "CenterDialogTrigger";
+
+type DialogOverlayProps = Omit<
+  React.ComponentPropsWithoutRef<typeof DialogBackdropPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+};
+
+const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps>(
+  ({ className, ...props }, ref) => (
+    <DialogBackdropPrimitive
+      ref={ref}
+      render={(backdropProps, state) => (
+        <div {...backdropProps} data-state={state.open ? "open" : "closed"} />
+      )}
+      data-dialog-backdrop=""
+      className={cn(dialogChrome.backdrop, "m-0 size-full", className)}
+      {...props}
+    />
+  ),
+);
+DialogOverlay.displayName = "DialogOverlay";
+
+export interface CenterDialogContentProps extends Omit<
+  React.ComponentPropsWithoutRef<typeof DialogContentPrimitive>,
+  "className" | "children"
+> {
+  className?: string;
+  children?: React.ReactNode;
+  closeLabel?: string;
+  onOpenAutoFocus?: DialogAutoFocusEventHandler;
+  onCloseAutoFocus?: DialogAutoFocusEventHandler;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  onInteractOutside?: (event: Event) => void;
+}
+
+export const CenterDialogContent = React.forwardRef<HTMLDivElement, CenterDialogContentProps>(
+  (
+    {
+      className,
+      children,
+      closeLabel = "Close",
+      initialFocus,
+      finalFocus,
+      onOpenAutoFocus,
+      onCloseAutoFocus,
+      onEscapeKeyDown,
+      onInteractOutside,
+      ...props
+    },
+    ref,
+  ) => {
+    const [contentRef, setContentRef] = useForwardedRef(ref);
+    const boxRef = useCenterDialogMorph(setContentRef);
+    const dismissHandlersRef = React.useContext(CenterDialogDismissContext);
+
+    React.useLayoutEffect(() => {
+      if (!dismissHandlersRef) return;
+      dismissHandlersRef.current = { onEscapeKeyDown, onInteractOutside };
+      return () => {
+        dismissHandlersRef.current = {};
+      };
+    }, [dismissHandlersRef, onEscapeKeyDown, onInteractOutside]);
+
+    const focusProps = useDialogOpenerFocus({
+      defaultInitialFocus: "auto",
+      initialFocus,
+      finalFocus,
+      onOpenAutoFocus,
+      onCloseAutoFocus,
+      contentRef,
+    });
+
+    const attachRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        focusProps.captureOpener(node);
+        boxRef(node);
+      },
+      [boxRef, focusProps],
+    );
+
+    return (
+      <>
+        <DialogOverlay />
+        <DialogContentPrimitive
+          ref={attachRef}
+          initialFocus={focusProps.initialFocus}
+          finalFocus={focusProps.finalFocus}
+          render={(contentProps, state) => (
+            <div {...contentProps} data-state={state.open ? "open" : "closed"} />
+          )}
+          className={cn(dialogChrome.surface, "m-0 right-auto bottom-auto max-w-lg", className)}
+          data-dialog-surface=""
+          data-lenis-prevent=""
+          {...props}
+        >
+          {children}
+          <DialogClosePrimitive
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={closeLabel}
+                className="absolute right-2 top-2 size-8 pointer-coarse:size-11"
+              />
+            }
+          >
+            <X className="size-4" aria-hidden="true" />
+          </DialogClosePrimitive>
+        </DialogContentPrimitive>
+      </>
+    );
+  },
+);
+CenterDialogContent.displayName = "CenterDialogContent";
 
 export function NavigationDialogContent({
   children,
@@ -85,48 +221,56 @@ export function NavigationDialogContent({
   id?: string;
 }): React.ReactElement {
   const contentRef = React.useRef<HTMLDivElement>(null);
-  const openerRef = React.useRef<HTMLElement | null>(null);
+  const focusProps = useDialogOpenerFocus({
+    defaultInitialFocus: "content",
+    contentRef,
+  });
+  const attachRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      focusProps.captureOpener(node);
+      contentRef.current = node;
+    },
+    [focusProps],
+  );
+
   return (
-    <DialogPortal>
-      <DialogPrimitive.Overlay
+    <>
+      <DialogBackdropPrimitive
+        render={(backdropProps, state) => (
+          <div {...backdropProps} data-state={state.open ? "open" : "closed"} />
+        )}
         data-navigation-scrim=""
-        className="fixed inset-0 z-50 bg-overlay/60 lg:hidden"
+        className="fixed inset-0 z-50 m-0 size-full bg-overlay/60 lg:hidden"
       />
-      <DialogPrimitive.Content
-        ref={contentRef}
+      <DialogContentPrimitive
+        ref={attachRef}
         id={id}
-        aria-describedby={undefined}
+        initialFocus={focusProps.initialFocus}
+        finalFocus={focusProps.finalFocus}
+        render={(contentProps, state) => (
+          <div {...contentProps} data-state={state.open ? "open" : "closed"} />
+        )}
         data-navigation-panel=""
         data-lenis-prevent=""
-        className="fixed inset-y-0 left-0 z-50 flex w-80 max-w-full flex-col overflow-hidden border-r border-line bg-canvas pt-(--safe-area-top) pb-(--safe-area-bottom) shadow-overlay outline-none lg:hidden"
-        onOpenAutoFocus={(event) => {
-          const active = document.activeElement;
-          openerRef.current = active instanceof HTMLElement ? active : null;
-          event.preventDefault();
-          contentRef.current?.focus({ preventScroll: true });
-        }}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          const opener = openerRef.current;
-          openerRef.current = null;
-          if (opener?.isConnected) opener.focus({ preventScroll: true });
-        }}
+        className="fixed inset-y-0 left-0 right-auto z-50 m-0 flex h-dvh w-80 max-w-full flex-col overflow-hidden border-r border-line bg-canvas pt-(--safe-area-top) pb-(--safe-area-bottom) shadow-overlay outline-none lg:hidden"
       >
-        <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
-        <DialogPrimitive.Close asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="absolute right-2 top-[calc(var(--safe-area-top)+0.5rem)] z-10 size-8"
-            aria-label={closeLabel}
-          >
-            <X className="size-4" aria-hidden="true" />
-          </Button>
-        </DialogPrimitive.Close>
+        <DialogTitlePrimitive className="sr-only">{title}</DialogTitlePrimitive>
+        <DialogClosePrimitive
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute right-2 top-[calc(var(--safe-area-top)+0.5rem)] z-10 size-8"
+              aria-label={closeLabel}
+            />
+          }
+        >
+          <X className="size-4" aria-hidden="true" />
+        </DialogClosePrimitive>
         {children}
-      </DialogPrimitive.Content>
-    </DialogPortal>
+      </DialogContentPrimitive>
+    </>
   );
 }
 
@@ -146,22 +290,37 @@ export const CenterDialogFooter = ({
 );
 CenterDialogFooter.displayName = "CenterDialogFooter";
 
-export const CenterDialogTitle = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
->(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn(dialogChrome.title, className)} {...props} />
-));
-CenterDialogTitle.displayName = DialogPrimitive.Title.displayName;
+type CenterDialogTitleProps = Omit<
+  React.ComponentPropsWithoutRef<typeof DialogTitlePrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+};
+
+export const CenterDialogTitle = React.forwardRef<HTMLHeadingElement, CenterDialogTitleProps>(
+  ({ className, ...props }, ref) => (
+    <DialogTitlePrimitive ref={ref} className={cn(dialogChrome.title, className)} {...props} />
+  ),
+);
+CenterDialogTitle.displayName = "CenterDialogTitle";
+
+type CenterDialogDescriptionProps = Omit<
+  React.ComponentPropsWithoutRef<typeof DialogDescriptionPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+};
 
 export const CenterDialogDescription = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Description>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>
+  HTMLParagraphElement,
+  CenterDialogDescriptionProps
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Description
+  <DialogDescriptionPrimitive
     ref={ref}
     className={cn(dialogChrome.description, className)}
     {...props}
   />
 ));
-CenterDialogDescription.displayName = DialogPrimitive.Description.displayName;
+CenterDialogDescription.displayName = "CenterDialogDescription";

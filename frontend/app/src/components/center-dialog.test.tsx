@@ -142,6 +142,7 @@ async function pointerSequenceOnBackdrop(): Promise<void> {
   if (!(backdrop instanceof HTMLElement)) throw new Error("dialog backdrop is missing");
   await act(async () => {
     fireEvent.pointerDown(backdrop, { button: 0 });
+    fireEvent.pointerUp(backdrop, { button: 0 });
     fireEvent.click(backdrop);
   });
 }

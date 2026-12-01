@@ -93,16 +93,20 @@ html.theme-changing *::after {
     opacity: 0;
   }
 }
-[data-navigation-panel][data-state="open"] {
+[data-navigation-panel][data-state="open"],
+[data-navigation-panel][data-open] {
   animation: navigation-panel-in 300ms var(--ease-drawer) both;
 }
-[data-navigation-panel][data-state="closed"] {
+[data-navigation-panel][data-state="closed"],
+[data-navigation-panel][data-ending-style] {
   animation: navigation-panel-out 300ms var(--ease-drawer) both;
 }
-[data-navigation-scrim][data-state="open"] {
+[data-navigation-scrim][data-state="open"],
+[data-navigation-scrim][data-open] {
   animation: scrim-in 300ms ease both;
 }
-[data-navigation-scrim][data-state="closed"] {
+[data-navigation-scrim][data-state="closed"],
+[data-navigation-scrim][data-ending-style] {
   animation: scrim-out 300ms ease both;
 }
 
@@ -180,7 +184,8 @@ html.theme-changing *::after {
   }
 }
 
-[data-dialog-surface][data-state="open"] {
+[data-dialog-surface][data-state="open"],
+[data-dialog-surface][data-open] {
   animation: dialog-popup-from-bottom 300ms var(--ease-enter) forwards;
 }
 
@@ -189,19 +194,23 @@ html.theme-changing *::after {
   translate: var(--dialog-rest-x, -50%) var(--dialog-rest-y, -50%);
 }
 
-[data-dialog-surface][data-state="closed"] {
+[data-dialog-surface][data-state="closed"],
+[data-dialog-surface][data-ending-style] {
   animation: dialog-popout-to-bottom 200ms var(--ease-exit) forwards;
 }
 
-[data-dialog-surface][data-state="open"][data-dialog-motion="morph-in"] {
+[data-dialog-surface][data-state="open"][data-dialog-motion="morph-in"],
+[data-dialog-surface][data-open][data-dialog-motion="morph-in"] {
   animation: dialog-morph-size 260ms var(--ease-enter) backwards;
 }
 
-[data-dialog-surface][data-state="open"][data-dialog-motion="settled"] {
+[data-dialog-surface][data-state="open"][data-dialog-motion="settled"],
+[data-dialog-surface][data-open][data-dialog-motion="settled"] {
   animation: none;
 }
 
-[data-dialog-surface][data-state="closed"][data-dialog-motion="morph-out"] {
+[data-dialog-surface][data-state="closed"][data-dialog-motion="morph-out"],
+[data-dialog-surface][data-ending-style][data-dialog-motion="morph-out"] {
   animation: dialog-morph-retain 260ms linear forwards;
 }
 
@@ -234,11 +243,19 @@ html.theme-changing *::after {
   pointer-events: none !important;
 }
 
-[data-dialog-backdrop][data-state="open"] {
+[data-dialog-covered] [data-dialog-surface]:not([data-dialog-covered]):not([hidden]),
+[data-dialog-covered] [data-dialog-backdrop]:not([data-dialog-covered]):not([hidden]) {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+[data-dialog-backdrop][data-state="open"],
+[data-dialog-backdrop][data-open] {
   animation: scrim-in 150ms ease both;
 }
 
-[data-dialog-backdrop][data-state="closed"] {
+[data-dialog-backdrop][data-state="closed"],
+[data-dialog-backdrop][data-ending-style] {
   animation: scrim-out 150ms ease both;
 }
 
@@ -279,7 +296,8 @@ html.theme-changing *::after {
   }
 }
 
-[data-side-dialog][data-state="open"] {
+[data-side-dialog][data-state="open"],
+[data-side-dialog][data-open] {
   animation: side-dialog-enter 340ms var(--ease-drawer) both;
 }
 
@@ -287,33 +305,48 @@ html.theme-changing *::after {
   transition: max-width 320ms var(--ease-drawer);
 }
 
-[data-side-dialog][data-state="closed"] {
+[data-side-dialog][data-state="closed"],
+[data-side-dialog][data-ending-style] {
   animation: side-dialog-exit 180ms var(--ease-exit) both;
 }
 
 [data-side-dialog][data-state="open"] [data-side-dialog-body] > :not([data-side-dialog-section]),
-[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > * {
+[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > *,
+[data-side-dialog][data-open] [data-side-dialog-body] > :not([data-side-dialog-section]),
+[data-side-dialog][data-open] [data-side-dialog-section]:not([inert]) > * {
   animation: side-dialog-rise-in 460ms var(--ease-drawer) both;
 }
 
 [data-side-dialog][data-state="open"]
   [data-side-dialog-body]
   > :not([data-side-dialog-section]):nth-child(2),
-[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > :nth-child(2) {
+[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > :nth-child(2),
+[data-side-dialog][data-open]
+  [data-side-dialog-body]
+  > :not([data-side-dialog-section]):nth-child(2),
+[data-side-dialog][data-open] [data-side-dialog-section]:not([inert]) > :nth-child(2) {
   animation-delay: 55ms;
 }
 
 [data-side-dialog][data-state="open"]
   [data-side-dialog-body]
   > :not([data-side-dialog-section]):nth-child(3),
-[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > :nth-child(3) {
+[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > :nth-child(3),
+[data-side-dialog][data-open]
+  [data-side-dialog-body]
+  > :not([data-side-dialog-section]):nth-child(3),
+[data-side-dialog][data-open] [data-side-dialog-section]:not([inert]) > :nth-child(3) {
   animation-delay: 105ms;
 }
 
 [data-side-dialog][data-state="open"]
   [data-side-dialog-body]
   > :not([data-side-dialog-section]):nth-child(n + 4),
-[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > :nth-child(n + 4) {
+[data-side-dialog][data-state="open"] [data-side-dialog-section]:not([inert]) > :nth-child(n + 4),
+[data-side-dialog][data-open]
+  [data-side-dialog-body]
+  > :not([data-side-dialog-section]):nth-child(n + 4),
+[data-side-dialog][data-open] [data-side-dialog-section]:not([inert]) > :nth-child(n + 4) {
   animation-delay: 150ms;
 }
 

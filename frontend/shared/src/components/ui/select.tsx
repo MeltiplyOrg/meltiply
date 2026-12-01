@@ -11,7 +11,6 @@ import {
 } from "@ui-sdk/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
-import { useLegacyDialogEscapeBridge } from "../primitives/legacy-dialog-escape";
 import { SlidingHighlight } from "../primitives/sliding-highlight";
 import { useForwardedRef } from "../primitives/use-forwarded-ref";
 
@@ -145,8 +144,6 @@ export const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps
     ref,
   ) => {
     const [contentRef, setRefs] = useForwardedRef(ref);
-    const controller = React.useContext(SelectControllerContext);
-    useLegacyDialogEscapeBridge(contentRef, controller);
 
     return (
       <SelectContentPrimitive

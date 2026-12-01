@@ -11,6 +11,7 @@ interface DialogSurface {
   element: HTMLElement;
   resting: RestingBox | null;
   visible: RestingBox | null;
+  hiddenAria: Map<Element, string | null>;
 }
 
 const surfaces: DialogSurface[] = [];
@@ -95,8 +96,51 @@ function writeMorphTrack(element: HTMLElement, from: RestingBox, to: RestingBox)
   element.style.setProperty("--dialog-morph-to-height", `${to.height}px`);
 }
 
-function coverSurface(surface: DialogSurface, covered: boolean): void {
+function restoreHiddenAria(surface: DialogSurface): void {
+  for (const [node, previous] of surface.hiddenAria) {
+    if (previous === null) node.removeAttribute("aria-hidden");
+    else node.setAttribute("aria-hidden", previous);
+  }
+  surface.hiddenAria.clear();
+}
+
+function hideCoveredAria(surface: DialogSurface, exclude?: HTMLElement): void {
+  restoreHiddenAria(surface);
+  const mark = (node: Element) => {
+    if (surface.hiddenAria.has(node)) return;
+    surface.hiddenAria.set(node, node.getAttribute("aria-hidden"));
+    node.setAttribute("aria-hidden", "true");
+  };
+  if (exclude && surface.element.contains(exclude)) {
+    let branch: Element | null = exclude;
+    while (branch && branch !== surface.element) {
+      const parent: HTMLElement | null = branch.parentElement;
+      if (!parent) break;
+      for (const child of parent.children) {
+        if (child !== branch && !child.hasAttribute("data-dialog-backdrop")) {
+          mark(child);
+        }
+      }
+      branch = parent;
+    }
+    return;
+  }
+  mark(surface.element);
+}
+
+function exposeBranchInCoveredSurfaces(target: DialogSurface): void {
+  for (const other of surfaces) {
+    if (other === target || !other.element.hasAttribute("data-dialog-covered")) continue;
+    if (other.element.contains(target.element)) {
+      hideCoveredAria(other, target.element);
+    }
+  }
+}
+
+function coverSurface(surface: DialogSurface, covered: boolean, exclude?: HTMLElement): void {
   surface.element.toggleAttribute("data-dialog-covered", covered);
+  if (covered) hideCoveredAria(surface, exclude);
+  else restoreHiddenAria(surface);
   const backdrop = surface.element.previousElementSibling;
   if (backdrop instanceof HTMLElement && backdrop.hasAttribute("data-dialog-backdrop")) {
     backdrop.toggleAttribute("data-dialog-covered", covered);
@@ -111,7 +155,9 @@ function snapshotContent(element: HTMLElement, box: RestingBox): HTMLElement {
   clone.removeAttribute("data-dialog-motion");
   clone.removeAttribute("id");
   clone.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
-  clone.querySelectorAll("[data-dialog-snapshot]").forEach((node) => node.remove());
+  clone
+    .querySelectorAll("[data-dialog-snapshot], [data-dialog-surface], [data-dialog-backdrop]")
+    .forEach((node) => node.remove());
   clone.dataset.dialogSnapshot = "";
   clone.inert = true;
   clone.setAttribute("aria-hidden", "true");
@@ -145,13 +191,58 @@ function morphHandoff(
   forceStyleFlush(arriving.element);
   writeMorphTrack(arriving.element, start, to);
   coverSurface(arriving, false);
-  coverSurface(replaced, true);
+  coverSurface(replaced, true, arriving.element);
+  exposeBranchInCoveredSurfaces(arriving);
   if (replaced.element.dataset.state === "closed") {
     replaced.element.dataset.dialogMotion = "morph-out";
   }
   arriving.element.appendChild(snapshot);
   arriving.element.dataset.dialogMotion = "morph-in";
   arriving.visible = start;
+}
+
+function handleDialogStateMutation(surface: DialogSurface): void {
+  const { element } = surface;
+  if (element.dataset.state === "open" && element.hasAttribute("data-dialog-covered")) {
+    const previous = neighbourSurface(
+      surface,
+      (candidate) =>
+        candidate.element.dataset.state === "open" &&
+        !candidate.element.hasAttribute("data-dialog-covered") &&
+        candidate.element.isConnected,
+    );
+    const to = restingBox(surface);
+    const from = previous === undefined ? null : restingBox(previous);
+    if (previous !== undefined && from !== null && to !== null && sharesCenter(from, to)) {
+      morphHandoff(surface, previous, from, to);
+    }
+    return;
+  }
+  if (element.dataset.state !== "closed" || element.dataset.dialogMotion === "morph-out") return;
+  const successor = neighbourSurface(
+    surface,
+    (candidate) => candidate.element.dataset.state === "open" && candidate.element.isConnected,
+  );
+  if (successor === undefined) return;
+  const from = restingBox(surface);
+  const to = restingBox(successor);
+  if (from === null || to === null || !sharesCenter(from, to)) return;
+  morphHandoff(successor, surface, from, to);
+}
+
+function uncoverCoveredNeighbour(surface: DialogSurface): void {
+  if (surface.element.dataset.dialogMotion === "morph-out") return;
+  const covered = neighbourSurface(
+    surface,
+    (candidate) =>
+      candidate.element.dataset.state === "open" &&
+      candidate.element.hasAttribute("data-dialog-covered") &&
+      candidate.element.isConnected,
+  );
+  if (covered !== undefined) {
+    coverSurface(covered, false);
+    exposeBranchInCoveredSurfaces(covered);
+  }
 }
 
 export function useCenterDialogMorph<T extends HTMLElement>(
@@ -162,7 +253,12 @@ export function useCenterDialogMorph<T extends HTMLElement>(
 
   React.useLayoutEffect(() => {
     if (element === null) return;
-    const surface: DialogSurface = { element, resting: null, visible: null };
+    const surface: DialogSurface = {
+      element,
+      resting: null,
+      visible: null,
+      hiddenAria: new Map(),
+    };
     surfaces.push(surface);
 
     const own = restingBox(surface);
@@ -184,34 +280,7 @@ export function useCenterDialogMorph<T extends HTMLElement>(
       }
     }
 
-    const observer = new MutationObserver(() => {
-      if (element.dataset.state === "open" && element.hasAttribute("data-dialog-covered")) {
-        const previous = neighbourSurface(
-          surface,
-          (candidate) =>
-            candidate.element.dataset.state === "open" &&
-            !candidate.element.hasAttribute("data-dialog-covered") &&
-            candidate.element.isConnected,
-        );
-        const to = restingBox(surface);
-        const from = previous === undefined ? null : restingBox(previous);
-        if (previous !== undefined && from !== null && to !== null && sharesCenter(from, to)) {
-          morphHandoff(surface, previous, from, to);
-        }
-        return;
-      }
-      if (element.dataset.state !== "closed" || element.dataset.dialogMotion === "morph-out")
-        return;
-      const successor = neighbourSurface(
-        surface,
-        (candidate) => candidate.element.dataset.state === "open" && candidate.element.isConnected,
-      );
-      if (successor === undefined) return;
-      const from = restingBox(surface);
-      const to = restingBox(successor);
-      if (from === null || to === null || !sharesCenter(from, to)) return;
-      morphHandoff(successor, surface, from, to);
-    });
+    const observer = new MutationObserver(() => handleDialogStateMutation(surface));
     observer.observe(element, { attributes: true, attributeFilter: ["data-state"] });
 
     const releaseTrack = (event: AnimationEvent): void => {
@@ -223,6 +292,8 @@ export function useCenterDialogMorph<T extends HTMLElement>(
 
     return () => {
       element.querySelectorAll("[data-dialog-snapshot]").forEach((node) => node.remove());
+      restoreHiddenAria(surface);
+      uncoverCoveredNeighbour(surface);
       observer.disconnect();
       resize?.disconnect();
       element.removeEventListener("animationend", releaseTrack);

@@ -25,5 +25,9 @@ export default {
       files: ["**/*.{test,spec}.{ts,tsx,mts,cts,mjs,js}", "**/{test,test-support,e2e}/**"],
       rules: { "max-lines": "off", "max-lines-per-function": "off" },
     },
+    {
+      files: ["frontend/app/src/test/ui-sdk-setup.ts"],
+      rules: { "landmines/no-test-doubles": "off" },
+    },
   ],
 };

@@ -243,7 +243,7 @@ describe("DevBox shell", () => {
     const { unmount } = renderDevBox();
 
     fireEvent.click(screen.getByRole("switch", { name: "Toggle 390px viewport frame" }));
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Helpers" }), { button: 0 });
+    fireEvent.click(screen.getByRole("tab", { name: "Helpers" }));
     fireEvent.click(screen.getByRole("switch", { name: "Toggle baseline grid" }));
     fireEvent.click(screen.getByRole("switch", { name: "Toggle element outlines" }));
     fireEvent.click(screen.getByRole("switch", { name: "Toggle token picker" }));
@@ -306,10 +306,7 @@ describe("DevBox shell", () => {
 
   it("persists dock state across remounts", () => {
     const first = renderDevBox();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Helpers" }), {
-      button: 0,
-      ctrlKey: false,
-    });
+    fireEvent.click(screen.getByRole("tab", { name: "Helpers" }));
     first.unmount();
     renderDevBox();
     expect(screen.getByRole("tab", { name: "Helpers" })).toHaveAttribute("aria-selected", "true");

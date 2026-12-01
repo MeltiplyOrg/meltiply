@@ -1,40 +1,87 @@
 import * as React from "react";
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import {
+  Tooltip as TooltipRoot,
+  TooltipContent as TooltipContentPrimitive,
+  TooltipTrigger as TooltipTriggerPrimitive,
+} from "@ui-sdk/react/tooltip";
 import { cn } from "@meltiply/ui/utils";
+import { renderOpenDiv } from "../primitives/state-render";
 
-export function TooltipProvider({
-  delayDuration = 350,
-  skipDelayDuration = 0,
-  ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
+const TooltipDelayContext = React.createContext<number>(350);
+
+export interface TooltipProviderProps {
+  children: React.ReactNode;
+  delayDuration?: number;
+}
+
+export function TooltipProvider({ delayDuration = 350, children }: TooltipProviderProps) {
   return (
-    <TooltipPrimitive.Provider
-      delayDuration={delayDuration}
-      skipDelayDuration={skipDelayDuration}
+    <TooltipDelayContext.Provider value={delayDuration}>{children}</TooltipDelayContext.Provider>
+  );
+}
+
+type TooltipRootProps = React.ComponentPropsWithoutRef<typeof TooltipRoot>;
+
+export interface TooltipProps extends Omit<TooltipRootProps, "onOpenChange"> {
+  delayDuration?: number;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function Tooltip({ delay, delayDuration, onOpenChange, ...props }: TooltipProps) {
+  const defaultDelay = React.useContext(TooltipDelayContext);
+  return (
+    <TooltipRoot
+      delay={delay ?? delayDuration ?? defaultDelay}
+      onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}
       {...props}
     />
   );
 }
 
-export const Tooltip = TooltipPrimitive.Root;
+type TooltipTriggerProps = Omit<
+  React.ComponentPropsWithoutRef<typeof TooltipTriggerPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+  asChild?: boolean;
+};
 
-export const TooltipTrigger = TooltipPrimitive.Trigger;
+export const TooltipTrigger = React.forwardRef<HTMLButtonElement, TooltipTriggerProps>(
+  ({ asChild = false, children, render, ...props }, ref) => {
+    if (asChild && React.isValidElement(children)) {
+      return <TooltipTriggerPrimitive ref={ref} render={children} {...props} />;
+    }
+    return (
+      <TooltipTriggerPrimitive ref={ref} render={render} {...props}>
+        {children}
+      </TooltipTriggerPrimitive>
+    );
+  },
+);
+TooltipTrigger.displayName = "TooltipTrigger";
 
-export const TooltipContent = React.forwardRef<
-  React.ElementRef<typeof TooltipPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->(({ className, side = "bottom", sideOffset = 6, ...props }, ref) => (
-  <TooltipPrimitive.Portal>
-    <TooltipPrimitive.Content
+type TooltipContentProps = Omit<
+  React.ComponentPropsWithoutRef<typeof TooltipContentPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+};
+
+export const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
+  ({ className, side = "bottom", sideOffset = 6, ...props }, ref) => (
+    <TooltipContentPrimitive
       ref={ref}
       sideOffset={sideOffset}
       side={side}
+      render={renderOpenDiv}
       className={cn(
-        "pointer-events-none z-200 max-w-[min(320px,calc(100vw-16px))] rounded-(--tooltip-radius) bg-tooltip-bg px-1.75 py-1.25 text-(length:--font-size-micro) font-medium leading-none text-tooltip-fg animate-in fade-in-0 duration-120 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none",
+        "pointer-events-none z-200 max-w-[min(320px,calc(100vw-16px))] rounded-(--tooltip-radius) bg-tooltip-bg px-1.75 py-1.25 text-(length:--font-size-micro) font-medium leading-none text-tooltip-fg transition-opacity duration-120 data-starting-style:opacity-0 data-ending-style:opacity-0 data-instant:transition-none motion-reduce:transition-none",
         className,
       )}
       {...props}
     />
-  </TooltipPrimitive.Portal>
-));
-TooltipContent.displayName = TooltipPrimitive.Content.displayName;
+  ),
+);
+TooltipContent.displayName = "TooltipContent";

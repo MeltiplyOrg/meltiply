@@ -1,25 +1,46 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ListBox, ListBoxItem } from "react-aria-components";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
+import { Listbox, ListboxItem, ListboxItemIndicator } from "@meltiply/ui/listbox";
 import { SlidingHighlight } from "@meltiply/ui/sliding-highlight";
 import { useI18n } from "@/lib/i18n";
 
 const nonAlphanumericPattern = /[^a-z0-9]/g;
 
-const TIMEZONES = ["UTC", ...Intl.supportedValuesOf("timeZone")];
+interface TimezoneEntry {
+  id: string;
+  label: string;
+  normalized: string;
+}
 
-function timezoneScore(zone: string, query: string): number | null {
-  const text = zone.toLowerCase().replace(nonAlphanumericPattern, "");
-  const needle = query.toLowerCase().replace(nonAlphanumericPattern, "");
-  if (!needle) return 0;
-  const exact = text.indexOf(needle);
+function normalizeQuery(value: string): string {
+  return value.toLowerCase().replace(nonAlphanumericPattern, "");
+}
+
+function toTimezoneEntry(id: string): TimezoneEntry {
+  return {
+    id,
+    label: id.replaceAll("_", " "),
+    normalized: normalizeQuery(id),
+  };
+}
+
+const BASE_TIMEZONES: readonly TimezoneEntry[] = [
+  ...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]),
+]
+  .sort((a, b) => a.localeCompare(b))
+  .map(toTimezoneEntry);
+
+const BASE_TIMEZONE_SET = new Set(BASE_TIMEZONES.map((entry) => entry.id));
+
+function timezoneScore(normalized: string, needle: string): number | null {
+  const exact = normalized.indexOf(needle);
   if (exact >= 0) return exact;
   let cursor = 0;
   let gaps = 0;
   for (const character of needle) {
-    const next = text.indexOf(character, cursor);
+    const next = normalized.indexOf(character, cursor);
     if (next < 0) return null;
     gaps += next - cursor;
     cursor = next + 1;
@@ -45,13 +66,42 @@ export function QueueTimezonePicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
   useEffect(() => {
     onOpenChange?.(open);
   }, [open, onOpenChange]);
   useEffect(() => () => onOpenChange?.(false), [onOpenChange]);
-  const zones = useMemo(() => [...new Set([value, ...TIMEZONES])].sort(), [value]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      const panel = panelRef.current;
+      const trigger = triggerRef.current;
+      if (
+        !panel ||
+        !(event.target instanceof Node) ||
+        (!panel.contains(event.target) && !trigger?.contains(event.target))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      setSearch("");
+      triggerRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
+  const zones = useMemo(
+    () =>
+      BASE_TIMEZONE_SET.has(value)
+        ? BASE_TIMEZONES
+        : [...BASE_TIMEZONES, toTimezoneEntry(value)].sort((a, b) => a.id.localeCompare(b.id)),
+    [value],
+  );
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
@@ -66,16 +116,17 @@ export function QueueTimezonePicker({
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
   }, [search]);
-  const matches = useMemo(
-    () =>
-      zones
-        .flatMap((zone) => {
-          const score = timezoneScore(zone, search);
-          return score === null ? [] : [{ id: zone, score }];
-        })
-        .sort((a, b) => a.score - b.score || a.id.localeCompare(b.id)),
-    [zones, search],
-  );
+  const matches = useMemo(() => {
+    const needle = normalizeQuery(search);
+    if (!needle) return zones;
+    const scored: { entry: TimezoneEntry; score: number }[] = [];
+    for (const entry of zones) {
+      const score = timezoneScore(entry.normalized, needle);
+      if (score !== null) scored.push({ entry, score });
+    }
+    scored.sort((a, b) => a.score - b.score);
+    return scored.map((item) => item.entry);
+  }, [zones, search]);
   function close() {
     setOpen(false);
     setSearch("");
@@ -100,15 +151,11 @@ export function QueueTimezonePicker({
       </Button>
       {open && (
         <div
+          ref={panelRef}
           id={panelId}
           data-menu-surface=""
           data-state="open"
           className="w-full max-h-none overflow-visible p-2"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.stopPropagation();
-            close();
-          }}
         >
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-3" />
@@ -128,45 +175,40 @@ export function QueueTimezonePicker({
             />
           </div>
           <div className="relative overflow-hidden">
-            <SlidingHighlight
-              containerRef={listRef}
-              itemSelector="[data-menu-item]"
-              activeSelector="[data-focused], [data-hovered], [aria-selected='true']"
-              deferUntilInteraction
-            />
-            <ListBox
-              ref={listRef}
-              aria-label={fieldLabel}
-              selectionMode="single"
-              selectedKeys={[value]}
-              items={matches}
-              className="h-60 overflow-y-auto overscroll-contain outline-none"
-              onSelectionChange={(keys) => {
-                if (keys === "all") return;
-                const zone = keys.values().next().value;
-                if (typeof zone === "string" && zones.includes(zone)) {
-                  onChange(zone);
-                  close();
-                }
-              }}
-              renderEmptyState={() => (
-                <p className="px-2 py-4 text-sm text-ink-3">{t("No timezones found.")}</p>
-              )}
-            >
-              {(zone) => (
-                <ListBoxItem
-                  id={zone.id}
-                  textValue={zone.id}
-                  data-menu-item=""
-                  className="cursor-default pr-8"
+            {matches.length === 0 ? (
+              <p className="px-2 py-4 text-sm text-ink-3">{t("No timezones found.")}</p>
+            ) : (
+              <>
+                <SlidingHighlight
+                  containerRef={listRef}
+                  itemSelector="[data-menu-item]"
+                  activeSelector="[data-highlighted], [aria-selected='true']"
+                  deferUntilInteraction
+                />
+                <Listbox
+                  ref={listRef}
+                  aria-label={fieldLabel}
+                  activation="manual"
+                  value={value}
+                  className="h-60 overflow-y-auto overscroll-contain outline-none"
+                  onValueChange={(zone) => {
+                    if (zone && (zone === value || BASE_TIMEZONE_SET.has(zone))) {
+                      onChange(zone);
+                      close();
+                    }
+                  }}
                 >
-                  <span className="truncate">{zone.id.replaceAll("_", " ")}</span>
-                  <span data-menu-indicator="">
-                    {zone.id === value && <Check className="size-3.5" aria-hidden="true" />}
-                  </span>
-                </ListBoxItem>
-              )}
-            </ListBox>
+                  {matches.map((zone) => (
+                    <ListboxItem key={zone.id} value={zone.id} label={zone.id}>
+                      <span className="truncate">{zone.label}</span>
+                      <ListboxItemIndicator>
+                        <Check className="size-3.5" aria-hidden="true" />
+                      </ListboxItemIndicator>
+                    </ListboxItem>
+                  ))}
+                </Listbox>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -18,6 +18,7 @@ const retiredComponentPathPattern =
   /\/frontend\/app\/src\/components\/(ui|atoms|primitives)\/([^/]+)$/;
 const frontendWorkspacePattern = /\/frontend\/(\w+)\//;
 const radixSpecifierPattern = /^(?:@radix-ui\/|radix-ui(?:\/|$))/;
+const uiSdkSpecifierPattern = /^(?:@ui-sdk\/|react-aria-components(?:\/|$))/;
 const deepSpecifierPattern = /\/(?:src|dist|components)\//;
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -85,7 +86,13 @@ export function checkAstroSource(source, file) {
       flag(
         "radixBypass",
         line,
-        `\`${value}\` — Radix belongs to the canonical wrappers in frontend/shared/src/components/ui.`,
+        `\`${value}\` — interactive primitives belong to the canonical wrappers in frontend/shared/src/components/ui.`,
+      );
+    } else if (uiSdkSpecifierPattern.test(value)) {
+      flag(
+        "uiSdkBypass",
+        line,
+        `\`${value}\` — interactive primitives belong to the canonical wrappers in frontend/shared/src/components/ui.`,
       );
     } else if (value.startsWith("@meltiply/ui/") && deepSpecifierPattern.test(value)) {
       flag(

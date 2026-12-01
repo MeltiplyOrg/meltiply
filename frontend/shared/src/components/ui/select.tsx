@@ -1,120 +1,212 @@
 import * as React from "react";
-import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  createSelectController,
+  Select as SelectRoot,
+  SelectContent as SelectContentPrimitive,
+  SelectItem as SelectItemPrimitive,
+  SelectItemIndicator,
+  SelectSeparator as SelectSeparatorPrimitive,
+  SelectTrigger as SelectTriggerPrimitive,
+  SelectValue as SelectValuePrimitive,
+} from "@ui-sdk/react/select";
+import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@meltiply/ui/utils";
 import { SlidingHighlight } from "../primitives/sliding-highlight";
+import { renderPopupDiv } from "../primitives/state-render";
+import { useForwardedRef } from "../primitives/use-forwarded-ref";
 
-export const Select = SelectPrimitive.Root;
+function renderSelectedDiv(
+  props: React.HTMLAttributes<HTMLDivElement>,
+  state: { selected: boolean },
+) {
+  return <div {...props} data-state={state.selected ? "checked" : "unchecked"} />;
+}
 
-export const SelectValue = SelectPrimitive.Value;
+type SelectRootProps = React.ComponentPropsWithoutRef<typeof SelectRoot<string, false>>;
+type SelectControllerType = ReturnType<typeof createSelectController<string, false>>;
 
-export const SelectTrigger = React.forwardRef<
-  React.ComponentRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ className, children, asChild, ...props }, ref) => {
-  if (asChild) {
-    return (
-      <SelectPrimitive.Trigger ref={ref} asChild className={className} {...props}>
-        {children}
-      </SelectPrimitive.Trigger>
-    );
-  }
+const SelectControllerContext = React.createContext<SelectControllerType | null>(null);
+
+export interface SelectProps extends Omit<
+  SelectRootProps,
+  "value" | "defaultValue" | "onValueChange" | "onOpenChange" | "multiple"
+> {
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function Select({
+  value,
+  defaultValue,
+  onValueChange,
+  onOpenChange,
+  controller,
+  children,
+  ...props
+}: SelectProps) {
+  const [fallbackController] = React.useState(() => createSelectController<string, false>());
+  const activeController = controller ?? fallbackController;
   return (
-    <SelectPrimitive.Trigger
-      ref={ref}
-      className={cn(
-        "flex h-(--control-height) min-w-0 w-full touch-manipulation items-center justify-between gap-2 whitespace-nowrap rounded-control border border-line-strong bg-field px-2.5 text-(length:--font-size-field) transition-colors duration-150 pointer-coarse:min-h-11 placeholder:text-ink-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 aria-invalid:border-red aria-invalid:ring-2 aria-invalid:ring-red/20 [&>span]:line-clamp-1",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDown className="size-3.5 shrink-0 text-ink-3" />
-      </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
-  );
-});
-SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
-
-const scrollButtonClass = "flex cursor-default items-center justify-center py-1";
-
-export const SelectContent = React.forwardRef<
-  React.ComponentRef<typeof SelectPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => {
-  const viewportRef = React.useRef<HTMLDivElement | null>(null);
-
-  return (
-    <SelectPrimitive.Portal>
-      <SelectPrimitive.Content
-        ref={ref}
-        data-menu-surface=""
-        data-menu-fit-trigger="select"
-        className={cn(
-          "relative z-50 select-none",
-          position === "popper" &&
-            "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
-          className,
-        )}
-        position={position}
+    <SelectControllerContext.Provider value={activeController}>
+      <SelectRoot
+        controller={activeController}
+        value={value === "" ? null : value}
+        defaultValue={defaultValue === "" ? null : defaultValue}
+        onValueChange={onValueChange ? (next) => onValueChange(next ?? "") : undefined}
+        onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}
         {...props}
       >
-        <SelectPrimitive.ScrollUpButton className={scrollButtonClass}>
-          <ChevronUp className="size-4" />
-        </SelectPrimitive.ScrollUpButton>
-        <SelectPrimitive.Viewport
-          ref={viewportRef}
-          className={cn(
-            "relative",
-            position === "popper" &&
-              "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
-          )}
-        >
-          <SlidingHighlight
-            containerRef={viewportRef}
-            itemSelector="[data-dropdown-item]"
-            deferUntilInteraction
-          />
-          {children}
-        </SelectPrimitive.Viewport>
-        <SelectPrimitive.ScrollDownButton className={scrollButtonClass}>
-          <ChevronDown className="size-4" />
-        </SelectPrimitive.ScrollDownButton>
-      </SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
+        {children}
+      </SelectRoot>
+    </SelectControllerContext.Provider>
   );
-});
-SelectContent.displayName = SelectPrimitive.Content.displayName;
+}
 
-export const SelectItem = React.forwardRef<
-  React.ComponentRef<typeof SelectPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
-  <SelectPrimitive.Item
-    ref={ref}
-    data-dropdown-item
-    data-menu-item=""
-    className={cn("cursor-default select-none pr-8", className)}
-    {...props}
-  >
-    <span data-menu-indicator="">
-      <SelectPrimitive.ItemIndicator>
-        <Check className="size-4" />
-      </SelectPrimitive.ItemIndicator>
-    </span>
-    <SelectPrimitive.ItemText asChild>
-      <span className="block w-full min-w-0 flex-1">{children}</span>
-    </SelectPrimitive.ItemText>
-  </SelectPrimitive.Item>
+type SelectValueProps = Omit<
+  React.ComponentPropsWithoutRef<typeof SelectValuePrimitive>,
+  "className"
+> & {
+  className?: string;
+};
+
+export const SelectValue = React.forwardRef<HTMLSpanElement, SelectValueProps>((props, ref) => (
+  <SelectValuePrimitive ref={ref} {...props} />
 ));
-SelectItem.displayName = SelectPrimitive.Item.displayName;
+SelectValue.displayName = "SelectValue";
 
-export const SelectSeparator = React.forwardRef<
-  React.ComponentRef<typeof SelectPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>
->((props, ref) => <SelectPrimitive.Separator ref={ref} data-menu-separator="" {...props} />);
-SelectSeparator.displayName = SelectPrimitive.Separator.displayName;
+type SelectTriggerProps = Omit<
+  React.ComponentPropsWithoutRef<typeof SelectTriggerPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+  asChild?: boolean;
+};
+
+export const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
+  ({ className, children, asChild = false, render, onKeyDown, ...props }, ref) => {
+    const controller = React.useContext(SelectControllerContext);
+    const handleKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (event) => {
+      onKeyDown?.(event);
+      if (
+        event.key === "Enter" &&
+        !event.defaultPrevented &&
+        !event.nativeEvent.isComposing &&
+        controller &&
+        !controller.isOpen()
+      ) {
+        event.preventDefault();
+        void controller.open({ reason: "trigger-press", event: event.nativeEvent });
+      }
+    };
+    if (asChild && React.isValidElement(children)) {
+      return (
+        <SelectTriggerPrimitive
+          ref={ref}
+          render={children}
+          className={className}
+          onKeyDown={handleKeyDown}
+          {...props}
+        />
+      );
+    }
+    return (
+      <SelectTriggerPrimitive
+        ref={ref}
+        render={render}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          "flex h-(--control-height) min-w-0 w-full touch-manipulation items-center justify-between gap-2 whitespace-nowrap rounded-control border border-line-strong bg-field px-2.5 text-(length:--font-size-field) transition-colors duration-150 pointer-coarse:min-h-11 placeholder:text-ink-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 aria-invalid:border-red aria-invalid:ring-2 aria-invalid:ring-red/20 [&>span]:line-clamp-1",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        <ChevronDown className="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+      </SelectTriggerPrimitive>
+    );
+  },
+);
+SelectTrigger.displayName = "SelectTrigger";
+
+type SelectContentProps = Omit<
+  React.ComponentPropsWithoutRef<typeof SelectContentPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+};
+
+export const SelectContent = React.forwardRef<HTMLDivElement, SelectContentProps>(
+  ({ className, children, sideOffset = 4, alignItemWithTrigger = false, ...props }, ref) => {
+    const [contentRef, setRefs] = useForwardedRef(ref);
+
+    return (
+      <SelectContentPrimitive
+        ref={setRefs}
+        sideOffset={sideOffset}
+        alignItemWithTrigger={alignItemWithTrigger}
+        render={renderPopupDiv}
+        data-menu-surface=""
+        data-menu-fit-trigger="select"
+        className={cn("z-50 select-none", className)}
+        {...props}
+      >
+        <SlidingHighlight
+          containerRef={contentRef}
+          itemSelector="[data-dropdown-item]"
+          activeSelector="[data-highlighted]"
+          deferUntilInteraction
+        />
+        {children}
+      </SelectContentPrimitive>
+    );
+  },
+);
+SelectContent.displayName = "SelectContent";
+
+type SelectItemProps = Omit<
+  React.ComponentPropsWithoutRef<typeof SelectItemPrimitive<string>>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+};
+
+export const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
+  ({ className, children, ...props }, ref) => (
+    <SelectItemPrimitive
+      ref={ref}
+      render={renderSelectedDiv}
+      data-dropdown-item=""
+      data-menu-item=""
+      className={cn("cursor-default select-none pr-8", className)}
+      {...props}
+    >
+      <span data-menu-indicator="">
+        <SelectItemIndicator>
+          <Check className="size-4" aria-hidden="true" />
+        </SelectItemIndicator>
+      </span>
+      <span className="block w-full min-w-0 flex-1">{children}</span>
+    </SelectItemPrimitive>
+  ),
+);
+SelectItem.displayName = "SelectItem";
+
+type SelectSeparatorProps = Omit<
+  React.ComponentPropsWithoutRef<typeof SelectSeparatorPrimitive>,
+  "className"
+> & {
+  className?: string;
+};
+
+export const SelectSeparator = React.forwardRef<HTMLDivElement, SelectSeparatorProps>(
+  (props, ref) => <SelectSeparatorPrimitive ref={ref} data-menu-separator="" {...props} />,
+);
+SelectSeparator.displayName = "SelectSeparator";
 
 interface FilterSelectOption<Value extends string> {
   value: Value;
@@ -145,7 +237,18 @@ export function FilterSelect<Value extends string>({
   disabled = false,
 }: FilterSelectProps<Value>) {
   return (
-    <Select value={value} onValueChange={onValueChange} disabled={disabled}>
+    <Select
+      value={value}
+      onValueChange={(next) => {
+        if (next === aggregateOption.value) {
+          onValueChange(aggregateOption.value);
+          return;
+        }
+        const matched = options.find((option) => option.value === next);
+        if (matched) onValueChange(matched.value);
+      }}
+      disabled={disabled}
+    >
       <SelectTrigger asChild aria-label={ariaLabel}>
         {trigger}
       </SelectTrigger>

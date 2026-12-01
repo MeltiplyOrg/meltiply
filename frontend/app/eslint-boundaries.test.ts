@@ -178,18 +178,21 @@ describe("shared UI import contract", () => {
   const vpBin = join(repoRoot, "node_modules", "vite-plus", "bin", "vp");
   let fixturesDir: string | undefined;
   const toastSources = ["sonner", "react-hot-toast", "react-toastify", "sileo"];
-  const radixSources = [
+  const primitiveSources = [
     "@radix-ui/react-dialog",
     "@radix-ui/react-alert-dialog",
     "@radix-ui/react-tooltip",
+    "@ui-sdk/react/dialog",
+    "@ui-sdk/core",
+    "react-aria-components",
   ];
   const fixtures: Record<string, string> = Object.fromEntries([
     ...toastSources.map((source): [string, string] => [
       `toast-${source}.tsx`,
       `import { toast } from "${source}";\nexport { toast };\n`,
     ]),
-    ...radixSources.map((source): [string, string] => [
-      `radix-${source.replace("@radix-ui/react-", "")}.tsx`,
+    ...primitiveSources.map((source): [string, string] => [
+      `primitive-${source.replace(/[^a-z0-9]+/gi, "-")}.tsx`,
       `import { Root } from "${source}";\nexport { Root };\n`,
     ]),
     ["alert.tsx", 'alert("Copied");\n'] as const,
@@ -213,16 +216,28 @@ describe("shared UI import contract", () => {
     ] as const,
   ]);
 
+  let routeFixturesDir: string | undefined;
   let diagnosticsByFile = new Map<string, string[]>();
 
   function lintFixtures(): Map<string, string[]> {
     fixturesDir = mkdtempSync(join(appRoot, "src", "components", "lint-contract-"));
+    routeFixturesDir = mkdtempSync(join(appRoot, "src", "app", "lint-contract-"));
     for (const [file, source] of Object.entries(fixtures)) {
       writeFileSync(join(fixturesDir, file), source);
     }
+    writeFileSync(
+      join(routeFixturesDir, "route-ui-sdk-bypass.tsx"),
+      'import { Dialog } from "@ui-sdk/react/dialog";\nexport { Dialog };\n',
+    );
     const result = spawnSync(
       process.execPath,
-      [vpBin, "lint", relative(repoRoot, fixturesDir), "--format=json"],
+      [
+        vpBin,
+        "lint",
+        relative(repoRoot, fixturesDir),
+        relative(repoRoot, routeFixturesDir),
+        "--format=json",
+      ],
       { cwd: repoRoot, encoding: "utf8", timeout: 120_000 },
     );
     const stdout = result.stdout ?? "";
@@ -261,14 +276,15 @@ describe("shared UI import contract", () => {
 
   afterAll(() => {
     if (fixturesDir) rmSync(fixturesDir, { recursive: true, force: true });
+    if (routeFixturesDir) rmSync(routeFixturesDir, { recursive: true, force: true });
   });
 
   it.each(toastSources)("rejects the parallel notification store %s", (source) => {
     expect(ruleIdsFor(`toast-${source}.tsx`)).toContain("no-restricted-imports");
   });
 
-  it.each(radixSources)("rejects bypassing the feature wrapper with %s", (source) => {
-    expect(ruleIdsFor(`radix-${source.replace("@radix-ui/react-", "")}.tsx`)).toContain(
+  it.each(primitiveSources)("rejects bypassing the feature wrapper with %s", (source) => {
+    expect(ruleIdsFor(`primitive-${source.replace(/[^a-z0-9]+/gi, "-")}.tsx`)).toContain(
       "no-restricted-imports",
     );
   });
@@ -298,6 +314,10 @@ describe("shared UI import contract", () => {
   });
   it("allows the canonical dialog and notification imports", () => {
     expect(ruleIdsFor("allowed-wrappers.tsx")).not.toContain("no-restricted-imports");
+  });
+
+  it("rejects direct @ui-sdk imports in app route files outside components", () => {
+    expect(ruleIdsFor("route-ui-sdk-bypass.tsx")).toContain("no-restricted-imports");
   });
 });
 
@@ -461,6 +481,8 @@ describe("astro UI contract", () => {
     ['import { B } from "@/components/ui/button";', "obsoleteSpecifier"],
     ['import { B } from "../../../app/src/components/ui/button";', "obsoleteSpecifier"],
     ['import { R } from "@radix-ui/react-dialog";', "radixBypass"],
+    ['import { Dialog } from "@ui-sdk/react/dialog";', "uiSdkBypass"],
+    ['import { ListBox } from "react-aria-components";', "uiSdkBypass"],
     ['import { B } from "@meltiply/ui/src/components/ui/button";', "deepSpecifier"],
     ['import { B } from "../../../shared/src/components/ui/button";', "bypassSpecifier"],
     ['import L from "../../../docs/src/components/layout.astro";', "crossWorkspace"],

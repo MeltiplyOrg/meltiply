@@ -83,12 +83,7 @@ function ThemeMenu() {
           aria-label="Theme"
         >
           {["light", "dark", "system"].map((value) => (
-            <DropdownMenuRadioItem
-              key={value}
-              value={value}
-              variant="segment"
-              onSelect={(event) => event.preventDefault()}
-            >
+            <DropdownMenuRadioItem key={value} value={value} variant="segment">
               {value[0].toUpperCase() + value.slice(1)}
             </DropdownMenuRadioItem>
           ))}

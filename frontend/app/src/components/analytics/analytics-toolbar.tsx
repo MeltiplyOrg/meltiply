@@ -9,7 +9,6 @@ import {
   SelectTrigger,
 } from "@meltiply/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
-import { cn } from "@meltiply/ui/utils";
 import {
   TopToolbar,
   TopToolbarFilterChip,
@@ -125,6 +124,21 @@ export function AnalyticsToolbar({
     Number(selectedPlatform !== undefined) +
     Number(selectedAccountId !== undefined) +
     Number(selectedFormat !== undefined);
+  const refreshButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="ml-auto shrink-0"
+      onClick={onRefresh}
+      disabled={refreshing}
+      aria-label={t("Refresh analytics")}
+      aria-busy={refreshing}
+    >
+      <RotateCw className={refreshing ? "size-3.5 animate-spin" : "size-3.5"} />
+      <span className="hidden sm:inline">{t("Refresh")}</span>
+    </Button>
+  );
   return (
     <>
       <TopToolbar>
@@ -265,26 +279,16 @@ export function AnalyticsToolbar({
           ]}
         />
         <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="ml-auto shrink-0"
-                onClick={onRefresh}
-                disabled={refreshing}
-                aria-label={t("Refresh analytics")}
-                aria-busy={refreshing}
-              >
-                <RotateCw className={cn("size-3.5", refreshing && "animate-spin")} />
-                <span className="hidden sm:inline">{t("Refresh")}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {t("Reloads stored metrics. Provider syncing runs on its own schedule.")}
-            </TooltipContent>
-          </Tooltip>
+          {refreshing ? (
+            refreshButton
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>{refreshButton}</TooltipTrigger>
+              <TooltipContent>
+                {t("Reloads stored metrics. Provider syncing runs on its own schedule.")}
+              </TooltipContent>
+            </Tooltip>
+          )}
         </TooltipProvider>
       </TopToolbar>
       {activeCount > 0 && (

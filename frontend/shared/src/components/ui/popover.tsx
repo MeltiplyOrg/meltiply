@@ -1,24 +1,69 @@
 import * as React from "react";
-import * as PopoverPrimitive from "@radix-ui/react-popover";
+import {
+  Popover as PopoverRoot,
+  PopoverContent as PopoverContentPrimitive,
+  PopoverTrigger as PopoverTriggerPrimitive,
+} from "@ui-sdk/react/popover";
 import { cn } from "@meltiply/ui/utils";
+import { renderPopupDiv } from "../primitives/state-render";
 
-export const Popover = PopoverPrimitive.Root;
+type PopoverRootProps = React.ComponentPropsWithoutRef<typeof PopoverRoot>;
 
-export const PopoverTrigger = PopoverPrimitive.Trigger;
+export interface PopoverProps extends Omit<PopoverRootProps, "onOpenChange"> {
+  onOpenChange?: (open: boolean) => void;
+}
 
-export const PopoverContent = React.forwardRef<
-  React.ComponentRef<typeof PopoverPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
->(({ className, sideOffset = 6, collisionPadding = 16, ...props }, ref) => (
-  <PopoverPrimitive.Portal>
-    <PopoverPrimitive.Content
+export function Popover({ onOpenChange, ...props }: PopoverProps) {
+  return (
+    <PopoverRoot
+      onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}
+      {...props}
+    />
+  );
+}
+
+type PopoverTriggerProps = Omit<
+  React.ComponentPropsWithoutRef<typeof PopoverTriggerPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+  asChild?: boolean;
+};
+
+export const PopoverTrigger = React.forwardRef<HTMLButtonElement, PopoverTriggerProps>(
+  ({ asChild = false, children, render, ...props }, ref) => {
+    if (asChild && React.isValidElement(children)) {
+      return <PopoverTriggerPrimitive ref={ref} render={children} {...props} />;
+    }
+    return (
+      <PopoverTriggerPrimitive ref={ref} render={render} {...props}>
+        {children}
+      </PopoverTriggerPrimitive>
+    );
+  },
+);
+PopoverTrigger.displayName = "PopoverTrigger";
+
+type PopoverContentProps = Omit<
+  React.ComponentPropsWithoutRef<typeof PopoverContentPrimitive>,
+  "className" | "children"
+> & {
+  className?: string;
+  children?: React.ReactNode;
+};
+
+export const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
+  ({ className, sideOffset = 6, collisionPadding = 16, ...props }, ref) => (
+    <PopoverContentPrimitive
       ref={ref}
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
+      render={renderPopupDiv}
       data-menu-surface=""
       className={cn("z-50 max-w-[calc(100vw-2rem)]", className)}
       {...props}
     />
-  </PopoverPrimitive.Portal>
-));
+  ),
+);
 PopoverContent.displayName = "PopoverContent";

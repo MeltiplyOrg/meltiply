@@ -142,6 +142,7 @@ async function pointerSequenceOnBackdrop(): Promise<void> {
   if (!(backdrop instanceof HTMLElement)) throw new Error("dialog backdrop is missing");
   await act(async () => {
     fireEvent.pointerDown(backdrop, { button: 0 });
+    fireEvent.pointerUp(backdrop, { button: 0 });
     fireEvent.click(backdrop);
   });
 }
@@ -177,7 +178,7 @@ describe("ordinary centered dialog dismissal", () => {
     });
   });
 
-  it("restores focus to a controlled opener without a Radix trigger", async () => {
+  it("restores focus to a controlled opener without a trigger element", async () => {
     render(<ControlledDialog />);
     const opener = screen.getByRole("button", { name: "Open controlled profile" });
     await act(async () => {

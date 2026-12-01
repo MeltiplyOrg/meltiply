@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     clearMocks: false,
     fsModuleCache: true,
+    setupFiles: ["./src/test/ui-sdk-setup.ts"],
     env: { APP_URL: "http://localhost:8787" },
     include: ["**/*.test.{ts,tsx}"],
     coverage: { provider: "v8" },

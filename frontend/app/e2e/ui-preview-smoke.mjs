@@ -225,6 +225,7 @@ try {
   await dialog.getByRole("combobox", { name: "Preview operation", exact: true }).click();
   await page.getByRole("option", { name: "*", exact: true }).click();
   await dialog.getByRole("combobox", { name: "Preview route", exact: true }).click();
+  await expect(page.getByRole("option", { name: "/posts", exact: true })).toBeVisible();
   const routes = await page.getByRole("option").allTextContents();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Collapse DevBox", exact: true }).click();

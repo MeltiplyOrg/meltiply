@@ -16,7 +16,7 @@ are implementation truth; reference demo features are not product requirements.
 | Responsibility                                               | Owner                                                                      |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Palette, self-hosted Geist fonts, density, radius, elevation | `frontend/shared/tokens.css` and shared CSS entrypoints                    |
-| Buttons, fields, menus, tabs, tables, dialogs, feedback      | `frontend/shared/src/components/ui`                                        |
+| Buttons, fields, menus, tabs, tables, dialogs, feedback      | `frontend/shared/src/components/ui` (`@ui-sdk/react` + `@ui-sdk/core`)     |
 | Shared status, navigation, and selection atoms               | `frontend/shared/src/components/atoms` and `primitives`                    |
 | Static Astro controls and the faceted brand mark             | `frontend/shared/src/components/public`                                    |
 | Icon sizing/hover/animation loop                             | `frontend/shared/animated-icons/icon-motion-frame.tsx`, `use-icon-loop.ts` |
@@ -53,6 +53,29 @@ contracts differ; deduplication is not a reason to invent a generic abstraction.
 There is one implemented animation path. New animation work extends the shared
 owners. Native reduced motion is an accessibility contract: shared WAAPI effects skip
 spatial travel under `prefers-reduced-motion: reduce`.
+
+### Behavior layer
+
+Interactive primitives in `frontend/shared/src/components/ui` delegate keyboard
+navigation, focus management, selection, dismissal, popups, and ARIA semantics to
+`@ui-sdk/react/<component>` and `@ui-sdk/core` (pinned in the root `package.json`
+`catalog`). Shared wrappers own Meltiply's exported component APIs and visual tokens;
+app and public code never import `@ui-sdk/*` directly.
+
+- Declare `@layer ui-sdk;` above `@import "tailwindcss";` in the app global stylesheet
+  so shared component utilities win over UI SDK's baseline layer.
+- Import each primitive from its explicit subpath (`@ui-sdk/react/tabs`,
+  `@ui-sdk/react/menu`, `@ui-sdk/react/select`, `@ui-sdk/react/dialog`).
+- Map callback signatures at the wrapper boundary (narrowing nullable `onValueChange`
+  values, mapping `asChild` to UI SDK's `render` prop) so callers stay decoupled from
+  the underlying primitive API.
+- Target UI SDK state attributes (`data-selected`, `data-open`, `data-highlighted`,
+  `data-checked`, `data-starting-style`, `data-ending-style`) in `motion.css` and
+  `SlidingHighlight`, and preserve surface attributes where shared stylesheets or
+  callers read them.
+- Verify interactive controls with keyboard-only tests (arrows, Home/End, Escape,
+  focus return, typeahead as applicable), ARIA role/state/name checks, `axe-core`, and
+  visual review in both palettes at desktop and phone widths.
 
 ## Shared visual grammar
 
@@ -101,8 +124,8 @@ chips, equality controls, per-row removal, Clear all, and active-value chips. Ro
 supply localized field metadata, real predicates, and reset callbacks. Empty added
 rows do not filter data; removing or adding rows restores useful focus.
 
-Tooltips use the reference-derived compact inverse treatment; Radix owns focus,
-Escape, collision, and portals. Keyboard hints supplement accessible names.
+Tooltips use the reference-derived compact inverse treatment; UI SDK owns focus,
+Escape, collision, and positioning. Keyboard hints supplement accessible names.
 
 `DropdownMenu` and `Select` render one menu vocabulary from `frontend/shared/motion.css`
 (`data-menu-surface`, `[data-menu-item]`, `[data-menu-indicator]`, `[data-menu-label]`,
@@ -230,14 +253,14 @@ stored analytics once a Channel has published, and independent Channel outcomes;
 composing and editing open the same drawer, so no separate composer surface exists.
 Chart chunks load lazily.
 
-`NavigationDialogContent` extends the shared Radix dialog owner for the left-edge
+`NavigationDialogContent` extends the shared UI SDK dialog owner for the left-edge
 phone rail: modal focus, nested Escape arbitration, scrim/Close dismissal, opener
 restoration without scrolling, and the 300ms motion in shared `motion.css`.
 `MobileNavigationSidebar` supplies only the existing `SidebarNav`, labels,
 destinations, and desktop-breakpoint closure.
 
 `FilterChecklist` in `@meltiply/ui/dropdown-menu` owns checkbox toggling, optional
-aggregate clearing, stay-open selection, and Radix keyboard/dismissal behavior. Posts
+aggregate clearing, stay-open selection, and UI SDK keyboard/dismissal behavior. Posts
 status and `BrandProfileFilterSelect` use it alongside the canonical platform filter.
 Composition reuses `BrandProfileFilterSelect` without an aggregate row: empty means
 no selected profiles. `BrandProfileSelect` stays single-value for Channels scope.
@@ -321,7 +344,7 @@ the adapters' canonical caption ceilings even when credentials are absent.
 `ScheduleDateTime` shows a compact date button beside `TimeOfDayField` with the
 owner's publishing time zone underneath. The same wall-time editor serves recurring Queue slots;
 it accepts complete `HH:mm` values without timezone conversion. The date button opens
-a Radix popover containing React DayPicker; coarse pointers get 44px day targets.
+a shared popover containing React DayPicker; coarse pointers get 44px day targets.
 `@meltiply/ui/popover` owns anchored, non-menu form panels, including both scheduler
 pickers. Date and time share one compact row; clicking the time field's background
 focuses hours so a complete `HH:mm` can be typed, and the clock opens a compact

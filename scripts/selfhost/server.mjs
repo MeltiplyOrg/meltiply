@@ -8,6 +8,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { JobStore } from "./jobs.mjs";
+import { SELFHOST_R2_S3_PATH_PREFIX, rewriteAndSignR2S3Request } from "./r2-s3-proxy.mjs";
 import { startControl } from "./control.mjs";
 import { reportingBindings } from "./reporting.mjs";
 
@@ -29,7 +30,7 @@ const optionalUrl = z.preprocess(
 const config = z
   .object({
     SELFHOST_DATA: z.string().default("/data"),
-    APP_URL: z.url().default("http://localhost:8080"),
+    APP_URL: z.url(),
     SELFHOST_DB_SYSTEM_PASSWORD: z.string().min(32),
     SELFHOST_DB_AUTHENTICATED_PASSWORD: z.string().min(32),
     BETTER_AUTH_SECRET: z.string().min(32),
@@ -156,7 +157,7 @@ const bindings = {
   R2_ACCOUNT_ID: "selfhost",
   R2_BUCKET_NAME: "meltiply-assets",
   R2_ENDPOINT: new URL(config.APP_URL).origin,
-  R2_ENDPOINT_PATH_PREFIX: "/cdn-cgi/local/r2/s3",
+  R2_ENDPOINT_PATH_PREFIX: SELFHOST_R2_S3_PATH_PREFIX,
   ...(mailConfigured
     ? {
         MAIL_FROM_ADDRESS: config.MAIL_FROM_ADDRESS,
@@ -406,7 +407,12 @@ async function proxyRequest(incoming, outgoing) {
       outgoing.writeHead(400).end();
       return;
     }
-    if (url.pathname.startsWith("/cdn-cgi/") && !url.pathname.startsWith("/cdn-cgi/local/r2/s3/")) {
+    if (url.pathname.startsWith("/cdn-cgi/")) {
+      outgoing.writeHead(404).end();
+      return;
+    }
+    const isR2S3Request = url.pathname.startsWith(`${SELFHOST_R2_S3_PATH_PREFIX}/`);
+    if (isR2S3Request && !r2Credentials) {
       outgoing.writeHead(404).end();
       return;
     }
@@ -431,8 +437,25 @@ async function proxyRequest(incoming, outgoing) {
     headers.set("cf-connecting-ip", incoming.socket.remoteAddress || "unknown");
     // SigV4 signs the public authority.
     headers.set("host", url.host);
-    if (url.pathname.startsWith("/cdn-cgi/local/r2/s3/")) {
-      headers.set("MF-Proxy-Shared-Secret", proxySecret);
+    const rewrittenR2Request = isR2S3Request
+      ? rewriteAndSignR2S3Request({
+          accessKeyId: r2Credentials.R2_ACCESS_KEY_ID,
+          headers,
+          method: incoming.method ?? "GET",
+          proxySecret,
+          secretAccessKey: r2Credentials.R2_SECRET_ACCESS_KEY,
+          url,
+        })
+      : undefined;
+    if (rewrittenR2Request && !rewrittenR2Request.ok) {
+      if (rewrittenR2Request.status === 403) {
+        outgoing
+          .writeHead(403, { "content-type": "application/xml" })
+          .end("<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>");
+      } else {
+        outgoing.writeHead(rewrittenR2Request.status).end();
+      }
+      return;
     }
     const controller = new AbortController();
     incoming.on("aborted", () => controller.abort());
@@ -441,7 +464,7 @@ async function proxyRequest(incoming, outgoing) {
     });
     const init = {
       method: incoming.method,
-      headers,
+      headers: rewrittenR2Request ? rewrittenR2Request.headers : headers,
       signal: controller.signal,
       redirect: "manual",
     };
@@ -449,19 +472,15 @@ async function proxyRequest(incoming, outgoing) {
       init.body = Readable.toWeb(incoming);
       init.duplex = "half";
     }
-    const response = url.pathname.startsWith("/cdn-cgi/local/r2/s3/")
-      ? await runtime.dispatchFetch(url.href, init)
+    const response = rewrittenR2Request
+      ? await runtime.dispatchFetch(rewrittenR2Request.url.href, init)
       : await (url.pathname.startsWith("/operator/") ? api : frontend).fetch(
           new Request(url, init),
         );
     const responseHeaders = Object.fromEntries(response.headers);
     const cookies = response.headers.getSetCookie();
     if (cookies.length) responseHeaders["set-cookie"] = cookies;
-    if (
-      response.ok &&
-      incoming.method === "GET" &&
-      url.pathname.startsWith("/cdn-cgi/local/r2/s3/")
-    ) {
+    if (response.ok && incoming.method === "GET" && isR2S3Request) {
       for (const [parameter, name] of [
         ["response-content-type", "content-type"],
         ["response-content-disposition", "content-disposition"],

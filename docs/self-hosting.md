@@ -426,7 +426,7 @@ gh attestation verify "oci://$IMAGE@$DIGEST" \
 
 cosign verify-attestation "$IMAGE@$DIGEST" --type cyclonedx \
   --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp="$IDENTITY" | jq '.predicate' > meltiply-runtime.cdx.json
+  --certificate-identity-regexp="$IDENTITY" | jq -s '.[-1].predicate' > meltiply-runtime.cdx.json
 ```
 
 Verification must name this repository's release workflow and the immutable image

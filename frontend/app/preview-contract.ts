@@ -14,7 +14,6 @@ import {
 } from "./src/preview/contract-types";
 import { exampleForSchema, resolvePreviewReference } from "./preview-schema";
 
-const wildcardSuffixPattern = /\/\*$/;
 const trailingSlashPattern = /\/$/;
 const httpStatusPattern = /^\d{3}$/;
 

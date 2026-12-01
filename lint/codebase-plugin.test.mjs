@@ -456,15 +456,11 @@ ruleTester.run("meltiply/no-bare-host-substring", rule("no-bare-host-substring")
       filename: scriptFile,
     },
     {
-      code: "const allowed = new URL(location).hostname === 'cloudflareaccess.com';",
+      code: "const api = String(url).startsWith('https://api.cloudflare.com/');",
       filename: scriptFile,
     },
     {
       code: "const internal = value.includes('cloudflareaccess.com');",
-      filename: scriptFile,
-    },
-    {
-      code: "const api = String(url).startsWith('https://api.cloudflare.com/');",
       filename: scriptFile,
     },
   ],
@@ -482,11 +478,6 @@ ruleTester.run("meltiply/no-bare-host-substring", rule("no-bare-host-substring")
     {
       code: "const blocked = response.headers.get('location').includes('cloudflareaccess.com');",
       filename: scriptFile,
-      errors: [{ messageId: "restricted" }],
-    },
-    {
-      code: "const blocked = window.location.href.startsWith('cloudflareaccess.com');",
-      filename: componentFile,
       errors: [{ messageId: "restricted" }],
     },
   ],

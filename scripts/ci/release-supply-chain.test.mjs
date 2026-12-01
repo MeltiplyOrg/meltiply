@@ -45,6 +45,16 @@ test("images and indexes are signed, attested, and verified before release tags"
   assert.match(release, /published_digest" != "\$signed_digest/u);
 });
 
+test("jobs using repository verification scripts check out the release revision", () => {
+  for (const job of ["attest-image", "preflight-image", "attest-index", "preflight-index"]) {
+    const start = release.indexOf(`  ${job}:`);
+    const remainder = release.slice(start + 1);
+    const nextJob = remainder.search(/\n  [a-z0-9-]+:/u);
+    const section = nextJob === -1 ? remainder : remainder.slice(0, nextJob);
+    assert.match(section, /uses: actions\/checkout@d23441a48e516b6c34aea4fa41551a30e30af803/u, job);
+  }
+});
+
 test("release assets carry combined CycloneDX SBOMs and provenance", () => {
   assert.match(release, /combine-cyclonedx\.mjs/u);
   assert.match(

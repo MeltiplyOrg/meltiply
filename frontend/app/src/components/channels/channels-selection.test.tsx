@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router";
+import { useLocation } from "@tanstack/react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type * as I18nModule from "@/lib/i18n";
 import type { BrandProfile, PlatformAccount } from "@/types";
@@ -215,16 +216,16 @@ function resetScope() {
 
 function channelsElement() {
   return (
-    <MemoryRouter>
+    <TestMemoryRouter>
       <ChannelsView />
       <LocationProbe />
-    </MemoryRouter>
+    </TestMemoryRouter>
   );
 }
 
 function LocationProbe() {
   const location = useLocation();
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
+  return <div data-testid="location">{`${location.pathname}${location.searchStr}`}</div>;
 }
 
 function renderChannels() {

@@ -419,8 +419,8 @@ public JSON. Seed changes appear on the next build without editing another datas
 Seeded Asset metadata and attachment order are retained; media previews use a local
 placeholder rather than fetching the seed's object keys.
 
-The route picker is extracted structurally from the real `app-router.tsx` Route
-declarations. UI previews count as development builds and expose the canonical
+The route picker is extracted structurally from the real file-based routes in
+`src/routes`. UI previews count as development builds and expose the canonical
 **DevBox** with the shared before-paint theme bootstrap. The dock uses `--z-devbox`;
 body-portalled selects use `--z-devbox-overlay`. Expand its bottom-left pill and
 choose **Preview** for scenario, operation, response, and route controls; **Apply

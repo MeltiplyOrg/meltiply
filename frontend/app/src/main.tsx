@@ -1,17 +1,18 @@
 import { lazy, StrictMode, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { createRouter, RouterProvider } from "@tanstack/react-router";
 
 import {
   FrontendErrorBoundary,
   FrontendErrorFallback,
 } from "@/components/layout/frontend-error-boundary";
 import { SmoothScroll } from "@/components/layout/smooth-scroll";
+import { WorkspaceLoadingSkeleton } from "@/components/layout/workspace-loading-skeleton";
 import { I18nProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme";
 import { isDevMode, isUiPreview } from "@/lib/env";
 import { installFrontendErrorLogging } from "@/lib/frontend-telemetry";
-import { AppRouter } from "@/app-router";
+import { routeTree } from "@/routeTree.gen";
 import favicon from "@meltiply/ui/favicon.svg?url";
 
 const CookieNotice = lazy(async () => {
@@ -26,6 +27,19 @@ const DevBox = isDevMode()
     })
   : null;
 
+const router = createRouter({
+  routeTree,
+  defaultErrorComponent: FrontendErrorFallback,
+  defaultPendingComponent: WorkspaceLoadingSkeleton,
+  defaultPreload: "intent",
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
+
 async function bootstrap(): Promise<void> {
   let previewControls: ReactNode = null;
   if (isUiPreview()) {
@@ -36,10 +50,6 @@ async function bootstrap(): Promise<void> {
     await startPreview();
     previewControls = <PreviewControls />;
   }
-  const router = createBrowserRouter([
-    { path: "*", element: <AppRouter />, errorElement: <FrontendErrorFallback /> },
-  ]);
-
   const root = document.getElementById("root");
   if (!root) throw new Error("Meltiply root element is missing.");
 

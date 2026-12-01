@@ -1,6 +1,6 @@
 import { errorMessage } from "@meltiply/domain";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check, Share2, UserRoundPlus } from "lucide-react";
 import { Alert } from "@meltiply/ui/alert";
 import { Button } from "@meltiply/ui/button";
@@ -320,7 +320,7 @@ export function OnboardingWizard({
     setError(null);
     try {
       await complete.mutateAsync({});
-      void navigate(destination, { replace: true });
+      void navigate({ href: destination, replace: true });
     } catch (cause) {
       setError(errorMessage(cause, t("Setup could not be finished. Try again.")));
     }

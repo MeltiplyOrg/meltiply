@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import YAML from "yaml";
-import { parseSync } from "oxc-parser";
 import type { Plugin } from "vite-plus";
 import {
   previewObjectSchema,
@@ -15,7 +14,6 @@ import {
 } from "./src/preview/contract-types";
 import { exampleForSchema, resolvePreviewReference } from "./preview-schema";
 
-const wildcardSuffixPattern = /\/\*$/;
 const trailingSlashPattern = /\/$/;
 const httpStatusPattern = /^\d{3}$/;
 
@@ -27,7 +25,7 @@ const specificationPath = fileURLToPath(
 const examplesPath = fileURLToPath(
   new URL("../../packages/contracts/examples/operations.yaml", import.meta.url),
 );
-const routerPath = fileURLToPath(new URL("./src/app-router.tsx", import.meta.url));
+const routesDirectory = fileURLToPath(new URL("./src/routes/", import.meta.url));
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
 const seedPath = fileURLToPath(
   new URL("../../scripts/cloudflare-local/postgres/seed.sql", import.meta.url),
@@ -48,41 +46,25 @@ const exampleSchema = Schema.Struct({
   success: responseSchema,
   errors: Schema.Array(responseSchema),
 });
-const routeOpeningSchema = Schema.Struct({
-  type: Schema.Literal("JSXOpeningElement"),
-  name: Schema.Struct({ type: Schema.Literal("JSXIdentifier"), name: Schema.Literal("Route") }),
-  attributes: Schema.Array(Schema.Unknown),
-});
-const pathAttributeSchema = Schema.Struct({
-  type: Schema.Literal("JSXAttribute"),
-  name: Schema.Struct({ name: Schema.Literal("path") }),
-  value: Schema.Struct({ type: Schema.Literal("Literal"), value: Schema.String }),
-});
-
 function frontendRoutes(): string[] {
-  const ast = parseSync(routerPath, readFileSync(routerPath, "utf8"), {
-    lang: "tsx",
-    sourceType: "module",
-  });
-  if (ast.errors.length)
-    throw new Error(`Cannot compile preview routes: ${ast.errors[0]?.message}`);
-  const routes = new Set<string>();
-  function visit(value: unknown): void {
-    if (Array.isArray(value)) {
-      value.forEach(visit);
-      return;
+  const files: string[] = [];
+  function visit(directory: string, prefix = ""): void {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = `${directory}/${entry.name}`;
+      if (entry.isDirectory()) visit(path, `${prefix}${entry.name}/`);
+      else if (entry.name.endsWith(".tsx")) files.push(`${prefix}${entry.name}`);
     }
-    if (value === null || typeof value !== "object") return;
-    if (Schema.is(routeOpeningSchema)(value))
-      for (const attribute of value.attributes) {
-        if (Schema.is(pathAttributeSchema)(attribute) && attribute.value.value.startsWith("/"))
-          routes.add(attribute.value.value.replace(wildcardSuffixPattern, ""));
-      }
-    const children: unknown[] = Object.values(value);
-    children.forEach(visit);
   }
-  visit(ast.program);
-  return [...routes];
+  visit(routesDirectory);
+  const routes = new Set<string>();
+  for (const file of files) {
+    const name = file.replace(/\.tsx$/, "");
+    if (name === "__root" || name === "$" || name === "_authenticated") continue;
+    const segments = name.split(/[/.]/).filter((segment) => segment && !segment.startsWith("_"));
+    if (segments.at(-1) === "index" || segments.at(-1) === "$") segments.pop();
+    routes.add(segments.length ? `/${segments.join("/")}` : "/");
+  }
+  return [...routes].sort();
 }
 
 async function compileContract(): Promise<PreviewContract> {
@@ -212,7 +194,7 @@ export function previewContractPlugin(): Plugin {
       for (const path of [
         specificationPath,
         examplesPath,
-        routerPath,
+        routesDirectory,
         seedPath,
         migrationDirectory,
         seedCompilerPath,

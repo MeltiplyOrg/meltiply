@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -68,9 +68,9 @@ const token = "permission-preview-token-for-ui";
 
 function renderRoute(search: string) {
   return render(
-    <MemoryRouter initialEntries={[`/invitations/accept${search}`]}>
+    <TestMemoryRouter initialEntries={[`/invitations/accept${search}`]}>
       <InvitationAcceptRoute />
-    </MemoryRouter>,
+    </TestMemoryRouter>,
   );
 }
 
@@ -154,9 +154,9 @@ describe("invitation acceptance route", () => {
       data: { ...state.preview.data!, status: "accepted" },
     };
     view.rerender(
-      <MemoryRouter initialEntries={[`/invitations/accept?token=${token}`]}>
+      <TestMemoryRouter initialEntries={[`/invitations/accept?token=${token}`]}>
         <InvitationAcceptRoute />
-      </MemoryRouter>,
+      </TestMemoryRouter>,
     );
 
     expect(screen.getByText("You joined the workspace.")).toBeInTheDocument();

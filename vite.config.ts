@@ -31,6 +31,7 @@ export default defineConfig({
       "lint/anti-slop/",
       "frontend/app/**/*.md",
       "frontend/app/**/cloudflare-env.d.ts",
+      "frontend/app/src/routeTree.gen.ts",
     ],
   },
   lint: {

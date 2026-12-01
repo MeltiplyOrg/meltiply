@@ -1,6 +1,6 @@
 import { errorMessage, isWorkspaceRole } from "@meltiply/domain";
 import { useCallback, useMemo, useState } from "react";
-import { Navigate } from "react-router";
+import { Navigate } from "@tanstack/react-router";
 import { Crown, MoreHorizontal, ShieldCheck, UserPlus, Users } from "lucide-react";
 
 import { useWorkspace } from "@/context/workspace.context";

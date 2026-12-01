@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDate, fromDate, toCalendarDate } from "@internationalized/date";
 import { flushSync } from "react-dom";
 import { transitionViewEffect } from "@meltiply/ui/effects";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Clock, Globe2 } from "lucide-react";
 import { Alert } from "@meltiply/ui/alert";
 import { Button } from "@meltiply/ui/button";
@@ -116,7 +116,7 @@ export function QueueCalendar({
           variant="ghost"
           size="sm"
           className="h-7 text-(length:--font-size-control)"
-          onClick={() => void navigateTo(`/posts?editPostId=${inspected.id}`)}
+          onClick={() => void navigateTo({ href: `/posts?editPostId=${inspected.id}` })}
         >
           {t("Open Post")}
         </Button>

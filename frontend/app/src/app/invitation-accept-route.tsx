@@ -1,6 +1,7 @@
 import { errorMessage } from "@meltiply/domain";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useSearchParamsState } from "@/lib/navigation";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, MailCheck, ShieldCheck } from "lucide-react";
 
 import { AuthBoundary } from "@/components/auth/auth-boundary";
@@ -32,7 +33,7 @@ export default function InvitationAcceptRoute(): React.ReactElement {
 function InvitationAcceptance(): React.ReactElement {
   const { t, language } = useI18n();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params] = useSearchParamsState();
   const token = params.get("token");
   const { isSignedIn, refreshSession } = useMeltiplyAuth();
   const scope = useSessionScope();
@@ -151,7 +152,7 @@ function InvitationAcceptance(): React.ReactElement {
                 <Button
                   type="button"
                   className="w-full"
-                  onClick={() => void navigate("/posts", { replace: true })}
+                  onClick={() => void navigate({ href: "/posts", replace: true })}
                 >
                   {t("Open the workspace")}
                   <ArrowRight className="size-4" aria-hidden="true" />

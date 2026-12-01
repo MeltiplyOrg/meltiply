@@ -2,7 +2,7 @@ import { errorMessage } from "@meltiply/domain";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, TriangleAlert } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Alert } from "@meltiply/ui/alert";
 import { Button } from "@meltiply/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@meltiply/ui/card";
@@ -143,7 +143,7 @@ export function AnalyticsView(): React.ReactElement {
     platform: Platform | undefined;
     range: typeof range;
   }) => {
-    void navigate(`${pathname}?${formatAnalyticsSearchParams(next)}`);
+    void navigate({ href: `${pathname}?${formatAnalyticsSearchParams(next)}` });
   };
 
   const connectedPlatforms = new Set(

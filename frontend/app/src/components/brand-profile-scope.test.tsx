@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { TestMemoryRouter } from "@/test/router";
 import {
   afterEach,
   beforeAll,
@@ -314,9 +314,9 @@ function resetScope() {
 
 function renderChannels() {
   return render(
-    <MemoryRouter>
+    <TestMemoryRouter>
       <ChannelsView />
-    </MemoryRouter>,
+    </TestMemoryRouter>,
   );
 }
 
@@ -339,9 +339,9 @@ function renderPosts(initialViewMode: "table" | "grid" | "calendar" = "table") {
   workspace.selectedBrandProfile = alphaProfile;
   workspace.selectedBrandProfileId = alphaProfile.id;
   return render(
-    <MemoryRouter>
+    <TestMemoryRouter>
       <PostsView initialViewMode={initialViewMode} />
-    </MemoryRouter>,
+    </TestMemoryRouter>,
   );
 }
 
@@ -1012,9 +1012,9 @@ describe("Posts surfaces", () => {
       failed: [{ id: second.id, message: "Delete failed" }],
     });
     render(
-      <MemoryRouter>
+      <TestMemoryRouter>
         <PostsView />
-      </MemoryRouter>,
+      </TestMemoryRouter>,
     );
 
     fireEvent.click(screen.getAllByRole("checkbox", { name: "Select post" })[0]);

@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { PLATFORM_IDS } from "@meltiply/domain";
 import { useWorkspace } from "@/context/workspace.context";
 import { useSessionScope } from "@/hooks/use-session-scope";
@@ -155,7 +155,7 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
     next.delete("oauth");
     next.delete("provider");
     const query = next.toString();
-    void navigate(`${pathname}${query ? `?${query}` : ""}`, { replace: true });
+    void navigate({ href: `${pathname}${query ? `?${query}` : ""}`, replace: true });
   }, [navigate, oauthMessage, oauthOutcome, pathname, searchParams, t]);
 
   const platformsQuery = usePlatforms(scope);

@@ -2,14 +2,18 @@
 
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter, useLocation } from "react-router";
+import { useLocation } from "@tanstack/react-router";
+
+import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { useWorkspaceNavigate } from "./navigation";
 
 afterEach(cleanup);
 
-const router = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>;
+const router = ({ children }: { children: ReactNode }) => (
+  <TestMemoryRouter>{children}</TestMemoryRouter>
+);
 
 describe("useWorkspaceNavigate", () => {
   it.each([
@@ -24,6 +28,6 @@ describe("useWorkspaceNavigate", () => {
 
     act(() => result.current.navigate("queues", options));
 
-    expect(`${result.current.location.pathname}${result.current.location.search}`).toEqual(href);
+    expect(`${result.current.location.pathname}${result.current.location.searchStr}`).toEqual(href);
   });
 });

@@ -25,8 +25,7 @@ export function PreviewControls() {
   const apply = (reset = false) => {
     const url = new URL(window.location.href);
     url.pathname = route;
-    for (const key of ["previewScenario", "previewOperation", "previewStatus"])
-      url.searchParams.delete(key);
+    url.search = "";
     if (!reset) {
       url.searchParams.set(
         "previewScenario",

@@ -1,4 +1,4 @@
-import { Outlet } from "react-router";
+import { Outlet } from "@tanstack/react-router";
 
 import { NavigationShell } from "@/components/layout/navigation-shell";
 import { resolveWorkspaceView, usePathname, useWorkspaceNavigate } from "@/lib/navigation";

@@ -12,7 +12,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import { useSearchParams } from "react-router";
+import { useSearchParamsState } from "@/lib/navigation";
 import { Button } from "@meltiply/ui/button";
 import { SegmentedControl } from "@meltiply/ui/segmented-control";
 import { SidebarGlideHighlight } from "@meltiply/ui/sidebar-glide-highlight";
@@ -121,7 +121,7 @@ export default function WorkspaceSettings() {
     }),
     [t],
   );
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParamsState();
   const requestedSection = searchParams.get("section");
   const visibleGroups = SECTION_GROUPS.flatMap((group) => {
     const visibleSections = group.sections.filter(

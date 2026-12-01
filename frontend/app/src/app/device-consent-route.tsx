@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { useSearchParamsState } from "@/lib/navigation";
 import { can, isWorkspaceRole } from "@meltiply/domain";
 import { CheckCircle2, Loader2, MonitorSmartphone, ShieldAlert, XCircle } from "lucide-react";
 import { Alert } from "@meltiply/ui/alert";
@@ -151,25 +152,28 @@ export default function DeviceConsentRoute(): React.ReactElement {
   );
 }
 
-function DeviceConsentSurface(): React.ReactElement {
+function DeviceConsentSurface(): React.ReactElement | null {
   const { isSignedIn } = useMeltiplyAuth();
-  const [params] = useSearchParams();
+  const [params] = useSearchParamsState();
+  const navigate = useNavigate();
   const [initialCode] = useState(() => normalizeDeviceUserCode(params.get("user_code") ?? ""));
-  if (!isSignedIn) {
-    return (
-      <Navigate
-        replace
-        to={`/sign-in?redirect=${encodeURIComponent(deviceReturnPath(initialCode))}`}
-      />
-    );
-  }
+  useEffect(() => {
+    if (!isSignedIn) {
+      void navigate({
+        replace: true,
+        search: { redirect: deviceReturnPath(initialCode) },
+        to: "/sign-in",
+      });
+    }
+  }, [initialCode, isSignedIn, navigate]);
+  if (!isSignedIn) return null;
   return <DeviceConsent initialCode={initialCode} />;
 }
 
 function DeviceConsent({ initialCode }: { initialCode: string }): React.ReactElement {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const [, setParams] = useSearchParams();
+  const [, setParams] = useSearchParamsState();
   const { user } = useMeltiplyAuth();
   const scope = useSessionScope();
   const currentUser = useCurrentUser(scope);
@@ -415,7 +419,7 @@ function DeviceConsent({ initialCode }: { initialCode: string }): React.ReactEle
                     type="button"
                     variant="outline"
                     className="w-full"
-                    onClick={() => void navigate(signInPath, { replace: true })}
+                    onClick={() => void navigate({ href: signInPath, replace: true })}
                   >
                     {t("Sign in again")}
                   </Button>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 
 import { AppProviders } from "@/app/providers";
 import { ChannelAssignment } from "@/components/channels/channel-assignment";
@@ -14,7 +14,7 @@ function ChannelConnectSurface(): React.ReactElement | null {
   const finished = useRef(false);
 
   useEffect(() => {
-    if (!selectionId) void navigate("/channels", { replace: true });
+    if (!selectionId && !finished.current) void navigate({ href: "/channels", replace: true });
   }, [selectionId, navigate]);
 
   const finish = useCallback(
@@ -24,7 +24,7 @@ function ChannelConnectSurface(): React.ReactElement | null {
       const outcome = connected
         ? `/channels?oauth=connected&provider=${encodeURIComponent(provider ?? "")}`
         : "/channels";
-      void navigate(outcome, { replace: true });
+      void navigate({ href: outcome, replace: true });
     },
     [navigate, provider],
   );

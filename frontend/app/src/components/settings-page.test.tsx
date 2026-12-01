@@ -2,8 +2,8 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderTestRoutes, TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { mutation, workspace } = vi.hoisted(() => {
@@ -175,14 +175,13 @@ function LanguageProbe() {
 
 afterEach(cleanup);
 
-function renderSettings() {
-  return render(
-    <MemoryRouter initialEntries={["/settings"]}>
-      <Routes>
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/posts" element={<p>Posts destination</p>} />
-      </Routes>
-    </MemoryRouter>,
+async function renderSettings() {
+  return renderTestRoutes(
+    [
+      { path: "/settings", component: SettingsPage },
+      { path: "/posts", component: () => <p>Posts destination</p> },
+    ],
+    ["/settings"],
   );
 }
 
@@ -191,9 +190,9 @@ describe("settings administration surface", () => {
     const { container } = render(
       <I18nProvider>
         <LanguageProbe />
-        <MemoryRouter>
+        <TestMemoryRouter>
           <SettingsPage />
-        </MemoryRouter>
+        </TestMemoryRouter>
       </I18nProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Use Spanish" }));
@@ -203,8 +202,8 @@ describe("settings administration surface", () => {
     );
   });
 
-  it("renders members, seats, and owner-only administration controls", () => {
-    renderSettings();
+  it("renders members, seats, and owner-only administration controls", async () => {
+    await renderSettings();
 
     expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Workspace members" })).toBeInTheDocument();
@@ -237,20 +236,20 @@ describe("settings administration surface", () => {
     expect(screen.getByText(/alpha@meltiply.local/)).toBeInTheDocument();
   });
 
-  it("opens the row menu for remove and owner-only delete", () => {
-    renderSettings();
+  it("opens the row menu for remove and owner-only delete", async () => {
+    await renderSettings();
 
     fireEvent.pointerDown(screen.getByRole("button", { name: "Actions for Gamma Editor" }));
     expect(screen.getByRole("menuitem", { name: "Remove" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Delete account" })).toBeInTheDocument();
   });
 
-  it("hides installation lifecycle actions from a non-owner admin", () => {
+  it("hides installation lifecycle actions from a non-owner admin", async () => {
     const original = { ...workspace, user: workspace.user };
     workspace.isInstallationOwner = false;
     workspace.user = { ...workspace.user, isInstallationOwner: false };
     try {
-      renderSettings();
+      await renderSettings();
 
       expect(screen.getByRole("button", { name: "Invite" })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: "Audit" })).toBeInTheDocument();
@@ -266,12 +265,12 @@ describe("settings administration surface", () => {
     }
   });
 
-  it("redirects a caller without administration capability to posts", () => {
+  it("redirects a caller without administration capability to posts", async () => {
     const original = workspace.canManageSettings;
     workspace.canManageSettings = false;
     try {
-      renderSettings();
-      expect(screen.getByText("Posts destination")).toBeInTheDocument();
+      await renderSettings();
+      await waitFor(() => expect(screen.getByText("Posts destination")).toBeInTheDocument());
     } finally {
       workspace.canManageSettings = original;
     }

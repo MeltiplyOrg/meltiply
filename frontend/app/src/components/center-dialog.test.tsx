@@ -178,7 +178,7 @@ describe("ordinary centered dialog dismissal", () => {
     });
   });
 
-  it("restores focus to a controlled opener without a Radix trigger", async () => {
+  it("restores focus to a controlled opener without a trigger element", async () => {
     render(<ControlledDialog />);
     const opener = screen.getByRole("button", { name: "Open controlled profile" });
     await act(async () => {

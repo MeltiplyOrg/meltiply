@@ -9,10 +9,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@melti
 const MENU_EXIT_MS = 120;
 
 const OPEN_POPUP_SELECTOR =
-  "[data-slot='menu-content'][data-open], [data-slot='select-content'][data-open], [data-slot='popover-content'][data-open], [data-radix-popper-content-wrapper]";
+  "[data-slot='menu-content'][data-open], [data-slot='select-content'][data-open], [data-slot='popover-content'][data-open]";
 
 const NESTED_LAYER_SELECTOR =
-  "[data-menu-surface], [data-slot='menu-content'], [data-slot='select-content'], [data-slot='popover-content'], [data-radix-popper-content-wrapper], [role='menu'], [role='listbox']";
+  "[data-menu-surface], [data-slot='menu-content'], [data-slot='select-content'], [data-slot='popover-content'], [role='menu'], [role='listbox']";
 
 export function TopToolbar({ children, className }: { children: ReactNode; className?: string }) {
   return (

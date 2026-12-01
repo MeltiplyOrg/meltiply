@@ -178,18 +178,21 @@ describe("shared UI import contract", () => {
   const vpBin = join(repoRoot, "node_modules", "vite-plus", "bin", "vp");
   let fixturesDir: string | undefined;
   const toastSources = ["sonner", "react-hot-toast", "react-toastify", "sileo"];
-  const radixSources = [
+  const primitiveSources = [
     "@radix-ui/react-dialog",
     "@radix-ui/react-alert-dialog",
     "@radix-ui/react-tooltip",
+    "@ui-sdk/react/dialog",
+    "@ui-sdk/core",
+    "react-aria-components",
   ];
   const fixtures: Record<string, string> = Object.fromEntries([
     ...toastSources.map((source): [string, string] => [
       `toast-${source}.tsx`,
       `import { toast } from "${source}";\nexport { toast };\n`,
     ]),
-    ...radixSources.map((source): [string, string] => [
-      `radix-${source.replace("@radix-ui/react-", "")}.tsx`,
+    ...primitiveSources.map((source): [string, string] => [
+      `primitive-${source.replace(/[^a-z0-9]+/gi, "-")}.tsx`,
       `import { Root } from "${source}";\nexport { Root };\n`,
     ]),
     ["alert.tsx", 'alert("Copied");\n'] as const,
@@ -267,8 +270,8 @@ describe("shared UI import contract", () => {
     expect(ruleIdsFor(`toast-${source}.tsx`)).toContain("no-restricted-imports");
   });
 
-  it.each(radixSources)("rejects bypassing the feature wrapper with %s", (source) => {
-    expect(ruleIdsFor(`radix-${source.replace("@radix-ui/react-", "")}.tsx`)).toContain(
+  it.each(primitiveSources)("rejects bypassing the feature wrapper with %s", (source) => {
+    expect(ruleIdsFor(`primitive-${source.replace(/[^a-z0-9]+/gi, "-")}.tsx`)).toContain(
       "no-restricted-imports",
     );
   });
@@ -461,6 +464,8 @@ describe("astro UI contract", () => {
     ['import { B } from "@/components/ui/button";', "obsoleteSpecifier"],
     ['import { B } from "../../../app/src/components/ui/button";', "obsoleteSpecifier"],
     ['import { R } from "@radix-ui/react-dialog";', "radixBypass"],
+    ['import { Dialog } from "@ui-sdk/react/dialog";', "uiSdkBypass"],
+    ['import { ListBox } from "react-aria-components";', "uiSdkBypass"],
     ['import { B } from "@meltiply/ui/src/components/ui/button";', "deepSpecifier"],
     ['import { B } from "../../../shared/src/components/ui/button";', "bypassSpecifier"],
     ['import L from "../../../docs/src/components/layout.astro";', "crossWorkspace"],

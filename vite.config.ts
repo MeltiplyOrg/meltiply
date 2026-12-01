@@ -298,7 +298,15 @@ export default defineConfig({
               paths: frontendRestrictedImports,
               patterns: [
                 {
-                  group: ["@radix-ui/*", "radix-ui", "radix-ui/*"],
+                  group: [
+                    "@radix-ui/*",
+                    "radix-ui",
+                    "radix-ui/*",
+                    "@ui-sdk/*",
+                    "@ui-sdk/**",
+                    "react-aria-components",
+                    "react-aria-components/**",
+                  ],
                   message:
                     "Reuse the canonical @meltiply/ui wrapper so motion, focus, and styling stay consistent.",
                 },

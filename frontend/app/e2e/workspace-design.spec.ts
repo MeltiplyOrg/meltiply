@@ -384,7 +384,7 @@ test("keeps publishing work reachable through the redesigned workspace", async (
   const platformTriggerBox = await platformFilterTrigger.boundingBox();
   await platformFilterTrigger.click();
   const platformMenuSurface = page.locator(
-    "[data-radix-popper-content-wrapper] [data-menu-surface]",
+    "[data-slot='menu-content'][data-menu-surface][data-open]",
   );
   await expect
     .poll(async () => (await platformMenuSurface.boundingBox())?.width ?? 0)

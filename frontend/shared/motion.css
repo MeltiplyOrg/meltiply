@@ -490,7 +490,7 @@ html.theme-changing *::after {
     border-radius: var(--radius-window);
     background-color: var(--surface);
     color: var(--ink);
-    transform-origin: var(--transform-origin, var(--radix-popper-transform-origin, top left));
+    transform-origin: var(--transform-origin, top left);
     box-shadow:
       var(--shadow-overlay),
       0 0 0 1px var(--line);
@@ -506,12 +506,9 @@ html.theme-changing *::after {
     animation: menu-surface-out 120ms var(--ease-exit) both;
   }
 
-  [data-menu-surface][data-menu-fit-trigger="dropdown"] {
-    min-width: max(200px, var(--anchor-width, var(--radix-dropdown-menu-trigger-width, 0px)));
-  }
-
+  [data-menu-surface][data-menu-fit-trigger="dropdown"],
   [data-menu-surface][data-menu-fit-trigger="select"] {
-    min-width: max(200px, var(--anchor-width, var(--radix-select-trigger-width, 0px)));
+    min-width: max(200px, var(--anchor-width, 0px));
   }
 
   [data-menu-item] {

@@ -52,7 +52,7 @@ describe("popup family on UI SDK behaviors", () => {
     trigger.focus();
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
 
-    const menu = await screen.findByRole("menu");
+    const menu = await screen.findByRole("menu", { name: "Row actions" });
     expect(menu).toHaveAttribute("data-menu-surface");
     expect(menu).toHaveAttribute("data-menu-fit-trigger", "dropdown");
     expect(screen.getByRole("menuitem", { name: "Archive" })).toHaveFocus();
@@ -100,6 +100,7 @@ describe("popup family on UI SDK behaviors", () => {
     const { container } = render(<ChecklistHarness />);
     fireEvent.click(screen.getByRole("button", { name: "Platforms (0)" }));
 
+    expect(await screen.findByRole("menu", { name: "Platforms" })).toBeInTheDocument();
     const instagram = await screen.findByRole("menuitemcheckbox", { name: "Instagram" });
     const youtube = screen.getByRole("menuitemcheckbox", { name: "YouTube" });
     const all = screen.getByRole("menuitemcheckbox", { name: "All platforms" });

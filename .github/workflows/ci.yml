@@ -108,7 +108,7 @@ jobs:
           bun run workers:types
           git diff --exit-code -- workers/api/worker-configuration.d.ts workers/automation/worker-configuration.d.ts workers/state/worker-configuration.d.ts
       - name: Restore content-addressed build tasks
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: node_modules/.vite/task-cache
           key: vite-v1-${{ runner.os }}-${{ runner.arch }}-node24-bun1.4.2-${{ hashFiles('bun.lock', 'bunfig.toml', 'package.json', 'patches/**') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -120,7 +120,7 @@ jobs:
           bunx vp run --filter './packages/*' --filter './workers/*' --concurrency-limit 1 test
           bunx vp run --cache --filter './packages/*' --filter './workers/*' --concurrency-limit 1 build
       - name: Save successful build tasks
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: node_modules/.vite/task-cache
           key: vite-v1-${{ runner.os }}-${{ runner.arch }}-node24-bun1.4.2-${{ hashFiles('bun.lock', 'bunfig.toml', 'package.json', 'patches/**') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}

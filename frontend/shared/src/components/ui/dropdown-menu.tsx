@@ -102,6 +102,16 @@ type DropdownMenuContentProps = Omit<
   highlight?: boolean;
 };
 
+function renderDropdownMenuPopup(
+  props: React.HTMLAttributes<HTMLDivElement>,
+  state: { open: boolean },
+) {
+  if (props["aria-label"] === undefined) return renderPopupDiv(props, state);
+  // ui-sdk keeps its trigger fallback in aria-labelledby when aria-label names the menu.
+  const { "aria-labelledby": _generatedTriggerName, ...namedProps } = props;
+  return renderPopupDiv(namedProps, state);
+}
+
 export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContentProps>(
   ({ className, sideOffset = 4, highlight = true, children, ...props }, ref) => {
     const [contentRef, setRefs] = useForwardedRef(ref);
@@ -110,7 +120,7 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
       <MenuContent
         ref={setRefs}
         sideOffset={sideOffset}
-        render={renderPopupDiv}
+        render={renderDropdownMenuPopup}
         data-menu-surface=""
         data-menu-fit-trigger="dropdown"
         data-menu-plain={highlight ? undefined : ""}

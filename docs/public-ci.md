@@ -11,8 +11,9 @@ commit hashes.
   always runs.
 - `frontend-fast`: app formatting, types, bindings, lint, coverage, production build,
   public-site checks.
-- `cloudflare-fast`: spelling, contracts, Worker bindings, package/Worker types, tests
-  and builds, strict lint, dead code, formatting, PostgreSQL integration.
+- `cloudflare-fast`: contracts, package/Worker types, tests and builds,
+  `check:fast` (Worker bindings, types, strict lint, dead code, formatting, spelling,
+  documentation), PostgreSQL integration.
 - `cloudflare-tooling`: Node tooling suites, shell lifecycle and release regressions,
   supply-chain/SBOM policy, costs.
 - `frontend-performance`: production publishing journey budgets and a browser check

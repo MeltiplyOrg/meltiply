@@ -55,9 +55,14 @@ if [[ "$skip_dependencies" == false ]]; then
   fi
 
   bun install --frozen-lockfile
+  npm ci --prefix scripts/selfhost --ignore-scripts
   ./scripts/infra/install-opentofu.sh
 else
   echo "skipped dependency installation"
+fi
+
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git config core.hooksPath .githooks
 fi
 
 copy_example .env.example

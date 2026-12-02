@@ -22,12 +22,7 @@ import type {
 import { postgresBrandProfileRepository } from "./repositories/postgres-brand-profile-repository";
 import { tenantIdempotentMutation } from "./repositories/tenant-repository";
 
-export type { BrandProfile, CreateBrandProfileInput, UpdateBrandProfileInput };
-
-export type BrandProfileServiceError =
-  | CoreApiError
-  | ActiveOrganizationRequiredError
-  | DatabaseError;
+type BrandProfileServiceError = CoreApiError | ActiveOrganizationRequiredError | DatabaseError;
 
 export interface BrandProfileApiService {
   listBrandProfiles(

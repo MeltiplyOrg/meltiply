@@ -45,7 +45,7 @@ jobs:
           bun run --cwd frontend/app deploy:ui-preview --dry-run
           bun run docs:links
       - name: Install Chromium
-        run: bun run --cwd frontend/app --no-install playwright install --with-deps chromium
+        run: bun run --cwd frontend/app --no-install playwright install --only-shell chromium
       - name: Exercise development and preview startup in Chromium
         run: |
           bun run --cwd frontend/app --no-install wrangler dev --config wrangler.ui-preview.jsonc --port 4173 > /tmp/ui-preview.log 2>&1 &

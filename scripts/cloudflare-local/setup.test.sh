@@ -109,6 +109,7 @@ cp "$fixture/.env" "$fixture/first-setup.env"
 assert_not_logged "bun install --frozen-lockfile"
 assert_not_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
 assert_not_logged "install-opentofu"
+[[ "$(git -C "$fixture" config core.hooksPath)" == ".githooks" ]]
 if grep -Fq 'pull postgres' "$COMMAND_LOG"; then
   echo "--skip-image-pull still pulled postgres" >&2
   cat "$COMMAND_LOG" >&2
@@ -116,6 +117,34 @@ if grep -Fq 'pull postgres' "$COMMAND_LOG"; then
 fi
 assert_logged "database seed"
 cmp "$fixture/first-setup.env" "$fixture/.env"
+
+git -C "$fixture" config --unset core.hooksPath
+(
+  cd "$fixture"
+  "$repo_root/scripts/cloudflare-local/setup.sh" --skip-dependencies --skip-image-pull
+)
+if git -C "$fixture" config core.hooksPath; then
+  echo "--skip-dependencies enabled a hook whose dependencies may be missing" >&2
+  exit 1
+fi
+
+git -C "$fixture" config core.hooksPath custom-hooks
+(
+  cd "$fixture"
+  "$repo_root/scripts/cloudflare-local/setup.sh" --skip-image-pull
+)
+[[ "$(git -C "$fixture" config core.hooksPath)" == "custom-hooks" ]]
+
+git -C "$fixture" config --unset core.hooksPath
+touch "$fixture/.git/hooks/pre-commit"
+(
+  cd "$fixture"
+  "$repo_root/scripts/cloudflare-local/setup.sh" --skip-image-pull
+)
+if git -C "$fixture" config core.hooksPath; then
+  echo "setup replaced the developer's own Git hooks" >&2
+  exit 1
+fi
 
 : >"$COMMAND_LOG"
 if (

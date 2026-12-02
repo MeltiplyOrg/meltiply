@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Git exports GIT_DIR and friends to hooks, which would redirect git calls made by the checks.
+unset $(git rev-parse --local-env-vars)
+exec bun run check:fast

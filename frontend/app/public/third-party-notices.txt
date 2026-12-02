@@ -1438,7 +1438,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@tanstack/query-core@5.101.4
+@tanstack/query-core@5.108.4
 License: MIT
 Repository: git+https://github.com/TanStack/query.git
 Homepage: https://tanstack.com/query
@@ -1448,7 +1448,7 @@ File: LICENSE
 License text: identical to @tanstack/history@1.162.5 (LICENSE).
 
 ================================================================================
-@tanstack/react-query@5.101.4
+@tanstack/react-query@5.108.4
 License: MIT
 Repository: git+https://github.com/TanStack/query.git
 Homepage: https://tanstack.com/query

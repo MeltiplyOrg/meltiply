@@ -35,6 +35,12 @@
       "version": "0.9.14",
       "license": "LicenseRef-React-Doctor",
       "reason": "Development-only code analysis under the same reviewed Million Software terms, not a production dependency."
+    },
+    {
+      "name": "sentry",
+      "version": "0.50.0",
+      "license": "FSL-1.1-Apache-2.0",
+      "reason": "Development-only Lighthouse audit toolchain, not a competing observability product. Preserve LICENSES/sentry.txt; production dependencies receive no exceptions."
     }
   ],
   "licenseMetadata": [

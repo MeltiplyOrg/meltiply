@@ -136,7 +136,7 @@
     "effect": "4.1.7",
     "eslint-plugin-react-hooks": "^7.0.1",
     "knip": "^6.32.2",
-    "lighthouse": "13.4.1",
+    "lighthouse": "13.6.0",
     "oxc-parser": "^0.154.0",
     "oxlint-plugin-effect": "0.32.4",
     "spdx-expression-parse": "5.0.0",
@@ -151,9 +151,12 @@
     "@types/pg": {
       "@types/node": "catalog:"
     },
-    "brace-expansion@<2.0.0": "1.1.18",
-    "brace-expansion@>=2.0.0 <3.0.0": "2.1.4",
-    "brace-expansion@>=4.0.0 <6.0.0": "5.0.9",
+    "body-parser@<2.0.0": "1.20.9",
+    "body-parser@>=2.0.0 <3.0.0": "2.4.0",
+    "brace-expansion@<2.0.0": "1.1.21",
+    "brace-expansion@>=2.0.0 <3.0.0": "2.1.7",
+    "brace-expansion@>=4.0.0 <6.0.0": "5.0.12",
+    "cross-spawn": "7.1.0",
     "esbuild": "0.28.1",
     "fast-uri": "3.1.5",
     "hono": "catalog:",
@@ -161,10 +164,17 @@
     "js-yaml": "4.3.2",
     "nanoid": "3.3.18",
     "postcss": "8.5.26",
+    "proxy-addr": "2.0.8",
     "sharp": "0.35.0",
+    "solid-js": "1.9.20",
+    "source-map-js": "1.2.2",
+    "systeminformation": "5.33.31",
+    "tar": "8.0.0",
     "undici": "7.30.1",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "ws": "8.23.1",
+    "zod": "catalog:"
   },
   "engines": {
     "bun": "1.4.2",

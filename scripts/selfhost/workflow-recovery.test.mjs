@@ -55,6 +55,22 @@ test("recovery enumerates recent reply events once and posts every instance id",
   assert.equal(result.recovered, 2);
 });
 
+test("recovery submits every event within the diagnostics request limit", async () => {
+  const ids = Array.from({ length: 501 }, (_, index) => String(index));
+  const client = fakeClient(ids.map((id) => ({ id })));
+  const seen = [];
+  const diagnostics = {
+    async fetch(_url, init) {
+      const { instanceIds } = JSON.parse(init.body);
+      if (instanceIds.length > 500) return new Response(null, { status: 400 });
+      seen.push(...instanceIds);
+      return Response.json({ recovered: instanceIds.length, instances: [] });
+    },
+  };
+  assert.equal((await recoverWorkflowInstances(client, diagnostics)).recovered, ids.length);
+  assert.deepEqual(seen, ids.map((id) => `reply-${id}`));
+});
+
 test("recovery skips the runtime round trip when no reply events exist", async () => {
   const client = fakeClient([]);
   const diagnostics = fakeDiagnostics({ recovered: 0, instances: [] });

@@ -12,11 +12,20 @@ export async function recoverWorkflowInstances(client, diagnostics) {
     [recoveryWindowDays],
   );
   const instanceIds = events.rows.map((row) => replyInstanceId(row.id));
-  if (!instanceIds.length) return { recovered: 0, instances: [] };
-  const response = await diagnostics.fetch("http://diagnostics/internal", {
-    method: "POST",
-    body: JSON.stringify({ action: "workflow-recover", instanceIds }),
-  });
-  if (!response.ok) throw new Error("Workflow recovery failed");
-  return response.json();
+  let recovered = 0;
+  const instances = [];
+  for (let start = 0; start < instanceIds.length; start += 500) {
+    const response = await diagnostics.fetch("http://diagnostics/internal", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "workflow-recover",
+        instanceIds: instanceIds.slice(start, start + 500),
+      }),
+    });
+    if (!response.ok) throw new Error("Workflow recovery failed");
+    const batch = await response.json();
+    recovered += batch.recovered;
+    instances.push(...batch.instances);
+  }
+  return { recovered, instances };
 }

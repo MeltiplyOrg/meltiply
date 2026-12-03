@@ -277,24 +277,29 @@ console.log(
 
 async function workflowProbe(organizationId) {
   const probeId = randomUUID();
+  const since = new Date().toISOString();
   assert.equal(admin("workflow-probe-write", probeId, organizationId).prepared, true);
-  let running;
   for (let attempt = 0; attempt < 90; attempt++) {
-    try {
-      running = admin("workflow-probe-read", probeId).status;
-    } catch {
-      running = "queued";
+    const lines = compose("logs", "--no-color", "--no-log-prefix", "--since", since, "runtime")
+      .toString()
+      .split("\n");
+    const retried = lines.some((line) => {
+      if (!line.includes(probeId) || !line.startsWith("{")) return false;
+      const entry = JSON.parse(line);
+      return (
+        entry.workflow_id === `reply-${probeId}` &&
+        entry.context?.event === "reply_workflow_step" &&
+        entry.context.outcome === "retry" &&
+        entry.error?.message === "reply event lease is still active"
+      );
+    });
+    if (retried) {
+      assert.equal(admin("workflow-probe-read", probeId).status, "running");
+      return probeId;
     }
-    if (running === "running") break;
-    assert.notEqual(running, "complete", "Probe instance must be retrying, not complete");
     await delay(1000);
   }
-  assert.equal(
-    running,
-    "running",
-    "Probe instance must be sleeping between step retries before the runtime stops",
-  );
-  return probeId;
+  assert.fail("Reply Workflow probe did not log a retry before shutdown");
 }
 async function assertWorkflowProbeComplete(probeId, timeoutSeconds = 240) {
   const deadline = Date.now() + timeoutSeconds * 1000;

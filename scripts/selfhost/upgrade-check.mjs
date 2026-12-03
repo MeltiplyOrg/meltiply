@@ -53,6 +53,21 @@ const recovered = {
 
 try {
   start(previous, "smtp-test", "runtime");
+  compose(
+    previous,
+    "exec",
+    "-T",
+    "postgres",
+    "psql",
+    "-U",
+    "postgres",
+    "-d",
+    "meltiply",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-c",
+    `INSERT INTO organizations (id, name, slug) VALUES ('${organizationId}', 'Upgrade check', '${organizationId}')`,
+  );
   const upgraded = randomUUID();
   assert.equal(probe(previous, "probe-write", upgraded).prepared, true);
   start(candidate, "smtp-test", "runtime");

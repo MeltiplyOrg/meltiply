@@ -37,7 +37,7 @@ SELECT 'policy', schemaname, tablename, policyname, permissive, roles, cmd, qual
   FROM pg_policies ORDER BY 2, 3, 4;
 `;
 
-async function verifyUpgrade({ options, passwords, install, afterwards }) {
+function connect(options) {
   const base = ["compose", ...options, "-p", `meltiply-pg-upgrade-${randomUUID()}`];
   const docker = (args, { input, tag = candidate } = {}) =>
     execFileSync("docker", args, {
@@ -72,6 +72,28 @@ async function verifyUpgrade({ options, passwords, install, afterwards }) {
       "-XtAqc",
       query,
     ]).trim();
+  const version = () => Number(psql(["-c", "SHOW server_version_num"]).trim());
+  const upgrade = () =>
+    execFileSync("sh", ["scripts/selfhost/upgrade-postgres.sh", ...base.slice(1)], {
+      env: { ...process.env, SELFHOST_IMAGE_TAG: candidate },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+  return {
+    docker,
+    compose,
+    previousCompose,
+    psql,
+    snapshot,
+    login,
+    version,
+    upgrade,
+  };
+}
+
+async function verifyUpgrade({ options, passwords, install, afterwards }) {
+  const { docker, compose, previousCompose, psql, snapshot, login, version, upgrade } =
+    connect(options);
   const assertRoles = () => {
     for (const [role, password] of Object.entries(passwords)) {
       assert.equal(login(role, password, "SELECT current_user"), role);
@@ -81,13 +103,7 @@ async function verifyUpgrade({ options, passwords, install, afterwards }) {
     assert.ok(Number(login("meltiply_system", passwords.meltiply_system, count)) > 0);
     assert.equal(login("meltiply_rls", passwords.meltiply_rls, count), "0");
   };
-  const version = () => Number(psql(["-c", "SHOW server_version_num"]).trim());
-  const upgrade = () =>
-    execFileSync("sh", ["scripts/selfhost/upgrade-postgres.sh", ...base.slice(1)], {
-      env: { ...process.env, SELFHOST_IMAGE_TAG: candidate },
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "inherit"],
-    });
+
   try {
     await install({ compose: previousCompose, docker, psql });
     assert.equal(Math.floor(version() / 10_000), 18);

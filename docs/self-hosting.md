@@ -22,7 +22,7 @@ host, not the Cloudflare managed service or an availability guarantee; the
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | App, API                | Production app assets and Workers; internal port 8080 behind Cloudflare Tunnel                                    |
 | Tunnel                  | Outbound-only Cloudflare Tunnel (`cloudflared`) from `CLOUDFLARED_TUNNEL_TOKEN`; zero exposed host ports          |
-| PostgreSQL / Hyperdrive | PostgreSQL 18, canonical migrations, distinct system and RLS roles; request-scoped direct connections             |
+| PostgreSQL / Hyperdrive | PostgreSQL 19, canonical migrations, distinct system and RLS roles; request-scoped direct connections             |
 | R2                      | Persistent local R2 binding and authenticated SigV4 upload/download endpoint, or an external S3-compatible origin |
 | Durable Objects         | SQLite-backed canonical OAuth coordinator                                                                         |
 | Workflows               | Persistent local binding running the canonical reply workflow                                                     |
@@ -423,6 +423,34 @@ The migration service runs the existing migration ledger before starting the
 runtime. A runtime rollback does not reverse database migrations; restore a
 compatible backup if schema compatibility requires it. A Reply Workflow that is
 waiting to retry when the runtime stops does not resume on its own.
+
+### Upgrading from PostgreSQL 18
+
+Installations created by `v0.1.0-beta.1` hold PostgreSQL 18 data, which the 19
+server refuses to start beside. Take a backup, keep free disk space for a second
+copy of the database, and obtain `compose.selfhost.yml` and
+[`upgrade-postgres.sh`](../scripts/selfhost/upgrade-postgres.sh) from the release
+revision. Set `SELFHOST_IMAGE_TAG`, then run from the installation directory:
+
+```bash
+sh scripts/selfhost/upgrade-postgres.sh --env-file .env.selfhost -f compose.selfhost.yml
+docker compose --env-file .env.selfhost -f compose.selfhost.yml up -d --wait
+```
+
+Pass the same Compose options, including any `-p`, that run the installation. The
+script stops the stack and copies every database and role, with passwords and
+grants, into a 19 cluster in the same volume. An interrupted run leaves the 18
+data in use; run it again. `postgresql.conf` and `ALTER SYSTEM` settings are not
+copied; `pg_hba.conf` is.
+
+The 18 data stays in the volume. To roll back, run the previous release's Compose
+file and image tag; writes made on 19 are not in it, and a later upgrade needs
+`/var/lib/postgresql/19` removed first. Once the backup and 19 are proven,
+reclaim the space:
+
+```bash
+docker compose --env-file .env.selfhost -f compose.selfhost.yml exec postgres rm -rf /var/lib/postgresql/18
+```
 
 ## Administration and recovery
 

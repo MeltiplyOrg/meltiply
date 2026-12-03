@@ -48,7 +48,7 @@ USER node
 EXPOSE 8080
 CMD ["node", "scripts/selfhost/server.mjs"]
 
-FROM postgres:18.6-alpine AS database
+FROM postgres:19.0-alpine AS database
 COPY packages/database/migrations /migrations
 COPY scripts/cloudflare-local/postgres/migrate.sh scripts/cloudflare-local/postgres/local-roles.sql scripts/cloudflare-local/postgres/grants.sql /local/
 COPY scripts/selfhost/database.sh /local/selfhost.sh

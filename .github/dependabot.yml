@@ -63,6 +63,10 @@ updates:
 
   - package-ecosystem: docker-compose
     directory: "/"
+    ignore:
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
     schedule:
       interval: weekly
       day: monday

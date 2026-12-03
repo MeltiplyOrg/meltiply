@@ -68,7 +68,10 @@ test("recovery submits every event within the diagnostics request limit", async 
     },
   };
   assert.equal((await recoverWorkflowInstances(client, diagnostics)).recovered, ids.length);
-  assert.deepEqual(seen, ids.map((id) => `reply-${id}`));
+  assert.deepEqual(
+    seen,
+    ids.map((id) => `reply-${id}`),
+  );
 });
 
 test("recovery skips the runtime round trip when no reply events exist", async () => {

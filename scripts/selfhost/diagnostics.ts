@@ -87,10 +87,21 @@ export default {
     const command = commandSchema.parse(await request.json());
     if (command.action === "workflow-recover") {
       const instances = [];
-      for (const instanceId of command.instanceIds) {
-        instances.push(await rearmInstance(env, instanceId));
+      let recovered = 0;
+      for (const id of command.instanceIds) {
+        try {
+          const instance = await rearmInstance(env, id);
+          if (instance.outcome === "rearmed") recovered++;
+          instances.push(instance);
+        } catch (error) {
+          instances.push({
+            id,
+            outcome: "failed",
+            error: error instanceof Error ? error.message : "re-arm failed",
+          });
+        }
       }
-      return Response.json({ recovered: instances.length, instances });
+      return Response.json({ recovered, instances });
     }
     if (command.action === "workflow-probe-write") {
       const workflow = await env.REPLY_WORKFLOW.create({

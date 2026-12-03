@@ -1,103 +1,98 @@
 import { resolve } from "node:path";
 import { Miniflare } from "miniflare";
 
-export async function startRuntime({
-  dist,
-  metadata,
-  dataDirectory,
-  appHostname,
-  proxySecret,
-  workerBindings,
-  bundledR2,
-  databaseUrls,
-  mailConfigured,
-  queuePolicies,
-  host,
-}) {
-  function worker(name) {
-    const built = metadata[name];
-    return {
-      name,
-      modules: true,
-      scriptPath: resolve(dist, name, built.entry),
-      compatibilityDate: built.compatibilityDate,
-      compatibilityFlags: built.compatibilityFlags,
-      bindings: workerBindings(name),
-    };
-  }
+const oauthState = { className: "OAuthStateCoordinator", useSQLite: true };
+const replyWorkflow = { name: "meltiply-reply-selfhost", className: "ReplyWorkflow" };
+
+function worker({ dist, metadata, workerBindings }, name) {
+  const built = metadata[name];
+  return {
+    name,
+    modules: true,
+    scriptPath: resolve(dist, name, built.entry),
+    compatibilityDate: built.compatibilityDate,
+    compatibilityFlags: built.compatibilityFlags,
+    bindings: workerBindings(name),
+  };
+}
+
+const objectStorage = ({ bundledR2 }) => (bundledR2 ? { r2Buckets: bundledR2 } : {});
+
+function frontendWorker(options) {
+  return {
+    ...worker(options, "frontend"),
+    // Miniflare's loopback entry validates Host and Origin against fetch triggers.
+    routes: [`${options.appHostname}/__selfhost_origin_allow__/*`],
+    serviceBindings: { API: "api" },
+    assets: {
+      directory: resolve(options.dist, "app"),
+      binding: "ASSETS",
+      routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
+      assetConfig: { not_found_handling: "single-page-application" },
+    },
+  };
+}
+
+function apiWorker(options) {
+  return {
+    ...worker(options, "api"),
+    ...objectStorage(options),
+    hyperdrives: {
+      DB_SYSTEM: options.databaseUrls.system,
+      DB_AUTHENTICATED: options.databaseUrls.authenticated,
+    },
+    durableObjects: { OAUTH_STATE: { ...oauthState, scriptName: "state" } },
+    serviceBindings: {
+      AUTOMATION: "automation",
+      ...(options.mailConfigured ? { MAIL: { name: "bindings", entrypoint: "MailSender" } } : {}),
+    },
+  };
+}
+
+function automationWorker(options) {
+  return {
+    ...worker(options, "automation"),
+    ...objectStorage(options),
+    hyperdrives: { DB_SYSTEM: options.databaseUrls.system },
+    durableObjects: {
+      MEDIA_PROCESSOR: { className: "MediaProcessorContainer", useSQLite: true },
+    },
+    workflows: { REPLY_WORKFLOW: replyWorkflow },
+    serviceBindings: Object.fromEntries(
+      Object.entries(options.queuePolicies).map(([queue, policy]) => [
+        policy.binding,
+        { name: "bindings", entrypoint: "QueueProducer", props: { queue } },
+      ]),
+    ),
+  };
+}
+
+function diagnosticsWorker(options) {
+  return {
+    ...worker(options, "diagnostics"),
+    ...objectStorage(options),
+    durableObjects: { OAUTH_STATE: { ...oauthState, scriptName: "state" } },
+    workflows: { REPLY_WORKFLOW: { ...replyWorkflow, scriptName: "automation" } },
+  };
+}
+
+export async function startRuntime(options) {
   const runtime = new Miniflare({
     host: "127.0.0.1",
     port: 0,
     cf: {},
     logRequests: false,
     telemetry: { enabled: false },
-    defaultPersistRoot: resolve(dataDirectory, "resources"),
+    defaultPersistRoot: resolve(options.dataDirectory, "resources"),
     unsafeLocalExplorer: false,
-    unsafeProxySharedSecret: proxySecret,
+    unsafeProxySharedSecret: options.proxySecret,
     workers: [
-      {
-        ...worker("frontend"),
-        // Miniflare's loopback entry validates Host and Origin against fetch triggers.
-        routes: [`${appHostname}/__selfhost_origin_allow__/*`],
-        serviceBindings: { API: "api" },
-        assets: {
-          directory: resolve(dist, "app"),
-          binding: "ASSETS",
-          routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
-          assetConfig: { not_found_handling: "single-page-application" },
-        },
-      },
-      {
-        ...worker("api"),
-        ...(bundledR2 ? { r2Buckets: bundledR2 } : {}),
-        hyperdrives: {
-          DB_SYSTEM: databaseUrls.system,
-          DB_AUTHENTICATED: databaseUrls.authenticated,
-        },
-        durableObjects: {
-          OAUTH_STATE: { className: "OAuthStateCoordinator", scriptName: "state", useSQLite: true },
-        },
-        serviceBindings: {
-          AUTOMATION: "automation",
-          ...(mailConfigured ? { MAIL: { name: "bindings", entrypoint: "MailSender" } } : {}),
-        },
-      },
-      {
-        ...worker("automation"),
-        ...(bundledR2 ? { r2Buckets: bundledR2 } : {}),
-        hyperdrives: { DB_SYSTEM: databaseUrls.system },
-        durableObjects: {
-          MEDIA_PROCESSOR: { className: "MediaProcessorContainer", useSQLite: true },
-        },
-        workflows: {
-          REPLY_WORKFLOW: { name: "meltiply-reply-selfhost", className: "ReplyWorkflow" },
-        },
-        serviceBindings: Object.fromEntries(
-          Object.entries(queuePolicies).map(([queue, policy]) => [
-            policy.binding,
-            { name: "bindings", entrypoint: "QueueProducer", props: { queue } },
-          ]),
-        ),
-      },
-      {
-        ...worker("state"),
-        durableObjects: { OAUTH_STATE: { className: "OAuthStateCoordinator", useSQLite: true } },
-      },
-      { ...worker("bindings"), bindings: {}, serviceBindings: { HOST: host } },
-      {
-        ...worker("diagnostics"),
-        ...(bundledR2 ? { r2Buckets: bundledR2 } : {}),
-        durableObjects: {
-          OAUTH_STATE: { className: "OAuthStateCoordinator", scriptName: "state", useSQLite: true },
-        },
-        workflows: {
-          REPLY_WORKFLOW: {
-            name: "meltiply-reply-selfhost",
-            className: "ReplyWorkflow",
-            scriptName: "automation",
-          },
-        },
-      },
+      frontendWorker(options),
+      apiWorker(options),
+      automationWorker(options),
+      { ...worker(options, "state"), durableObjects: { OAUTH_STATE: oauthState } },
+      { ...worker(options, "bindings"), bindings: {}, serviceBindings: { HOST: options.host } },
+      diagnosticsWorker(options),
     ],
   });
   await runtime.ready;

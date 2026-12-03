@@ -36,15 +36,15 @@ Reuse existing helpers, update affected callers, and exercise changed behavior w
 focused test or smoke run. Documentation-only changes need no runtime proof. Run the
 smallest applicable check from the repository root:
 
-| Changed area                                                          | Required verification                                                                                                              |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Docs, instructions, comments                                          | Format changed files; `bun run docs:links` when links, headings, or paths change.                                                  |
-| Tool installation, development configuration                          | Validate the configuration and smoke the affected tool.                                                                            |
-| Frontend UI                                                           | `bun run --filter frontend-app check` or `bun run --filter frontend-public check`.                                                 |
-| Workers or shared packages                                            | `bun run --filter './packages/*' --filter './workers/*' type-check && bun run --filter './packages/*' --filter './workers/*' test` |
-| OpenAPI contracts                                                     | `bun run contract:check`                                                                                                           |
-| Lint rules and lint configuration                                     | `bun run lint && node --test lint/*.test.mjs`                                                                                      |
-| Cross-cutting, migrations, runtime dependencies, requested full check | `bun run cloudflare:check`                                                                                                         |
+| Changed area                                                          | Required verification                                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Docs, instructions, comments                                          | Format changed files; `bun run docs:links` when links, headings, or paths change.   |
+| Tool installation, development configuration                          | Validate the configuration and smoke the affected tool.                             |
+| Frontend UI                                                           | `bun run --filter frontend-app check` or `bun run --filter frontend-public check`.  |
+| Workers or shared packages                                            | `bun run check:fast && bun run --filter './packages/*' --filter './workers/*' test` |
+| OpenAPI contracts                                                     | `bun run contract:check`                                                            |
+| Lint rules and lint configuration                                     | `bun run lint && node --test lint/*.test.mjs`                                       |
+| Cross-cutting, migrations, runtime dependencies, requested full check | `bun run cloudflare:check`                                                          |
 
 Cover each affected area for mixed changes. Reuse passing results while their
 code/config is unchanged; a comprehensive gate replaces the checks it includes. Test
@@ -81,12 +81,13 @@ rule in the same change.
 - A cause no static check can express gets a test. A one-off slip gets neither.
 - Never loosen or remove an existing rule to get a change through.
 
-`bun run lint` is the local gate. CI also runs `audit:rules` and `audit:deps`, which
-fail on any hit, and `audit:new:code` and `audit:new:slop`, which fail on hits added
-since the merge base. Fix hits rather than disabling a rule to get green. A boundary
-that must break an `audit:new:*` rule gets a path override in the config, with its
-reason in the PR. Add a rule only if it catches a defect, lost type evidence, or a
-dishonest test, and it agrees with the rules and invariants already in force.
+`bun run check:fast` is the local gate: CI's static backend checks, run again on
+`git push` by the hook `bun run setup` enables. CI also runs `audit:rules` and
+`audit:deps`, which fail on any hit, and `audit:new:code` and `audit:new:slop`, which
+fail on hits added since the merge base. Fix hits rather than disabling a rule to get
+green. A boundary that must break an `audit:new:*` rule gets a path override in the
+config, with its reason in the PR. Add a rule only if it catches a defect, lost type
+evidence, or a dishonest test, and it agrees with the rules and invariants already in force.
 `lint/anti-slop/` is vendored; follow its `UPSTREAM.md`.
 
 ## Implementation invariants

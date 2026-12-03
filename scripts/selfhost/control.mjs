@@ -23,6 +23,8 @@ const commandSchema = z.discriminatedUnion("action", [
     .object({ action: z.literal("workflow-probe-write"), id: z.uuid(), organizationId: z.uuid() })
     .strict(),
   z.object({ action: z.literal("workflow-probe-read"), id: z.uuid() }).strict(),
+  z.object({ action: z.literal("dlq-probe"), id: z.uuid(), organizationId: z.uuid() }).strict(),
+  z.object({ action: z.literal("dlq-release"), id: z.uuid() }).strict(),
 ]);
 
 export async function startControl(diagnostics, jobs, queuePolicies, secret, systemDatabaseUrl) {
@@ -193,6 +195,51 @@ export async function startControl(diagnostics, jobs, queuePolicies, secret, sys
         });
         if (!response.ok) throw new Error("Workflow probe read failed");
         result = await response.json();
+      } else if (command.action === "dlq-probe") {
+        const client = new pg.Client({ connectionString: systemDatabaseUrl });
+        await client.connect();
+        try {
+          await client.query(
+            `INSERT INTO async_job_events
+               (event_key, job_type, aggregate_id, org_id, aggregate_type, lease_expires_at)
+             VALUES ($1, 'distribution.publish.requested', $2, $3, 'distribution',
+                     now() + INTERVAL '10 minutes')`,
+            [`outbox:${command.id}`, command.id, command.organizationId],
+          );
+        } finally {
+          await client.end();
+        }
+        const queue = "meltiply-publish-facebook-selfhost";
+        jobs.enqueue(queue, [
+          {
+            body: {
+              type: "outbox.event",
+              version: 1,
+              event_id: command.id,
+              aggregate_id: command.id,
+              organization_id: command.organizationId,
+              topic: "distribution.publish.requested",
+              payload: { distribution_id: command.id, version: 1 },
+            },
+          },
+        ]);
+        jobs.db
+          .prepare(
+            "UPDATE jobs SET attempts = ? WHERE queue = ? AND json_extract(body, '$.event_id') = ?",
+          )
+          .run(queuePolicies[queue].maxRetries, queue, command.id);
+        result = { prepared: true };
+      } else if (command.action === "dlq-release") {
+        const client = new pg.Client({ connectionString: systemDatabaseUrl });
+        await client.connect();
+        try {
+          const released = await client.query("DELETE FROM async_job_events WHERE event_key = $1", [
+            `outbox:${command.id}`,
+          ]);
+          result = { released: released.rowCount };
+        } finally {
+          await client.end();
+        }
       } else {
         const queue = Object.keys(queuePolicies)[0];
         const payload = {

@@ -71,12 +71,12 @@ describe("createBrandProfilePayload", () => {
   it.each([
     [
       "no description",
-      { color: "#b91c1c", name: "Alpha" },
+      { color: "#b91c1c" as const, name: "Alpha" },
       '{"color":"#b91c1c","description":null,"name":"Alpha"}',
     ],
     [
       "a description",
-      { color: "#b91c1c", description: "Tools", name: "Alpha" },
+      { color: "#b91c1c" as const, description: "Tools", name: "Alpha" },
       '{"color":"#b91c1c","description":"Tools","name":"Alpha"}',
     ],
   ])("%s", (_example, input, payload) => {
@@ -98,7 +98,7 @@ describe("updateBrandProfilePayload", () => {
     ],
     [
       "every field",
-      { color: "#b91c1c", description: "Tools", name: "Alpha" },
+      { color: "#b91c1c" as const, description: "Tools", name: "Alpha" },
       '{"color":"#b91c1c","description":"Tools","has_description":true,"name":"Alpha","profile_id":"p"}',
     ],
   ])("%s", (_example, input, payload) => {

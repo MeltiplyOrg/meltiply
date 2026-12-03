@@ -57,7 +57,9 @@ bun run contract:diff --base <git-ref-or-file>
 bun run contract:check
 ```
 
-Edit the specification, then regenerate rather than hand-editing generated types.
+Edit the specification, or the schemas of a
+[schema-driven route family](../../docs/adr/0001-schema-driven-routes.md), then
+regenerate rather than hand-editing generated types.
 Generation also derives the runtime `CONTRACT_VERSION` from `info.version`.
 `contract:check` remains authoritative: lint, both bundles, generation, examples,
 real compatibility CLI regressions, comparison against the CI base, readiness and

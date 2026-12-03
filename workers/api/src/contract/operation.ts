@@ -1,0 +1,52 @@
+import { z } from "zod";
+
+export const noInput = z.undefined();
+
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429;
+
+interface Operation<Params, Success> {
+  readonly path: `/${string}`;
+  readonly operationId: string;
+  readonly summary: string;
+  readonly description: string;
+  readonly params: z.ZodType<Params>;
+  readonly success: { readonly description: string; readonly schema: z.ZodType<Success> };
+  readonly errors: readonly ErrorStatus[];
+}
+
+export interface QueryOperation<Params = unknown, Success = unknown> extends Operation<
+  Params,
+  Success
+> {
+  readonly method: "get";
+  readonly status: 200;
+}
+
+export interface MutationOperation<
+  Params = unknown,
+  Body = unknown,
+  Success = unknown,
+> extends Operation<Params, Success> {
+  readonly method: "delete" | "patch" | "post" | "put";
+  readonly status: 200 | 201;
+  readonly body: z.ZodType<Body>;
+}
+
+export interface RouteFamily {
+  readonly tag: string;
+  readonly prefix: `/${string}`;
+  readonly pathParameters: Readonly<Record<string, string>>;
+  readonly operations: readonly (QueryOperation | MutationOperation)[];
+}
+
+export function defineQuery<Params, Success>(
+  operation: QueryOperation<Params, Success>,
+): QueryOperation<Params, Success> {
+  return operation;
+}
+
+export function defineMutation<Params, Body, Success>(
+  operation: MutationOperation<Params, Body, Success>,
+): MutationOperation<Params, Body, Success> {
+  return operation;
+}

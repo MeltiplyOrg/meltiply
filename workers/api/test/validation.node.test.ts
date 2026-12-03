@@ -6,9 +6,6 @@ import {
   analyticsMetricParam,
   ASSET_STATUS_VALUES,
   booleanParam,
-  brandProfileColorField,
-  brandProfileDescriptionField,
-  brandProfileNameField,
   completedPartsField,
   dateField,
   dateRange,
@@ -250,23 +247,7 @@ describe("body field validators", () => {
     );
   });
 
-  it("brandProfile and workspace name validators enforce allowed formats", () => {
-    expect(brandProfileNameField({ name: "Brand" }, "name")).toEqual("Brand");
-    expect(thrownBy(() => brandProfileNameField({ name: "   " }, "name"))).toEqual(
-      new CoreApiError(
-        400,
-        "validation_error",
-        "name must contain 1 to 100 non-control characters and cannot be blank.",
-      ),
-    );
-    expect(brandProfileDescriptionField({ description: null }, "description")).toEqual(null);
-    expect(brandProfileDescriptionField({ description: "Short bio" }, "description")).toEqual(
-      "Short bio",
-    );
-    expect(brandProfileColorField({ color: "#b91c1c" }, "color")).toEqual("#b91c1c");
-    expect(thrownBy(() => brandProfileColorField({ color: "#ffffff" }, "color"))).toEqual(
-      new CoreApiError(400, "validation_error", "color is invalid."),
-    );
+  it("the workspace name validator enforces allowed formats", () => {
     expect(workspaceNameValue("  Acme  ", "name")).toEqual("Acme");
     expect(thrownBy(() => workspaceNameValue(" ", "name"))).toEqual(
       new CoreApiError(

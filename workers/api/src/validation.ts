@@ -12,7 +12,6 @@ const timezoneOffsetPattern = /^[+-]/;
 const controlCharactersPattern = /[\x00-\x1F\x7F]/;
 const unsafePostTextPattern = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 const integerPattern = /^\d+$/;
-const nonBlankTextPattern = /^(?=.*\S)[^\x00-\x1F\x7F]+$/;
 
 type Schemas = components["schemas"];
 
@@ -20,13 +19,12 @@ function keyOf<T extends string>(values: Record<T, true>, value: string): value 
   return Object.hasOwn(values, value);
 }
 
-export function memberOf<T extends string>(values: ReadonlySet<T>, value: string): value is T {
+function memberOf<T extends string>(values: ReadonlySet<T>, value: string): value is T {
   const set: ReadonlySet<string> = values;
   return set.has(value);
 }
 type ReplyStatus = Schemas["ReplyStatus"];
 type AssetStatus = Schemas["AssetStatus"];
-type BrandProfileColor = Schemas["BrandProfileColor"];
 type PostStatus = Schemas["PostStatus"];
 type AnalyticsMetric = Schemas["AnalyticsMetric"];
 
@@ -168,61 +166,6 @@ export function analyticsFormatParam(
   }
   return value;
 }
-
-export const BRAND_PROFILE_COLOR_VALUES: ReadonlySet<BrandProfileColor> =
-  new Set<BrandProfileColor>([
-    "#b91c1c",
-    "#991b1b",
-    "#7f1d1d",
-    "#c2410c",
-    "#9a3412",
-    "#7c2d12",
-    "#b45309",
-    "#92400e",
-    "#78350f",
-    "#a16207",
-    "#854d0e",
-    "#713f12",
-    "#4d7c0f",
-    "#3f6212",
-    "#365314",
-    "#15803d",
-    "#166534",
-    "#14532d",
-    "#0f766e",
-    "#115e59",
-    "#134e4a",
-    "#0e7490",
-    "#155e75",
-    "#164e63",
-    "#0369a1",
-    "#075985",
-    "#0c4a6e",
-    "#1d4ed8",
-    "#1e40af",
-    "#1e3a8a",
-    "#4338ca",
-    "#3730a3",
-    "#312e81",
-    "#6d28d9",
-    "#5b21b6",
-    "#4c1d95",
-    "#7e22ce",
-    "#6b21a8",
-    "#581c87",
-    "#a21caf",
-    "#86198f",
-    "#701a75",
-    "#be185d",
-    "#9d174d",
-    "#831843",
-    "#be123c",
-    "#9f1239",
-    "#881337",
-    "#374151",
-    "#1f2937",
-    "#111827",
-  ]);
 
 export const DISTRIBUTION_STATUS_VALUES: ReadonlySet<Schemas["DistributionStatus"]> = new Set([
   "scheduled",
@@ -416,45 +359,6 @@ export function stringField(body: Record<string, unknown>, name: string): string
     throw new CoreApiError(400, "validation_error", `${name} must be a string.`);
   }
   return body[name];
-}
-
-export function brandProfileNameField(body: Record<string, unknown>, name: string): string {
-  const value = stringField(body, name);
-  if (value.length < 1 || value.length > 100 || !nonBlankTextPattern.test(value)) {
-    throw new CoreApiError(
-      400,
-      "validation_error",
-      `${name} must contain 1 to 100 non-control characters and cannot be blank.`,
-    );
-  }
-  return value;
-}
-
-export function brandProfileDescriptionField(
-  body: Record<string, unknown>,
-  name: string,
-): string | null | undefined {
-  const value = optionalStringField(body, name);
-  if (value === undefined || value === null) return value;
-  if (value.length < 1 || value.length > 280 || !nonBlankTextPattern.test(value)) {
-    throw new CoreApiError(
-      400,
-      "validation_error",
-      `${name} must contain 1 to 280 non-control characters and cannot be blank.`,
-    );
-  }
-  return value;
-}
-
-export function brandProfileColorField(
-  body: Record<string, unknown>,
-  name: string,
-): BrandProfileColor {
-  const value = stringField(body, name);
-  if (!memberOf(BRAND_PROFILE_COLOR_VALUES, value)) {
-    throw new CoreApiError(400, "validation_error", `${name} is invalid.`);
-  }
-  return value;
 }
 
 export function workspaceNameValue(value: unknown, field: string): string {

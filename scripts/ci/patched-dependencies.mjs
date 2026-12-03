@@ -5,7 +5,9 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const manifestSchema = z.object({ patchedDependencies: z.record(z.string(), z.string()).default({}) });
+const manifestSchema = z.object({
+  patchedDependencies: z.record(z.string(), z.string()).default({}),
+});
 const lockSchema = z.object({ packages: z.record(z.string(), z.array(z.unknown()).min(1)) });
 
 export function stalePatches(manifest, lock) {

@@ -421,8 +421,8 @@ tag for all three images; do not mix migration and runtime versions. To upgrade,
 first take a consistent backup, change the tag, pull, and recreate the stack.
 The migration service runs the existing migration ledger before starting the
 runtime. A runtime rollback does not reverse database migrations; restore a
-compatible backup if schema compatibility requires it. A Reply Workflow that is
-waiting to retry when the runtime stops does not resume on its own.
+compatible backup if schema compatibility requires it. Startup re-arms Reply
+Workflow instances that were waiting to retry when the runtime last stopped.
 
 ## Administration and recovery
 

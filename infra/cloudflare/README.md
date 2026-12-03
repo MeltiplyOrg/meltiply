@@ -174,12 +174,9 @@ complete third-party review:
   endpoint, an administrator able to provision the required role attributes,
   and a Neon API key permitted to create/read branch snapshots. Confirm snapshot
   retention and budget support the required 7–30-day restore-point lifetime.
-  Neon [offers PostgreSQL 19](https://neon.com/docs/postgresql/postgres-version-policy)
-  when selected at project creation (18 is its default), and an existing project
-  changes major only by
-  [moving to a new one](https://neon.com/docs/postgresql/postgres-upgrade).
-  Hyperdrive's [supported versions](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/)
-  end at 18, so keep managed databases on 18 until it lists 19.
+  Use PostgreSQL 18:
+  [Hyperdrive's supported versions](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/)
+  end there.
 - An R2 S3 API access key pair scoped to the selected environment's asset bucket
   (or the [explicit S3 alternative](#object-storage-selection)). Arrange credentials
   for the bucket planned by IaC and finish bucket scoping after foundation apply.

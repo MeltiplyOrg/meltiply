@@ -317,6 +317,7 @@ console.log(
   JSON.stringify({
     event: "selfhost_workflow_recovery",
     recovered: workflowRecovery.recovered ?? 0,
+    failures: workflowRecovery.instances?.filter((instance) => instance.outcome === "failed") ?? [],
     ...(workflowRecovery.error ? { error: workflowRecovery.error } : {}),
   }),
 );

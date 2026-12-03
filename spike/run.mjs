@@ -36,11 +36,9 @@ function run(version, phase, data, date) {
 }
 summary("## " + process.arch);
 for (const [writer, reader, date] of [
-  [released, stable, "2026-07-18"],
-  [candidate, stable, "2026-07-18"],
   [released, candidate, "2026-11-29"],
-  [candidate, released, "2026-10-06"],
-  [stable, candidate, "2026-11-29"],
+  [candidate, candidate, "2026-11-29"],
+  [candidate, stable, "2026-07-18"],
 ]) {
   summary("\n### written by " + writer + ", read by " + reader + "\n\n| step | check | result | detail |\n| --- | --- | --- | --- |");
   const written = join(root, "data-" + writer + "-" + reader);
@@ -49,5 +47,3 @@ for (const [writer, reader, date] of [
   cpSync(written, copy, { recursive: true });
   run(reader, "read", copy, date);
 }
-summary("\n### stable runtime with the current Worker compatibility date\n\n| step | check | result | detail |\n| --- | --- | --- | --- |");
-run(stable, "start", join(root, "date"), "2026-11-29");

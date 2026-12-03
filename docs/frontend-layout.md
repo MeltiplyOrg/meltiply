@@ -76,7 +76,7 @@ reports loading instead of a zero count, the toolbar and table head stay mounted
 each view renders placeholder rows, cards, or calendar chips with real geometry. The
 shell's `WorkspaceLoadingSkeleton` covers session and route-chunk waits as one shape,
 painted from `index.html` before the module graph arrives. Loading never changes page
-height, columns, or scrollbars.
+height or columns.
 
 ### Channels
 

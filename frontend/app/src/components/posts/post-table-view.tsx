@@ -3,7 +3,7 @@ import { ChevronDown, Paperclip, Plus } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { RollingCount } from "@meltiply/ui/rolling-count";
 import { SelectionCheckbox } from "@meltiply/ui/input";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { Empty, EmptyDescription } from "@meltiply/ui/empty";
 import {
   SortableTableHead,
@@ -26,8 +26,8 @@ import { normalizePostStatus, resolveRowCaption, resolveRowProviders } from "./p
 import { groupPostRows, type PostGroupBy } from "./post-groups";
 import { postAnalyticsColumns, type PostAnalyticsColumn } from "./post-view-options";
 import { brandProfileColorClass } from "@/types";
+import { SAMPLE_BRAND_PROFILES, SAMPLE_POST_ROWS } from "./post-sample";
 import {
-  SKELETON_TABLE_KEYS,
   type BrandProfile,
   type PostRow,
   type PostSelectionProps,
@@ -210,59 +210,6 @@ const PostTableRow = React.memo(function PostTableRow({
   );
 });
 
-function PostRowSkeleton({
-  showStatus,
-  showChannels,
-  showDate,
-  showProfile,
-  analyticsColumns,
-}: {
-  showStatus: boolean;
-  showChannels: boolean;
-  showDate: boolean;
-  showProfile: boolean;
-  analyticsColumns: readonly PostAnalyticsColumn[];
-}) {
-  return (
-    <TableRow data-post-row="" aria-hidden="true">
-      <PostRowCell selectionCell className="pl-4 pr-2 sm:pl-6">
-        <Skeleton className="size-4" />
-      </PostRowCell>
-      <PostRowCell className="min-w-0 gap-2 px-2">
-        <Skeleton className="h-3 w-14 shrink-0" />
-        <Skeleton className="h-3.5 min-w-0 max-w-72 flex-1" />
-        <Skeleton className="h-3 w-8 shrink-0" />
-      </PostRowCell>
-      {showStatus && (
-        <PostRowCell className="px-2">
-          <Skeleton className="h-4.5 w-20 rounded-chip" />
-        </PostRowCell>
-      )}
-      {showChannels && (
-        <PostRowCell className="gap-1.5 px-2">
-          <Skeleton className="size-3.5 rounded-chip" />
-          <Skeleton className="size-3.5 rounded-chip" />
-        </PostRowCell>
-      )}
-      {showDate && (
-        <PostRowCell className="px-2">
-          <Skeleton className="h-3.5 w-28" />
-        </PostRowCell>
-      )}
-      {showProfile && (
-        <PostRowCell className="px-2">
-          <Skeleton className="h-3.5 w-24" />
-        </PostRowCell>
-      )}
-      {analyticsColumns.map((column) => (
-        <PostRowCell key={column.id} className="justify-end px-3">
-          <Skeleton className="h-3.5 w-8" />
-        </PostRowCell>
-      ))}
-    </TableRow>
-  );
-}
-
 export const PostTableView = React.memo(function PostTableView({
   posts,
   isLoading,
@@ -285,13 +232,15 @@ export const PostTableView = React.memo(function PostTableView({
   const timeZone = usePublishingTimeZone();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const scrollRef = useSmoothScrollContainer();
+  const bodyPosts = isLoading ? SAMPLE_POST_ROWS : posts;
+  const bodyProfiles = isLoading ? SAMPLE_BRAND_PROFILES : brandProfiles;
   const groups = useMemo(
-    () => groupPostRows(posts, groupBy, brandProfiles),
-    [posts, groupBy, brandProfiles],
+    () => groupPostRows(bodyPosts, groupBy, bodyProfiles),
+    [bodyPosts, groupBy, bodyProfiles],
   );
   const profiles = useMemo(
-    () => new Map(brandProfiles.map((profile) => [profile.id, profile])),
-    [brandProfiles],
+    () => new Map(bodyProfiles.map((profile) => [profile.id, profile])),
+    [bodyProfiles],
   );
   const selectableIds = (canSelect ? posts.filter(canSelect) : posts).map((post) => post.id);
   const selectedCount = selectableIds.reduce((count, id) => count + Number(selectedIds.has(id)), 0);
@@ -311,28 +260,117 @@ export const PostTableView = React.memo(function PostTableView({
     Number(showDate) +
     Number(showProfile) +
     analyticsColumns.length;
+  const tableProps = {
+    variant: "spreadsheet",
+    className:
+      "min-w-[calc(47.75rem+var(--post-metrics-width))] sm:min-w-[calc(55.25rem+var(--post-metrics-width))]",
+    style: { "--post-metrics-width": `${analyticsColumns.length * 72}px` },
+  } as const;
+  const colgroup = (
+    <colgroup>
+      <col className="w-12" />
+      <col />
+      {showStatus && <col className="w-33" />}
+      {showChannels && <col className="w-27.5" />}
+      {showDate && <col className="w-38.5" />}
+      {showProfile && <col className="w-40" />}
+      {analyticsColumns.map((column) => (
+        <col key={column.id} className="w-18" />
+      ))}
+    </colgroup>
+  );
+  const body = (
+    <TableBody>
+      {groups.map((group) => {
+        const isCollapsed = collapsed.has(group.id);
+        const label = group.status
+          ? tStatus(group.status)
+          : group.id === "all"
+            ? t("All posts")
+            : (profiles.get(group.id)?.name ?? t("Unknown profile"));
+        return (
+          <Fragment key={group.id}>
+            {groupBy !== "none" && (
+              <TableRow
+                data-post-group-row=""
+                data-collapsed={isCollapsed || undefined}
+                className="hover:bg-surface"
+              >
+                <TableCell
+                  colSpan={columnCount}
+                  className="h-11.5 border-line pt-2.5 group-data-[variant=spreadsheet]/table:h-11.5"
+                >
+                  <Button
+                    variant="ghost"
+                    className="h-9 justify-start gap-2 p-0 text-(length:--font-size-control) font-semibold text-ink hover:bg-transparent active:bg-transparent"
+                    aria-expanded={!isCollapsed}
+                    aria-label={t("Toggle {label} group", { label })}
+                    onClick={() =>
+                      setCollapsed((previous) => {
+                        const next = new Set(previous);
+                        if (next.has(group.id)) next.delete(group.id);
+                        else next.add(group.id);
+                        return next;
+                      })
+                    }
+                  >
+                    <ChevronDown data-post-group-chevron="" className="size-3.5" />
+                    {group.status ? <StatusBadge status={group.status} compact /> : label}
+                    <span className="text-xs font-normal tabular-nums text-ink-3">
+                      <RollingCount value={group.posts.length} />
+                    </span>
+                  </Button>
+                </TableCell>
+              </TableRow>
+            )}
+            {group.posts.map((post) => {
+              const profile = profiles.get(post.brandProfileId);
+              return (
+                <PostTableRow
+                  key={post.id}
+                  post={post}
+                  selected={selectedIds.has(post.id)}
+                  collapsed={Boolean(isCollapsed)}
+                  selectionDisabled={selectionDisabled || !(canSelect?.(post) ?? true)}
+                  profileName={profile?.name ?? t("Unknown profile")}
+                  profileColorClass={profile ? brandProfileColorClass(profile.color) : "bg-line"}
+                  showStatus={showStatus}
+                  showChannels={showChannels}
+                  showDate={showDate}
+                  showProfile={showProfile}
+                  analyticsColumns={analyticsColumns}
+                  timeZone={timeZone}
+                  onToggleSelection={onToggleSelection}
+                  onViewDetails={onViewDetails}
+                />
+              );
+            })}
+          </Fragment>
+        );
+      })}
+      {canCreate && posts.length > 0 && (
+        <TableRow>
+          <TableCell colSpan={columnCount}>
+            <Button
+              variant="ghost"
+              className="h-8.5 w-full justify-start gap-2 px-0 text-(length:--font-size-control) font-normal text-ink-3"
+              onClick={onCreatePost}
+            >
+              <Plus className="size-3.5" />
+              {t("Create post")}
+            </Button>
+          </TableCell>
+        </TableRow>
+      )}
+    </TableBody>
+  );
   return (
     <div
       ref={scrollRef}
       className={cn("min-h-0 flex-1 overflow-auto pb-6", selectedIds.size > 0 && "pb-32")}
     >
-      <Table
-        variant="spreadsheet"
-        className="min-w-[calc(47.75rem+var(--post-metrics-width))] sm:min-w-[calc(55.25rem+var(--post-metrics-width))]"
-        style={{ "--post-metrics-width": `${analyticsColumns.length * 72}px` }}
-        aria-label={t("Posts table")}
-      >
-        <colgroup>
-          <col className="w-12" />
-          <col />
-          {showStatus && <col className="w-33" />}
-          {showChannels && <col className="w-27.5" />}
-          {showDate && <col className="w-38.5" />}
-          {showProfile && <col className="w-40" />}
-          {analyticsColumns.map((column) => (
-            <col key={column.id} className="w-18" />
-          ))}
-        </colgroup>
+      <Table {...tableProps} aria-label={t("Posts table")}>
+        {colgroup}
         <TableHeader>
           <TableRow>
             <TableHead className="pointer-coarse:h-11">
@@ -374,105 +412,19 @@ export const PostTableView = React.memo(function PostTableView({
             ))}
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {isLoading
-            ? SKELETON_TABLE_KEYS.map((key) => (
-                <PostRowSkeleton
-                  key={key}
-                  showStatus={showStatus}
-                  showChannels={showChannels}
-                  showDate={showDate}
-                  showProfile={showProfile}
-                  analyticsColumns={analyticsColumns}
-                />
-              ))
-            : posts.length === 0
-              ? null
-              : groups.map((group) => {
-                  const isCollapsed = collapsed.has(group.id);
-                  const label = group.status
-                    ? tStatus(group.status)
-                    : group.id === "all"
-                      ? t("All posts")
-                      : (profiles.get(group.id)?.name ?? t("Unknown profile"));
-                  return (
-                    <Fragment key={group.id}>
-                      {groupBy !== "none" && (
-                        <TableRow
-                          data-post-group-row=""
-                          data-collapsed={isCollapsed || undefined}
-                          className="hover:bg-surface"
-                        >
-                          <TableCell
-                            colSpan={columnCount}
-                            className="h-11.5 border-line pt-2.5 group-data-[variant=spreadsheet]/table:h-11.5"
-                          >
-                            <Button
-                              variant="ghost"
-                              className="h-9 justify-start gap-2 p-0 text-(length:--font-size-control) font-semibold text-ink hover:bg-transparent active:bg-transparent"
-                              aria-expanded={!isCollapsed}
-                              aria-label={t("Toggle {label} group", { label })}
-                              onClick={() =>
-                                setCollapsed((previous) => {
-                                  const next = new Set(previous);
-                                  if (next.has(group.id)) next.delete(group.id);
-                                  else next.add(group.id);
-                                  return next;
-                                })
-                              }
-                            >
-                              <ChevronDown data-post-group-chevron="" className="size-3.5" />
-                              {group.status ? <StatusBadge status={group.status} compact /> : label}
-                              <span className="text-xs font-normal tabular-nums text-ink-3">
-                                <RollingCount value={group.posts.length} />
-                              </span>
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {group.posts.map((post) => {
-                        const profile = profiles.get(post.brandProfileId);
-                        return (
-                          <PostTableRow
-                            key={post.id}
-                            post={post}
-                            selected={selectedIds.has(post.id)}
-                            collapsed={Boolean(isCollapsed)}
-                            selectionDisabled={selectionDisabled || !(canSelect?.(post) ?? true)}
-                            profileName={profile?.name ?? t("Unknown profile")}
-                            profileColorClass={
-                              profile ? brandProfileColorClass(profile.color) : "bg-line"
-                            }
-                            showStatus={showStatus}
-                            showChannels={showChannels}
-                            showDate={showDate}
-                            showProfile={showProfile}
-                            analyticsColumns={analyticsColumns}
-                            timeZone={timeZone}
-                            onToggleSelection={onToggleSelection}
-                            onViewDetails={onViewDetails}
-                          />
-                        );
-                      })}
-                    </Fragment>
-                  );
-                })}
-          {canCreate && posts.length > 0 && (
-            <TableRow>
-              <TableCell colSpan={columnCount}>
-                <Button
-                  variant="ghost"
-                  className="h-8.5 w-full justify-start gap-2 px-0 text-(length:--font-size-control) font-normal text-ink-3"
-                  onClick={onCreatePost}
-                >
-                  <Plus className="size-3.5" />
-                  {t("Create post")}
-                </Button>
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
+        {!isLoading && body}
       </Table>
+      {isLoading && (
+        <MeasuredSkeleton
+          label={t("Loading posts…")}
+          sample={
+            <Table {...tableProps}>
+              {colgroup}
+              {body}
+            </Table>
+          }
+        />
+      )}
       {!isLoading && posts.length === 0 && (
         <Empty className="sticky left-0 w-full px-4">
           <EmptyDescription>{t("No posts found matching the active filters.")}</EmptyDescription>

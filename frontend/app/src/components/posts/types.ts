@@ -97,5 +97,4 @@ export interface PostsViewProps {
   onNavigate?: (view: WorkspaceView, options?: { search?: string }) => void;
 }
 
-export const SKELETON_TABLE_KEYS = Array.from({ length: 18 }, (_, index) => `row-sk-${index + 1}`);
 export const SKELETON_CARD_KEYS = Array.from({ length: 8 }, (_, index) => `card-sk-${index + 1}`);

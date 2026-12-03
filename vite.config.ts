@@ -17,6 +17,20 @@ const frontendRestrictedImports = [
   })),
 ];
 
+const skeletonEngineImports = [
+  "skullet",
+  "skullet/element",
+  "skullet/internal",
+  "skullet/react",
+  "skullet/styles.css",
+  "skullet/svelte",
+  "skullet/vue",
+].map((name) => ({
+  name,
+  message:
+    "Render loading states with MeasuredSkeleton from @meltiply/ui/measured-skeleton; only that owner imports skullet.",
+}));
+
 export default defineConfig({
   fmt: {
     ignorePatterns: [
@@ -273,6 +287,17 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             {
+              paths: [...frontendRestrictedImports, ...skeletonEngineImports],
+            },
+          ],
+        },
+      },
+      {
+        files: ["frontend/shared/src/components/ui/measured-skeleton.tsx"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
               paths: frontendRestrictedImports,
             },
           ],
@@ -285,7 +310,7 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             {
-              paths: frontendRestrictedImports,
+              paths: [...frontendRestrictedImports, ...skeletonEngineImports],
               patterns: [
                 {
                   group: [
@@ -322,7 +347,7 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             {
-              paths: frontendRestrictedImports,
+              paths: [...frontendRestrictedImports, ...skeletonEngineImports],
               patterns: [
                 {
                   group: [

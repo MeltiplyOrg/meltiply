@@ -81,5 +81,8 @@
     "@oxlint/plugins",
     "oxlint-plugin-effect"
   ],
-  "ignoreBinaries": ["tofu"]
+  "ignoreBinaries": ["tofu"],
+  "ignoreIssues": {
+    "packages/database/src/generated/schema.ts": ["types"]
+  }
 }

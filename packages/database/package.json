@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./typed-sql": "./src/typed-sql.ts"
   },
   "scripts": {
     "test": "vp test run --exclude test/rls.integration.test.ts --exclude test/migration-012.integration.test.ts",
@@ -14,6 +15,7 @@
   "dependencies": {
     "@meltiply/domain": "workspace:*",
     "effect": "4.1.7",
+    "kysely": "catalog:",
     "pg": "catalog:"
   },
   "devDependencies": {

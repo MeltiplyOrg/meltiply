@@ -1,4 +1,5 @@
 import type { components } from "@meltiply/contracts/schema";
+import type { TableRow } from "@meltiply/database/typed-sql";
 import { isoDateTime, type DatabaseError } from "@meltiply/domain";
 
 import { CoreApiError } from "./api-errors";
@@ -6,26 +7,39 @@ import { BRAND_PROFILE_COLOR_VALUES, memberOf } from "./validation";
 
 export type BrandProfile = components["schemas"]["BrandProfile"];
 
-export interface BrandProfileRow extends Record<string, unknown> {
-  color: string;
-  created_at: Date | string;
-  deleted_at: Date | string | null;
-  description: string | null;
-  id: string;
-  name: string;
-  org_id: string;
-  purge_at: Date | string | null;
-  updated_at: Date | string;
-}
+export const BRAND_PROFILE_COLUMNS = [
+  "color",
+  "created_at",
+  "deleted_at",
+  "description",
+  "id",
+  "name",
+  "org_id",
+  "purge_at",
+  "updated_at",
+] as const satisfies readonly (keyof TableRow<"brand_profiles">)[];
 
-export interface DisconnectableAccountRow extends Record<string, unknown> {
-  access_token: string;
-  brand_profile_id: string;
-  id: string;
-  platform: string;
-}
+type BrandProfileColumns = Pick<TableRow<"brand_profiles">, (typeof BRAND_PROFILE_COLUMNS)[number]>;
 
-export type BrandProfileRetention = Pick<BrandProfileRow, "deleted_at" | "purge_at">;
+type WithTextTimestamps<Row> = {
+  [Column in keyof Row]: Date extends Row[Column] ? Row[Column] | string : Row[Column];
+};
+
+export type BrandProfileRecord = WithTextTimestamps<BrandProfileColumns>;
+
+export type BrandProfileRetention = Pick<BrandProfileRecord, "deleted_at" | "purge_at">;
+
+export const CHANNEL_COLUMNS = [
+  "access_token",
+  "brand_profile_id",
+  "id",
+  "platform",
+] as const satisfies readonly (keyof TableRow<"platform_accounts">)[];
+
+export type DisconnectableAccountRow = Pick<
+  TableRow<"platform_accounts">,
+  (typeof CHANNEL_COLUMNS)[number]
+>;
 
 export interface CreateBrandProfileInput {
   color: string;
@@ -44,7 +58,7 @@ function brandProfileColor(value: string): BrandProfile["color"] {
   throw new TypeError("brand profile color is outside the supported palette");
 }
 
-export function mapBrandProfile(row: BrandProfileRow): BrandProfile {
+export function mapBrandProfile(row: BrandProfileRecord): BrandProfile {
   return {
     color: brandProfileColor(row.color),
     created_at: isoDateTime(row.created_at),

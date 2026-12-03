@@ -25,7 +25,7 @@ function honoPath(path: string): string {
 
 function parseInput<Output>(
   schema: z.ZodType<Output>,
-  value: unknown,
+  value: Awaited<ReturnType<typeof jsonBody>> | undefined,
   code: "invalid_request" | "validation_error",
 ): Output {
   const result = schema.safeParse(value);

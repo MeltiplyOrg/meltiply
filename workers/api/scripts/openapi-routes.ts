@@ -23,15 +23,26 @@ const errorResponses = {
   429: "RateLimited",
 } satisfies Record<ErrorStatus, string>;
 
+type Section = "parameters" | "paths" | "schemas";
+type Json = z.output<typeof json>;
+
 export interface ContractNode {
-  readonly pointer: readonly string[];
-  readonly value: unknown;
+  readonly section: Section;
+  readonly name: string;
+  readonly value: Json | undefined;
 }
+
+const json = z.json();
+const nodes = z.record(z.string(), json);
+const committedDocument = z.object({
+  paths: nodes,
+  components: z.object({ parameters: nodes, schemas: nodes }),
+});
 
 const reference = (kind: "parameters" | "responses", name: string) => ({
   $ref: `#/components/${kind}/${name}`,
 });
-const json = (schema: z.ZodType) => ({ "application/json": { schema } });
+const content = (schema: z.ZodType) => ({ "application/json": { schema } });
 
 function route(tag: string, operation: QueryOperation | MutationOperation) {
   const body = operation.method === "get" ? undefined : operation.body;
@@ -45,12 +56,12 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
     parameters: operation.method === "get" ? [] : [reference("parameters", "IdempotencyKey")],
     request: {
       ...(operation.params instanceof z.ZodObject ? { params: operation.params } : {}),
-      ...(body instanceof z.ZodObject ? { body: { required: true, content: json(body) } } : {}),
+      ...(body instanceof z.ZodObject ? { body: { required: true, content: content(body) } } : {}),
     },
     responses: {
       [operation.status]: {
         description: operation.success.description,
-        content: json(operation.success.schema),
+        content: content(operation.success.schema),
       },
       ...Object.fromEntries(
         operation.errors.map((status) => [status, reference("responses", errorResponses[status])]),
@@ -68,7 +79,7 @@ function familyNodes(family: RouteFamily): ContractNode[] {
     openapi: "3.1.0",
     info: { title: family.tag, version: "0" },
   });
-  const parameters = new Map<string, unknown>();
+  const parameters = new Map<string, object>();
   const paths = Object.entries(document.paths ?? {}).map(([path, item]) => {
     const shared = new Set<string>();
     const operations = (["get", "put", "post", "delete", "patch"] as const).flatMap((method) => {
@@ -88,7 +99,8 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       return [[method, { ...operation, parameters: own.length > 0 ? own : undefined }] as const];
     });
     return {
-      pointer: ["paths", path],
+      section: "paths" as const,
+      name: path,
       value: {
         parameters: [...shared, "XWorkspaceId"].map((name) => reference("parameters", name)),
         ...Object.fromEntries(operations),
@@ -98,51 +110,53 @@ function familyNodes(family: RouteFamily): ContractNode[] {
   return [
     ...paths,
     ...Object.entries(document.components?.schemas ?? {}).map(([name, value]) => ({
-      pointer: ["components", "schemas", name],
+      section: "schemas" as const,
+      name,
       value,
     })),
-    ...[...parameters].map(([name, value]) => ({
-      pointer: ["components", "parameters", name],
+    ...Array.from(parameters, ([name, value]) => ({
+      section: "parameters" as const,
+      name,
       value,
     })),
-  ].map(({ pointer, value }) => ({ pointer, value: JSON.parse(JSON.stringify(value)) }));
-}
-
-function valueAt(document: unknown, pointer: readonly string[]): unknown {
-  return pointer.reduce<unknown>(
-    (node, key) => (typeof node === "object" && node !== null ? Reflect.get(node, key) : undefined),
-    document,
-  );
+  ].map((node) => ({ ...node, value: json.parse(JSON.parse(JSON.stringify(node.value))) }));
 }
 
 export function contractDrift(
   specification: string,
   families: readonly RouteFamily[] = routeFamilies,
 ): ContractNode[] {
-  const committed: unknown = YAML.parse(specification);
+  const { paths, components } = committedDocument.parse(YAML.parse(specification));
+  const committed = { paths, ...components };
   return families.flatMap((family) => {
-    const nodes = familyNodes(family);
-    const generated = new Set(nodes.map((node) => node.pointer.join(" ")));
-    const stray = Object.keys(Object(valueAt(committed, ["paths"])))
+    const generated = familyNodes(family);
+    const stray = Object.keys(paths)
       .filter((path) => path === family.prefix || path.startsWith(`${family.prefix}/`))
-      .filter((path) => !generated.has(`paths ${path}`))
-      .map((path) => ({ pointer: ["paths", path], value: undefined }));
+      .filter((path) => !generated.some((node) => node.section === "paths" && node.name === path))
+      .map((name) => ({ section: "paths" as const, name, value: undefined }));
     return [
-      ...nodes.filter((node) => !isDeepStrictEqual(valueAt(committed, node.pointer), node.value)),
+      ...generated.filter(
+        (node) => !isDeepStrictEqual(committed[node.section][node.name], node.value),
+      ),
       ...stray,
     ];
   });
+}
+
+function pointerOf({ section, name }: ContractNode): string[] {
+  return section === "paths" ? [section, name] : ["components", section, name];
 }
 
 function indent(text: string, column: number): string {
   return text.trimEnd().replaceAll(/\n(?!\n)/g, `\n${" ".repeat(column)}`);
 }
 
-function replaceNode(specification: string, { pointer, value }: ContractNode): string {
+function replaceNode(specification: string, node: ContractNode): string {
+  const { name: key, value } = node;
+  const pointer = pointerOf(node);
   const document = YAML.parseDocument(specification);
   const parent = document.getIn(pointer.slice(0, -1), true);
-  const key = pointer.at(-1);
-  if (!YAML.isMap(parent) || !parent.range || key === undefined || value === undefined) {
+  if (!YAML.isMap(parent) || !parent.range || value === undefined) {
     throw new TypeError(`Edit openapi.yaml by hand: ${pointer.join(" ")}`);
   }
   const columnOf = (offset: number) => offset - specification.lastIndexOf("\n", offset - 1) - 1;
@@ -175,8 +189,8 @@ function main(command: string | undefined): void {
   }
   if (command !== "check") throw new TypeError("usage: openapi-routes.ts check|write");
   if (drift.length === 0) return;
-  for (const { pointer, value } of drift) {
-    process.stderr.write(`${pointer.join(" ")}\nschema: ${JSON.stringify(value)}\n`);
+  for (const node of drift) {
+    process.stderr.write(`${pointerOf(node).join(" ")}\nschema: ${JSON.stringify(node.value)}\n`);
   }
   process.stderr.write(
     "openapi.yaml differs from the route schemas; run bun run contract:generate\n",

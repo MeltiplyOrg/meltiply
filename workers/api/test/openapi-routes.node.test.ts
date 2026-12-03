@@ -29,8 +29,8 @@ const changed: RouteFamily = {
   ],
 };
 
-const pointers = (families: readonly RouteFamily[], document = specification) =>
-  contractDrift(document, families).map((node) => node.pointer.join(" "));
+const drifted = (families: readonly RouteFamily[], document = specification) =>
+  contractDrift(document, families).map(({ section, name }) => `${section} ${name}`);
 
 describe("route schemas and openapi.yaml", () => {
   it("agree for every migrated route family", () => {
@@ -39,7 +39,7 @@ describe("route schemas and openapi.yaml", () => {
 
   it("reports an edited constraint and writes back only that node", () => {
     const edited = specification.replace("maxLength: 280", "maxLength: 281");
-    expect(pointers([brandProfileRoutes], edited)).toEqual(["components schemas BrandProfile"]);
+    expect(drifted([brandProfileRoutes], edited)).toEqual(["schemas BrandProfile"]);
 
     const written = applyDrift(edited, contractDrift(edited));
     expect(contractDrift(written)).toEqual([]);
@@ -47,9 +47,9 @@ describe("route schemas and openapi.yaml", () => {
   });
 
   it("adds nodes the specification does not have yet", () => {
-    expect(pointers([changed])).toEqual([
+    expect(drifted([changed])).toEqual([
       "paths /brand-profiles/{profile_id}/summary",
-      "components schemas BrandProfileSummary",
+      "schemas BrandProfileSummary",
     ]);
     const written = applyDrift(specification, contractDrift(specification, [changed]));
     expect(contractDrift(written, [changed])).toEqual([]);
@@ -57,7 +57,7 @@ describe("route schemas and openapi.yaml", () => {
 
   it("reports a committed path the family no longer declares", () => {
     const written = applyDrift(specification, contractDrift(specification, [changed]));
-    expect(pointers([brandProfileRoutes], written)).toEqual([
+    expect(drifted([brandProfileRoutes], written)).toEqual([
       "paths /brand-profiles/{profile_id}/summary",
     ]);
   });

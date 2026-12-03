@@ -1,4 +1,5 @@
 import { isUuid } from "@meltiply/domain";
+import { Predicate } from "effect";
 import { z } from "zod";
 
 import { defineMutation, defineQuery, noInput, type RouteFamily } from "./operation";
@@ -78,7 +79,7 @@ export const BrandProfileColor = z
     ],
     {
       error: (issue) =>
-        typeof issue.input === "string" ? "color is invalid." : "color must be a string.",
+        Predicate.isString(issue.input) ? "color is invalid." : "color must be a string.",
     },
   )
   .meta({
@@ -218,32 +219,33 @@ export const updateBrandProfile = defineMutation({
   errors: [400, 401, 403, 404, 409, 422, 429],
 });
 
+const profileStateChange = {
+  params: profileParams,
+  body: noInput,
+  status: 200,
+  errors: [401, 403, 404, 409, 429],
+} as const;
+
 export const deleteBrandProfile = defineMutation({
+  ...profileStateChange,
   method: "delete",
   path: "/brand-profiles/{profile_id}",
   operationId: "deleteBrandProfile",
   summary: "Permanently delete a brand profile",
   description:
     "Permanently removes a Brand Profile and its profile-owned data. Its\nChannels are locally disconnected first so provider revocation can run\nfrom the durable outbox. Requires the workspace admin role.\n",
-  params: profileParams,
-  body: noInput,
-  status: 200,
   success: { description: "Permanently deleted brand profile.", schema: BrandProfile },
-  errors: [401, 403, 404, 409, 429],
 });
 
 export const restoreBrandProfile = defineMutation({
+  ...profileStateChange,
   method: "post",
   path: "/brand-profiles/{profile_id}/restore",
   operationId: "restoreBrandProfile",
   summary: "Restore a soft-deleted brand profile",
   description:
     "Restores a soft-deleted Brand Profile inside its retention window.\nDisconnected Channels stay disconnected and cancelled Distributions\nstay cancelled; only the profile and its retained data return.\nRequires the workspace admin role.\n",
-  params: profileParams,
-  body: noInput,
-  status: 200,
   success: { description: "Restored active brand profile.", schema: BrandProfile },
-  errors: [401, 403, 404, 409, 429],
 });
 
 export const brandProfileRoutes: RouteFamily = {

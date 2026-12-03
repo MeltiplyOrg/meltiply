@@ -1,5 +1,6 @@
 import type { SessionClaims } from "@meltiply/auth";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { Predicate } from "effect";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { ResolvedActor } from "../src/actor-types";
 import { createApiApp } from "../src/app";
@@ -9,8 +10,6 @@ import {
   FakeBrandProfileStore,
 } from "../src/repositories/fake-brand-profile-repository";
 import { fakeCoreService, fakeEnv } from "../test-support/fakes";
-
-vi.mock("../src/database", () => ({}));
 
 const organizationId = "00000000-0000-4000-8000-000000000001";
 const profileId = "00000000-0000-4000-8000-000000000111";
@@ -82,7 +81,7 @@ async function send({ body, key = "key-1", method, path, role = "admin", storedR
   const response = await app(role, storedRole).request(
     path,
     {
-      body: body === undefined || typeof body === "string" ? body : JSON.stringify(body),
+      body: body === undefined || Predicate.isString(body) ? body : JSON.stringify(body),
       headers: {
         Authorization: "Bearer test-only.jwt",
         "X-Request-ID": "request-1",

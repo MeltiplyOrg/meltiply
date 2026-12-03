@@ -35,7 +35,7 @@ cat >"$repo_fixture/scripts/cloudflare-local/compose.yml" <<'EOF'
 name: meltiply-cloudflare
 services:
   postgres:
-    image: postgres:19.0-alpine
+    image: postgres:18.6-alpine
 EOF
 
 cat >"$fixture/bin/docker" <<'EOF'
@@ -195,11 +195,11 @@ export RESOURCES="$fixture/resources.tsv"
 
 seed_resources() {
   cat >"$RESOURCES" <<'EOF'
-container|c-own-postgres|meltiply-cloudflare-postgres-1|postgres19|meltiply-cloudflare
+container|c-own-postgres|meltiply-cloudflare-postgres-1|postgres18|meltiply-cloudflare
 container|c-own-tempo|meltiply-cloudflare-tempo-1|tempo3|meltiply-cloudflare
 container|c-proc-own|meltiply-cloudflare-run-1|cloudflare-dev/mediaprocessorcontainer|meltiply-cloudflare
-container|c-foreign|meltiply-deadbeef-postgres-1|postgres19|meltiply-deadbeef
-container|c-prefix-sib|meltiply-cloudflare-2-postgres-1|postgres19|meltiply-cloudflare-2
+container|c-foreign|meltiply-deadbeef-postgres-1|postgres18|meltiply-deadbeef
+container|c-prefix-sib|meltiply-cloudflare-2-postgres-1|postgres18|meltiply-cloudflare-2
 container|c-proc-foreign|meltiply-deadbeef-run-1|cloudflare-dev/mediaprocessorcontainer|meltiply-deadbeef
 volume|meltiply-cloudflare_postgres|meltiply-cloudflare
 volume|meltiply-deadbeef_postgres|meltiply-deadbeef

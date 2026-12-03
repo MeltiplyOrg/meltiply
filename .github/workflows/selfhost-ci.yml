@@ -107,10 +107,6 @@ jobs:
           node scripts/selfhost/configure.mjs --ci
       - name: Validate durable broker behavior
         run: docker run --rm -v "$PWD/scripts/selfhost/jobs.test.mjs:/app/scripts/selfhost/jobs.test.mjs:ro" --entrypoint node "${SELFHOST_IMAGE_PREFIX}-runtime:ci" --test scripts/selfhost/jobs.test.mjs
-      - name: Upgrade released PostgreSQL 18 data to 19
-        env:
-          SELFHOST_UPGRADE_FROM: v0.1.0-beta.1
-        run: node scripts/selfhost/postgres-upgrade-check.mjs
       - name: Upgrade and roll back state written by the previous release
         env:
           SELFHOST_UPGRADE_FROM: v0.1.0-beta.1

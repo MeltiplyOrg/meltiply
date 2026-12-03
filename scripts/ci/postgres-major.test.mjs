@@ -13,7 +13,10 @@ const sources = [
   ".github/workflows/extended.yml",
 ].map((path) => [path, readFileSync(resolve(root, path), "utf8")]);
 
-function assertOnePostgresMajor(files) {
+// https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/
+const hyperdriveMaxMajor = 18;
+
+function assertSupportedPostgresMajor(files) {
   const majors = files.map(([path, text]) => {
     const found = [...text.matchAll(/\bpostgres:(?<major>\d+)[.-]/gu)].map(
       (match) => match.groups.major,
@@ -21,15 +24,20 @@ function assertOnePostgresMajor(files) {
     assert.ok(found.length > 0, `${path} must pin a postgres image version`);
     return [path, found];
   });
+  const distinct = new Set(majors.flatMap(([, found]) => found));
   assert.equal(
-    new Set(majors.flatMap(([, found]) => found)).size,
+    distinct.size,
     1,
     `pin one PostgreSQL major everywhere; a new major cannot open existing data: ${JSON.stringify(majors)}`,
+  );
+  assert.ok(
+    Number([...distinct][0]) <= hyperdriveMaxMajor,
+    `use PostgreSQL ${hyperdriveMaxMajor} or older until Hyperdrive supports a newer major`,
   );
 }
 
 test("every PostgreSQL image uses the same major", () => {
-  assertOnePostgresMajor(sources);
+  assertSupportedPostgresMajor(sources);
 });
 
 test("a PostgreSQL major bumped in one file is rejected", () => {
@@ -37,5 +45,13 @@ test("a PostgreSQL major bumped in one file is rejected", () => {
     path,
     path === "compose.selfhost.yml" ? text.replace(/postgres:\d+/u, "postgres:99") : text,
   ]);
-  assert.throws(() => assertOnePostgresMajor(broken), /pin one PostgreSQL major everywhere/u);
+  assert.throws(() => assertSupportedPostgresMajor(broken), /pin one PostgreSQL major everywhere/u);
+});
+
+test("a PostgreSQL major newer than Hyperdrive supports is rejected everywhere at once", () => {
+  const broken = sources.map(([path, text]) => [
+    path,
+    text.replace(/\bpostgres:\d+/gu, `postgres:${hyperdriveMaxMajor + 1}`),
+  ]);
+  assert.throws(() => assertSupportedPostgresMajor(broken), /until Hyperdrive supports/u);
 });

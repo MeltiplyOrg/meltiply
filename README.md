@@ -66,8 +66,6 @@ publishing remain unavailable while their acceptance flags are false.
 | Run the main validation workflow | `make check`          |
 | Build the public site and docs   | `make public-build`   |
 
-A local database volume created on PostgreSQL 18 does not start on 19. To keep its data, run `sh scripts/selfhost/upgrade-postgres.sh --project-directory . -f scripts/cloudflare-local/compose.yml`; to discard it, tear down and run `make setup` again.
-
 `bun run local:teardown` discards the local database and volumes. Change-scoped verification is defined once in [`AGENTS.md`](AGENTS.md).
 
 ## Architecture

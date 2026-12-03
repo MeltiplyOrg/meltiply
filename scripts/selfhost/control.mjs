@@ -21,7 +21,7 @@ const commandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("probe-read"), id: z.uuid(), organizationId: z.uuid() }).strict(),
 ]);
 
-export async function startControl(runtime, jobs, queuePolicies, secret, systemDatabaseUrl) {
+export async function startControl(diagnostics, jobs, queuePolicies, secret, systemDatabaseUrl) {
   const socket = "/tmp/meltiply-admin.sock";
   await rm(socket, { force: true });
   const handleCommand = async (request, response) => {
@@ -152,7 +152,6 @@ export async function startControl(runtime, jobs, queuePolicies, secret, systemD
       } else if (command.action === "replay")
         result = { replayed: jobs.replay(command.queue, command.limit) };
       else {
-        const diagnostics = await runtime.getWorker("diagnostics");
         const queue = Object.keys(queuePolicies)[0];
         const payload = {
           type: "outbox.event",

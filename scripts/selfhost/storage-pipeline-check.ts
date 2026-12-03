@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Effect } from "effect";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { Miniflare } from "miniflare";
 import { z } from "zod";
 import type { Pool } from "../../packages/database/src/index";
 import { createObjectStoreFromEnv, type ObjectStorageEnv } from "../../packages/storage/src/index";
@@ -22,37 +22,35 @@ const userId = "10000000-0000-4000-8000-000000000001";
 const token = z.string().min(1).parse(process.env.PROCESSOR_JOB_TOKEN);
 const endpoint = z.url().parse(process.env.S3_CHECK_ENDPOINT);
 const png = readFileSync(z.string().min(1).parse(process.env.S3_CHECK_IMAGE));
-const runtime = new Miniflare(
-  convertV4MiniflareOptions({
-    host: "127.0.0.1",
-    port: 9091,
-    cf: {},
-    telemetry: { enabled: false },
-    workers: [
-      {
-        name: "pipeline-r2",
-        modules: true,
-        compatibilityDate: wranglerCompatibilityDate(
-          new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
-        ),
-        compatibilityFlags: [],
-        r2Buckets: {
-          ASSETS: {
-            id: "pipeline-assets",
-            s3Credentials: { accessKeyId: "pipeline-access", secretAccessKey: "pipeline-secret" },
-          },
+const runtime = new Miniflare({
+  host: "127.0.0.1",
+  port: 9091,
+  cf: {},
+  telemetry: { enabled: false },
+  workers: [
+    {
+      name: "pipeline-r2",
+      modules: true,
+      compatibilityDate: wranglerCompatibilityDate(
+        new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
+      ),
+      compatibilityFlags: [],
+      r2Buckets: {
+        ASSETS: {
+          id: "pipeline-assets",
+          s3Credentials: { accessKeyId: "pipeline-access", secretAccessKey: "pipeline-secret" },
         },
-        hyperdrives: {
-          DB_AUTHENTICATED:
-            "postgres://meltiply_rls:meltiply-authenticated-local@127.0.0.1:5433/meltiply?sslmode=disable",
-          DB_SYSTEM:
-            "postgres://meltiply_system:meltiply-system-local@127.0.0.1:5433/meltiply?sslmode=disable",
-        },
-        script: "export default { fetch() { return new Response('ok'); } };",
       },
-    ],
-  }),
-);
+      hyperdrives: {
+        DB_AUTHENTICATED:
+          "postgres://meltiply_rls:meltiply-authenticated-local@127.0.0.1:5433/meltiply?sslmode=disable",
+        DB_SYSTEM:
+          "postgres://meltiply_system:meltiply-system-local@127.0.0.1:5433/meltiply?sslmode=disable",
+      },
+      script: "export default { fetch() { return new Response('ok'); } };",
+    },
+  ],
+});
 await runtime.ready;
 const bindings =
   await runtime.getBindings<

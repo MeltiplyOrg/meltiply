@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { parseJsonc } from "../lib/jsonc.mjs";
+
+const root = resolve(import.meta.dirname, "../..");
+const read = (path) => readFile(resolve(root, path), "utf8");
+const lock = JSON.parse(await read("scripts/selfhost/package-lock.json"));
+
+test("the self-host image installs no pre-release dependency", () => {
+  const preReleases = Object.entries(lock.packages)
+    .filter(([path, entry]) => path && !entry.dev && entry.version?.includes("-"))
+    .map(([path, entry]) => `${path}@${entry.version}`);
+  assert.deepEqual(preReleases, [], "Pin or override each one to a stable release (ADR 0003)");
+});
+
+test("the pinned workerd supports every self-hosted compatibility date", async () => {
+  const { version } = lock.packages["node_modules/workerd"];
+  const [, year, month, day] = version.match(/^\d+\.(\d{4})(\d{2})(\d{2})\./);
+  for (const path of [
+    "frontend/app/wrangler.jsonc",
+    "workers/api/wrangler.jsonc",
+    "workers/automation/wrangler.jsonc",
+    "workers/state/wrangler.jsonc",
+  ]) {
+    const { compatibility_date: date } = parseJsonc(await read(path), path);
+    assert.ok(
+      date <= `${year}-${month}-${day}`,
+      `${path} needs ${date}; raise the workerd override in scripts/selfhost/package.json`,
+    );
+  }
+});
+
+test("only the runtime adapter of the self-host image imports Miniflare", async () => {
+  const dockerfile = await read("scripts/selfhost/Dockerfile");
+  const shipped = dockerfile.match(/scripts\/selfhost\/[\w-]+\.mjs(?= )/g);
+  const importers = [];
+  for (const path of new Set(shipped))
+    if (/from "miniflare"/.test(await read(path))) importers.push(path);
+  assert.deepEqual(importers, ["scripts/selfhost/runtime.mjs"]);
+});

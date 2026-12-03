@@ -4,13 +4,13 @@ import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomBytes } from "node:crypto";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { JobStore } from "./jobs.mjs";
 import { SELFHOST_R2_S3_PATH_PREFIX, rewriteAndSignR2S3Request } from "./r2-s3-proxy.mjs";
 import { startControl } from "./control.mjs";
 import { reportingBindings } from "./reporting.mjs";
+import { startRuntime } from "./runtime.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const dist = resolve(root, "dist/selfhost");
@@ -269,103 +269,25 @@ function workerBindings(name) {
   return { ENVIRONMENT: bindings.ENVIRONMENT, VERSION: bindings.VERSION };
 }
 
-function worker(name) {
-  const built = metadata[name];
-  return {
-    name,
-    modules: true,
-    scriptPath: resolve(dist, name, built.entry),
-    compatibilityDate: built.compatibilityDate,
-    compatibilityFlags: built.compatibilityFlags,
-    bindings: workerBindings(name),
-  };
-}
 const proxySecret = randomBytes(32).toString("hex");
-const runtime = new Miniflare(
-  convertV4MiniflareOptions({
-    host: "127.0.0.1",
-    port: 0,
-    cf: {},
-    logRequests: false,
-    telemetry: { enabled: false },
-    resourcePersistencePath: resolve(config.SELFHOST_DATA, "resources"),
-    unsafeLocalExplorer: false,
-    unsafeProxySharedSecret: proxySecret,
-    workers: [
-      {
-        ...worker("frontend"),
-        // Miniflare's loopback entry validates Host and Origin against fetch triggers.
-        routes: [`${new URL(config.APP_URL).hostname}/__selfhost_origin_allow__/*`],
-        serviceBindings: { API: "api" },
-        assets: {
-          directory: resolve(dist, "app"),
-          binding: "ASSETS",
-          routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true },
-          assetConfig: { not_found_handling: "single-page-application" },
-        },
-      },
-      {
-        ...worker("api"),
-        ...(bundledR2 ? { r2Buckets: bundledR2 } : {}),
-        hyperdrives: {
-          DB_SYSTEM: databaseUrl("meltiply_system", config.SELFHOST_DB_SYSTEM_PASSWORD),
-          DB_AUTHENTICATED: databaseUrl("meltiply_rls", config.SELFHOST_DB_AUTHENTICATED_PASSWORD),
-        },
-        durableObjects: {
-          OAUTH_STATE: { className: "OAuthStateCoordinator", scriptName: "state", useSQLite: true },
-        },
-        serviceBindings: {
-          AUTOMATION: "automation",
-          ...(mailConfigured ? { MAIL: { name: "bindings", entrypoint: "MailSender" } } : {}),
-        },
-      },
-      {
-        ...worker("automation"),
-        ...(bundledR2 ? { r2Buckets: bundledR2 } : {}),
-        hyperdrives: {
-          DB_SYSTEM: databaseUrl("meltiply_system", config.SELFHOST_DB_SYSTEM_PASSWORD),
-        },
-        durableObjects: {
-          MEDIA_PROCESSOR: { className: "MediaProcessorContainer", useSQLite: true },
-        },
-        workflows: {
-          REPLY_WORKFLOW: { name: "meltiply-reply-selfhost", className: "ReplyWorkflow" },
-        },
-        serviceBindings: Object.fromEntries(
-          Object.entries(queuePolicies).map(([queue, policy]) => [
-            policy.binding,
-            { name: "bindings", entrypoint: "QueueProducer", props: { queue } },
-          ]),
-        ),
-      },
-      {
-        ...worker("state"),
-        durableObjects: { OAUTH_STATE: { className: "OAuthStateCoordinator", useSQLite: true } },
-      },
-      { ...worker("bindings"), bindings: {}, serviceBindings: { HOST: host } },
-      {
-        ...worker("diagnostics"),
-        ...(bundledR2 ? { r2Buckets: bundledR2 } : {}),
-        durableObjects: {
-          OAUTH_STATE: { className: "OAuthStateCoordinator", scriptName: "state", useSQLite: true },
-        },
-        workflows: {
-          REPLY_WORKFLOW: {
-            name: "meltiply-reply-selfhost",
-            className: "ReplyWorkflow",
-            scriptName: "automation",
-          },
-        },
-      },
-    ],
-  }),
-);
-await runtime.ready;
-const frontend = await runtime.getWorker("frontend");
-const api = await runtime.getWorker("api");
-const automation = await runtime.getWorker("automation");
+const runtime = await startRuntime({
+  dist,
+  metadata,
+  dataDirectory: config.SELFHOST_DATA,
+  appHostname: new URL(config.APP_URL).hostname,
+  proxySecret,
+  workerBindings,
+  bundledR2,
+  databaseUrls: {
+    system: databaseUrl("meltiply_system", config.SELFHOST_DB_SYSTEM_PASSWORD),
+    authenticated: databaseUrl("meltiply_rls", config.SELFHOST_DB_AUTHENTICATED_PASSWORD),
+  },
+  mailConfigured,
+  queuePolicies,
+  host,
+});
 const control = await startControl(
-  runtime,
+  runtime.diagnostics,
   jobs,
   queuePolicies,
   config.SELFHOST_OPERATOR_SECRET,
@@ -386,7 +308,7 @@ async function dispatch() {
         const command = name.startsWith("schedule-")
           ? { action: "schedule", ...rows[0].body }
           : { action: "deliver", queue: name, rows, metrics: jobs.metrics(name) };
-        const response = await automation.fetch("http://automation/internal", {
+        const response = await runtime.automation.fetch("http://automation/internal", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(command),
@@ -488,8 +410,8 @@ async function proxyRequest(incoming, outgoing) {
       init.duplex = "half";
     }
     const response = rewrittenR2Request
-      ? await runtime.dispatchFetch(rewrittenR2Request.url.href, init)
-      : await (url.pathname.startsWith("/operator/") ? api : frontend).fetch(
+      ? await runtime.storage.fetch(rewrittenR2Request.url.href, init)
+      : await (url.pathname.startsWith("/operator/") ? runtime.api : runtime.app).fetch(
           new Request(url, init),
         );
     const responseHeaders = Object.fromEntries(response.headers);

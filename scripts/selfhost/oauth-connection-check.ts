@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { Miniflare } from "miniflare";
 import { z } from "zod";
 import { Effect, Layer } from "effect";
 import { PLATFORM_IDS, type Platform } from "../../packages/domain/src/index";
@@ -193,31 +193,29 @@ const providerFetch: typeof fetch = async (input, init = {}) => {
   throw new Error(`Unexpected controlled provider request: ${url.origin}${url.pathname}`);
 };
 
-const runtime = new Miniflare(
-  convertV4MiniflareOptions({
-    port: 0,
-    cf: {},
-    telemetry: { enabled: false },
-    workers: [
-      {
-        name: "oauth-state-smoke",
-        modules: true,
-        compatibilityDate: wranglerCompatibilityDate(
-          new URL("../../workers/state/wrangler.jsonc", import.meta.url),
-        ),
-        compatibilityFlags: ["nodejs_compat"],
-        scriptPath: "workers/state/dist/index.js",
-        durableObjects: { OAUTH_STATE: { className: "OAuthStateCoordinator", useSQLite: true } },
-        hyperdrives: {
-          DB_AUTHENTICATED:
-            "postgres://meltiply_rls:meltiply-authenticated-local@127.0.0.1:5433/meltiply?sslmode=disable",
-          DB_SYSTEM:
-            "postgres://meltiply_system:meltiply-system-local@127.0.0.1:5433/meltiply?sslmode=disable",
-        },
+const runtime = new Miniflare({
+  port: 0,
+  cf: {},
+  telemetry: { enabled: false },
+  workers: [
+    {
+      name: "oauth-state-smoke",
+      modules: true,
+      compatibilityDate: wranglerCompatibilityDate(
+        new URL("../../workers/state/wrangler.jsonc", import.meta.url),
+      ),
+      compatibilityFlags: ["nodejs_compat"],
+      scriptPath: "workers/state/dist/index.js",
+      durableObjects: { OAUTH_STATE: { className: "OAuthStateCoordinator", useSQLite: true } },
+      hyperdrives: {
+        DB_AUTHENTICATED:
+          "postgres://meltiply_rls:meltiply-authenticated-local@127.0.0.1:5433/meltiply?sslmode=disable",
+        DB_SYSTEM:
+          "postgres://meltiply_system:meltiply-system-local@127.0.0.1:5433/meltiply?sslmode=disable",
       },
-    ],
-  }),
-);
+    },
+  ],
+});
 await runtime.ready;
 const bindings =
   await runtime.getBindings<

@@ -22,7 +22,8 @@ import the library, its `OpenAPIHono` router, or its request validators.
 Neither library's request handling matches the published envelope or the existing
 content-type-agnostic, size-bounded body reader, so the choice rests on using a
 generator without a runtime. As adopted, the library adds nothing to the Worker; the
-Brand Profile schemas and descriptions add about 3 kB gzip to the deployed bundle.
+Brand Profile schemas and descriptions add about 3 kB gzip to the deployed bundle
+and about 8 ms of module load in Node.
 Zod's own `z.toJSONSchema` was not used: it renders some nullable fields as `anyOf`
 and builds no operations.
 

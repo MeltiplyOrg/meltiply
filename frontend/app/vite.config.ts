@@ -154,6 +154,7 @@ export default defineConfig(({ mode, command }) => {
       uiPreview && previewContractPlugin(),
       !uiPreview &&
         cloudflare({
+          inspectorPort: 9230,
           viteEnvironment: { name: "frontend" },
           config: (config) =>
             localApp

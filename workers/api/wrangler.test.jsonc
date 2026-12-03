@@ -2,7 +2,7 @@
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "meltiply-api-test",
   "main": "src/index.ts",
-  "compatibility_date": "2026-07-18",
+  "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
   // Simulated Email Sending binding for @cloudflare/vitest-plugin; tests exercise the
   // mail module through injected doubles, so this stays local-only.

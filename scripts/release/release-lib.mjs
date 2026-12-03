@@ -25,7 +25,6 @@ const hostnamePattern = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])$/;
 const trailingDotPattern = /\.$/;
 const neonEndpointPattern = /^ep-[a-z0-9-]+(?:-pooler)?$/;
 const poolerSuffixPattern = /-pooler$/;
-const wranglerVersionPattern = /^4\.148\.0(?:\s|$)/;
 
 const workerConfigs = {
   api: "workers/api/wrangler.jsonc",
@@ -836,14 +835,16 @@ export async function preflightRelease({
   runCommand,
   spec,
 }) {
+  const expectedWrangler = JSON.parse(await readFile(path.join(repoRoot, "package.json"), "utf8"))
+    .catalog.wrangler;
   const [, wranglerVersion] = await Promise.all([
     verifyReleaseCheckout({ repoRoot, runCommand, spec }),
     runCommand("bun", ["run", "--no-install", "wrangler", "--version"], {
       cwd: repoRoot,
     }),
   ]);
-  if (!wranglerVersionPattern.test(wranglerVersion.stdout.trim())) {
-    throw new Error("release requires Wrangler 4.148.0");
+  if (wranglerVersion.stdout.trim().split(/\s+/)[0] !== expectedWrangler) {
+    throw new Error(`release requires Wrangler ${expectedWrangler}`);
   }
   const requiredSecrets = requiredRemoteSecrets(spec);
   let databaseRoles = { reason: "offline", status: "skipped" };
@@ -870,7 +871,7 @@ export async function preflightRelease({
       Object.entries(requiredSecrets).map(([worker, names]) => [worker, names.length]),
     ),
     status: "ready",
-    wrangler_version: "4.148.0",
+    wrangler_version: expectedWrangler,
   };
 }
 

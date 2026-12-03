@@ -978,6 +978,7 @@ function originalCompatible(job, input, media, startedAt) {
     media: reportMedia(media),
     output: null,
     result: "original_compatible",
+    status: "succeeded",
   };
 }
 
@@ -1161,6 +1162,7 @@ async function processJob(job, signal) {
         sha256: uploaded.sha256,
       },
       result: "optimized",
+      status: "succeeded",
     };
   } finally {
     await rm(directory, { force: true, recursive: true });

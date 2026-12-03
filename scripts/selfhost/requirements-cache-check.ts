@@ -7,6 +7,7 @@ import { Miniflare, convertV4MiniflareOptions, Log, LogLevel } from "miniflare";
 import pg from "pg";
 import { TokenCipher } from "../../packages/secrets/src/index";
 import { LOCAL_ADMIN_URL, LOCAL_SYSTEM_URL, LOCAL_TEST_URL } from "../lib/integration-database";
+import { wranglerCompatibilityDate } from "../lib/wrangler-config";
 
 const selfhost = process.env.SELFHOST_DB_PASSWORD !== undefined;
 const adminUrl = selfhost
@@ -121,7 +122,9 @@ try {
           modules: true,
           modulesRoot: dirname(bundlePath),
           scriptPath: bundlePath,
-          compatibilityDate: "2026-07-18",
+          compatibilityDate: wranglerCompatibilityDate(
+            new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
+          ),
           compatibilityFlags: ["nodejs_compat"],
           bindings: {
             ENVIRONMENT: "local",

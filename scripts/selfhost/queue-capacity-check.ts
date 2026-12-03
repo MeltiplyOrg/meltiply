@@ -7,6 +7,7 @@ import pg from "pg";
 import { z } from "zod";
 import { TokenCipher } from "../../packages/secrets/src/index";
 import { LOCAL_ADMIN_URL, LOCAL_SYSTEM_URL } from "../lib/integration-database";
+import { wranglerCompatibilityDate } from "../lib/wrangler-config";
 
 const bundle = process.env.QUEUE_CAPACITY_BUNDLE;
 if (!bundle)
@@ -96,7 +97,9 @@ async function verifyBatch(concurrency: 1 | 2) {
             modules: true,
             modulesRoot: dirname(scriptPath),
             scriptPath,
-            compatibilityDate: "2026-07-18",
+            compatibilityDate: wranglerCompatibilityDate(
+              new URL("../../workers/automation/wrangler.test.jsonc", import.meta.url),
+            ),
             compatibilityFlags: ["nodejs_compat"],
             bindings: {
               ENVIRONMENT: "test",

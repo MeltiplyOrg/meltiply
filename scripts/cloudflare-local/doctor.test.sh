@@ -29,6 +29,9 @@ case "${1:-}" in
   --version)
     printf 'v24.18.0\n'
     ;;
+  -e)
+    printf '4.170.0'
+    ;;
   *)
     # development-host.mjs invocation: print loopback regardless of args.
     printf '127.0.0.1\n'
@@ -45,7 +48,7 @@ if [[ "${1:-}" == "--version" ]]; then
 fi
 if [[ "${1:-}" == "run" && "${2:-}" == "--no-install" && "${3:-}" == "wrangler" ]]; then
   # doctor runs: wrangler --version | tail -n 1 | tr -d "[:space:]"
-  printf '4.148.0\n'
+  printf '4.170.0\n'
   exit 0
 fi
 printf 'bun %s\n' "$*" >>"${COMMAND_LOG:?}"
@@ -184,6 +187,7 @@ TOKEN_ENCRYPTION_KEY=test-key
 APP_URL=http://127.0.0.1:3000
 EOF
 mkdir -p "$fixture/node_modules"
+printf '{"catalog":{"wrangler":"4.170.0"}}\n' >"$fixture/package.json"
 
 mkdir -p "$fixture/.bin"
 cat >"$fixture/.bin/tofu" <<'EOF'
@@ -261,6 +265,7 @@ code=0
 run_doctor >"$fixture/r1.stdout" 2>"$fixture/r1.stderr" || code=$?
 expect_status 0 r1
 expect_output "$fixture/r1.stdout" '[ok] Node v24.18.0' toolchain
+expect_output "$fixture/r1.stdout" '[ok] Wrangler 4.170.0' wrangler-version
 expect_output "$fixture/r1.stdout" '[ok] API Worker healthy' health
 expect_output "$fixture/r1.stdout" '[ok] API Worker ready' ready
 expect_output "$fixture/r1.stdout" '[ok] Frontend dev server serving' frontend
@@ -312,7 +317,11 @@ expect_output "$fixture/r2d.stderr" 'docker run --privileged --rm tonistiigi/bin
 unset STUB_ARCH STUB_KERNEL STUB_DOCKER_ARCH STUB_BUILDX_PLATFORMS
 cat >"$fixture/bin/node" <<'EOF'
 #!/usr/bin/env bash
-printf 'v20.99.0\n'
+case "${1:-}" in
+  --version) printf 'v20.99.0\n' ;;
+  -e) printf '4.170.0' ;;
+  *) printf '127.0.0.1\n' ;;
+esac
 EOF
 chmod +x "$fixture/bin/node"
 sed -i '/^BETTER_AUTH_SECRET=/d' "$fixture/.env"
@@ -331,6 +340,9 @@ set -euo pipefail
 case "${1:-}" in
   --version)
     printf 'v24.18.0\n'
+    ;;
+  -e)
+    printf '4.170.0'
     ;;
   *)
     printf '127.0.0.1\n'

@@ -12,6 +12,16 @@ updates:
       default-days: 3
     labels:
       - dependencies
+    ignore:
+      - dependency-name: vitest
+      - dependency-name: "@vitest/coverage-*"
+      - dependency-name: "@shadcn/lint"
+      - dependency-name: "@redocly/cli"
+        versions: [">2.39.0"]
+      - dependency-name: agentation
+        versions: [">3.0.2"]
+      - dependency-name: "@apidevtools/swagger-parser"
+        versions: [">=13.1.0"]
     groups:
       routine:
         applies-to: version-updates

@@ -10,6 +10,7 @@ import {
   manifestViolations,
   overrideDeclarations,
   overridePackageName,
+  testRunnerViolations,
 } from "./catalog-drift.mjs";
 
 const entries = catalogEntries({
@@ -129,6 +130,19 @@ describe("catalog drift", () => {
     assert.deepEqual(overrideDeclarations({ "@types/pg": { "@types/node": "catalog:" } }), [
       { actual: "catalog:", key: "@types/pg>@types/node", name: "@types/node" },
     ]);
+  });
+
+  it("keeps the test runner packages on the vitest bundled by vite-plus", () => {
+    assert.deepEqual(
+      testRunnerViolations({ "@vitest/coverage-v8": "5.1.2", vitest: "5.1.1" }, "5.1.1"),
+      [
+        'package.json: catalog.@vitest/coverage-v8 declares "5.1.2"; use 5.1.1, the vitest bundled by vite-plus',
+      ],
+    );
+    assert.deepEqual(
+      testRunnerViolations({ "@vitest/coverage-v8": "5.1.1", vitest: "5.1.1" }, "5.1.1"),
+      [],
+    );
   });
 
   it("fails on deliberate drift and passes after the manifest fix", async (context) => {

@@ -125,6 +125,16 @@ function workspaceManifestPaths(root, rootManifest) {
   return [...new Set(["package.json", ...paths])].sort((left, right) => left.localeCompare(right));
 }
 
+export function testRunnerViolations(catalog, bundledVersion) {
+  return Object.entries(catalog)
+    .filter(([name]) => name === "vitest" || name.startsWith("@vitest/coverage-"))
+    .filter(([, version]) => version !== bundledVersion)
+    .map(
+      ([name, version]) =>
+        `package.json: catalog.${name} declares ${JSON.stringify(version)}; use ${bundledVersion}, the vitest bundled by vite-plus`,
+    );
+}
+
 export function catalogDrift(root = repositoryRoot) {
   const rootManifestPath = join(root, "package.json");
   const rootManifest = readManifest(rootManifestPath);
@@ -149,6 +159,10 @@ export function catalogDrift(root = repositoryRoot) {
       useCatalogReferences: false,
     }),
   );
+  if (rootManifest.catalog?.["vite-plus"]) {
+    const vitePlus = readManifest(join(root, "node_modules", "vite-plus", "package.json"));
+    violations.push(...testRunnerViolations(rootManifest.catalog, vitePlus.dependencies?.vitest));
+  }
   return violations.sort((left, right) => left.localeCompare(right));
 }
 

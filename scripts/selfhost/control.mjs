@@ -37,7 +37,8 @@ export async function startControl(diagnostics, jobs, queuePolicies, secret, sys
       }
       const command = commandSchema.parse(JSON.parse(text));
       let result;
-      if (command.action === "status") result = { queues: jobs.counts() };
+      if (command.action === "status")
+        result = { queues: jobs.counts(), schedules: jobs.scheduleDeliveries() };
       else if (command.action === "token") {
         const now = Math.floor(Date.now() / 1000);
         const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(

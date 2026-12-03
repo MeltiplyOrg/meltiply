@@ -139,3 +139,24 @@ test("schedule slots persist without duplicates and downtime coalesces into a cu
     [{ cron: "0 * * * *", scheduledTime: 14400000 }],
   );
 });
+
+test("schedule deliveries persist across restart and the latest outcome wins", (t) => {
+  const f = fixture(t);
+  assert.deepEqual(f.store.scheduleDeliveries(), []);
+  f.store.recordScheduleDelivery("schedule-hourly", "0 * * * *", 14400000, "exception");
+  f.advance(5000);
+  f.store.recordScheduleDelivery("schedule-hourly", "0 * * * *", 14400000, "ok");
+  f.restart();
+  assert.deepEqual(
+    f.store.scheduleDeliveries().map((row) => ({ ...row })),
+    [
+      {
+        name: "schedule-hourly",
+        cron: "0 * * * *",
+        scheduled_time: 14400000,
+        delivered: 1005000,
+        outcome: "ok",
+      },
+    ],
+  );
+});

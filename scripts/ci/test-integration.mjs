@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 import { loadMigrations } from "../release/release-migrate.mjs";
+import { schemaTypes } from "./schema-types.mjs";
 import {
   assertLocalTestDatabaseUrl,
   integrationDatabaseUrl,
@@ -164,5 +165,10 @@ try {
   await prepareTestDatabase();
 } catch (cause) {
   fail(`failed to prepare the PostgreSQL test database: ${errorMessage(cause)}`);
+}
+try {
+  await schemaTypes({ connectionString: adminUrl, verify: true });
+} catch (cause) {
+  fail(errorMessage(cause));
 }
 runSuites();

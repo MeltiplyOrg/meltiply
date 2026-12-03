@@ -22,6 +22,7 @@ export default defineConfig({
     ignorePatterns: [
       "**/.next/",
       "packages/contracts/src/generated/",
+      "packages/database/src/generated/",
       "workers/*/worker-configuration.d.ts",
       ".gitleaksignore",
       "**/.wrangler/",

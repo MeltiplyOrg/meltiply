@@ -5,12 +5,14 @@ import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomBytes } from "node:crypto";
 import nodemailer from "nodemailer";
+import pg from "pg";
 import { z } from "zod";
 import { JobStore } from "./jobs.mjs";
 import { SELFHOST_R2_S3_PATH_PREFIX, rewriteAndSignR2S3Request } from "./r2-s3-proxy.mjs";
 import { startControl } from "./control.mjs";
 import { reportingBindings } from "./reporting.mjs";
 import { startRuntime } from "./runtime.mjs";
+import { recoverWorkflowInstances } from "./workflow-recovery.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const dist = resolve(root, "dist/selfhost");
@@ -286,14 +288,38 @@ const runtime = await startRuntime({
   queuePolicies,
   host,
 });
+const systemDatabaseUrl = databaseUrl("meltiply_system", config.SELFHOST_DB_SYSTEM_PASSWORD);
 const control = await startControl(
   runtime.diagnostics,
   jobs,
   queuePolicies,
   config.SELFHOST_OPERATOR_SECRET,
-  databaseUrl("meltiply_system", config.SELFHOST_DB_SYSTEM_PASSWORD),
+  systemDatabaseUrl,
 );
 let stopping = false;
+
+async function recoverWorkflows() {
+  const client = new pg.Client({ connectionString: systemDatabaseUrl });
+  await client.connect();
+  try {
+    return await recoverWorkflowInstances(client, runtime.diagnostics);
+  } finally {
+    await client.end();
+  }
+}
+let workflowRecovery;
+try {
+  workflowRecovery = await recoverWorkflows();
+} catch (error) {
+  workflowRecovery = { error: error instanceof Error ? error.message : "recovery failed" };
+}
+console.log(
+  JSON.stringify({
+    event: "selfhost_workflow_recovery",
+    recovered: workflowRecovery.recovered ?? 0,
+    ...(workflowRecovery.error ? { error: workflowRecovery.error } : {}),
+  }),
+);
 
 async function dispatch() {
   while (!stopping) {

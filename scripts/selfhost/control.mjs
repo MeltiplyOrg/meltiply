@@ -19,6 +19,10 @@ const commandSchema = z.discriminatedUnion("action", [
     .strict(),
   z.object({ action: z.literal("probe-write"), id: z.uuid(), organizationId: z.uuid() }).strict(),
   z.object({ action: z.literal("probe-read"), id: z.uuid(), organizationId: z.uuid() }).strict(),
+  z
+    .object({ action: z.literal("workflow-probe-write"), id: z.uuid(), organizationId: z.uuid() })
+    .strict(),
+  z.object({ action: z.literal("workflow-probe-read"), id: z.uuid() }).strict(),
 ]);
 
 export async function startControl(diagnostics, jobs, queuePolicies, secret, systemDatabaseUrl) {
@@ -151,7 +155,44 @@ export async function startControl(diagnostics, jobs, queuePolicies, secret, sys
         }
       } else if (command.action === "replay")
         result = { replayed: jobs.replay(command.queue, command.limit) };
-      else {
+      else if (command.action === "workflow-probe-write") {
+        const client = new pg.Client({ connectionString: systemDatabaseUrl });
+        await client.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query(
+            `INSERT INTO outbox_events
+               (id, org_id, topic, aggregate_type, aggregate_id, dedupe_key, payload, state, published_at)
+             VALUES ($1, $2, 'comment.reply.requested', 'comment', $1, $3, '{}'::jsonb, 'published', now())`,
+            [command.id, command.organizationId, `selfhost-probe:${command.id}`],
+          );
+          await client.query(
+            `INSERT INTO async_job_events
+               (event_key, job_type, aggregate_id, org_id, aggregate_type, lease_expires_at)
+             VALUES ($1, 'comment.reply.requested', $2, $3, 'comment', now() + INTERVAL '150 seconds')`,
+            [`outbox:${command.id}`, command.id, command.organizationId],
+          );
+          await client.query("COMMIT");
+        } catch (error) {
+          await client.query("ROLLBACK").catch(() => undefined);
+          throw error;
+        } finally {
+          await client.end();
+        }
+        const response = await diagnostics.fetch("http://diagnostics/internal", {
+          method: "POST",
+          body: JSON.stringify(command),
+        });
+        if (!response.ok) throw new Error("Workflow probe preparation failed");
+        result = await response.json();
+      } else if (command.action === "workflow-probe-read") {
+        const response = await diagnostics.fetch("http://diagnostics/internal", {
+          method: "POST",
+          body: JSON.stringify(command),
+        });
+        if (!response.ok) throw new Error("Workflow probe read failed");
+        result = await response.json();
+      } else {
         const queue = Object.keys(queuePolicies)[0];
         const payload = {
           type: "outbox.event",

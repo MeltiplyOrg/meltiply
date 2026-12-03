@@ -125,7 +125,7 @@ beforeEach(() => {
 
 describe("Post composition", () => {
   it("rejects an empty new Post as a typed validation failure", async () => {
-    scriptDatabase((sql) => (sql.includes("FROM brand_profiles") ? [{ deleted_at: null }] : []));
+    scriptDatabase((sql) => (sql.includes('from "brand_profiles"') ? [{ deleted_at: null }] : []));
     const error = await failure(
       createPostApiService().createPost(
         env,
@@ -139,7 +139,7 @@ describe("Post composition", () => {
 
   it("keeps a Post with an in-flight cancellation behind the Admin delete gate", async () => {
     const statements = scriptDatabase((sql, params) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("FROM posts")) return [postRow()];
       if (sql.includes("SELECT EXISTS")) {
         const statuses = Array.isArray(params[1]) ? (params[1] as string[]) : [];
@@ -163,7 +163,7 @@ describe("Post composition", () => {
 
   it("stops automatic retries of a deleted Post's failed publications", async () => {
     const statements = scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("UPDATE posts")) return [postRow({ status: "active" })];
       if (sql.includes("FROM posts")) return [postRow()];
       return [];
@@ -186,7 +186,7 @@ describe("Post composition", () => {
 
   it("issues a new publish command when republishing a cancelled Distribution", async () => {
     const statements = scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("UPDATE posts")) return [postRow()];
       if (sql.includes("FOR UPDATE") && sql.includes("FROM posts")) return [postRow()];
       if (sql.includes("FROM post_targets"))
@@ -245,7 +245,7 @@ describe("Post composition", () => {
 describe("Distribution retry", () => {
   it("refuses to republish a Distribution whose Post was deleted", async () => {
     const statements = scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("SELECT brand_profile_id") || sql.includes("post_active"))
         return [{ brand_profile_id: brandProfileId, post_active: false }];
       if (sql.includes("UPDATE distributions"))
@@ -564,7 +564,7 @@ describe("Distribution lifecycle", () => {
   it("reschedules with a command for the new instant", async () => {
     const scheduledAt = new Date(Date.now() + 60_000);
     const statements = scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("post_active"))
         return [{ brand_profile_id: brandProfileId, post_id: postId, post_active: true }];
       if (sql.includes("UPDATE distributions")) return [distributionRow()];
@@ -590,7 +590,7 @@ describe("Distribution lifecycle", () => {
 
   it("refuses manual rescheduling while a Queue owns the instant", async () => {
     scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("post_active"))
         return [{ brand_profile_id: brandProfileId, post_id: postId, post_active: true }];
       if (sql.includes("FROM publishing_queue_memberships"))
@@ -614,7 +614,7 @@ describe("Distribution lifecycle", () => {
 
   it("retries a failed Distribution with a command unique to the request", async () => {
     const statements = scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("post_active"))
         return [{ brand_profile_id: brandProfileId, post_id: postId, post_active: true }];
       if (sql.includes("UPDATE distributions")) return [distributionRow({ status: "queued" })];
@@ -690,7 +690,7 @@ describe("Post reads and drafts", () => {
 
   it("creates a draft with its saved Channel targets", async () => {
     const statements = scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("FROM platform_accounts"))
         return [
           {
@@ -723,7 +723,7 @@ describe("Post reads and drafts", () => {
 
   it("rejects a saved target for another Brand Profile's Channel", async () => {
     scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("FROM platform_accounts"))
         return [
           {
@@ -754,7 +754,7 @@ describe("Post reads and drafts", () => {
 
   it("updates a draft and advances its revision once", async () => {
     const statements = scriptDatabase((sql) => {
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("UPDATE posts")) return [postRow({ title: "Renamed", revision: 3 })];
       if (sql.includes("FROM posts")) return [postRow()];
       return [];
@@ -869,7 +869,7 @@ describe("Asset reads and upload grants", () => {
             active_reservation_bytes: 0,
           },
         ];
-      if (sql.includes("FROM brand_profiles")) return [{ deleted_at: null }];
+      if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("INSERT INTO assets"))
         return [assetRow({ status: "pending_upload", file_size: null })];
       if (sql.includes("INSERT INTO asset_upload_sessions"))

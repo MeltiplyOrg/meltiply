@@ -42,6 +42,9 @@ objection to a frozen `workerd` is answered by the override.
 - Cloudflare does not release or test this pairing. The image checks are the only
   evidence for it, so a `workerd` bump is accepted only when they pass.
 - Miniflare's own binding simulators receive no fixes on the 4 line.
+- Miniflare 4's Node API is narrower: its fetchers take a URL, not a Node
+  `Request`, and an R2 body read through a Node binding proxy cannot be written back
+  as a stream. Code running inside `workerd` is unaffected.
 - Cloudflare describes Miniflare as a development simulator and not a security
   boundary, and marks `workerd` Durable Object disk storage experimental. Both held
   for the previous runtime too; backups remain required.

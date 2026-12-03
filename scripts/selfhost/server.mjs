@@ -412,7 +412,8 @@ async function proxyRequest(incoming, outgoing) {
     const response = rewrittenR2Request
       ? await runtime.storage.fetch(rewrittenR2Request.url.href, init)
       : await (url.pathname.startsWith("/operator/") ? runtime.api : runtime.app).fetch(
-          new Request(url, init),
+          url.href,
+          init,
         );
     const responseHeaders = Object.fromEntries(response.headers);
     const cookies = response.headers.getSetCookie();

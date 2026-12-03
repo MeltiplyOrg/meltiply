@@ -56,9 +56,21 @@ const bindings =
   await runtime.getBindings<
     Required<Pick<ApiWorkerEnv, "ASSETS" | "DB_AUTHENTICATED" | "DB_SYSTEM">>
   >("pipeline-r2");
+// Miniflare's Node binding proxy loses the length of a re-uploaded R2 body; workerd keeps it.
+const assets = new Proxy(bindings.ASSETS, {
+  get(bucket, property) {
+    if (property !== "put") return Reflect.get(bucket, property);
+    return async (...[key, value, options]: Parameters<typeof bucket.put>) =>
+      bucket.put(
+        key,
+        value instanceof ReadableStream ? await new Response(value).arrayBuffer() : value,
+        options,
+      );
+  },
+});
 const providers = [
   {
-    ASSETS: bindings.ASSETS,
+    ASSETS: assets,
     R2_ACCOUNT_ID: "pipeline",
     R2_ACCESS_KEY_ID: "pipeline-access",
     R2_SECRET_ACCESS_KEY: "pipeline-secret",

@@ -8,11 +8,15 @@ const root = resolve(import.meta.dirname, "../..");
 const read = (path) => readFile(resolve(root, path), "utf8");
 const lock = JSON.parse(await read("scripts/selfhost/package-lock.json"));
 
-test("the self-host image installs no pre-release dependency", () => {
+test("the self-host image installs only the pre-releases ADR 0003 excepts", () => {
   const preReleases = Object.entries(lock.packages)
     .filter(([path, entry]) => path && !entry.dev && entry.version?.includes("-"))
-    .map(([path, entry]) => `${path}@${entry.version}`);
-  assert.deepEqual(preReleases, [], "Pin or override each one to a stable release (ADR 0003)");
+    .map(([path]) => path.split("node_modules/").at(-1));
+  assert.deepEqual(
+    preReleases,
+    ["miniflare", "youch"],
+    "Change the exception and this list together",
+  );
 });
 
 test("the pinned workerd supports every self-hosted compatibility date", async () => {
@@ -27,7 +31,7 @@ test("the pinned workerd supports every self-hosted compatibility date", async (
     const { compatibility_date: date } = parseJsonc(await read(path), path);
     assert.ok(
       date <= `${year}-${month}-${day}`,
-      `${path} needs ${date}; raise the workerd override in scripts/selfhost/package.json`,
+      `${path} needs ${date}; upgrade miniflare in scripts/selfhost/package.json`,
     );
   }
 });

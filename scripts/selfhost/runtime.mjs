@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { Miniflare } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 const oauthState = { className: "OAuthStateCoordinator", useSQLite: true };
 const replyWorkflow = { name: "meltiply-reply-selfhost", className: "ReplyWorkflow" };
@@ -77,24 +77,26 @@ function diagnosticsWorker(options) {
 }
 
 export async function startRuntime(options) {
-  const runtime = new Miniflare({
-    host: "127.0.0.1",
-    port: 0,
-    cf: {},
-    logRequests: false,
-    telemetry: { enabled: false },
-    defaultPersistRoot: resolve(options.dataDirectory, "resources"),
-    unsafeLocalExplorer: false,
-    unsafeProxySharedSecret: options.proxySecret,
-    workers: [
-      frontendWorker(options),
-      apiWorker(options),
-      automationWorker(options),
-      { ...worker(options, "state"), durableObjects: { OAUTH_STATE: oauthState } },
-      { ...worker(options, "bindings"), bindings: {}, serviceBindings: { HOST: options.host } },
-      diagnosticsWorker(options),
-    ],
-  });
+  const runtime = new Miniflare(
+    convertV4MiniflareOptions({
+      host: "127.0.0.1",
+      port: 0,
+      cf: {},
+      logRequests: false,
+      telemetry: { enabled: false },
+      resourcePersistencePath: resolve(options.dataDirectory, "resources"),
+      unsafeLocalExplorer: false,
+      unsafeProxySharedSecret: options.proxySecret,
+      workers: [
+        frontendWorker(options),
+        apiWorker(options),
+        automationWorker(options),
+        { ...worker(options, "state"), durableObjects: { OAUTH_STATE: oauthState } },
+        { ...worker(options, "bindings"), bindings: {}, serviceBindings: { HOST: options.host } },
+        diagnosticsWorker(options),
+      ],
+    }),
+  );
   await runtime.ready;
   return {
     api: await runtime.getWorker("api"),

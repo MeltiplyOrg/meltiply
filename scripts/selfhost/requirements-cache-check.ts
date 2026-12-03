@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { Miniflare, Log, LogLevel } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions, Log, LogLevel } from "miniflare";
 import pg from "pg";
 import { TokenCipher } from "../../packages/secrets/src/index";
 import { LOCAL_ADMIN_URL, LOCAL_SYSTEM_URL, LOCAL_TEST_URL } from "../lib/integration-database";
@@ -108,56 +108,58 @@ try {
       await cipher.encrypt("controlled-generation-one"),
     ],
   );
-  runtime = new Miniflare({
-    port: 0,
-    rootPath: dirname(bundlePath),
-    host: "127.0.0.1",
-    cf: {},
-    telemetry: { enabled: false },
-    log: new Log(LogLevel.ERROR),
-    workers: [
-      {
-        name: "requirements-network-smoke",
-        modules: true,
-        modulesRoot: dirname(bundlePath),
-        scriptPath: bundlePath,
-        compatibilityDate: wranglerCompatibilityDate(
-          new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
-        ),
-        compatibilityFlags: ["nodejs_compat"],
-        bindings: {
-          ENVIRONMENT: "local",
-          VERSION: "requirements-network-smoke",
-          ALLOWED_ORIGINS: "http://localhost:3000",
-          APP_URL: "https://requirements-smoke.test",
-          TOKEN_ENCRYPTION_KEY: key,
-          SMOKE_SUBJECT: identity.auth_user_id,
-          SMOKE_EMAIL: identity.email,
-        },
-        hyperdrives: { DB_AUTHENTICATED: authenticatedUrl, DB_SYSTEM: systemUrl },
-        serviceBindings: {
-          REQUIREMENTS_UPSTREAM: async () => {
-            const attempt = ++upstreamCalls;
-            if (held)
-              await new Promise<void>((resolve) => {
-                pending.push(resolve);
+  runtime = new Miniflare(
+    convertV4MiniflareOptions({
+      port: 0,
+      rootPath: dirname(bundlePath),
+      host: "127.0.0.1",
+      cf: {},
+      telemetry: { enabled: false },
+      log: new Log(LogLevel.ERROR),
+      workers: [
+        {
+          name: "requirements-network-smoke",
+          modules: true,
+          modulesRoot: dirname(bundlePath),
+          scriptPath: bundlePath,
+          compatibilityDate: wranglerCompatibilityDate(
+            new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
+          ),
+          compatibilityFlags: ["nodejs_compat"],
+          bindings: {
+            ENVIRONMENT: "local",
+            VERSION: "requirements-network-smoke",
+            ALLOWED_ORIGINS: "http://localhost:3000",
+            APP_URL: "https://requirements-smoke.test",
+            TOKEN_ENCRYPTION_KEY: key,
+            SMOKE_SUBJECT: identity.auth_user_id,
+            SMOKE_EMAIL: identity.email,
+          },
+          hyperdrives: { DB_AUTHENTICATED: authenticatedUrl, DB_SYSTEM: systemUrl },
+          serviceBindings: {
+            REQUIREMENTS_UPSTREAM: async () => {
+              const attempt = ++upstreamCalls;
+              if (held)
+                await new Promise<void>((resolve) => {
+                  pending.push(resolve);
+                });
+              return Response.json({
+                commentAllowed: true,
+                creatorAvatarUrl: "https://example.test/avatar.png",
+                creatorDisplayName: `Attempt ${attempt}`,
+                creatorUsername: "controlled.creator",
+                duetAllowed: false,
+                maxVideoDurationSeconds: 180,
+                platform: "tiktok",
+                privacyLevels: ["PUBLIC_TO_EVERYONE"],
+                stitchAllowed: true,
               });
-            return Response.json({
-              commentAllowed: true,
-              creatorAvatarUrl: "https://example.test/avatar.png",
-              creatorDisplayName: `Attempt ${attempt}`,
-              creatorUsername: "controlled.creator",
-              duetAllowed: false,
-              maxVideoDurationSeconds: 180,
-              platform: "tiktok",
-              privacyLevels: ["PUBLIC_TO_EVERYONE"],
-              stitchAllowed: true,
-            });
+            },
           },
         },
-      },
-    ],
-  });
+      ],
+    }),
+  );
   const origin = (await runtime.ready).origin;
   async function request(id: string, signal?: AbortSignal, expected = 200) {
     const start = performance.now();

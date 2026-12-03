@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-import { Miniflare } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { S3ObjectStore, S3SigV4Signer } from "../../packages/storage/src/index";
 import { wranglerCompatibilityDate } from "../lib/wrangler-config";
 
@@ -29,25 +29,27 @@ const endpoint = externalEndpoint ?? `http://127.0.0.1:${port}`;
 
 const runtime = externalEndpoint
   ? undefined
-  : new Miniflare({
-      host: "127.0.0.1",
-      port,
-      cf: {},
-      logRequests: false,
-      telemetry: { enabled: false },
-      workers: [
-        {
-          compatibilityDate: wranglerCompatibilityDate(
-            new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
-          ),
-          compatibilityFlags: [],
-          modules: true,
-          name: "s3-gateway",
-          r2Buckets: { ASSETS: { id: bucket, s3Credentials: credentials } },
-          script: "export default { fetch() { return new Response('ok'); } };",
-        },
-      ],
-    });
+  : new Miniflare(
+      convertV4MiniflareOptions({
+        host: "127.0.0.1",
+        port,
+        cf: {},
+        logRequests: false,
+        telemetry: { enabled: false },
+        workers: [
+          {
+            compatibilityDate: wranglerCompatibilityDate(
+              new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
+            ),
+            compatibilityFlags: [],
+            modules: true,
+            name: "s3-gateway",
+            r2Buckets: { ASSETS: { id: bucket, s3Credentials: credentials } },
+            script: "export default { fetch() { return new Response('ok'); } };",
+          },
+        ],
+      }),
+    );
 await runtime?.ready;
 
 const signer = new S3SigV4Signer({

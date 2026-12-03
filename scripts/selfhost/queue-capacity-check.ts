@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { Miniflare, Log, LogLevel, type Request as MiniflareRequest } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions, Log, LogLevel } from "miniflare";
 import pg from "pg";
 import { z } from "zod";
 import { TokenCipher } from "../../packages/secrets/src/index";
@@ -83,68 +83,73 @@ async function verifyBatch(concurrency: 1 | 2) {
         [distributions[index], organizationId, profiles[owner], posts[index], accounts[owner]],
       );
     }
-    runtime = new Miniflare({
-      host: "127.0.0.1",
-      port: 0,
-      rootPath: dirname(scriptPath),
-      cf: {},
-      telemetry: { enabled: false },
-      log: new Log(LogLevel.ERROR),
-      workers: [
-        {
-          name: "queue-capacity",
-          modules: true,
-          modulesRoot: dirname(scriptPath),
-          scriptPath,
-          compatibilityDate: wranglerCompatibilityDate(
-            new URL("../../workers/automation/wrangler.test.jsonc", import.meta.url),
-          ),
-          compatibilityFlags: ["nodejs_compat"],
-          bindings: {
-            ENVIRONMENT: "test",
-            DATABASE_POOL_MODE: "request",
-            VERSION: "queue-capacity",
-            TOKEN_ENCRYPTION_KEY: key,
-            PUBLISH_BATCH_CONCURRENCY: String(concurrency),
-            RECURRING_COMMENTS_ENABLED: "false",
-            LOG_SAMPLE_RATE: "0",
-          },
-          hyperdrives: { DB_SYSTEM: systemUrl },
-          r2Buckets: { ASSETS: "queue-capacity" },
-          serviceBindings: {
-            PUBLISH_UPSTREAM: async (request: MiniflareRequest) => {
-              const url = new URL(request.url);
-              if (url.pathname === "/lookup") {
-                const id = accepted.get(url.searchParams.get("operation") ?? "");
-                return new Response(null, {
-                  status: id ? 200 : 404,
-                  ...(id ? { headers: { "x-publication-id": id } } : {}),
-                });
-              }
-              const body = providerRequest.parse(await request.json());
-              active += 1;
-              maximumActive = Math.max(maximumActive, active);
-              const sameAccount = (activeAccounts.get(body.account) ?? 0) + 1;
-              activeAccounts.set(body.account, sameAccount);
-              maximumSameAccount = Math.max(maximumSameAccount, sameAccount);
-              try {
-                await delay(body.caption === "slow" ? 500 : 50);
-                const id = `accepted-${randomUUID()}`;
-                assert.ok(!accepted.has(body.operation), "Provider received a duplicate write");
-                accepted.set(body.operation, id);
-                if (body.caption === "slow") slowCompleted = accepted.size;
-                else if (body.account !== `capacity-${accounts[0]}`)
-                  firstIndependentCompletion = Math.min(firstIndependentCompletion, accepted.size);
-                return new Response(null, { status: 200, headers: { "x-publication-id": id } });
-              } finally {
-                active -= 1;
-                activeAccounts.set(body.account, sameAccount - 1);
-              }
+    runtime = new Miniflare(
+      convertV4MiniflareOptions({
+        host: "127.0.0.1",
+        port: 0,
+        rootPath: dirname(scriptPath),
+        cf: {},
+        telemetry: { enabled: false },
+        log: new Log(LogLevel.ERROR),
+        workers: [
+          {
+            name: "queue-capacity",
+            modules: true,
+            modulesRoot: dirname(scriptPath),
+            scriptPath,
+            compatibilityDate: wranglerCompatibilityDate(
+              new URL("../../workers/automation/wrangler.test.jsonc", import.meta.url),
+            ),
+            compatibilityFlags: ["nodejs_compat"],
+            bindings: {
+              ENVIRONMENT: "test",
+              DATABASE_POOL_MODE: "request",
+              VERSION: "queue-capacity",
+              TOKEN_ENCRYPTION_KEY: key,
+              PUBLISH_BATCH_CONCURRENCY: String(concurrency),
+              RECURRING_COMMENTS_ENABLED: "false",
+              LOG_SAMPLE_RATE: "0",
+            },
+            hyperdrives: { DB_SYSTEM: systemUrl },
+            r2Buckets: { ASSETS: "queue-capacity" },
+            serviceBindings: {
+              PUBLISH_UPSTREAM: async (request) => {
+                const url = new URL(request.url);
+                if (url.pathname === "/lookup") {
+                  const id = accepted.get(url.searchParams.get("operation") ?? "");
+                  return new Response(null, {
+                    status: id ? 200 : 404,
+                    ...(id ? { headers: { "x-publication-id": id } } : {}),
+                  });
+                }
+                const body = providerRequest.parse(await request.json());
+                active += 1;
+                maximumActive = Math.max(maximumActive, active);
+                const sameAccount = (activeAccounts.get(body.account) ?? 0) + 1;
+                activeAccounts.set(body.account, sameAccount);
+                maximumSameAccount = Math.max(maximumSameAccount, sameAccount);
+                try {
+                  await delay(body.caption === "slow" ? 500 : 50);
+                  const id = `accepted-${randomUUID()}`;
+                  assert.ok(!accepted.has(body.operation), "Provider received a duplicate write");
+                  accepted.set(body.operation, id);
+                  if (body.caption === "slow") slowCompleted = accepted.size;
+                  else if (body.account !== `capacity-${accounts[0]}`)
+                    firstIndependentCompletion = Math.min(
+                      firstIndependentCompletion,
+                      accepted.size,
+                    );
+                  return new Response(null, { status: 200, headers: { "x-publication-id": id } });
+                } finally {
+                  active -= 1;
+                  activeAccounts.set(body.account, sameAccount - 1);
+                }
+              },
             },
           },
-        },
-      ],
-    });
+        ],
+      }),
+    );
     const { origin } = await runtime.ready;
     const rows = distributions.map((id, index) => ({
       id: events[index],

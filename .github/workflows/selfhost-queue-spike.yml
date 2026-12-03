@@ -1,0 +1,30 @@
+name: Self-host queue capacity spike
+
+on:
+  push:
+    branches: [claude/147-selfhost-stable-runtime]
+
+permissions:
+  contents: read
+
+jobs:
+  capacity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+        with:
+          selfhost: "true"
+      - env:
+          MELTIPLY_DATABASE_TEST_URL: postgres://meltiply_rls:meltiply-authenticated-local@127.0.0.1:5433/meltiply?sslmode=disable
+        run: |
+          bun run setup --skip-dependencies --skip-image-pull
+          bunx --no-install wrangler deploy workers/automation/test-support/queue-capacity.ts --config workers/automation/wrangler.test.jsonc --dry-run --outdir artifacts/queue-capacity-worker
+          bun build scripts/selfhost/queue-capacity-check.ts --target=node --external miniflare --external pg --external effect --external zod --outfile=scripts/selfhost/.queue-capacity-check.mjs
+          QUEUE_CAPACITY_BUNDLE=artifacts/queue-capacity-worker/queue-capacity.js node scripts/selfhost/.queue-capacity-check.mjs

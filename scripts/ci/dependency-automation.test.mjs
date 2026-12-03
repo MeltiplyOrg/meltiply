@@ -72,10 +72,10 @@ function validateDependabotAutomation(config) {
 
   const actions = blocks.find((block) => ecosystemValue(block) === "github-actions");
   assert.ok(actions, "configure package-ecosystem: github-actions for SHA-pinned actions");
-  assert.equal(
-    directoryValue(actions),
-    '"/"',
-    "GitHub Actions updates must use the repository root",
+  assert.match(
+    actions,
+    /^ {4}directories:\n {6}- "\/"\n {6}- "\/\.github\/actions\/\*"$/mu,
+    "GitHub Actions updates must cover the workflows and every composite action",
   );
 
   for (const block of blocks) {
@@ -153,6 +153,14 @@ test("dependency automation rejects npm ownership of the Bun workspace", () => {
   assert.throws(
     () => validateDependabotAutomation(broken),
     /configure package-ecosystem: bun for the root Bun workspace/u,
+  );
+});
+
+test("dependency automation rejects unwatched composite actions", () => {
+  const broken = config.replace('\n      - "/.github/actions/*"', "");
+  assert.throws(
+    () => validateDependabotAutomation(broken),
+    /GitHub Actions updates must cover the workflows and every composite action/u,
   );
 });
 

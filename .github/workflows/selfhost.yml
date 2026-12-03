@@ -198,6 +198,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      attestations: read
       contents: read
       packages: read
     strategy:
@@ -368,6 +369,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      attestations: read
       contents: read
       packages: read
     strategy:
@@ -432,6 +434,7 @@ jobs:
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh release upload "$RELEASE_TAG" artifacts/release-sboms/*.cdx.json artifacts/release-provenance/*.sigstore.json --clobber
       - name: Publish release tags only after evidence verification

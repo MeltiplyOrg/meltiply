@@ -101,7 +101,8 @@ delivery, media processing, abrupt-restart recovery, and HTTPS.
 
 Ordinary CI has read-only permissions and no registry login. Only published releases
 and explicitly requested manual runs publish to GHCR, after image checks and
-`cloudflare:check` pass. See [self-hosting](self-hosting.md#published-images-and-ci).
+`cloudflare:check` pass. Lockfile and image vulnerability scans only report in
+ordinary CI; high or critical findings block publication. See [self-hosting](self-hosting.md#published-images-and-ci).
 
 ## Caching
 
@@ -119,7 +120,7 @@ Worker runtime tries to read host-only cache paths.
 ## Quality tools
 
 [`install-quality-tool.sh`](../scripts/ci/install-quality-tool.sh) installs pinned,
-SHA-256-verified `gitleaks` and `typos` archives.
+SHA-256-verified secret, spelling, vulnerability-scan, SBOM, and signing tools.
 
 Spelling checks cover generated third-party notice bundles and localization tests.
 File-scoped dictionaries preserve an upstream author's surname and the German month

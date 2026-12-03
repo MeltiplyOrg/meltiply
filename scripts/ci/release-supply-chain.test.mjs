@@ -7,6 +7,7 @@ import { test } from "node:test";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const release = readFileSync(resolve(root, ".github/workflows/selfhost.yml"), "utf8");
 const imageCi = readFileSync(resolve(root, ".github/workflows/selfhost-ci.yml"), "utf8");
+const operatorDocs = readFileSync(resolve(root, "docs/self-hosting.md"), "utf8");
 const evidenceVerification = readFileSync(
   resolve(root, "scripts/ci/verify-image-evidence.sh"),
   "utf8",
@@ -54,6 +55,17 @@ test("jobs using repository verification scripts check out the release revision"
     const section = nextJob === -1 ? remainder : remainder.slice(0, nextJob);
     assert.match(section, /uses: actions\/checkout@d23441a48e516b6c34aea4fa41551a30e30af803/u, job);
   }
+});
+
+test("gh release commands name their repository instead of relying on a checkout", () => {
+  const jobs = release.split(/\n(?= {2}[a-z0-9-]+:\n)/u);
+  for (const job of jobs.filter((section) => section.includes("gh release "))) {
+    assert.match(job, /actions\/checkout@|GH_REPO: \$\{\{ github\.repository \}\}/u);
+  }
+});
+
+test("documented SBOM extraction decodes the Cosign DSSE envelope", () => {
+  assert.match(operatorDocs, /jq -s '\.\[-1\]\.payload \| @base64d \| fromjson \| \.predicate'/u);
 });
 
 test("release assets carry combined CycloneDX SBOMs and provenance", () => {

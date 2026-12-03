@@ -400,14 +400,14 @@ also update `latest`. Architecture-specific commit tags retain the `-amd64` or
 license notices and an SBOM. Release publication scans the lockfiles and exact
 image archives, then signs each platform image and multi-architecture index with
 Cosign keyless OIDC. SLSA provenance and CycloneDX SBOM attestations are pushed to
-GHCR, platform SBOMs and their provenance bundles are combined into release assets,
-and release tags are created only after signature, provenance, and SBOM verification
-succeeds. The workflow uses
+GHCR. Each published GitHub release also carries per-image index provenance bundles
+and combined platform SBOMs. Release tags are created only after signature,
+provenance, and SBOM verification succeeds. The workflow uses
 `GITHUB_TOKEN` with package-write permission, not Cloudflare deployment secrets.
 Configure the GHCR packages as public if unauthenticated pulls are required.
 
-Verify an image before pulling or upgrading. Install Docker, Cosign, GitHub CLI,
-and `jq`, authenticate Docker to GHCR when the package is private, replace `TAG`,
+Verify an image before pulling or upgrading. Install Docker, Cosign 3 or newer,
+GitHub CLI, and `jq`, authenticate Docker to GHCR when the package is private, replace `TAG`,
 and run:
 
 ```bash
@@ -426,7 +426,8 @@ gh attestation verify "oci://$IMAGE@$DIGEST" \
 
 cosign verify-attestation "$IMAGE@$DIGEST" --type cyclonedx \
   --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp="$IDENTITY" | jq -s '.[-1].predicate' > meltiply-runtime.cdx.json
+  --certificate-identity-regexp="$IDENTITY" |
+  jq -s '.[-1].payload | @base64d | fromjson | .predicate' > meltiply-runtime.cdx.json
 ```
 
 Verification must name this repository's release workflow and the immutable image

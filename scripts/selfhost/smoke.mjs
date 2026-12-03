@@ -120,6 +120,8 @@ assert.equal(
 const onboarding = await api("/api/v1/onboarding");
 assert.equal(onboarding.status, "completed");
 assert.equal(onboarding.workspace_named, true);
+const dlqProbeId = randomUUID();
+assert.equal(admin("dlq-probe", dlqProbeId, identity.active_organization.id).prepared, true);
 const reporting = await api("/api/v1/installation/reporting");
 assert.equal(reporting.categories.usage.requested, false);
 assert.equal(reporting.categories.diagnostics.requested, false);
@@ -294,6 +296,44 @@ console.log(
   "SMTP verification, production authentication, RLS database, signed storage, durable queue, and native media processing passed",
 );
 
+async function assertDlqProbe() {
+  const publishQueue = "meltiply-publish-facebook-selfhost";
+  const publishDlq = `${publishQueue}-dlq`;
+  let queueCounts;
+  const exhaustionDeadline = Date.now() + 150000;
+  for (;;) {
+    queueCounts = Object.fromEntries(
+      (admin("status").queues ?? []).map((row) => [row.queue, row.count]),
+    );
+    if ((queueCounts[publishDlq] ?? 0) >= 1) break;
+    assert.ok(
+      Date.now() < exhaustionDeadline,
+      `Retries never dead-lettered: ${JSON.stringify(queueCounts)}`,
+    );
+    await delay(2000);
+  }
+  assert.ok(
+    (queueCounts[publishQueue] ?? 0) === 0,
+    "The poisoned message must leave the source queue",
+  );
+  console.log("A poisoned publish message exhausted its retries and dead-lettered");
+  assert.equal(admin("dlq-release", dlqProbeId).released, 1);
+  assert.equal(admin("replay", publishDlq, "1").replayed, 1);
+  const redeliveryDeadline = Date.now() + 60000;
+  for (;;) {
+    queueCounts = Object.fromEntries(
+      (admin("status").queues ?? []).map((row) => [row.queue, row.count]),
+    );
+    if ((queueCounts[publishQueue] ?? 0) === 0 && (queueCounts[publishDlq] ?? 0) === 0) break;
+    assert.ok(
+      Date.now() < redeliveryDeadline,
+      `Replayed message was never redelivered: ${JSON.stringify(queueCounts)}`,
+    );
+    await delay(2000);
+  }
+  console.log("Dead-letter replay redelivered the message once its lease released");
+}
+
 async function workflowProbe(organizationId) {
   const probeId = randomUUID();
   const since = new Date().toISOString();
@@ -338,6 +378,7 @@ async function assertWorkflowProbeComplete(probeId, timeoutSeconds = 240) {
 
 const probeId = randomUUID();
 assert.equal(admin("probe-write", probeId, identity.active_organization.id).prepared, true);
+await assertDlqProbe();
 const sleeping = await workflowProbe(identity.active_organization.id);
 await crash(compose, ["runtime", "processor"]);
 compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "runtime", "processor");

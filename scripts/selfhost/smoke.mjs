@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { ownerBrowserSession } from "../../frontend/app/e2e/selfhost-auth-smoke.mjs";
 import { cacheSmoke } from "../lib/cache-smoke.mjs";
+import { crash } from "./crash.mjs";
 
 const hexPattern = /^[0-9a-f]+$/u;
 
@@ -269,7 +270,7 @@ console.log(
 
 const probeId = randomUUID();
 assert.equal(admin("probe-write", probeId, identity.active_organization.id).prepared, true);
-compose("kill", "-s", "SIGKILL", "runtime", "processor");
+await crash(compose, ["runtime", "processor"]);
 compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "runtime", "processor");
 assert.deepEqual(admin("probe-read", probeId, identity.active_organization.id), {
   storage: "recovered",

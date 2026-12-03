@@ -1,5 +1,5 @@
 name: Install workspace
-description: Install pinned runtimes and locked dependencies using the Bun download cache.
+description: Install pinned runtimes and locked dependencies.
 inputs:
   selfhost:
     description: Install dependencies for self-hosted runtime tooling.
@@ -14,13 +14,6 @@ runs:
     - uses: oven-sh/setup-bun@v2
       with:
         bun-version: "1.4.2"
-    - name: Restore Bun downloads
-      uses: actions/cache@v5
-      with:
-        path: ~/.bun/install/cache
-        key: bun-v1-${{ runner.os }}-${{ runner.arch }}-1.4.2-${{ hashFiles('bun.lock', 'bunfig.toml', 'package.json', 'patches/**') }}
-        restore-keys: |
-          bun-v1-${{ runner.os }}-${{ runner.arch }}-1.4.2-
     - name: Install locked workspace
       shell: bash
       run: bun install --frozen-lockfile

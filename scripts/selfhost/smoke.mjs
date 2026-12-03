@@ -275,8 +275,46 @@ console.log(
   "SMTP verification, production authentication, RLS database, signed storage, durable queue, and native media processing passed",
 );
 
+async function workflowProbe(organizationId) {
+  const probeId = randomUUID();
+  assert.equal(admin("workflow-probe-write", probeId, organizationId).prepared, true);
+  let running;
+  for (let attempt = 0; attempt < 90; attempt++) {
+    try {
+      running = admin("workflow-probe-read", probeId).status;
+    } catch {
+      running = "queued";
+    }
+    if (running === "running") break;
+    assert.notEqual(running, "complete", "Probe instance must be retrying, not complete");
+    await delay(1000);
+  }
+  assert.equal(
+    running,
+    "running",
+    "Probe instance must be sleeping between step retries before the runtime stops",
+  );
+  return probeId;
+}
+async function assertWorkflowProbeComplete(probeId, timeoutSeconds = 240) {
+  const deadline = Date.now() + timeoutSeconds * 1000;
+  let status;
+  do {
+    status = admin("workflow-probe-read", probeId).status;
+    if (status === "complete") return;
+    assert.ok(!["errored", "terminated"].includes(status), `Probe instance failed: ${status}`);
+    await delay(1000);
+  } while (Date.now() < deadline);
+  assert.equal(
+    status,
+    "complete",
+    "Startup recovery must re-arm a workflow instance that was sleeping when the runtime stopped",
+  );
+}
+
 const probeId = randomUUID();
 assert.equal(admin("probe-write", probeId, identity.active_organization.id).prepared, true);
+const sleeping = await workflowProbe(identity.active_organization.id);
 await crash(compose, ["runtime", "processor"]);
 compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "runtime", "processor");
 assert.deepEqual(admin("probe-read", probeId, identity.active_organization.id), {
@@ -285,6 +323,8 @@ assert.deepEqual(admin("probe-read", probeId, identity.active_organization.id), 
   queue: "recovered",
   workflow: "complete",
 });
+await assertWorkflowProbeComplete(sleeping);
+console.log("Sleeping workflow instances resume after a crash through startup recovery");
 await api("/api/v1/users/me");
 assert.equal((await api(`/api/v1/assets/${upload.asset.id}`)).status, "ready");
 console.log(
@@ -309,6 +349,7 @@ async function verifyFullRestore() {
   const recover = (...command) => execFileSync("docker", [...args, ...command], options);
   const probe = randomUUID();
   assert.equal(admin("probe-write", probe, identity.active_organization.id).prepared, true);
+  const sleeping = await workflowProbe(identity.active_organization.id);
   try {
     const backupStarted = performance.now();
     compose("stop", "runtime", "processor", "smtp-test");
@@ -409,6 +450,35 @@ async function verifyFullRestore() {
       queue: "recovered",
       workflow: "complete",
     });
+    const recoveredProbe = (action) =>
+      JSON.parse(
+        recover(
+          "exec",
+          "-T",
+          "runtime",
+          "node",
+          "scripts/selfhost/admin.mjs",
+          action,
+          sleeping,
+          identity.active_organization.id,
+        ).toString(),
+      );
+    const deadline = Date.now() + 240000;
+    let sleepingStatus;
+    do {
+      sleepingStatus = recoveredProbe("workflow-probe-read").status;
+      if (sleepingStatus === "complete") break;
+      assert.ok(
+        !["errored", "terminated"].includes(sleepingStatus),
+        `Restored probe instance failed: ${sleepingStatus}`,
+      );
+      await delay(1000);
+    } while (Date.now() < deadline);
+    assert.equal(
+      sleepingStatus,
+      "complete",
+      "A workflow instance sleeping at backup must resume after restore through startup recovery",
+    );
     assert.equal(
       (await api("/api/v1/users/me")).active_organization.id,
       identity.active_organization.id,

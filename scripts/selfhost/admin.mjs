@@ -9,9 +9,12 @@ else if (action === "replay")
   command = { action, queue: argument, limit: extra ? Number(extra) : 100 };
 else if (["probe-write", "probe-read"].includes(action))
   command = { action, id: argument, organizationId: extra };
+else if (action === "workflow-probe-write")
+  command = { action, id: argument, organizationId: extra };
+else if (action === "workflow-probe-read") command = { action, id: argument };
 else
   throw new TypeError(
-    "Usage: admin.mjs status | token EMAIL [SUBJECT] | promote-owner EMAIL | replay DLQ [LIMIT] | probe-write UUID ORG_UUID | probe-read UUID ORG_UUID",
+    "Usage: admin.mjs status | token EMAIL [SUBJECT] | promote-owner EMAIL | replay DLQ [LIMIT] | probe-write UUID ORG_UUID | probe-read UUID ORG_UUID | workflow-probe-write UUID ORG_UUID | workflow-probe-read UUID",
   );
 const body = JSON.stringify(command);
 const result = await new Promise((resolve, reject) => {

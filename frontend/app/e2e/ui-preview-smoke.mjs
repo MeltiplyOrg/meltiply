@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
+import { verifyPostsSkeleton } from "./ui-preview-skeleton.mjs";
 
 const origin = "http://127.0.0.1:4173";
 const developmentOrigin = "http://127.0.0.1:4174";
@@ -396,6 +397,7 @@ try {
     [],
     "no preview route may contact an external API, media host, or Provider",
   );
+  await verifyPostsSkeleton(browser, origin);
 } finally {
   for (const context of browser.contexts())
     for (const page of context.pages())

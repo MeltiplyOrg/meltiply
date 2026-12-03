@@ -214,10 +214,11 @@ second layout the page settles away from. One owner per surface:
 `WorkspaceLoadingSkeleton` renders the workspace frame for the router's Suspense
 boundary and session gate, with geometry, palette, and pulse living once in
 `globals.css` so `index.html` can render the same markup for the pre-JavaScript first
-paint. The Posts table placeholder repeats real cell slots through `PostRowCell`, the
-Grid placeholder repeats the `PostCard` anatomy, and the Calendar keeps its real heading
-and dates while only chips become placeholders. Skeletons hide bars from assistive
-technology and announce loading once in visible copy.
+paint. The Posts table keeps its real head and measures sample rows through
+[`MeasuredSkeleton`](frontend-ui.md#measured-skeletons), the Grid placeholder repeats
+the `PostCard` anatomy, and the Calendar keeps its real heading and dates while only
+chips become placeholders. Skeletons hide bars from assistive technology and announce
+loading once.
 
 ### Navigation
 

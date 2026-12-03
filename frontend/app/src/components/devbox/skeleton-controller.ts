@@ -38,17 +38,21 @@ export interface SkeletonRect {
 }
 
 export function captureSkeletonRects(root: ParentNode = document): SkeletonRect[] {
-  return Array.from(root.querySelectorAll(".animate-pulse")).map((element) => {
-    const rect = element.getBoundingClientRect();
-    return {
-      selector: elementSelector(element, ["animate-pulse"]),
-      width: Math.round(rect.width * 10) / 10,
-      height: Math.round(rect.height * 10) / 10,
-      top: Math.round(rect.top * 10) / 10,
-      left: Math.round(rect.left * 10) / 10,
-      slot: element.parentElement,
-    };
-  });
+  return Array.from(root.querySelectorAll(".animate-pulse, [data-measured-skeleton]"))
+    .filter((element) => !element.closest("[data-measured-skeleton] [aria-hidden]"))
+    .map((element) => {
+      const label = element.getAttribute("data-measured-skeleton");
+      const measured = label !== null;
+      const rect = ((measured && element.parentElement) || element).getBoundingClientRect();
+      return {
+        selector: measured ? `measured "${label}"` : elementSelector(element, ["animate-pulse"]),
+        width: Math.round(rect.width * 10) / 10,
+        height: Math.round(rect.height * 10) / 10,
+        top: Math.round(rect.top * 10) / 10,
+        left: Math.round(rect.left * 10) / 10,
+        slot: element.parentElement,
+      };
+    });
 }
 
 export interface SkeletonDiff {

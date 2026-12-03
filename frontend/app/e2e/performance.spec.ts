@@ -26,17 +26,21 @@ const credentials = {
   password: "MeltiplyLocal1!",
 };
 
+function postRows(page: Page) {
+  return page.getByRole("table", { name: "Posts table", exact: true }).locator("[data-post-row]");
+}
+
 async function waitForPosts(page: Page): Promise<void> {
   await waitForWorkspace(page);
   await expect(page.locator("main")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Posts", exact: true })).toBeVisible();
-  await expect(page.locator('[data-post-row]:not([aria-hidden="true"])').first()).toBeVisible({
+  await expect(postRows(page).first()).toBeVisible({
     timeout: 20_000,
   });
 }
 
 async function openFirstPostMedia(page: Page): Promise<void> {
-  const row = page.locator("[data-post-row]").first();
+  const row = postRows(page).first();
   await expect(row).toBeVisible();
   await row.click();
   await expect(page.getByRole("heading", { name: /Attachments/i }).first()).toBeVisible({

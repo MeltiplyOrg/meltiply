@@ -23,7 +23,8 @@ are implementation truth; reference demo features are not product requirements.
 | Theme, consent, clipboard, toast store, animation recipes    | Existing modules in `frontend/shared`                                      |
 | Navigation roster, jump search, Settings, collection state   | `frontend/app/src/components`, owning context/hooks                        |
 | First-run wizard and reporting disclosure                    | `components/onboarding`, `components/settings/reporting-disclosure.tsx`    |
-| Loading placeholders and boot frame                          | `layout/workspace-loading-skeleton.tsx`                                    |
+| Data-surface loading skeletons                               | `@meltiply/ui/measured-skeleton`                                           |
+| Route loading placeholder and boot frame                     | `layout/workspace-loading-skeleton.tsx`                                    |
 | Document and nested-container smooth scrolling               | `layout/smooth-scroll.tsx`                                                 |
 | Sidebar/Settings sign-out                                    | `hooks/use-workspace-sign-out.ts`                                          |
 | Public article search                                        | `frontend/public/src/components/search.tsx`                                |
@@ -53,6 +54,31 @@ contracts differ; deduplication is not a reason to invent a generic abstraction.
 There is one implemented animation path. New animation work extends the shared
 owners. Native reduced motion is an accessibility contract: shared WAAPI effects skip
 spatial travel under `prefers-reduced-motion: reduce`.
+
+### Measured skeletons
+
+`MeasuredSkeleton` draws a loading state by measuring real markup with
+[skullet](https://github.com/lochie/skullet), so a data surface writes no skeleton
+markup. To migrate a surface:
+
+- Pass `sample`: contract-typed sample records rendered through the same components
+  as loaded data (`posts/post-sample.ts`, `posts/post-table-view.tsx`).
+- Keep chrome that is already known (toolbar, table head) outside the sample.
+- Render the owner only while loading and loaded content outside it. skullet saves a
+  copy of content it reveals, `title` and ARIA labels included, to `localStorage`, so
+  the owner takes no content or loading flag.
+- Pass a translated `label`. It is the announcement, so remove any other loading
+  `role="status"` for the same surface. Sample markup is inert and hidden from
+  assistive technology; tests select loaded content by role or within its real owner.
+- Keep the sample near one viewport: drawing cost grows faster than its element count.
+- Delete the hand-built placeholder and cover the surface in
+  `frontend/app/e2e/ui-preview-skeleton.mjs`.
+
+The owner holds the one theme, built from semantic tokens, and the one animation. OS
+reduced motion holds it still; an in-app motion preference must also set
+`--skullet-animation: none`. skullet is pre-1.0 with a single maintainer: it is
+pinned exactly in the catalog and only this owner may import it. Recheck storage
+writes and DevBox capture on every upgrade.
 
 ### Behavior layer
 

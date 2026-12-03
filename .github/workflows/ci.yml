@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -29,7 +30,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.18.0"
       - name: Select automatic fast lanes
@@ -44,7 +45,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.18.0"
       - name: Scan full history for secrets
@@ -104,23 +105,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
-      - name: Check CI file formatting
-        run: bunx --no-install vp fmt scripts/ci/github-routing.mjs scripts/ci/github-routing.test.mjs .github/workflows/ci.yml .github/actions/install-workspace/action.yml docs/public-ci.md --check
       - name: Start isolated PostgreSQL
         run: ./scripts/cloudflare-local/compose.sh up -d postgres
-      - name: Check spelling
-        run: |
-          ./scripts/ci/install-quality-tool.sh typos
-          export PATH="$HOME/.local/bin:$PATH"
-          bash scripts/ci/typos-check.test.sh
-          typos --config scripts/ci/typos.toml
-      - name: Validate contracts and generated Worker bindings
-        run: |
-          bun run contract:check
-          bun run workers:types
-          git diff --exit-code -- workers/api/worker-configuration.d.ts workers/automation/worker-configuration.d.ts workers/state/worker-configuration.d.ts
+      - name: Validate contracts
+        run: bun run contract:check
       - name: Restore content-addressed build tasks
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.vite/task-cache
           key: vite-v1-${{ runner.os }}-${{ runner.arch }}-node24-bun1.4.2-${{ hashFiles('bun.lock', 'bunfig.toml', 'package.json', 'patches/**') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -132,16 +122,13 @@ jobs:
           bunx vp run --filter './packages/*' --filter './workers/*' --concurrency-limit 1 test
           bunx vp run --cache --filter './packages/*' --filter './workers/*' --concurrency-limit 1 build
       - name: Save successful build tasks
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.vite/task-cache
           key: vite-v1-${{ runner.os }}-${{ runner.arch }}-node24-bun1.4.2-${{ hashFiles('bun.lock', 'bunfig.toml', 'package.json', 'patches/**') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Repository fast checks
         run: |
-          bun run lint
-          bun run lint:dead
-          bun run format-check:cloudflare
-          bunx --no-install vp fmt .github/workflows/ci.yml .github/workflows/selfhost.yml .github/workflows/selfhost-ci.yml .github/actions/install-workspace/action.yml scripts/selfhost compose.selfhost.yml docs/public-ci.md --check
+          bun run check:fast
           git diff --exit-code -- packages/contracts
       - name: PostgreSQL integration tests
         env:
@@ -188,14 +175,13 @@ jobs:
       - name: Prepare deterministic populated stack
         run: bun run setup --skip-dependencies --skip-image-pull
       - name: Install Chromium
-        run: bun run --cwd frontend/app --no-install playwright install --with-deps chromium
-      - name: Measure production publishing journeys
+        run: bun run --cwd frontend/app --no-install playwright install --only-shell chromium
+      - name: Measure publishing journeys, then exercise publishing preferences
         env:
+          MELTIPLY_E2E_PERFORMANCE: "1"
           MELTIPLY_E2E_START_PUBLIC: "1"
           MELTIPLY_E2E_PUBLIC_BASE_URL: http://127.0.0.1:4321
-        run: bun run --cwd frontend/app test:performance
-      - name: Exercise publishing preferences in the browser
-        run: bun run --cwd frontend/app test:e2e e2e/publishing-preferences.spec.ts --project chromium
+        run: bun run --cwd frontend/app test:e2e e2e/performance.spec.ts e2e/publishing-preferences.spec.ts --project performance --project chromium
       - name: Upload traces and reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

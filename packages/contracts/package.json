@@ -40,7 +40,7 @@
     "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "@apidevtools/swagger-parser": "13.1.0",
+    "@apidevtools/swagger-parser": "13.0.0",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "ajv": "8.20.0",

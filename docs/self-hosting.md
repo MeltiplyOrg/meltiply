@@ -13,7 +13,8 @@ the production app. The public marketing/documentation site is not built or
 included in these images. The runtime image executes immutable app and Worker
 artifacts with Cloudflare's workerd through Miniflare: no Wrangler dev server,
 watcher, HMR, or source compilation runs at startup. Miniflare is the binding
-host, not the Cloudflare managed service or an availability guarantee.
+host, not the Cloudflare managed service or an availability guarantee; the
+[runtime decision](adr/0003-selfhost-worker-runtime.md) records its limits.
 
 ## Services and differences
 
@@ -420,7 +421,8 @@ tag for all three images; do not mix migration and runtime versions. To upgrade,
 first take a consistent backup, change the tag, pull, and recreate the stack.
 The migration service runs the existing migration ledger before starting the
 runtime. A runtime rollback does not reverse database migrations; restore a
-compatible backup if schema compatibility requires it.
+compatible backup if schema compatibility requires it. A Reply Workflow that is
+waiting to retry when the runtime stops does not resume on its own.
 
 ### Upgrading from PostgreSQL 18
 

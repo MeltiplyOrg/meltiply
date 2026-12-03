@@ -247,7 +247,7 @@ jobs:
           import { tmpdir } from "node:os";
           import path from "node:path";
           import { buildFrontend } from "./scripts/release/release-frontend.mjs";
-          import { loadReleaseInputs, releaseInternals } from "./scripts/release/release-lib.mjs";
+          import { loadReleaseInputs, queueBindings } from "./scripts/release/release-lib.mjs";
           import { runCommand } from "./scripts/release/command-runner.mjs";
           const directory = await mkdtemp(path.join(tmpdir(), "managed-frontend-"));
           try {
@@ -258,7 +258,7 @@ jobs:
               await mkdir(outDir);
               const names = Object.fromEntries(["api", "automation", "state", "frontend"]
                 .map((worker) => [worker, `reviewed-${worker}-${environment}`]));
-              const queues = Object.fromEntries(Object.keys(releaseInternals.queueBindings)
+              const queues = Object.fromEntries(Object.keys(queueBindings)
                 .map((workload) => [workload, `meltiply-${workload}-${environment}`]));
               const inputPath = path.join(outDir, "input.json");
               const iacOutputsPath = path.join(outDir, "iac.json");

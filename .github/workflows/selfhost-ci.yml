@@ -111,6 +111,10 @@ jobs:
         env:
           SELFHOST_UPGRADE_FROM: v0.1.0-beta.1
         run: node scripts/selfhost/postgres-upgrade-check.mjs
+      - name: Upgrade and roll back state written by the previous release
+        env:
+          SELFHOST_UPGRADE_FROM: v0.1.0-beta.1
+        run: node scripts/selfhost/upgrade-check.mjs
       - name: Enable test-only aggregate observation
         run: |
           docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml up -d --wait postgres

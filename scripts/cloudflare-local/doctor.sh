@@ -72,17 +72,23 @@ check_node_version() {
 check_bun_version() {
   [[ "$(bun --version)" == "1.4.2" ]]
 }
+expected_wrangler_version() {
+  node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).catalog.wrangler)' \
+    "$repo_root/package.json"
+}
+
 check_wrangler_version() {
-  [[ "$(bun run --no-install wrangler --version | tail -n 1 | tr -d '[:space:]')" == '4.148.0' ]]
+  [[ "$(bun run --no-install wrangler --version | tail -n 1 | tr -d '[:space:]')" == "$expected_wrangler_version" ]]
 }
 check_opentofu_version() {
   .bin/tofu version -json |
     grep -Eq '"terraform_version"[[:space:]]*:[[:space:]]*"1\.12\.0"'
 }
 
+expected_wrangler_version="$(expected_wrangler_version)"
 record fail "Node v24.18.0" check_node_version
 record fail "Bun 1.4.2" check_bun_version
-record fail "Wrangler 4.148.0" check_wrangler_version
+record fail "Wrangler $expected_wrangler_version" check_wrangler_version
 record fail "OpenTofu 1.12.0" check_opentofu_version
 record fail "Docker daemon reachable" docker info
 record fail "Docker Compose available" docker compose version

@@ -7,8 +7,8 @@ commit hashes.
 ## Quality gate
 
 - `changes`: select application and image lanes from changed paths.
-- `baseline`: full-history secret scan, documentation checks, routing regressions;
-  always runs.
+- `baseline`: full-history secret scan, documentation checks, routing regressions,
+  test file paths named by workflows and package scripts; always runs.
 - `frontend-fast`: app formatting, types, bindings, lint, coverage, production build,
   public-site checks.
 - `cloudflare-fast`: contracts, package/Worker types, tests and builds,

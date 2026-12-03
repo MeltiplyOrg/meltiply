@@ -58,6 +58,7 @@ jobs:
         run: |
           node --test scripts/ci/docs-links.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs
           node scripts/ci/docs-links.mjs
+          node scripts/ci/test-references.mjs
 
   frontend-fast:
     needs: changes

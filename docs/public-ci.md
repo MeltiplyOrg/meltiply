@@ -1,7 +1,8 @@
 # CI checks
 
-[The workflow](../.github/workflows/ci.yml) runs on pushes, pull requests, and manual
-dispatch on ephemeral `ubuntu-24.04` runners. Actions use version tags, not commit hashes.
+[The workflow](../.github/workflows/ci.yml) runs on default-branch pushes, pull requests,
+and manual dispatch on ephemeral `ubuntu-24.04` runners. Actions use version tags, not
+commit hashes.
 
 ## Quality gate
 
@@ -10,8 +11,9 @@ dispatch on ephemeral `ubuntu-24.04` runners. Actions use version tags, not comm
   always runs.
 - `frontend-fast`: app formatting, types, bindings, lint, coverage, production build,
   public-site checks.
-- `cloudflare-fast`: spelling, contracts, Worker bindings, package/Worker types, tests
-  and builds, strict lint, dead code, formatting, PostgreSQL integration.
+- `cloudflare-fast`: contracts, package/Worker types, tests and builds,
+  `check:fast` (Worker bindings, types, strict lint, dead code, formatting, spelling,
+  documentation), PostgreSQL integration.
 - `cloudflare-tooling`: Node tooling suites, shell lifecycle and release regressions,
   supply-chain/SBOM policy, costs.
 - `frontend-performance`: production publishing journey budgets and a browser check
@@ -29,7 +31,7 @@ Lanes run independently after routing. Docs-, PR-template-, and skill-only PRs r
 baseline and the final gate without installing dependencies. The router
 ([`github-routing.mjs`](../scripts/ci/github-routing.mjs)) reads
 [`github-paths.json`](../scripts/ci/github-paths.json). Default-branch pushes compare
-the previous commit; branches compare against their merge base. Manual runs and
+the previous commit; pull requests compare against their merge base. Manual runs and
 unavailable ancestry select every lane.
 
 Jobs use the Node.js and Bun versions pinned by
@@ -103,18 +105,15 @@ and explicitly requested manual runs publish to GHCR, after image checks and
 
 ## Caching
 
-[`install-workspace`](../.github/actions/install-workspace/action.yml) caches Bun's
-download store keyed by OS/architecture, Bun version, lockfile, workspace config, and
-patches; installation always uses `--frozen-lockfile`. Installed `node_modules` is not
-cached. Frontend-only installation passes `selfhost: "false"` to skip the self-hosted
-runtime's npm install.
+Cache only what restores faster than it rebuilds. Bun downloads, installed
+`node_modules`, browser binaries, and the runtime and database image layers are not
+cached. Installation always uses `--frozen-lockfile`; frontend-only installation
+passes `selfhost: "false"` to skip the self-hosted runtime's npm install.
 
-Docker layer caches are isolated by component and architecture; the runtime Dockerfile
-copies manifests, lockfiles, and patches before application source so source-only
-changes reuse dependency layers. The backend lane persists Vite's content-addressed
-task store for type-check and build only — tests, integration tests, secret scans, and
-repository checks run every time. No PostgreSQL state or credentials are cached. Do
-not enable Vitest's filesystem module cache with the pinned Cloudflare test plugin: the
+The processor image keeps a layer cache per architecture. The backend lane persists
+Vite's content-addressed task store for type-check and build only — tests, integration
+tests, secret scans, and repository checks run every time. No PostgreSQL state or
+credentials are cached. Do not enable Vitest's filesystem module cache with the pinned Cloudflare test plugin: the
 Worker runtime tries to read host-only cache paths.
 
 ## Quality tools

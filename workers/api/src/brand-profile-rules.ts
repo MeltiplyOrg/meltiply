@@ -1,10 +1,14 @@
-import type { components } from "@meltiply/contracts/schema";
 import { isoDateTime, type DatabaseError } from "@meltiply/domain";
 
 import { CoreApiError } from "./api-errors";
-import { BRAND_PROFILE_COLOR_VALUES, memberOf } from "./validation";
+import {
+  BrandProfileColor,
+  type BrandProfile,
+  type CreateBrandProfileInput,
+  type UpdateBrandProfileInput,
+} from "./contract/brand-profiles";
 
-export type BrandProfile = components["schemas"]["BrandProfile"];
+export type { BrandProfile, CreateBrandProfileInput, UpdateBrandProfileInput };
 
 export interface BrandProfileRow extends Record<string, unknown> {
   color: string;
@@ -27,20 +31,9 @@ export interface DisconnectableAccountRow extends Record<string, unknown> {
 
 export type BrandProfileRetention = Pick<BrandProfileRow, "deleted_at" | "purge_at">;
 
-export interface CreateBrandProfileInput {
-  color: string;
-  description?: string | null;
-  name: string;
-}
-
-export interface UpdateBrandProfileInput {
-  color?: string;
-  description?: string | null;
-  name?: string;
-}
-
 function brandProfileColor(value: string): BrandProfile["color"] {
-  if (memberOf(BRAND_PROFILE_COLOR_VALUES, value)) return value;
+  const color = BrandProfileColor.safeParse(value);
+  if (color.success) return color.data;
   throw new TypeError("brand profile color is outside the supported palette");
 }
 

@@ -20,11 +20,13 @@ const item = `${collection}/${profileId}`;
 const missing = `${collection}/${unknownId}`;
 const valid = { color: "#b91c1c", name: "Bravo" };
 
+const userId = "00000000-0000-4000-8000-000000000011";
+
 const claims: SessionClaims = {
   organizationId,
   organizationRole: "admin",
   subject: "subject-alpha",
-  userId: "00000000-0000-4000-8000-000000000011",
+  userId,
 };
 
 function app(role: ResolvedActor["role"], storedRole = role) {
@@ -56,7 +58,7 @@ function app(role: ResolvedActor["role"], storedRole = role) {
       email: "alpha@example.test",
       isInstallationOwner: false,
       role,
-      userId: claims.userId,
+      userId,
       workspace: { id: organizationId, name: "Alpha", slug: "alpha" },
     }),
     verifyJwtToken: async () => ({

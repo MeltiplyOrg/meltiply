@@ -1,5 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
+import { errorMessage } from "../../packages/domain/src/index";
 // Bun's isolated linker scopes workspace packages to their declaring workspace.
 import {
   createObjectStoreFromEnv,
@@ -82,26 +83,26 @@ function replyProbePayload(id: string, organizationId: string) {
   };
 }
 
+async function rearmInstances(env: DiagnosticEnv, instanceIds: readonly string[]) {
+  const instances = [];
+  let recovered = 0;
+  for (const id of instanceIds) {
+    try {
+      const instance = await rearmInstance(env, id);
+      if (instance.outcome === "rearmed") recovered++;
+      instances.push(instance);
+    } catch (error) {
+      instances.push({ id, outcome: "failed", error: errorMessage(error, "re-arm failed") });
+    }
+  }
+  return { recovered, instances };
+}
+
 export default {
   async fetch(request: Request, env: DiagnosticEnv): Promise<Response> {
     const command = commandSchema.parse(await request.json());
     if (command.action === "workflow-recover") {
-      const instances = [];
-      let recovered = 0;
-      for (const id of command.instanceIds) {
-        try {
-          const instance = await rearmInstance(env, id);
-          if (instance.outcome === "rearmed") recovered++;
-          instances.push(instance);
-        } catch (error) {
-          instances.push({
-            id,
-            outcome: "failed",
-            error: error instanceof Error ? error.message : "re-arm failed",
-          });
-        }
-      }
-      return Response.json({ recovered, instances });
+      return Response.json(await rearmInstances(env, command.instanceIds));
     }
     if (command.action === "workflow-probe-write") {
       const workflow = await env.REPLY_WORKFLOW.create({

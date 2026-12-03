@@ -81,6 +81,25 @@ assert.equal(
 );
 console.log("Production app, readiness, private routing, and operator authentication passed");
 
+let deliveries;
+for (let attempt = 0; attempt < 60; attempt++) {
+  deliveries = Object.fromEntries((admin("status").schedules ?? []).map((row) => [row.name, row]));
+  if (deliveries["schedule-hourly"] && deliveries["schedule-daily"]) break;
+  await delay(1000);
+}
+for (const name of ["schedule-hourly", "schedule-daily"]) {
+  assert.equal(
+    deliveries[name]?.outcome,
+    "ok",
+    `Cron trigger ${name} must reach the automation Worker: ${JSON.stringify(deliveries[name])}`,
+  );
+  assert.ok(
+    Date.now() - deliveries[name].delivered < 15 * 60 * 1000,
+    `Cron trigger ${name} delivery must be recent`,
+  );
+}
+console.log("Hourly and daily cron triggers reached the automation Worker");
+
 const email = `selfhost-${randomUUID()}@example.com`;
 const password = `Selfhost-${randomUUID()}!`;
 const setupSecret = parseEnv(await readFile(".env.selfhost", "utf8")).AUTH_SETUP_SECRET;

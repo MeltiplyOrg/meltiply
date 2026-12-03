@@ -25,6 +25,10 @@ export class JobStore {
       );
       CREATE INDEX IF NOT EXISTS jobs_due ON jobs(queue, available);
       CREATE TABLE IF NOT EXISTS schedules (name TEXT PRIMARY KEY, slot INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS schedule_deliveries (
+        name TEXT PRIMARY KEY, cron TEXT NOT NULL,
+        scheduled_time INTEGER NOT NULL, delivered INTEGER NOT NULL, outcome TEXT NOT NULL
+      );
     `);
   }
 
@@ -154,6 +158,28 @@ export class JobStore {
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  recordScheduleDelivery(name, cron, scheduledTime, outcome) {
+    this.db
+      .prepare(
+        `INSERT INTO schedule_deliveries (name, cron, scheduled_time, delivered, outcome)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(name) DO UPDATE SET
+           cron = excluded.cron,
+           scheduled_time = excluded.scheduled_time,
+           delivered = excluded.delivered,
+           outcome = excluded.outcome`,
+      )
+      .run(name, cron, scheduledTime, this.now(), outcome);
+  }
+
+  scheduleDeliveries() {
+    return this.db
+      .prepare(
+        "SELECT name, cron, scheduled_time, delivered, outcome FROM schedule_deliveries ORDER BY name",
+      )
+      .all();
   }
 
   counts() {

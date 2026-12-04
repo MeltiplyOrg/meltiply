@@ -83,6 +83,37 @@ function replyProbePayload(id: string, organizationId: string) {
   };
 }
 
+async function subscribeToProbeAttempts(workflow: WorkflowInstance) {
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    try {
+      return await workflow.subscribe({ filter: ["attempt_errored"] });
+    } catch (error) {
+      if (Date.now() >= deadline || !errorMessage(error, "").includes("instance.not_found")) {
+        throw error;
+      }
+      await setTimeout(50);
+    }
+  }
+}
+
+async function observeProbeRetry(workflow: WorkflowInstance) {
+  using subscription = await subscribeToProbeAttempts(workflow);
+  const timeout = new AbortController();
+  try {
+    const next = await Promise.race([
+      subscription.next(),
+      setTimeout(30000, undefined, { signal: timeout.signal }),
+    ]);
+    if (!next || next.done || next.value.type !== "attempt_errored") {
+      throw new Error("Reply Workflow probe did not record a failed attempt");
+    }
+    return next.value;
+  } finally {
+    timeout.abort();
+  }
+}
+
 async function rearmInstances(env: DiagnosticEnv, instanceIds: readonly string[]) {
   const instances = [];
   let recovered = 0;
@@ -109,7 +140,8 @@ export default {
         id: `reply-${command.id}`,
         params: replyProbePayload(command.id, command.organizationId),
       });
-      return Response.json({ prepared: true, workflowId: workflow.id });
+      const retry = await observeProbeRetry(workflow);
+      return Response.json({ prepared: true, workflowId: workflow.id, retry });
     }
     if (command.action === "workflow-probe-read") {
       const workflow = await env.REPLY_WORKFLOW.get(`reply-${command.id}`);

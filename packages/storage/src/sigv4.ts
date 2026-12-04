@@ -455,5 +455,4 @@ export abstract class SigV4UrlSigner implements ObjectUrlSigner {
   signObjectWrite(request: SignedObjectWriteRequest): Promise<string> {
     return this.signer.presign("PUT", request, undefined, request.requiredHeaders);
   }
-
 }

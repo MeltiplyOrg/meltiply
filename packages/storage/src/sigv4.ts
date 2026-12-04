@@ -1,5 +1,4 @@
-import { errorMessage, InvalidRequestError, isLoopbackHostname } from "@meltiply/domain";
-import { Effect } from "effect";
+import { isLoopbackHostname } from "@meltiply/domain";
 
 import { bytesToHex } from "./encoding";
 import { normalizeSegment } from "./keys";
@@ -457,35 +456,4 @@ export abstract class SigV4UrlSigner implements ObjectUrlSigner {
     return this.signer.presign("PUT", request, undefined, request.requiredHeaders);
   }
 
-  signUploadEffect(request: SignedUploadRequest): Effect.Effect<string, InvalidRequestError> {
-    return Effect.tryPromise({
-      catch: (cause) =>
-        new InvalidRequestError({
-          message: errorMessage(cause, "Failed to sign upload URL"),
-        }),
-      try: () => this.signUpload(request),
-    });
-  }
-
-  signMultipartPartEffect(
-    request: SignedMultipartPartRequest,
-  ): Effect.Effect<string, InvalidRequestError> {
-    return Effect.tryPromise({
-      catch: (cause) =>
-        new InvalidRequestError({
-          message: errorMessage(cause, "Failed to sign multipart part URL"),
-        }),
-      try: () => this.signMultipartPart(request),
-    });
-  }
-
-  signDownloadEffect(request: SignedObjectRequest): Effect.Effect<string, InvalidRequestError> {
-    return Effect.tryPromise({
-      catch: (cause) =>
-        new InvalidRequestError({
-          message: errorMessage(cause, "Failed to sign download URL"),
-        }),
-      try: () => this.signDownload(request),
-    });
-  }
 }

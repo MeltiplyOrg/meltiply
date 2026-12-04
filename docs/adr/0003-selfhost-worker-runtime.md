@@ -48,6 +48,9 @@ Miniflare and otherwise record this exception, was followed.
 - Cloudflare describes Miniflare as a development simulator and not a security
   boundary, and marks `workerd` Durable Object disk storage experimental. Backups
   remain required.
-- A Workflow instance that is sleeping or waiting to retry when the runtime stops
-  stays `running` and does not resume. Every version tried
-  [behaves this way](https://github.com/MeltiplyOrg/meltiply/actions/runs/47080980664).
+- The runtime never re-runs a Workflow instance whose process stopped while the
+  instance slept between step retries. [The server](../../scripts/selfhost/workflow-recovery.mjs)
+  re-arms every recent reply instance once at startup, when no instance can be
+  mid-execution, by pausing and resuming it; instance identity derives from the
+  outbox event that created it. An instance the runtime had never started stays
+  queued and waits for reply reconciliation instead.

@@ -2,8 +2,8 @@ import { RequestContext, type RequestContextData } from "@meltiply/domain";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { CoreApiError } from "../api-errors";
-import { fromPromise } from "./route";
+import { CoreApiError } from "../src/api-errors";
+import { fromPromise } from "../src/effect/route";
 
 const testContext: RequestContextData = {
   requestId: "req-1",

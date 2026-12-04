@@ -78,7 +78,6 @@
     "test:dev": "./scripts/cloudflare-local/dev.test.sh",
     "test:quick-tunnel": "node --test scripts/cloudflare-local/quick-tunnel-url.test.mjs",
     "test:tunnel-hostname": "node --test scripts/cloudflare-local/tunnel-hostname.test.mjs",
-    "test:available-port": "node --test scripts/cloudflare-local/available-port.test.mjs",
     "test:wrangler-env": "./scripts/cloudflare-local/wrangler-env.test.sh",
     "test:teardown": "./scripts/cloudflare-local/teardown.test.sh",
     "test:doctor": "./scripts/cloudflare-local/doctor.test.sh",

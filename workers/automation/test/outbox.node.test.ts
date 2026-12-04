@@ -113,6 +113,24 @@ describe("relayOutbox", () => {
     expect(store.publishedIds).toEqual([[eventId(1), eventId(2)]]);
   });
 
+  it("does not publish or acknowledge retired topics", async () => {
+    const store = new FakeOutboxStore();
+    store.events.push(
+      eventRow(eventId(3), "asset.upload.created"),
+      eventRow(eventId(4), "telemetry.retention"),
+    );
+    const { batches, queue } = recordedQueue();
+
+    expect(await runRelay(assetEnv(queue), store)).toEqual({
+      claimed: 2,
+      dead: 0,
+      failed: 2,
+      published: 0,
+    });
+    expect(batches).toEqual([]);
+    expect(store.publishedIds).toEqual([]);
+  });
+
   it("marks every message failed with redacted URLs when a batch send rejects", async () => {
     const store = new FakeOutboxStore();
     store.events.push(eventRow(eventId(5)), eventRow(eventId(6)));

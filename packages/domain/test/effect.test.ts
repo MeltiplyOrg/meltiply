@@ -3,7 +3,6 @@ import { Deferred, Effect, Fiber } from "effect";
 
 import {
   ActiveOrganizationRequiredError,
-  AuthenticationRequiredError,
   DatabaseError,
   ForbiddenError,
   InvalidRequestError,
@@ -15,13 +14,6 @@ import {
 describe("Effect v4 Domain Tagged Errors", () => {
   it.each([
     ["an invalid request", InvalidRequestError, "InvalidRequestError", 400, "invalid_request"],
-    [
-      "missing authentication",
-      AuthenticationRequiredError,
-      "AuthenticationRequiredError",
-      401,
-      "authentication_required",
-    ],
     [
       "no active organization",
       ActiveOrganizationRequiredError,

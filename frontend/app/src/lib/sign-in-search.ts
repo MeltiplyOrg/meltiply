@@ -6,12 +6,24 @@ export type SignInSearch = {
   verified?: true;
 };
 
-export function validateSignInSearch(search: Record<string, unknown>): SignInSearch {
+type SignInSearchInput = {
+  error?: unknown;
+  recovery?: unknown;
+  redirect?: unknown;
+  token?: unknown;
+  verified?: unknown;
+};
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+export function validateSignInSearch(search: SignInSearchInput): SignInSearch {
   return {
     ...("error" in search ? { error: true as const } : {}),
-    ...(typeof search.recovery === "string" ? { recovery: search.recovery } : {}),
-    ...(typeof search.redirect === "string" ? { redirect: search.redirect } : {}),
-    ...(typeof search.token === "string" ? { token: search.token } : {}),
+    ...(isString(search.recovery) ? { recovery: search.recovery } : {}),
+    ...(isString(search.redirect) ? { redirect: search.redirect } : {}),
+    ...(isString(search.token) ? { token: search.token } : {}),
     ...("verified" in search ? { verified: true as const } : {}),
   };
 }

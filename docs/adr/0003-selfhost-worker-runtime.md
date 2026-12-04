@@ -11,8 +11,8 @@ Self-hosting stays on the Miniflare 5 pre-release that
 
 Two pre-releases ship in the runtime image: `miniflare`, and the `youch` build it
 depends on. No stable Miniflare 5 exists. The exception ends when a Miniflare 5
-release without a pre-release label is published: move to it in the same change that
-removes this section, with the upgrade check passing.
+release without a pre-release label is published. Move to it and remove this
+section once the production Compose smoke passes.
 
 ## Why not stable Miniflare 4
 
@@ -43,8 +43,9 @@ Miniflare and otherwise record this exception, was followed.
 
 ## Consequences
 
-- Every self-host image check upgrades and rolls back a volume written by a
-  published release before running the production Compose smoke.
+- Every self-host image check starts the current images on empty volumes and
+  exercises restart and restore with those images. Development volumes do not
+  need to work across image tags.
 - Cloudflare describes Miniflare as a development simulator and not a security
   boundary, and marks `workerd` Durable Object disk storage experimental. Backups
   remain required.

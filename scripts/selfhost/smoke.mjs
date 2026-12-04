@@ -338,31 +338,20 @@ async function assertDlqProbe() {
   console.log("Dead-letter replay redelivered the message once its lease released");
 }
 
-async function workflowProbe(organizationId) {
+function workflowProbe(organizationId) {
   const probeId = randomUUID();
-  const since = new Date().toISOString();
-  assert.equal(admin("workflow-probe-write", probeId, organizationId).prepared, true);
-  for (let attempt = 0; attempt < 90; attempt++) {
-    const lines = compose("logs", "--no-color", "--no-log-prefix", "--since", since, "runtime")
-      .toString()
-      .split("\n");
-    const retried = lines.some((line) => {
-      if (!line.includes(probeId) || !line.startsWith("{")) return false;
-      const entry = JSON.parse(line);
-      return (
-        entry.workflow_id === `reply-${probeId}` &&
-        entry.context?.event === "reply_workflow_step" &&
-        entry.context.outcome === "retry" &&
-        entry.error?.message === "reply event lease is still active"
-      );
-    });
-    if (retried) {
-      assert.equal(admin("workflow-probe-read", probeId).status, "running");
-      return probeId;
-    }
-    await delay(1000);
-  }
-  assert.fail("Reply Workflow probe did not log a retry before shutdown");
+  const { prepared, retry } = admin("workflow-probe-write", probeId, organizationId);
+  assert.equal(prepared, true);
+  assert.equal(retry.instanceId, `reply-${probeId}`);
+  assert.equal(retry.type, "attempt_errored");
+  assert.equal(retry.error.message, "reply event lease is still active");
+  assert.ok(retry.retryDelayMs > 0, "The workflow engine must have recorded a retry delay");
+  assert.ok(
+    Date.now() < retry.timestamp + retry.retryDelayMs,
+    "The workflow must still be in backoff",
+  );
+  console.log("Workflow engine recorded a lease-blocked retry before shutdown");
+  return probeId;
 }
 async function assertWorkflowProbeComplete(probeId, timeoutSeconds = 240) {
   const deadline = Date.now() + timeoutSeconds * 1000;
@@ -383,7 +372,7 @@ async function assertWorkflowProbeComplete(probeId, timeoutSeconds = 240) {
 const probeId = randomUUID();
 assert.equal(admin("probe-write", probeId, identity.active_organization.id).prepared, true);
 await assertDlqProbe();
-const sleeping = await workflowProbe(identity.active_organization.id);
+const sleeping = workflowProbe(identity.active_organization.id);
 await crash(compose, ["runtime", "processor"]);
 compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "runtime", "processor");
 assert.deepEqual(admin("probe-read", probeId, identity.active_organization.id), {
@@ -418,7 +407,7 @@ async function verifyFullRestore() {
   const recover = (...command) => execFileSync("docker", [...args, ...command], options);
   const probe = randomUUID();
   assert.equal(admin("probe-write", probe, identity.active_organization.id).prepared, true);
-  const sleeping = await workflowProbe(identity.active_organization.id);
+  const sleeping = workflowProbe(identity.active_organization.id);
   try {
     const backupStarted = performance.now();
     compose("stop", "runtime", "processor", "smtp-test");

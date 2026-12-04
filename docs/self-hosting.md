@@ -417,12 +417,13 @@ docker compose --env-file .env.selfhost -f compose.selfhost.yml up -d --no-build
 ```
 
 Set `SELFHOST_IMAGE_PREFIX` for a fork's GHCR namespace. Use the same immutable
-tag for all three images; do not mix migration and runtime versions. To upgrade,
-first take a consistent backup, change the tag, pull, and recreate the stack.
-The migration service runs the existing migration ledger before starting the
-runtime. A runtime rollback does not reverse database migrations; restore a
-compatible backup if schema compatibility requires it. Startup re-arms Reply
-Workflow instances that were waiting to retry when the runtime last stopped.
+tag for all three images. For a development cutover, start a separate stack with
+empty volumes. Do not assume state can move between development tags.
+
+Before changing tags on an installation whose data you need, take a consistent
+backup and check schema compatibility. The migration service runs before the
+runtime starts. Rolling back a runtime image does not reverse database migrations.
+On restart, the runtime re-arms sleeping Reply Workflow instances.
 
 ## Administration and recovery
 

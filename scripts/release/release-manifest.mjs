@@ -459,13 +459,7 @@ function validateEvidenceDocument({ content, context, name, spec }) {
     if (JSON.stringify(traffic) !== JSON.stringify(context.expectedTraffic[percentage])) {
       throw new TypeError(`${name} traffic does not match the rollout proof`);
     }
-    validateSmokeHealth(
-      evidence,
-      `${spec.app_url}/api/v1/health`,
-      name,
-      percentage === 100,
-      spec,
-    );
+    validateSmokeHealth(evidence, `${spec.app_url}/api/v1/health`, name, percentage === 100, spec);
     return;
   }
 

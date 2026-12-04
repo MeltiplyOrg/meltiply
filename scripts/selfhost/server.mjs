@@ -346,6 +346,13 @@ async function dispatch() {
         result = { outcome: "exception" };
       }
       jobs.settle(name, rows, result);
+      if (name.startsWith("schedule-"))
+        jobs.recordScheduleDelivery(
+          name,
+          rows[0].body.cron,
+          rows[0].body.scheduledTime,
+          result.outcome ?? "unknown",
+        );
     }
     await delay(250);
   }

@@ -82,12 +82,28 @@ test("recovery skips the runtime round trip when no reply events exist", async (
   assert.deepEqual(result, { recovered: 0, instances: [] });
 });
 
-test("recovery fails when the runtime rejects the re-arm command", async () => {
-  const client = fakeClient([{ id: "a" }]);
-  const diagnostics = {
-    async fetch() {
-      return { ok: false, json: async () => ({}) };
-    },
-  };
-  await assert.rejects(recoverWorkflowInstances(client, diagnostics), /Workflow recovery failed/);
+test("recovery preserves completed results when a later request fails", async (t) => {
+  const client = fakeClient(Array.from({ length: 501 }, (_, index) => ({ id: String(index) })));
+  const failed = { id: "reply-0", outcome: "failed", error: "instance unavailable" };
+  await t.test("non-OK response", () => checkFailure(() => new Response(null, { status: 503 })));
+  await t.test("invalid JSON", () => checkFailure(() => new Response("{")));
+  await t.test("failed fetch", () =>
+    checkFailure(() => {
+      throw new Error("diagnostics unavailable");
+    }),
+  );
+
+  async function checkFailure(fail) {
+    let calls = 0;
+    const diagnostics = {
+      async fetch() {
+        if (++calls === 1) return Response.json({ recovered: 499, instances: [failed] });
+        return fail();
+      },
+    };
+    const result = await recoverWorkflowInstances(client, diagnostics);
+    assert.equal(result.recovered, 499);
+    assert.deepEqual(result.instances, [failed]);
+    assert.match(result.error, /Workflow recovery batch failed/);
+  }
 });

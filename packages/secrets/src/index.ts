@@ -2,8 +2,8 @@ import { errorMessage } from "@meltiply/domain";
 
 const base64PaddingPattern = /=+$/;
 
-const legacyPrefix = "meltiply:v1:";
-const currentPrefix = "meltiply:v2:";
+const ciphertextPrefix = "meltiply:";
+const currentPrefix = `${ciphertextPrefix}v2:`;
 const nonceLength = 12;
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -85,7 +85,7 @@ async function decryptPayload(key: Promise<CryptoKey>, encoded: string): Promise
 
 /**
  * AES-256-GCM token cipher over a key ring. Writes `meltiply:v2:<keyId>:<base64url(nonce ‖ ciphertext)>`;
- * reads v2, key-less v1 (by scanning the ring), and unprefixed plaintext rows unchanged.
+ * Reads v2 and passes through unprefixed local fixture values.
  */
 export class TokenCipher {
   readonly #currentKeyId: string;
@@ -133,7 +133,7 @@ export class TokenCipher {
     return `${currentPrefix}${this.#currentKeyId}:${encodeBase64Url(payload)}`;
   }
 
-  /** Throws `TokenCiphertextError` for an undecryptable v1 or v2 value. */
+  /** Throws `TokenCiphertextError` for unsupported or undecryptable ciphertext. */
   async decrypt(value: string): Promise<string> {
     if (value.startsWith(currentPrefix)) {
       const [keyId, encoded, ...extra] = value.slice(currentPrefix.length).split(":");
@@ -142,16 +142,8 @@ export class TokenCipher {
       }
       return decryptPayload(this.#key(keyId), encoded);
     }
-    if (value.startsWith(legacyPrefix)) {
-      const encoded = value.slice(legacyPrefix.length);
-      for (const keyId of this.#keys.keys()) {
-        try {
-          return await decryptPayload(this.#key(keyId), encoded);
-        } catch (cause) {
-          if (!(cause instanceof TokenCiphertextError)) throw cause;
-        }
-      }
-      throw new TokenCiphertextError("legacy token ciphertext cannot be decrypted");
+    if (value.startsWith(ciphertextPrefix)) {
+      throw new TokenCiphertextError("token ciphertext format is unsupported");
     }
     return value;
   }

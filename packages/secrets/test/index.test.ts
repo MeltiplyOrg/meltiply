@@ -12,7 +12,6 @@ const oldKey = "abcdef0123456789abcdef0123456789";
 const fixedNonce = Uint8Array.from({ length: 12 }, (_, index) => index);
 const CURRENT_CIPHERTEXT =
   "meltiply:v2:current:AAECAwQFBgcICQoLXZfUCrB8t96FqB7VFKGNMefcRDGv564aUK8jGEE6";
-const LEGACY_CIPHERTEXT = "meltiply:v1:AQIDBAUGBwgJCgsMKfH4s3YtSa1xMlA1V2L1sFMHzNCl1B3p7i1p2A";
 
 function cipherOf(...keys: { id: string; material: string }[]) {
   return new TokenCipher({ currentKeyId: "current", keys, randomBytes: () => fixedNonce });
@@ -83,24 +82,16 @@ describe("TokenCipher", () => {
       expect(await currentCipher().decrypt(CURRENT_CIPHERTEXT)).toEqual("provider-token");
     });
 
-    it("a version-one value sealed by a later key of the ring", async () => {
-      const cipher = cipherOf(
-        { id: "current", material: currentKey },
-        { id: "old", material: oldKey },
-      );
-
-      expect(await cipher.decrypt(LEGACY_CIPHERTEXT)).toEqual("legacy-token");
-    });
-
     it("an unprefixed plaintext row", async () => {
       expect(await currentCipher().decrypt("plaintext-token")).toEqual("plaintext-token");
     });
 
-    it("a version-one value no key opens", async () => {
-      await expect(currentCipher().decrypt(LEGACY_CIPHERTEXT)).rejects.toEqual(
-        new TokenCiphertextError("legacy token ciphertext cannot be decrypted"),
-      );
-    });
+    it.each(["meltiply:v1:old-ciphertext", "meltiply:v3:unknown-ciphertext"])(
+      "rejects unsupported ciphertext %s without treating it as plaintext",
+      async (value) => {
+        await expect(currentCipher().decrypt(value)).rejects.toBeInstanceOf(TokenCiphertextError);
+      },
+    );
 
     it.each([
       ["an unknown key ID", "meltiply:v2:missing:AAAA"],

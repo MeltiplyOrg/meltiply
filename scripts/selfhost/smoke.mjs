@@ -81,22 +81,26 @@ assert.equal(
 );
 console.log("Production app, readiness, private routing, and operator authentication passed");
 
+const schedules = ["schedule-hourly", "schedule-daily"];
+const recentDelivery = (delivery) => Date.now() - delivery?.delivered < 15 * 60 * 1000;
 let deliveries;
-for (let attempt = 0; attempt < 60; attempt++) {
+for (let attempt = 0; attempt < 90; attempt++) {
   deliveries = Object.fromEntries((admin("status").schedules ?? []).map((row) => [row.name, row]));
-  if (deliveries["schedule-hourly"] && deliveries["schedule-daily"]) break;
+  if (
+    schedules.every(
+      (name) => deliveries[name]?.outcome === "ok" && recentDelivery(deliveries[name]),
+    )
+  )
+    break;
   await delay(1000);
 }
-for (const name of ["schedule-hourly", "schedule-daily"]) {
+for (const name of schedules) {
   assert.equal(
     deliveries[name]?.outcome,
     "ok",
     `Cron trigger ${name} must reach the automation Worker: ${JSON.stringify(deliveries[name])}`,
   );
-  assert.ok(
-    Date.now() - deliveries[name].delivered < 15 * 60 * 1000,
-    `Cron trigger ${name} delivery must be recent`,
-  );
+  assert.ok(recentDelivery(deliveries[name]), `Cron trigger ${name} delivery must be recent`);
 }
 console.log("Hourly and daily cron triggers reached the automation Worker");
 

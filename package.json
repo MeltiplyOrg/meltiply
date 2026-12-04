@@ -15,7 +15,6 @@
     "dev:api": "./scripts/cloudflare-local/dev-api.sh",
     "local:smoke": "./scripts/cloudflare-local/smoke.sh",
     "db:start": "./scripts/cloudflare-local/database.sh start",
-    "db:migrate": "./scripts/cloudflare-local/database.sh migrate",
     "db:seed": "./scripts/cloudflare-local/database.sh seed",
     "db:lock": "node scripts/ci/migration-lock.mjs --write",
     "catalog:check": "node scripts/ci/catalog-drift.mjs",

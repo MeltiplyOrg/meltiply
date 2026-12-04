@@ -74,9 +74,6 @@ case "${1:-start}" in
   start)
     start
     ;;
-  migrate)
-    start
-    ;;
   seed)
     start
     "${compose[@]}" exec -T postgres /local/seed.sh
@@ -90,7 +87,7 @@ case "${1:-start}" in
     "${compose[@]}" down --volumes postgres
     ;;
   *)
-    echo "usage: $0 {start|migrate|seed|reset|stop}" >&2
+    echo "usage: $0 {start|seed|reset|stop}" >&2
     exit 2
     ;;
 esac

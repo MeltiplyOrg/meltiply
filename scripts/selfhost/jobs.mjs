@@ -152,6 +152,14 @@ export class JobStore {
             .prepare("UPDATE jobs SET available = ? WHERE id = ?")
             .run(this.now() + delay * 1000, row.id);
         }
+        if (queue.startsWith("schedule-")) {
+          this.#recordScheduleDelivery(
+            queue,
+            row.body.cron,
+            row.body.scheduledTime,
+            result.outcome ?? "unknown",
+          );
+        }
       }
       this.db.exec("COMMIT");
     } catch (error) {
@@ -160,7 +168,7 @@ export class JobStore {
     }
   }
 
-  recordScheduleDelivery(name, cron, scheduledTime, outcome) {
+  #recordScheduleDelivery(name, cron, scheduledTime, outcome) {
     this.db
       .prepare(
         `INSERT INTO schedule_deliveries (name, cron, scheduled_time, delivered, outcome)

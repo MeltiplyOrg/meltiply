@@ -1,5 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { z } from "zod";
+import { errorMessage } from "../../packages/domain/src/index";
 // Bun's isolated linker scopes workspace packages to their declaring workspace.
 import {
   createObjectStoreFromEnv,
@@ -82,22 +83,66 @@ function replyProbePayload(id: string, organizationId: string) {
   };
 }
 
+async function subscribeToProbeAttempts(workflow: WorkflowInstance) {
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    try {
+      return await workflow.subscribe({ filter: ["attempt_errored"] });
+    } catch (error) {
+      if (Date.now() >= deadline || !errorMessage(error, "").includes("instance.not_found")) {
+        throw error;
+      }
+      await setTimeout(50);
+    }
+  }
+}
+
+async function observeProbeRetry(workflow: WorkflowInstance) {
+  const subscription = await subscribeToProbeAttempts(workflow);
+  const timeout = new AbortController();
+  try {
+    const next = await Promise.race([
+      subscription.next(),
+      setTimeout(30000, undefined, { signal: timeout.signal }),
+    ]);
+    if (!next || next.done || next.value.type !== "attempt_errored") {
+      throw new Error("Reply Workflow probe did not record a failed attempt");
+    }
+    return next.value;
+  } finally {
+    timeout.abort();
+    subscription[Symbol.dispose]();
+  }
+}
+
+async function rearmInstances(env: DiagnosticEnv, instanceIds: readonly string[]) {
+  const instances = [];
+  let recovered = 0;
+  for (const id of instanceIds) {
+    try {
+      const instance = await rearmInstance(env, id);
+      if (instance.outcome === "rearmed") recovered++;
+      instances.push(instance);
+    } catch (error) {
+      instances.push({ id, outcome: "failed", error: errorMessage(error, "re-arm failed") });
+    }
+  }
+  return { recovered, instances };
+}
+
 export default {
   async fetch(request: Request, env: DiagnosticEnv): Promise<Response> {
     const command = commandSchema.parse(await request.json());
     if (command.action === "workflow-recover") {
-      const instances = [];
-      for (const instanceId of command.instanceIds) {
-        instances.push(await rearmInstance(env, instanceId));
-      }
-      return Response.json({ recovered: instances.length, instances });
+      return Response.json(await rearmInstances(env, command.instanceIds));
     }
     if (command.action === "workflow-probe-write") {
       const workflow = await env.REPLY_WORKFLOW.create({
         id: `reply-${command.id}`,
         params: replyProbePayload(command.id, command.organizationId),
       });
-      return Response.json({ prepared: true, workflowId: workflow.id });
+      const retry = await observeProbeRetry(workflow);
+      return Response.json({ prepared: true, workflowId: workflow.id, retry });
     }
     if (command.action === "workflow-probe-read") {
       const workflow = await env.REPLY_WORKFLOW.get(`reply-${command.id}`);

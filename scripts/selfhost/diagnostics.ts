@@ -98,7 +98,7 @@ async function subscribeToProbeAttempts(workflow: WorkflowInstance) {
 }
 
 async function observeProbeRetry(workflow: WorkflowInstance) {
-  using subscription = await subscribeToProbeAttempts(workflow);
+  const subscription = await subscribeToProbeAttempts(workflow);
   const timeout = new AbortController();
   try {
     const next = await Promise.race([
@@ -111,6 +111,7 @@ async function observeProbeRetry(workflow: WorkflowInstance) {
     return next.value;
   } finally {
     timeout.abort();
+    subscription[Symbol.dispose]();
   }
 }
 

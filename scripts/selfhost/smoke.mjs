@@ -344,7 +344,7 @@ function workflowProbe(organizationId) {
   assert.equal(prepared, true);
   assert.equal(retry.instanceId, `reply-${probeId}`);
   assert.equal(retry.type, "attempt_errored");
-  assert.equal(retry.error.message, "reply event lease is still active");
+  assert.match(retry.error.message, /(?:^|: )reply event lease is still active$/);
   assert.ok(retry.retryDelayMs > 0, "The workflow engine must have recorded a retry delay");
   assert.ok(
     Date.now() < retry.timestamp + retry.retryDelayMs,

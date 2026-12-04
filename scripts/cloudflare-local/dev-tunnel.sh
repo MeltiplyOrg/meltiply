@@ -3,37 +3,14 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# Resolves cloudflared from the explicit override first, then PATH. Both
-# MELTIPLY_CLOUDFLARED_BIN (repository convention) and CLOUDFLARED_BIN (the
-# upstream variable) are honored. An override that names a path but is not
-# executable is authoritative: the function fails rather than silently falling
-# through to a PATH binary the operator did not choose. A bare-name override
-# resolves through PATH like the default lookup.
-#
-# @return 0 and print the executable path; return 1 when cloudflared is absent
-#   or a configured path override cannot be executed.
 resolve_cloudflared() {
-  local candidate resolved
-  for candidate in "${MELTIPLY_CLOUDFLARED_BIN:-}" "${CLOUDFLARED_BIN:-}"; do
-    [[ -n "$candidate" ]] || continue
-    if [[ "$candidate" != */* ]]; then
-      if resolved="$(command -v "$candidate" 2>/dev/null)"; then
-        printf '%s\n' "$resolved"
-        return 0
-      fi
-      continue
-    fi
-    if [[ -x "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-    return 1
-  done
-  if resolved="$(command -v cloudflared 2>/dev/null)"; then
-    printf '%s\n' "$resolved"
-    return 0
+  local candidate="${MELTIPLY_CLOUDFLARED_BIN:-cloudflared}"
+  if [[ "$candidate" == */* ]]; then
+    [[ -x "$candidate" ]] || return 1
+    printf '%s\n' "$candidate"
+    return
   fi
-  return 1
+  command -v "$candidate" 2>/dev/null || command -v cloudflared 2>/dev/null
 }
 
 print_binary() {

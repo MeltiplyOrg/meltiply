@@ -253,7 +253,7 @@ set +e
   PATH="$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9911 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL_MODE=quick \
     TUNNEL_TRANSPORT_PROTOCOL=http2 \
@@ -322,7 +322,7 @@ set +e
   PATH="$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9911 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL_MODE=named \
     TUNNEL_TRANSPORT_PROTOCOL=http2 \
@@ -385,7 +385,7 @@ set +e
   PATH="$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9911 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL_MODE=named \
     TUNNEL_TRANSPORT_PROTOCOL=http2 \
@@ -413,7 +413,7 @@ set +e
   PATH="$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9911 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL=0 \
     MELTIPLY_DEV_FIXTURE="$fixture" \
@@ -442,7 +442,7 @@ set +e
   PATH="$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9911 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     MELTIPLY_DEV_TUNNEL_MODE=quick \
     MELTIPLY_DEV_FIXTURE="$fixture" \
     "$fixture/scripts/cloudflare-local/dev.sh" >"$log_file" 2>&1
@@ -464,7 +464,7 @@ set +e
   PATH="$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9911 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     MELTIPLY_DEV_TUNNEL_MODE=quick \
     MELTIPLY_DEV_FIXTURE="$fixture" \
     "$fixture/scripts/cloudflare-local/dev.sh" >"$log_file" 2>&1
@@ -483,7 +483,7 @@ set +e
   PATH="$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9921 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     MELTIPLY_DEV_FIXTURE="$fixture" \
     "$fixture/scripts/cloudflare-local/dev.sh" >"$log_file" 2>&1
 )
@@ -526,7 +526,7 @@ set +e
   PATH="$fixture/dns-bin:$LAUNCHER_PATH" \
     BUN="$fixture/bin/bun" \
     WRANGLER_DEV_PORT=9911 \
-    FRONTEND_DEV_PORT=9912 \
+    MELTIPLY_FRONTEND_PORT=9912 \
     MELTIPLY_DEV_TUNNEL_MODE=named \
     MELTIPLY_TUNNEL_BRANCH=dev-tunnel \
     MELTIPLY_DEV_FIXTURE="$fixture" \
@@ -555,7 +555,7 @@ EOF
 
 launch_replacement_fixture() {
   exec env PATH="$LAUNCHER_PATH" BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 FRONTEND_DEV_PORT=9912 \
+    WRANGLER_DEV_PORT=9911 MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL=0 MELTIPLY_DEV_FIXTURE="$fixture" \
     "$fixture/scripts/cloudflare-local/dev.sh"

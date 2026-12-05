@@ -25,11 +25,7 @@ export const PlatformIcon = React.memo(function PlatformIcon({
         alt=""
         decoding="async"
         draggable={false}
-        className={cn(
-          "size-full object-contain",
-          spec.darkSrc && "dark:hidden",
-          spec.invertInDark && "dark:invert",
-        )}
+        className={cn("size-full object-contain", spec.darkSrc && "dark:hidden")}
       />
       {spec.darkSrc && (
         <img

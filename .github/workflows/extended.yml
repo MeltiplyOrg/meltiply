@@ -56,7 +56,7 @@ jobs:
           status=0
           node --test lint/*.test.mjs || status=1
           bun run --cwd frontend/app test src/lib/browser-cache.test.tsx src/components/posts/post-row.test.ts src/components/composer/composer.test.tsx src/components/settings-page.test.tsx --coverage.enabled=false || status=1
-          bun run --cwd workers/automation test test/account-analytics.test.ts test/channel-revocation.test.ts --coverage.enabled=false || status=1
+          bun run --cwd workers/automation test:node test/account-analytics.node.test.ts test/channel-revocation.node.test.ts --coverage.enabled=false || status=1
           bun run lint || status=1
           bun run docs:links || status=1
           bun run skills:check || status=1
@@ -134,8 +134,9 @@ jobs:
         run: |
           bun run setup --skip-dependencies --skip-image-pull
           bun run --filter @meltiply/database --filter @meltiply/api-worker --filter @meltiply/automation-worker type-check
-          bun run --cwd workers/api --no-install vp test run test/actor-resolution.test.ts
-          bun run --cwd workers/automation test test/provider-sync-due.test.ts test/worker.test.ts --coverage.enabled=false
+          bun run --cwd workers/api test:contract test/actor-resolution.node.test.ts --coverage.enabled=false
+          bun run --cwd workers/automation test:node test/provider-sync-due.node.test.ts --coverage.enabled=false
+          bun run --cwd workers/automation --no-install vp test run test/worker.test.ts
           bun run --cwd workers/api test:integration test/core-service.integration.test.ts --testNamePattern="summary|analytics|cache"
           bun run --cwd workers/api test:integration test/better-auth.integration.test.ts test/permission-matrix.integration.test.ts test/query-budget.integration.test.ts test/analytics-history.integration.test.ts
           bun run --cwd workers/automation test:integration test/comment-policy.integration.test.ts

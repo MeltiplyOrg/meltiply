@@ -48,7 +48,7 @@ async function verifyBatch(concurrency: 1 | 2) {
   const accepted = new Map<string, string>();
   try {
     await database.query(
-      "INSERT INTO organizations (id, name, slug, plan) VALUES ($1, 'Queue capacity', $2, 'agency')",
+      "INSERT INTO organizations (id, name, slug) VALUES ($1, 'Queue capacity', $2)",
       [organizationId, `queue-capacity-${organizationId}`],
     );
     await database.query(

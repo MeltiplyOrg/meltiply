@@ -102,16 +102,6 @@ type DropdownMenuContentProps = Omit<
   highlight?: boolean;
 };
 
-function renderDropdownMenuPopup(
-  props: React.HTMLAttributes<HTMLDivElement>,
-  state: { open: boolean },
-) {
-  if (props["aria-label"] === undefined) return renderPopupDiv(props, state);
-  // ui-sdk keeps its trigger fallback in aria-labelledby when aria-label names the menu.
-  const { "aria-labelledby": _generatedTriggerName, ...namedProps } = props;
-  return renderPopupDiv(namedProps, state);
-}
-
 export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContentProps>(
   ({ className, sideOffset = 4, highlight = true, children, ...props }, ref) => {
     const [contentRef, setRefs] = useForwardedRef(ref);
@@ -120,7 +110,13 @@ export const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenu
       <MenuContent
         ref={setRefs}
         sideOffset={sideOffset}
-        render={renderDropdownMenuPopup}
+        render={(popupProps, state) => {
+          if (props["aria-label"] === undefined) return renderPopupDiv(popupProps, state);
+          return renderPopupDiv(
+            { ...popupProps, "aria-labelledby": props["aria-labelledby"] },
+            state,
+          );
+        }}
         data-menu-surface=""
         data-menu-fit-trigger="dropdown"
         data-menu-plain={highlight ? undefined : ""}
@@ -290,11 +286,7 @@ export function FilterChecklist<Value extends string>({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className={className}
-        {...(label ? { "aria-label": label, "aria-labelledby": undefined } : {})}
-      >
+      <DropdownMenuContent align="start" className={className} aria-label={label || undefined}>
         {aggregateLabel && (
           <>
             <DropdownMenuCheckboxItem

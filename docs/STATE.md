@@ -7,10 +7,7 @@ declares the active state: `developing`, `stabilizing`, or `production`. Read it
 before refactoring, schema changes, or data operations. Deployment environment names
 do not select this policy.
 
-In every state, ask the user before changing the OpenAPI specifications in
-`packages/contracts`; change them only when genuinely required. Existing migration
-files are immutable: add migrations rather than editing, reordering, or consolidating
-them.
+Public OpenAPI changes require explicit approval.
 
 ## `developing`
 
@@ -24,7 +21,6 @@ The project is in active pre-production development. Velocity, code cleanliness,
 
 ### Database schema and migrations
 
-- **Migration-only schema changes**: Apply every schema change by adding a new migration script in `packages/database/migrations/`; never edit, reorder, or consolidate existing migration files.
 - **Breaking schema alterations**: Add, rename, modify, or drop tables, columns, indexes, and constraints through new migrations without multi-phase migration wrappers.
 - **No dual-write or backward-compatibility layers**: Write queries directly against the new schema; omit fallback columns and legacy query paths.
 

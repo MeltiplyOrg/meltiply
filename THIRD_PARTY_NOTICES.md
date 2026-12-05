@@ -4,9 +4,9 @@ Meltiply's [GNU Affero General Public License](LICENSE.md) covers original Melti
 
 Keep this index and the relevant files in [`LICENSES`](LICENSES) with redistributed source. Preserve existing copyright headers. When adapting Apache-licensed files, mark the changed files prominently and retain any upstream NOTICE file that accompanies the copied work. This index does not replace notices required inside a distributed application or container.
 
-## Copied development skills
+## Development-tool provenance
 
-Paths below are relative to `.agents/skills/`. Attribution covers the named directory and its copied references, scripts, and assets; local adaptations do not change the underlying license.
+The former `.agents/skills/` paths below are retained for source-history attribution. Only the Impeccable detector code remains active under `lint/anti-slop/vendor/impeccable/`; it retains the upstream license and NOTICE.
 
 | Local directories                                                                                                                                                                                                                                                        | Upstream                                                                           | Terms                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -21,7 +21,7 @@ Paths below are relative to `.agents/skills/`. Attribution covers the named dire
 | `ui-sdk`                                                                                                                                                                                                                                                                 | [Vercel Labs UI SDK](https://github.com/vercel-labs/ui)                            | [Apache-2.0](LICENSES/vercel-labs-ui.txt)                                                                                                |
 | Historical source material for the local `frontend-design` wrapper                                                                                                                                                                                                       | [Anthropic skills](https://github.com/anthropics/skills)                           | [Original Apache-2.0 text](LICENSES/anthropic-frontend-design.txt), restored from local Git history rather than a later upstream license |
 
-The pack-managed [Essential Kit skills](https://github.com/Essential-kit/skills) are installed from the commit pinned in [`scripts/skills/sync.mjs`](scripts/skills/sync.mjs) with `bun run skills:sync`; see [agent skills](docs/agents/skills.md). `diagnosing-bugs` is retained from an earlier revision of the same pack. Its local `CONTEXT.md` naming is an adaptation of the pack's `GLOSSARY.md` naming.
+The former managed Essential Kit set was pinned to `c4ab13ac0cc2dd236adbe2d1830eb41dacbff6cf`; `diagnosing-bugs` came from an earlier revision.
 
 Impeccable's required [upstream NOTICE](LICENSES/impeccable-NOTICE.md) is preserved separately. Its `reference/ios.md` and `reference/android.md` derive from [ehmo/platform-design-skills](https://github.com/ehmo/platform-design-skills); those references also retain the [upstream MIT terms](LICENSES/platform-design-skills.txt).
 

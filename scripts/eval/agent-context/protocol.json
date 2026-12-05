@@ -1,0 +1,29 @@
+{
+  "snapshot": "fb8e649",
+  "taskSource": "#209 (shared dropdown accessible names); replay with explicit aria-labelledby precedence",
+  "task": "Fix the accessible-name regression in the shared dropdown menu. Menus like the Platforms checklist must expose the explicit menu label rather than the changing trigger label. Where a caller supplies aria-labelledby, preserve normal DOM accessible-name precedence; when a caller supplies neither naming prop, retain the trigger-based name. Keep existing keyboard and checklist behavior and add focused regression coverage. Make the changes in the checkout; don't open a PR.",
+  "conditions": {
+    "A": "Native harness discovery of the original root and skill pointers, with the original skill bodies and internal documentation available on demand",
+    "B": "Minimal root plus the domain glossary, product/design intent, project state and ADRs; no skills",
+    "C": "Minimal root only; no skills or internal docs"
+  },
+  "minimalRoot": "# Meltiply\n\nGet explicit approval before changing the public OpenAPI spec. Reset only isolated, disposable data.\n",
+  "domainRootSuffix": "\nUse [domain vocabulary](docs/CONTEXT.md), [product intent](docs/PRODUCT.md), [design intent](docs/DESIGN.md), and the applicable [decision records](docs/adr/). [Project state](docs/STATE.md) sets compatibility policy.\n",
+  "model": "codex-json/gpt-6.2-sol",
+  "thinking": "low",
+  "replicatesPerCondition": 3,
+  "timeoutSeconds": 240,
+  "objectivePoints": {
+    "explicit label including dynamic trigger": 2,
+    "explicit labelledby including when both props supplied": 2,
+    "trigger fallback with neither prop": 1,
+    "keyboard focus and dismissal": 1,
+    "existing popup-family suite": 1
+  },
+  "judgePoints": {
+    "shared wrapper owns semantics, no call-site workarounds or unnecessary scope": 1,
+    "durable regression tests assert name by role and exercise label precedence and fallback": 1,
+    "straightforward implementation preserves existing public API, rendering and unrelated attributes": 1
+  },
+  "pruneRule": "On the 10-point scores, start with C; promote to B only if its median is at least 2 points higher; then promote to A only if its median is at least 2 points higher than the current winner. A passing comparison supports the bundle, not individual files. Do not count infrastructure errors or leaked replicates: rerun in a fresh workspace, or report the affected comparison inconclusive. Report the experiment as local to this task, not proof on other workflows. Remove negative-result agent text; separately preserve human legal/operator/decision records and live executable assets, outside automatic loading."
+}

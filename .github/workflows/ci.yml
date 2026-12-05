@@ -56,8 +56,14 @@ jobs:
           ./scripts/ci/gitleaks-check.sh --all-history
       - name: Check documentation, routing, and dependency automation behavior
         run: |
-          node --test scripts/ci/docs-links.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/postgres-major.test.mjs
+          node --test scripts/ci/docs-links.test.mjs scripts/ci/docs-discipline.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/migration-lock.test.mjs scripts/ci/postgres-major.test.mjs
           node scripts/ci/docs-links.mjs
+          node scripts/ci/docs-discipline.mjs
+      - name: Enforce append-only migrations against the target branch
+        if: github.event_name == 'pull_request'
+        env:
+          MIGRATION_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/migration-lock.mjs --base "$MIGRATION_BASE"
 
   frontend-fast:
     needs: changes

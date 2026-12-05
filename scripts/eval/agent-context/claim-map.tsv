@@ -1,0 +1,49 @@
+source	original_lines_or_section	classification	authority_or_disposition
+AGENTS.md	3-7	judgment	On-demand pointers; accuracy and relevance require judgment; remove from automatic context.
+AGENTS.md	9-24	mechanical	No dated revisions or supersession chains: docs-discipline.mjs already detects these; wire into the unconditional CI baseline.
+AGENTS.md	9-30	judgment	Edit drift rather than append, don't narrate code, avoid unnecessary new prose; delete as agent policy.
+AGENTS.md	32-50	mechanical	Formatting, scripts, CI routing, Workflow gates, type checking and required test suites; selectors live in scripts/ci/github-paths.json and workflow YAML.
+AGENTS.md	32-56	judgment	How much proof is enough, when to run a heavyweight check, honest reports, CI and delegation permission; don't replay as boilerplate.
+AGENTS.md	58-88	mechanical	Lint severity, lint and regression commands, upstream exclusions; existing lint plugins, test/ CI definitions and audit ratchets own these rules.
+AGENTS.md	58-88	judgment	When a rule catches a recurring defect, not a one-off; selecting the cheapest detector or an appropriate exception; drop general prompting.
+AGENTS.md	92-103	mechanical	Type checking, schemas, parameterized SQL, provider boundaries, secret scanning, unhandled promises, idempotent redelivery and DLQ; use existing lint rules, contracts, and transport smoke/regressions. Not all possible SQL or idempotency errors are statically detectable.
+AGENTS.md	92-108	judgment	Where one-off helpers belong, avoiding speculative abstractions, comment exceptions, bounded work; remove blanket prose rather than introduce a brittle blanket rule.
+AGENTS.md	112-123	mechanical	Public export map, package boundaries, installed UI wrapper API, popups/focus, layout/motion behavior; existing UI lints and tests; add accessible-name precedence and stable dynamic trigger tests.
+AGENTS.md	112-139	judgment	Visual proof, skills/PR/issue routing, commit wording and when to publish, terms and design decisions. Preserve human template and permission rules, not skill boilerplate.
+docs/agents/skills.md	all	restates	Managed set, sync flags and pin repeat scripts/skills/sync.mjs; aliases are Git links. Remove obsolete tool and references with the retired pack.
+docs/agents/domain.md	all	judgment	Decision conflict and vocabulary discovery; preserve glossary and ADRs as human records, remove automatic pointers.
+docs/agents/issue-tracker.md	all	judgment	Assignment, decomposition, and publishing decisions; remove agent workflow. Git remote already supplies repository lookup.
+docs/agents/triage-labels.md	all	judgment	GitHub labels are live metadata; disposition still requires review. Remove local agent cache.
+docs/STATE.md	1-14; 26-29	mechanical	Migration path, sequence and immutability are owned by release migration loader, recorded checksums and new PR base-branch comparison.
+docs/STATE.md	3-81	judgment	Compatibility posture, consent to change OpenAPI, authorization to reset only disposable state, promotion and rollback judgment. Keep human policy; two approval/safety boundaries in minimal root.
+docs/CONTEXT.md	10-195	judgment	Domain naming distinctions and ownership meaning are human decision vocabulary, not a duplicate type declaration as a whole. Cardinality/roles/expiry/outbox covered by DB constraints, domain modules, migration and integration tests.
+docs/PRODUCT.md	33-61	restates	Worker topology, queue transport, schema locations, product capabilities, and concrete quotas from configuration/source/public guides; remove stale topology pointers/redundancy.
+docs/PRODUCT.md	5-32; 62-137	judgment	Positioning, user jobs, tone, visual intent, anti-references and what is intentionally not a feature; keep human product record.
+docs/DESIGN.md	frontmatter	mechanical	Machine-consumed design inputs for Impeccable; keep tooling contract, not a skill pointer.
+docs/DESIGN.md	76-312	restates	Exact palette, typography, dimensions, shadows, layout and component state live in tokens.css, shared exports, style rules and UI tests. Keep human visual intent; not injected.
+docs/frontend-ui.md	1-36; 80-397	restates	Owner/path tables, navigation, data cache/read windows, popover mechanism, route/state and component details are implementation walkthroughs; remove.
+docs/frontend-ui.md	37-79; 398-477	mechanical	Typed wrappers, no direct SDK imports, aria/focus/keyboard behavior, preview contract examples/seed/route extraction and fixture-only exclusions. Existing boundaries, app test suite, preview config and build/evidence; add dropdown naming matrix; preserve detector executable.
+docs/frontend-ui.md	6-7; 80-90; 392-396; 464-477	judgment	Third-party rights, product aesthetics, actual-surface visual review, real-provider acceptance and public preview caution; rights/design/contribution/release or deployment records own these decisions.
+docs/frontend-layout.md	9-212	restates	Named shell/route/components, numeric breakpoints/geometry and visual state recap; CSS, DOM queries and existing browser journey tests are executable reference.
+docs/frontend-layout.md	9-212	mechanical	Scroll/focus/reduced-motion and responsive invariants belong in canonical primitives and Playwright suites; remove second implementation map.
+docs/frontend-capabilities.md	1-55; 71-80	restates	Routes, workflow projections, copies, layouts, cache numbers, native Provider methods and availability are implementation + public guide summaries. Route tree is the primary source.
+docs/frontend-capabilities.md	57-75	mechanical	Retired route families and no live preview dispatch: real-stack.spec.ts, preview build and app routing tests.
+docs/frontend-capabilities.md	6-13; 57-70	judgment	Deployment differs from live Provider approval; not all backend capabilities need a product surface. Preserve release checklist/product intent/public guide.
+docs/frontend-verification.md	7-86	restates	Lane/fixture/retry inventory, layout measurements and actual thresholds; use extended.yml, e2e/, playwright.config.ts and performance check.
+docs/frontend-verification.md	21-86	mechanical	Tenant fixtures, redirect coverage, reduced motion assertions, runtime/test separation, and thresholds are test acceptance criteria; trace to browser suite rather than reproduce.
+docs/frontend-verification.md	14-17	judgment	Controlled Providers cannot certify live acceptance; preserve release-acceptance.md.
+docs/public-ci.md	7-136	mechanical	Routing, install, retries, cost and tooling checks are YAML/scripts/tests. Remove the obsolete skill-check reference; non-loaded as human runner map.
+docs/public-ci.md	136-144	judgment	Hosted branch protection and what a result means require operator decisions.
+docs/device-authorization.md	protocol	mechanical	Transport, envelopes, states, expiry, session and error semantics backed by contract examples, API tests and e2e; retain integrator-facing protocol and operational assurances.
+docs/improvement-reporting.md	wire fields and defaults	mechanical	Schemas, consent and synthetic-ingestion/retention checks are executable; keep operator-facing policies, privacy guarantees, dashboard and deployment procedure on demand.
+docs/i18n.md	commands, manifests and locks	mechanical	Scripts under scripts/i18n/ and i18n:check/lint targets own the mechanics; provider choice and translation review require human judgment.
+docs/adr/0003-selfhost-worker-runtime.md	decision, alternatives and consequences	judgment	Record why the runtime boundary exists; preserve historical decision outside automatic context.
+docs/release-acceptance.md, docs/self-hosting.md, infra/cloudflare/README.md	operator runbooks	judgment	Live credentials, deployment/recovery/rollback/restore, evidence or support scopes and irreversible approvals must remain available for human operators. Exact workflows and local commands that recap source are not prompt policy.
+packages/contracts/endpoint-readiness.md	all	restates	Rendered artifact owned by contract:readiness:generate/check; retain as generated release evidence for API consumers.
+packages/contracts/README.md	generation and release steps	mechanical	Contract specs, generated clients and release verification are checked; retain integrator and versioned publication procedures.
+README.md, CONTRIBUTING.md, frontend/app/README.md	developer onboarding	judgment	Keep human onboarding and PR instructions; remove auto-loading and obsolete links, not the operator surfaces.
+frontend/public/content/docs/* and licensing/notice material	all	judgment	Audience-facing explanations and legal text are not replaceable by passing a build; retain as such.
+.agents/skills/*	frontmatter and execution guidance across vendored corpus	judgment	Bundle-level evidence only. Delete entry points, non-live guidance and its unused assets; upstream API references are rediscoverable. No claim that task-specific advice was exercised or individually disproven.
+.agents/skills/effectv4, frontend-design, no-comments, typescript-best-practices, ui-sdk	structural subset	mechanical	Types, effect/schema boundaries, async diagnostics, syntax/style, and import/interaction rules already have compiler/lint/test owners; remove prose rather than create conflicting replicas.
+.agents/skills/release, pr, writing-for-agents	command-and-file subsets	restates	Release CLI and workflows, PR template/gh and harness discovery describe mechanics; remaining review, publishing and editorial judgment was not earned by this bundle.
+.agents/skills/impeccable/scripts/detector/*	executable exceptions	mechanical	Preserve CI use by moving the unchanged tool/required dependency out of the skill tree.

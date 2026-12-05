@@ -33,6 +33,32 @@ async function expectAxeClean(container: HTMLElement) {
 }
 
 describe("popup family on UI SDK behaviors", () => {
+  it.each([
+    { props: {}, name: "Menu trigger" },
+    { props: { "aria-label": "Explicit label" }, name: "Explicit label" },
+    { props: { "aria-labelledby": "menu-heading" }, name: "Visible heading" },
+    {
+      props: { "aria-label": "Fallback label", "aria-labelledby": "menu-heading" },
+      name: "Visible heading",
+    },
+  ])("names the dropdown $name using normal ARIA precedence", async ({ props, name }) => {
+    render(
+      <>
+        <h2 id="menu-heading">Visible heading</h2>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button">Menu trigger</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent {...props}>
+            <DropdownMenuItem>Archive</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Menu trigger" }));
+    expect(await screen.findByRole("menu", { name })).toBeInTheDocument();
+  });
+
   it("supports DropdownMenu keyboard navigation, typeahead, and focus return on Escape", async () => {
     const onRename = vi.fn();
     const { container } = render(
@@ -107,7 +133,8 @@ describe("popup family on UI SDK behaviors", () => {
     expect(all).toHaveAttribute("aria-checked", "true");
 
     fireEvent.click(instagram);
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Platforms (1)", hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole("menu", { name: "Platforms" })).toBeInTheDocument();
     expect(instagram).toHaveAttribute("aria-checked", "true");
     expect(all).toHaveAttribute("aria-checked", "false");
 

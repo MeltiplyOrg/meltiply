@@ -1,0 +1,1346 @@
+path	git_blob_bytes	surface	disposition
+.agents/skills/agents-sdk/SKILL.md	17301	skill	delete; bundle did not earn context
+.agents/skills/agents-sdk/references/browse-the-web.md	1739	skill reference	delete with skill
+.agents/skills/agents-sdk/references/callable.md	2295	skill reference	delete with skill
+.agents/skills/agents-sdk/references/client-sdk.md	1724	skill reference	delete with skill
+.agents/skills/agents-sdk/references/codemode.md	3178	skill reference	delete with skill
+.agents/skills/agents-sdk/references/configuration.md	1848	skill reference	delete with skill
+.agents/skills/agents-sdk/references/durable-execution.md	1927	skill reference	delete with skill
+.agents/skills/agents-sdk/references/email.md	3554	skill reference	delete with skill
+.agents/skills/agents-sdk/references/human-in-the-loop.md	1379	skill reference	delete with skill
+.agents/skills/agents-sdk/references/mcp.md	1867	skill reference	delete with skill
+.agents/skills/agents-sdk/references/observability.md	1568	skill reference	delete with skill
+.agents/skills/agents-sdk/references/queue-retries.md	1921	skill reference	delete with skill
+.agents/skills/agents-sdk/references/routing.md	1915	skill reference	delete with skill
+.agents/skills/agents-sdk/references/server-driven-messages.md	868	skill reference	delete with skill
+.agents/skills/agents-sdk/references/state-scheduling.md	2046	skill reference	delete with skill
+.agents/skills/agents-sdk/references/streaming-chat.md	2478	skill reference	delete with skill
+.agents/skills/agents-sdk/references/think.md	3571	skill reference	delete with skill
+.agents/skills/agents-sdk/references/voice.md	2111	skill reference	delete with skill
+.agents/skills/agents-sdk/references/webhooks-push.md	2530	skill reference	delete with skill
+.agents/skills/agents-sdk/references/workflows.md	3105	skill reference	delete with skill
+.agents/skills/architect/SKILL.md	722	skill	delete; bundle did not earn context
+.agents/skills/arena/SKILL.md	5029	skill	delete; bundle did not earn context
+.agents/skills/automate-me/SKILL.md	8716	skill	delete; bundle did not earn context
+.agents/skills/basin/SKILL.md	3151	skill	delete; bundle did not earn context
+.agents/skills/basin/references/catalog/README.md	1529	skill reference	delete with skill
+.agents/skills/basin/references/catalog/api.md	5229	skill reference	delete with skill
+.agents/skills/basin/references/catalog/configuration.md	2973	skill reference	delete with skill
+.agents/skills/basin/references/catalog/gotchas.md	3592	skill reference	delete with skill
+.agents/skills/basin/references/catalog/patterns.md	2312	skill reference	delete with skill
+.agents/skills/basin/references/pipelines/README.md	3694	skill reference	delete with skill
+.agents/skills/basin/references/pipelines/api.md	5427	skill reference	delete with skill
+.agents/skills/basin/references/pipelines/configuration.md	6844	skill reference	delete with skill
+.agents/skills/basin/references/pipelines/gotchas.md	3059	skill reference	delete with skill
+.agents/skills/basin/references/pipelines/patterns.md	4777	skill reference	delete with skill
+.agents/skills/basin/references/sql/README.md	2479	skill reference	delete with skill
+.agents/skills/basin/references/sql/api.md	4961	skill reference	delete with skill
+.agents/skills/basin/references/sql/configuration.md	1699	skill reference	delete with skill
+.agents/skills/basin/references/sql/gotchas.md	2040	skill reference	delete with skill
+.agents/skills/basin/references/sql/patterns.md	4415	skill reference	delete with skill
+.agents/skills/benchmark-checklist/SKILL.md	4967	skill	delete; bundle did not earn context
+.agents/skills/blast-radius/SKILL.md	3819	skill	delete; bundle did not earn context
+.agents/skills/bro/SKILL.md	267	skill	delete; bundle did not earn context
+.agents/skills/cloudflare-email-service/SKILL.md	9168	skill	delete; bundle did not earn context
+.agents/skills/cloudflare-email-service/references/cli-and-mcp.md	4053	skill reference	delete with skill
+.agents/skills/cloudflare-email-service/references/deliverability.md	10667	skill reference	delete with skill
+.agents/skills/cloudflare-email-service/references/rest-api.md	2607	skill reference	delete with skill
+.agents/skills/cloudflare-email-service/references/routing.md	7522	skill reference	delete with skill
+.agents/skills/cloudflare-email-service/references/sending.md	3617	skill reference	delete with skill
+.agents/skills/cloudflare-one-migrations/SKILL.md	12451	skill	delete; bundle did not earn context
+.agents/skills/cloudflare-one/SKILL.md	23748	skill	delete; bundle did not earn context
+.agents/skills/cloudflare/SKILL.md	55956	skill	delete; bundle did not earn context
+.agents/skills/cloudflare/references/ai-gateway/README.md	2179	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-gateway/configuration.md	3672	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-gateway/dynamic-routing.md	3060	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-gateway/features.md	5156	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-gateway/sdk-integration.md	3301	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-gateway/troubleshooting.md	5171	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-search/README.md	2387	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-search/api.md	1745	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-search/configuration.md	2526	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-search/gotchas.md	2818	skill reference	delete with skill
+.agents/skills/cloudflare/references/ai-search/patterns.md	2268	skill reference	delete with skill
+.agents/skills/cloudflare/references/analytics-engine/README.md	1581	skill reference	delete with skill
+.agents/skills/cloudflare/references/analytics-engine/api.md	3218	skill reference	delete with skill
+.agents/skills/cloudflare/references/analytics-engine/configuration.md	2545	skill reference	delete with skill
+.agents/skills/cloudflare/references/analytics-engine/gotchas.md	2350	skill reference	delete with skill
+.agents/skills/cloudflare/references/analytics-engine/patterns.md	2601	skill reference	delete with skill
+.agents/skills/cloudflare/references/api-shield/README.md	1459	skill reference	delete with skill
+.agents/skills/cloudflare/references/api-shield/api.md	3975	skill reference	delete with skill
+.agents/skills/cloudflare/references/api-shield/configuration.md	5038	skill reference	delete with skill
+.agents/skills/cloudflare/references/api-shield/gotchas.md	5527	skill reference	delete with skill
+.agents/skills/cloudflare/references/api-shield/patterns.md	6823	skill reference	delete with skill
+.agents/skills/cloudflare/references/api/README.md	2457	skill reference	delete with skill
+.agents/skills/cloudflare/references/api/api.md	4309	skill reference	delete with skill
+.agents/skills/cloudflare/references/api/configuration.md	3976	skill reference	delete with skill
+.agents/skills/cloudflare/references/api/gotchas.md	5768	skill reference	delete with skill
+.agents/skills/cloudflare/references/api/patterns.md	4688	skill reference	delete with skill
+.agents/skills/cloudflare/references/argo-smart-routing/README.md	1383	skill reference	delete with skill
+.agents/skills/cloudflare/references/argo-smart-routing/api.md	6809	skill reference	delete with skill
+.agents/skills/cloudflare/references/argo-smart-routing/configuration.md	4444	skill reference	delete with skill
+.agents/skills/cloudflare/references/argo-smart-routing/gotchas.md	4626	skill reference	delete with skill
+.agents/skills/cloudflare/references/argo-smart-routing/patterns.md	3072	skill reference	delete with skill
+.agents/skills/cloudflare/references/artifacts/README.md	2223	skill reference	delete with skill
+.agents/skills/cloudflare/references/artifacts/api.md	5878	skill reference	delete with skill
+.agents/skills/cloudflare/references/artifacts/configuration.md	3166	skill reference	delete with skill
+.agents/skills/cloudflare/references/bindings/README.md	1900	skill reference	delete with skill
+.agents/skills/cloudflare/references/bindings/api.md	4713	skill reference	delete with skill
+.agents/skills/cloudflare/references/bindings/configuration.md	4168	skill reference	delete with skill
+.agents/skills/cloudflare/references/bindings/gotchas.md	5168	skill reference	delete with skill
+.agents/skills/cloudflare/references/bindings/patterns.md	3846	skill reference	delete with skill
+.agents/skills/cloudflare/references/bot-management/README.md	1689	skill reference	delete with skill
+.agents/skills/cloudflare/references/bot-management/api.md	5671	skill reference	delete with skill
+.agents/skills/cloudflare/references/bot-management/configuration.md	6565	skill reference	delete with skill
+.agents/skills/cloudflare/references/bot-management/gotchas.md	7318	skill reference	delete with skill
+.agents/skills/cloudflare/references/bot-management/patterns.md	4932	skill reference	delete with skill
+.agents/skills/cloudflare/references/browser-rendering/README.md	1320	skill reference	delete with skill
+.agents/skills/cloudflare/references/browser-rendering/api.md	1758	skill reference	delete with skill
+.agents/skills/cloudflare/references/browser-rendering/configuration.md	2047	skill reference	delete with skill
+.agents/skills/cloudflare/references/browser-rendering/gotchas.md	2630	skill reference	delete with skill
+.agents/skills/cloudflare/references/browser-rendering/patterns.md	2195	skill reference	delete with skill
+.agents/skills/cloudflare/references/c3/README.md	2410	skill reference	delete with skill
+.agents/skills/cloudflare/references/c3/api.md	3327	skill reference	delete with skill
+.agents/skills/cloudflare/references/c3/configuration.md	1643	skill reference	delete with skill
+.agents/skills/cloudflare/references/c3/gotchas.md	2753	skill reference	delete with skill
+.agents/skills/cloudflare/references/c3/patterns.md	2118	skill reference	delete with skill
+.agents/skills/cloudflare/references/cache-reserve/README.md	1741	skill reference	delete with skill
+.agents/skills/cloudflare/references/cache-reserve/api.md	5963	skill reference	delete with skill
+.agents/skills/cloudflare/references/cache-reserve/configuration.md	3661	skill reference	delete with skill
+.agents/skills/cloudflare/references/cache-reserve/gotchas.md	6558	skill reference	delete with skill
+.agents/skills/cloudflare/references/cache-reserve/patterns.md	6238	skill reference	delete with skill
+.agents/skills/cloudflare/references/containers/README.md	2144	skill reference	delete with skill
+.agents/skills/cloudflare/references/containers/api.md	2198	skill reference	delete with skill
+.agents/skills/cloudflare/references/containers/configuration.md	3934	skill reference	delete with skill
+.agents/skills/cloudflare/references/containers/gotchas.md	4762	skill reference	delete with skill
+.agents/skills/cloudflare/references/containers/patterns.md	3854	skill reference	delete with skill
+.agents/skills/cloudflare/references/cron-triggers/README.md	2138	skill reference	delete with skill
+.agents/skills/cloudflare/references/cron-triggers/api.md	2499	skill reference	delete with skill
+.agents/skills/cloudflare/references/cron-triggers/configuration.md	2497	skill reference	delete with skill
+.agents/skills/cloudflare/references/cron-triggers/gotchas.md	3753	skill reference	delete with skill
+.agents/skills/cloudflare/references/cron-triggers/patterns.md	3236	skill reference	delete with skill
+.agents/skills/cloudflare/references/d1/README.md	2339	skill reference	delete with skill
+.agents/skills/cloudflare/references/d1/api.md	3149	skill reference	delete with skill
+.agents/skills/cloudflare/references/d1/configuration.md	2982	skill reference	delete with skill
+.agents/skills/cloudflare/references/d1/gotchas.md	3609	skill reference	delete with skill
+.agents/skills/cloudflare/references/d1/patterns.md	3302	skill reference	delete with skill
+.agents/skills/cloudflare/references/ddos/README.md	1524	skill reference	delete with skill
+.agents/skills/cloudflare/references/ddos/api.md	4222	skill reference	delete with skill
+.agents/skills/cloudflare/references/ddos/configuration.md	3535	skill reference	delete with skill
+.agents/skills/cloudflare/references/ddos/gotchas.md	4538	skill reference	delete with skill
+.agents/skills/cloudflare/references/ddos/patterns.md	5924	skill reference	delete with skill
+.agents/skills/cloudflare/references/do-storage/README.md	2623	skill reference	delete with skill
+.agents/skills/cloudflare/references/do-storage/api.md	2510	skill reference	delete with skill
+.agents/skills/cloudflare/references/do-storage/configuration.md	2880	skill reference	delete with skill
+.agents/skills/cloudflare/references/do-storage/gotchas.md	4060	skill reference	delete with skill
+.agents/skills/cloudflare/references/do-storage/patterns.md	3219	skill reference	delete with skill
+.agents/skills/cloudflare/references/do-storage/testing.md	1972	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-routing/README.md	2467	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-routing/api.md	2344	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-routing/configuration.md	2798	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-routing/gotchas.md	2228	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-routing/patterns.md	1866	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-workers/README.md	2270	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-workers/api.md	2541	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-workers/configuration.md	3076	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-workers/gotchas.md	3557	skill reference	delete with skill
+.agents/skills/cloudflare/references/email-workers/patterns.md	3466	skill reference	delete with skill
+.agents/skills/cloudflare/references/flagship/README.md	1739	skill reference	delete with skill
+.agents/skills/cloudflare/references/flagship/api.md	15050	skill reference	delete with skill
+.agents/skills/cloudflare/references/flagship/configuration.md	5628	skill reference	delete with skill
+.agents/skills/cloudflare/references/flagship/gotchas.md	6833	skill reference	delete with skill
+.agents/skills/cloudflare/references/flagship/patterns.md	14008	skill reference	delete with skill
+.agents/skills/cloudflare/references/graphql-api/README.md	2199	skill reference	delete with skill
+.agents/skills/cloudflare/references/graphql-api/api.md	6732	skill reference	delete with skill
+.agents/skills/cloudflare/references/graphql-api/configuration.md	4992	skill reference	delete with skill
+.agents/skills/cloudflare/references/graphql-api/gotchas.md	5244	skill reference	delete with skill
+.agents/skills/cloudflare/references/graphql-api/patterns.md	7126	skill reference	delete with skill
+.agents/skills/cloudflare/references/hyperdrive/README.md	2393	skill reference	delete with skill
+.agents/skills/cloudflare/references/hyperdrive/api.md	5202	skill reference	delete with skill
+.agents/skills/cloudflare/references/hyperdrive/configuration.md	4225	skill reference	delete with skill
+.agents/skills/cloudflare/references/hyperdrive/gotchas.md	5998	skill reference	delete with skill
+.agents/skills/cloudflare/references/hyperdrive/patterns.md	4042	skill reference	delete with skill
+.agents/skills/cloudflare/references/images/README.md	1355	skill reference	delete with skill
+.agents/skills/cloudflare/references/images/api.md	2571	skill reference	delete with skill
+.agents/skills/cloudflare/references/images/configuration.md	2951	skill reference	delete with skill
+.agents/skills/cloudflare/references/images/gotchas.md	4184	skill reference	delete with skill
+.agents/skills/cloudflare/references/images/patterns.md	2701	skill reference	delete with skill
+.agents/skills/cloudflare/references/kv/README.md	1536	skill reference	delete with skill
+.agents/skills/cloudflare/references/kv/api.md	2754	skill reference	delete with skill
+.agents/skills/cloudflare/references/kv/configuration.md	2809	skill reference	delete with skill
+.agents/skills/cloudflare/references/kv/gotchas.md	3561	skill reference	delete with skill
+.agents/skills/cloudflare/references/kv/patterns.md	4187	skill reference	delete with skill
+.agents/skills/cloudflare/references/miniflare/README.md	1980	skill reference	delete with skill
+.agents/skills/cloudflare/references/miniflare/api.md	5595	skill reference	delete with skill
+.agents/skills/cloudflare/references/miniflare/configuration.md	5113	skill reference	delete with skill
+.agents/skills/cloudflare/references/miniflare/gotchas.md	3867	skill reference	delete with skill
+.agents/skills/cloudflare/references/miniflare/patterns.md	2990	skill reference	delete with skill
+.agents/skills/cloudflare/references/network-interconnect/README.md	3107	skill reference	delete with skill
+.agents/skills/cloudflare/references/network-interconnect/api.md	5738	skill reference	delete with skill
+.agents/skills/cloudflare/references/network-interconnect/configuration.md	4482	skill reference	delete with skill
+.agents/skills/cloudflare/references/network-interconnect/gotchas.md	6233	skill reference	delete with skill
+.agents/skills/cloudflare/references/network-interconnect/patterns.md	4199	skill reference	delete with skill
+.agents/skills/cloudflare/references/observability/README.md	2996	skill reference	delete with skill
+.agents/skills/cloudflare/references/observability/api.md	3069	skill reference	delete with skill
+.agents/skills/cloudflare/references/observability/configuration.md	3726	skill reference	delete with skill
+.agents/skills/cloudflare/references/observability/gotchas.md	5011	skill reference	delete with skill
+.agents/skills/cloudflare/references/observability/patterns.md	4369	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages-functions/README.md	1692	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages-functions/api.md	1458	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages-functions/configuration.md	1761	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages-functions/gotchas.md	2311	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages-functions/patterns.md	1886	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages/README.md	2091	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages/api.md	1499	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages/configuration.md	2243	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages/gotchas.md	2191	skill reference	delete with skill
+.agents/skills/cloudflare/references/pages/patterns.md	1780	skill reference	delete with skill
+.agents/skills/cloudflare/references/pulumi/README.md	1883	skill reference	delete with skill
+.agents/skills/cloudflare/references/pulumi/api.md	5770	skill reference	delete with skill
+.agents/skills/cloudflare/references/pulumi/configuration.md	5545	skill reference	delete with skill
+.agents/skills/cloudflare/references/pulumi/gotchas.md	7205	skill reference	delete with skill
+.agents/skills/cloudflare/references/pulumi/patterns.md	7192	skill reference	delete with skill
+.agents/skills/cloudflare/references/queues/README.md	2145	skill reference	delete with skill
+.agents/skills/cloudflare/references/queues/api.md	2489	skill reference	delete with skill
+.agents/skills/cloudflare/references/queues/configuration.md	3187	skill reference	delete with skill
+.agents/skills/cloudflare/references/queues/gotchas.md	4299	skill reference	delete with skill
+.agents/skills/cloudflare/references/queues/patterns.md	4845	skill reference	delete with skill
+.agents/skills/cloudflare/references/r2/README.md	1937	skill reference	delete with skill
+.agents/skills/cloudflare/references/r2/api.md	2674	skill reference	delete with skill
+.agents/skills/cloudflare/references/r2/configuration.md	4299	skill reference	delete with skill
+.agents/skills/cloudflare/references/r2/gotchas.md	5170	skill reference	delete with skill
+.agents/skills/cloudflare/references/r2/patterns.md	3438	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtime-sfu/README.md	3091	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtime-sfu/api.md	3801	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtime-sfu/configuration.md	3517	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtime-sfu/gotchas.md	5343	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtime-sfu/patterns.md	5471	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtimekit/README.md	2580	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtimekit/api.md	8338	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtimekit/configuration.md	5227	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtimekit/gotchas.md	7191	skill reference	delete with skill
+.agents/skills/cloudflare/references/realtimekit/patterns.md	7700	skill reference	delete with skill
+.agents/skills/cloudflare/references/secrets-store/README.md	2113	skill reference	delete with skill
+.agents/skills/cloudflare/references/secrets-store/api.md	2599	skill reference	delete with skill
+.agents/skills/cloudflare/references/secrets-store/configuration.md	2939	skill reference	delete with skill
+.agents/skills/cloudflare/references/secrets-store/gotchas.md	4601	skill reference	delete with skill
+.agents/skills/cloudflare/references/secrets-store/patterns.md	3085	skill reference	delete with skill
+.agents/skills/cloudflare/references/smart-placement/README.md	1990	skill reference	delete with skill
+.agents/skills/cloudflare/references/smart-placement/api.md	5682	skill reference	delete with skill
+.agents/skills/cloudflare/references/smart-placement/configuration.md	6304	skill reference	delete with skill
+.agents/skills/cloudflare/references/smart-placement/gotchas.md	5803	skill reference	delete with skill
+.agents/skills/cloudflare/references/smart-placement/patterns.md	5820	skill reference	delete with skill
+.agents/skills/cloudflare/references/snippets/README.md	1341	skill reference	delete with skill
+.agents/skills/cloudflare/references/snippets/api.md	4995	skill reference	delete with skill
+.agents/skills/cloudflare/references/snippets/configuration.md	6750	skill reference	delete with skill
+.agents/skills/cloudflare/references/snippets/gotchas.md	2327	skill reference	delete with skill
+.agents/skills/cloudflare/references/snippets/patterns.md	3545	skill reference	delete with skill
+.agents/skills/cloudflare/references/spectrum/README.md	1252	skill reference	delete with skill
+.agents/skills/cloudflare/references/spectrum/api.md	4870	skill reference	delete with skill
+.agents/skills/cloudflare/references/spectrum/configuration.md	4638	skill reference	delete with skill
+.agents/skills/cloudflare/references/spectrum/gotchas.md	3984	skill reference	delete with skill
+.agents/skills/cloudflare/references/spectrum/patterns.md	4779	skill reference	delete with skill
+.agents/skills/cloudflare/references/static-assets/README.md	2234	skill reference	delete with skill
+.agents/skills/cloudflare/references/static-assets/api.md	2983	skill reference	delete with skill
+.agents/skills/cloudflare/references/static-assets/configuration.md	3309	skill reference	delete with skill
+.agents/skills/cloudflare/references/static-assets/gotchas.md	4789	skill reference	delete with skill
+.agents/skills/cloudflare/references/static-assets/patterns.md	3391	skill reference	delete with skill
+.agents/skills/cloudflare/references/stream/README.md	2781	skill reference	delete with skill
+.agents/skills/cloudflare/references/stream/api-live.md	3454	skill reference	delete with skill
+.agents/skills/cloudflare/references/stream/api.md	4182	skill reference	delete with skill
+.agents/skills/cloudflare/references/stream/configuration.md	3096	skill reference	delete with skill
+.agents/skills/cloudflare/references/stream/gotchas.md	4372	skill reference	delete with skill
+.agents/skills/cloudflare/references/stream/patterns.md	3767	skill reference	delete with skill
+.agents/skills/cloudflare/references/tail-workers/README.md	1744	skill reference	delete with skill
+.agents/skills/cloudflare/references/tail-workers/api.md	2107	skill reference	delete with skill
+.agents/skills/cloudflare/references/tail-workers/configuration.md	2077	skill reference	delete with skill
+.agents/skills/cloudflare/references/tail-workers/gotchas.md	2137	skill reference	delete with skill
+.agents/skills/cloudflare/references/tail-workers/patterns.md	2268	skill reference	delete with skill
+.agents/skills/cloudflare/references/terraform/README.md	1645	skill reference	delete with skill
+.agents/skills/cloudflare/references/terraform/api.md	4333	skill reference	delete with skill
+.agents/skills/cloudflare/references/terraform/configuration.md	7920	skill reference	delete with skill
+.agents/skills/cloudflare/references/terraform/gotchas.md	6160	skill reference	delete with skill
+.agents/skills/cloudflare/references/terraform/patterns.md	6640	skill reference	delete with skill
+.agents/skills/cloudflare/references/tunnel/README.md	2180	skill reference	delete with skill
+.agents/skills/cloudflare/references/tunnel/api.md	2332	skill reference	delete with skill
+.agents/skills/cloudflare/references/tunnel/configuration.md	2025	skill reference	delete with skill
+.agents/skills/cloudflare/references/tunnel/gotchas.md	2228	skill reference	delete with skill
+.agents/skills/cloudflare/references/tunnel/networking.md	2313	skill reference	delete with skill
+.agents/skills/cloudflare/references/tunnel/patterns.md	2223	skill reference	delete with skill
+.agents/skills/cloudflare/references/turn/README.md	1651	skill reference	delete with skill
+.agents/skills/cloudflare/references/turn/api.md	5283	skill reference	delete with skill
+.agents/skills/cloudflare/references/turn/configuration.md	4240	skill reference	delete with skill
+.agents/skills/cloudflare/references/turn/gotchas.md	7764	skill reference	delete with skill
+.agents/skills/cloudflare/references/turn/patterns.md	6253	skill reference	delete with skill
+.agents/skills/cloudflare/references/vectorize/README.md	2857	skill reference	delete with skill
+.agents/skills/cloudflare/references/vectorize/api.md	3245	skill reference	delete with skill
+.agents/skills/cloudflare/references/vectorize/configuration.md	3365	skill reference	delete with skill
+.agents/skills/cloudflare/references/vectorize/gotchas.md	3814	skill reference	delete with skill
+.agents/skills/cloudflare/references/vectorize/patterns.md	4473	skill reference	delete with skill
+.agents/skills/cloudflare/references/waf/README.md	2061	skill reference	delete with skill
+.agents/skills/cloudflare/references/waf/api.md	2829	skill reference	delete with skill
+.agents/skills/cloudflare/references/waf/configuration.md	2599	skill reference	delete with skill
+.agents/skills/cloudflare/references/waf/gotchas.md	4495	skill reference	delete with skill
+.agents/skills/cloudflare/references/waf/patterns.md	3167	skill reference	delete with skill
+.agents/skills/cloudflare/references/web-analytics/README.md	1533	skill reference	delete with skill
+.agents/skills/cloudflare/references/web-analytics/configuration.md	2173	skill reference	delete with skill
+.agents/skills/cloudflare/references/web-analytics/gotchas.md	2254	skill reference	delete with skill
+.agents/skills/cloudflare/references/web-analytics/integration.md	2299	skill reference	delete with skill
+.agents/skills/cloudflare/references/web-analytics/patterns.md	2269	skill reference	delete with skill
+.agents/skills/cloudflare/references/workerd/README.md	1928	skill reference	delete with skill
+.agents/skills/cloudflare/references/workerd/api.md	5019	skill reference	delete with skill
+.agents/skills/cloudflare/references/workerd/configuration.md	5276	skill reference	delete with skill
+.agents/skills/cloudflare/references/workerd/gotchas.md	4903	skill reference	delete with skill
+.agents/skills/cloudflare/references/workerd/patterns.md	4938	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-ai/README.md	2230	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-ai/api.md	1829	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-ai/configuration.md	2055	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-ai/gotchas.md	3864	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-ai/patterns.md	3023	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-for-platforms/README.md	1909	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-for-platforms/api.md	5529	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-for-platforms/configuration.md	3943	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-for-platforms/gotchas.md	6330	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-for-platforms/patterns.md	5812	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-playground/README.md	1324	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-playground/api.md	2357	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-playground/configuration.md	5085	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-playground/gotchas.md	2359	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-playground/patterns.md	3326	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-vpc/README.md	2306	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-vpc/api.md	5984	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-vpc/configuration.md	3909	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-vpc/gotchas.md	4846	skill reference	delete with skill
+.agents/skills/cloudflare/references/workers-vpc/patterns.md	6108	skill reference	delete with skill
+.agents/skills/cloudflare/references/workflows/README.md	1811	skill reference	delete with skill
+.agents/skills/cloudflare/references/workflows/api.md	2617	skill reference	delete with skill
+.agents/skills/cloudflare/references/workflows/configuration.md	3445	skill reference	delete with skill
+.agents/skills/cloudflare/references/workflows/gotchas.md	4645	skill reference	delete with skill
+.agents/skills/cloudflare/references/workflows/patterns.md	3232	skill reference	delete with skill
+.agents/skills/cloudflare/references/zaraz/IMPLEMENTATION_SUMMARY.md	3737	skill reference	delete with skill
+.agents/skills/cloudflare/references/zaraz/README.md	1881	skill reference	delete with skill
+.agents/skills/cloudflare/references/zaraz/api.md	3202	skill reference	delete with skill
+.agents/skills/cloudflare/references/zaraz/configuration.md	2020	skill reference	delete with skill
+.agents/skills/cloudflare/references/zaraz/gotchas.md	2220	skill reference	delete with skill
+.agents/skills/cloudflare/references/zaraz/patterns.md	2617	skill reference	delete with skill
+.agents/skills/correct/SKILL.md	2478	skill	delete; bundle did not earn context
+.agents/skills/create-formal-verification-skill/SKILL.md	5626	skill	delete; bundle did not earn context
+.agents/skills/create-verification-skill/SKILL.md	6764	skill	delete; bundle did not earn context
+.agents/skills/create-verification-skill/references/feature-map-example/README.md	2601	skill reference	delete with skill
+.agents/skills/create-verification-skill/references/feature-map-example/create-note.md	2926	skill reference	delete with skill
+.agents/skills/create-verification-skill/references/feature-map-example/search.md	3478	skill reference	delete with skill
+.agents/skills/diagnosing-bugs/SKILL.md	8663	skill	delete; bundle did not earn context
+.agents/skills/diagnosing-bugs/agents/openai.yaml	103	skill asset	delete unused fixtures and tools with skill
+.agents/skills/diagnosing-bugs/scripts/hitl-loop.template.sh	1316	skill asset	delete unused fixtures and tools with skill
+.agents/skills/diagram-design/SKILL.md	53466	skill	delete; bundle did not earn context
+.agents/skills/diagram-design/assets/example-architecture-dark.html	16992	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-architecture-full.html	22345	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-architecture.html	16977	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-bar-dark.html	13088	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-bar-full.html	17189	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-bar.html	12606	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-bubble-dark.html	15687	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-bubble-full.html	21171	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-bubble.html	15052	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-data-flow-dark.html	15673	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-data-flow-full.html	19839	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-data-flow.html	15239	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-datalake-dark.html	33854	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-datalake-full.html	40289	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-datalake.html	35381	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-db-schema-dark.html	36912	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-db-schema-full.html	43766	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-db-schema.html	36425	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dependency-dark.html	26189	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dependency-full.html	32434	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dependency.html	25906	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-deployment-dark.html	19643	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-deployment-full.html	25320	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-deployment.html	19472	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dp-integration-dark.html	19318	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dp-integration-full.html	23971	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dp-integration.html	19287	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dp-security-matrix-dark.html	13036	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dp-security-matrix-full.html	16527	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-dp-security-matrix.html	13199	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-er-dark.html	19785	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-er-full.html	25159	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-er.html	19522	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-fishbone-dark.html	11803	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-fishbone-full.html	16226	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-fishbone.html	11712	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-flowchart-dark.html	12854	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-flowchart-full.html	17887	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-flowchart.html	12736	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-gantt-dark.html	14440	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-gantt-full.html	17723	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-gantt.html	13504	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-high-level-dark.html	33626	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-high-level-full.html	41277	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-high-level-vertical-dark.html	35193	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-high-level-vertical-full.html	42868	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-high-level-vertical.html	40646	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-high-level.html	36368	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-import-drawio.html	17517	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-import-mermaid.html	12098	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-it-state-dark.html	15777	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-it-state-full.html	19182	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-it-state.html	15993	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-journey-dark.html	13158	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-journey-full.html	17576	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-journey.html	12712	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-kanban-dark.html	15277	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-kanban-full.html	20274	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-kanban.html	15120	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-layers-dark.html	9319	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-layers-full.html	13889	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-layers.html	9010	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-line-dark.html	10193	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-line-full.html	14261	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-line.html	9727	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-loop-dark.html	8224	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-loop-full.html	12639	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-loop-terminal.html	9213	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-loop.html	8194	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-medallion-dark.html	16298	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-medallion-full.html	21523	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-medallion.html	15955	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-nested-dark.html	8767	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-nested-full.html	13382	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-nested.html	8713	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-org-chart-dark.html	18236	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-org-chart-full.html	18932	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-org-chart.html	18168	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-paved-road-animated.html	37152	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-polar-dark.html	16682	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-polar-full.html	20676	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-polar.html	16620	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-policy-trace-animated.html	33386	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-process-dark.html	19412	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-process-full.html	23794	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-process.html	19379	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-pyramid-dark.html	8923	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-pyramid-full.html	13717	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-pyramid.html	8751	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-quadrant-consultant.html	16313	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-quadrant-dark.html	8237	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-quadrant-full.html	12785	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-quadrant.html	8069	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-queue-animated.html	40116	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-radar-dark.html	10272	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-radar-full.html	14435	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-radar.html	10110	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-ridgeline-dark.html	14061	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-ridgeline-full.html	19690	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-ridgeline.html	13854	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sankey-dark.html	12000	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sankey-full.html	16496	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sankey.html	11887	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-scatter-dark.html	13473	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-scatter-full.html	17235	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-scatter.html	12829	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sequence-dark.html	18256	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sequence-full.html	24320	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sequence-oauth-dark.html	17401	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sequence-oauth-full.html	23514	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sequence-oauth.html	19634	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-sequence.html	18121	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-slopegraph-dark.html	14491	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-slopegraph-full.html	19759	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-slopegraph.html	14273	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-state-dark.html	12129	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-state-full.html	17048	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-state.html	12095	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-story-map-dark.html	17667	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-story-map-full.html	23081	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-story-map.html	17540	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-swimlane-dark.html	14703	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-swimlane-full.html	19829	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-swimlane.html	14591	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-timeline-dark.html	9849	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-timeline-full.html	14239	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-timeline.html	9389	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-tree-dark.html	15537	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-tree-full.html	20778	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-tree.html	15356	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-treemap-dark.html	10025	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-treemap-full.html	14333	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-treemap.html	9887	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-uml-class-dark.html	17061	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-uml-class-full.html	22078	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-uml-class.html	16680	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-venn-dark.html	8836	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-venn-full.html	13793	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-venn.html	6362	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-wardley-dark.html	11896	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-wardley-full.html	15759	skill reference	delete with skill
+.agents/skills/diagram-design/assets/example-wardley.html	11719	skill reference	delete with skill
+.agents/skills/diagram-design/assets/icons.html	138736	skill reference	delete with skill
+.agents/skills/diagram-design/assets/index.html	14910	skill reference	delete with skill
+.agents/skills/diagram-design/assets/template-dark.html	3546	skill reference	delete with skill
+.agents/skills/diagram-design/assets/template-full.html	31296	skill reference	delete with skill
+.agents/skills/diagram-design/assets/template-motion.html	23354	skill reference	delete with skill
+.agents/skills/diagram-design/assets/template-terminal.html	4866	skill reference	delete with skill
+.agents/skills/diagram-design/assets/template.html	3667	skill reference	delete with skill
+.agents/skills/diagram-design/references/animation.md	13249	skill reference	delete with skill
+.agents/skills/diagram-design/references/doctor.md	5201	skill reference	delete with skill
+.agents/skills/diagram-design/references/export.md	8086	skill reference	delete with skill
+.agents/skills/diagram-design/references/import-drawio.md	17544	skill reference	delete with skill
+.agents/skills/diagram-design/references/import-mermaid.md	11362	skill reference	delete with skill
+.agents/skills/diagram-design/references/onboarding.md	14412	skill reference	delete with skill
+.agents/skills/diagram-design/references/output-spec.md	13807	skill reference	delete with skill
+.agents/skills/diagram-design/references/primitive-annotation.md	1810	skill reference	delete with skill
+.agents/skills/diagram-design/references/primitive-icons.md	106028	skill reference	delete with skill
+.agents/skills/diagram-design/references/primitive-sketchy.md	1917	skill reference	delete with skill
+.agents/skills/diagram-design/references/primitive-terminal.md	3903	skill reference	delete with skill
+.agents/skills/diagram-design/references/profiles.md	14222	skill reference	delete with skill
+.agents/skills/diagram-design/references/semantic-patterns.md	10685	skill reference	delete with skill
+.agents/skills/diagram-design/references/style-guide.md	11027	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-architecture.md	5005	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-bar.md	13728	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-data-flow.md	23248	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-db-schema.md	4865	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-dependency.md	4278	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-deployment.md	4277	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-dp-integration.md	24518	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-dp-security-matrix.md	20130	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-er.md	1498	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-fishbone.md	6219	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-flowchart.md	1082	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-gantt.md	2468	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-high-level.md	28449	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-it-state.md	32128	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-journey.md	5077	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-kanban.md	4740	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-layers.md	1538	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-line.md	28220	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-loop.md	14327	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-medallion.md	23671	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-nested.md	1395	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-org-chart.md	3087	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-polar.md	7767	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-process.md	30364	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-pyramid.md	1787	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-quadrant.md	6529	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-radar.md	5825	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-sankey.md	9621	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-scatter.md	11658	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-sequence.md	7364	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-state.md	1115	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-story-map.md	4827	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-swimlane.md	994	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-timeline.md	1068	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-tree.md	1251	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-treemap.md	7798	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-uml-class.md	5625	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-venn.md	1657	skill reference	delete with skill
+.agents/skills/diagram-design/references/type-wardley.md	5804	skill reference	delete with skill
+.agents/skills/diagram-design/scripts/drawio_extract.py	31364	skill asset	delete unused fixtures and tools with skill
+.agents/skills/diagram-design/scripts/mermaid_extract.py	48515	skill asset	delete unused fixtures and tools with skill
+.agents/skills/diagram-design/scripts/self_check.py	16772	skill asset	delete unused fixtures and tools with skill
+.agents/skills/durable-objects/SKILL.md	6533	skill	delete; bundle did not earn context
+.agents/skills/durable-objects/references/rules.md	5295	skill reference	delete with skill
+.agents/skills/durable-objects/references/testing.md	3253	skill reference	delete with skill
+.agents/skills/durable-objects/references/workers.md	7498	skill reference	delete with skill
+.agents/skills/effectv4/SKILL.md	2253	skill	delete; bundle did not earn context
+.agents/skills/effectv4/backend.md	8963	skill reference	delete with skill
+.agents/skills/effectv4/core.md	16324	skill reference	delete with skill
+.agents/skills/effectv4/frontend.md	5352	skill reference	delete with skill
+.agents/skills/figure-it-out/SKILL.md	4084	skill	delete; bundle did not earn context
+.agents/skills/frontend-design/SKILL.md	4147	skill	delete; bundle did not earn context
+.agents/skills/frontend-design/clean-interactions.md	4052	skill reference	delete with skill
+.agents/skills/frontend-design/theme-gr8r.md	2713	skill reference	delete with skill
+.agents/skills/handoff/SKILL.md	1097	skill	delete; bundle did not earn context
+.agents/skills/handoff/agents/openai.yaml	141	skill asset	delete unused fixtures and tools with skill
+.agents/skills/how/SKILL.md	1484	skill	delete; bundle did not earn context
+.agents/skills/impeccable/SKILL.md	13163	skill	delete; bundle did not earn context
+.agents/skills/impeccable/agents/impeccable_asset_producer.toml	9931	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/agents/impeccable_documenter.toml	3243	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/agents/impeccable_finish_reviewer.toml	13793	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/agents/impeccable_manual_edit_applier.toml	7018	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/agents/openai.yaml	236	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/reference/adapt.md	10340	skill reference	delete with skill
+.agents/skills/impeccable/reference/adapt.native.md	4248	skill reference	delete with skill
+.agents/skills/impeccable/reference/android.md	4093	skill reference	delete with skill
+.agents/skills/impeccable/reference/animate.md	5352	skill reference	delete with skill
+.agents/skills/impeccable/reference/audit.md	8293	skill reference	delete with skill
+.agents/skills/impeccable/reference/audit.native.md	8709	skill reference	delete with skill
+.agents/skills/impeccable/reference/bolder.md	3564	skill reference	delete with skill
+.agents/skills/impeccable/reference/clarify.md	4590	skill reference	delete with skill
+.agents/skills/impeccable/reference/colorize.md	4719	skill reference	delete with skill
+.agents/skills/impeccable/reference/craft-floor.md	5500	skill reference	delete with skill
+.agents/skills/impeccable/reference/craft.md	555	skill reference	delete with skill
+.agents/skills/impeccable/reference/critique.md	48956	skill reference	delete with skill
+.agents/skills/impeccable/reference/degraded/asset-producer.md	10095	skill reference	delete with skill
+.agents/skills/impeccable/reference/degraded/documenter.md	3367	skill reference	delete with skill
+.agents/skills/impeccable/reference/degraded/finish-reviewer.md	13895	skill reference	delete with skill
+.agents/skills/impeccable/reference/degraded/manual-edit-applier.md	7298	skill reference	delete with skill
+.agents/skills/impeccable/reference/delight.md	3716	skill reference	delete with skill
+.agents/skills/impeccable/reference/distill.md	5724	skill reference	delete with skill
+.agents/skills/impeccable/reference/doctor.md	5463	skill reference	delete with skill
+.agents/skills/impeccable/reference/document.md	27660	skill reference	delete with skill
+.agents/skills/impeccable/reference/extract.md	3433	skill reference	delete with skill
+.agents/skills/impeccable/reference/harden.md	8583	skill reference	delete with skill
+.agents/skills/impeccable/reference/hooks.md	14699	skill reference	delete with skill
+.agents/skills/impeccable/reference/init.md	11501	skill reference	delete with skill
+.agents/skills/impeccable/reference/ios.md	3812	skill reference	delete with skill
+.agents/skills/impeccable/reference/layout.md	5188	skill reference	delete with skill
+.agents/skills/impeccable/reference/live-setup.md	8167	skill reference	delete with skill
+.agents/skills/impeccable/reference/live.md	35935	skill reference	delete with skill
+.agents/skills/impeccable/reference/new-work.md	44123	skill reference	delete with skill
+.agents/skills/impeccable/reference/onboard.md	7769	skill reference	delete with skill
+.agents/skills/impeccable/reference/operate.md	4145	skill reference	delete with skill
+.agents/skills/impeccable/reference/optimize.md	7641	skill reference	delete with skill
+.agents/skills/impeccable/reference/overdrive.md	9200	skill reference	delete with skill
+.agents/skills/impeccable/reference/polish.md	5592	skill reference	delete with skill
+.agents/skills/impeccable/reference/quieter.md	4958	skill reference	delete with skill
+.agents/skills/impeccable/reference/routing.md	2915	skill reference	delete with skill
+.agents/skills/impeccable/reference/shape.md	3547	skill reference	delete with skill
+.agents/skills/impeccable/reference/typeset.md	5283	skill reference	delete with skill
+.agents/skills/impeccable/reference/visualize.md	16644	skill reference	delete with skill
+.agents/skills/impeccable/scripts/command-metadata.json	7934	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/concept-seed.mjs	40339	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/context-signals.mjs	14172	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/context.mjs	65016	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/critique-storage.mjs	8602	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/detect-csp.mjs	6822	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/detect.mjs	622	executable	delete forwarding wrapper; CI calls detector directly
+.agents/skills/impeccable/scripts/detector/browser/injected/index.mjs	87049	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/cli/main.mjs	19241	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/design-system.mjs	41732	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/detect-antipatterns-browser.js	419536	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/detect-antipatterns.mjs	1909	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/engines/browser/detect-url.mjs	15425	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/engines/regex/detect-text.mjs	50422	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/engines/static-html/css-cascade.mjs	45972	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/engines/static-html/detect-html.mjs	14292	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/engines/visual/screenshot-contrast.mjs	6898	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/findings.mjs	801	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/node/file-system.mjs	7964	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/profile/profiler.mjs	4556	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/registry/antipatterns.mjs	27909	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/rules/checks.mjs	260894	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/shared/color.mjs	23788	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/shared/constants.mjs	4841	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/shared/fonts.mjs	854	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/shared/inline-ignores.mjs	6229	executable	move active CI detector
+.agents/skills/impeccable/scripts/detector/shared/page.mjs	252	executable	move active CI detector
+.agents/skills/impeccable/scripts/doctor.mjs	12187	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/embed-prompt.mjs	8319	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/generate-image.mjs	11665	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/hook-admin.mjs	31883	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/hook-before-edit.mjs	20277	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/hook-lib.mjs	96230	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/hook.mjs	2705	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/artifact-schema.mjs	3900	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/composition-catalog.mjs	10566	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/concept-catalog.mjs	20318	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/design-parser.mjs	27576	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/impeccable-config.mjs	22560	executable	move active CI detector
+.agents/skills/impeccable/scripts/lib/impeccable-paths.mjs	5013	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/is-generated.mjs	2526	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/open-system-browser.mjs	876	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/provider.mjs	327	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/roll-selection.mjs	17990	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/staleness-deep.mjs	21998	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/staleness-notice.mjs	6726	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/staleness.mjs	23878	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/surface-briefs.mjs	6321	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/target-args.mjs	1145	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/target-slug.mjs	1095	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/lib/template-extensions.mjs	5487	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-accept.mjs	36514	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-browser-dom.js	4282	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-browser-session.js	3421	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-browser.js	513124	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-commit-manual-edits.mjs	41835	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-complete.mjs	5061	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-copy-edit-agent.mjs	33821	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-discard-manual-edits.mjs	1687	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-inject.mjs	18896	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-insert.mjs	10385	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-manual-edit-evidence.mjs	12015	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-poll.mjs	16352	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-resume.mjs	6257	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-server.mjs	69833	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-status.mjs	2662	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-target.mjs	946	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live-wrap.mjs	40315	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live.mjs	14173	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/accept-css.mjs	22821	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/accept-verify.mjs	2780	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/browser-script-parts.mjs	3208	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/completion.mjs	1449	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/event-validation.mjs	9893	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/astro.mjs	1725	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/detect-utils.mjs	2120	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/index.mjs	5856	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/journal.mjs	7256	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/nextjs.mjs	1754	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/nuxt.mjs	5261	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/script-src.mjs	699	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/static-html.mjs	656	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/sveltekit.mjs	1801	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/tag-strategy.mjs	10961	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/tanstack-start.mjs	1646	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/frameworks/vite-generic.mjs	1324	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/generation-preflight.mjs	5948	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/insert-ui.mjs	15670	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/instructions.mjs	13308	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/manual-apply.mjs	35601	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/manual-edit-routes.mjs	15951	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/manual-edits-buffer.mjs	5125	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/poll-lanes.mjs	793	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/roots.mjs	21226	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/session-store.mjs	23406	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/source-lock.mjs	3796	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/source-search.mjs	4457	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/svelte-ast.mjs	40210	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/svelte-component.mjs	53138	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/sveltekit-adapter.mjs	11445	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/tanstack-adapter.mjs	9770	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/ui-surfaces.mjs	3848	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/live/vocabulary.mjs	7313	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/modern-screenshot.umd.js	46360	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/palette.mjs	58858	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/pin.mjs	6742	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/serve-question.mjs	122546	skill asset	delete unused fixtures and tools with skill
+.agents/skills/impeccable/scripts/surface-brief.mjs	2642	skill asset	delete unused fixtures and tools with skill
+.agents/skills/in-your-own-words/SKILL.md	315	skill	delete; bundle did not earn context
+.agents/skills/interrogate/SKILL.md	2353	skill	delete; bundle did not earn context
+.agents/skills/k2/SKILL.md	2642	skill	delete; bundle did not earn context
+.agents/skills/ketchup-video/SKILL.md	3887	skill	delete; bundle did not earn context
+.agents/skills/ketchup/SKILL.md	6512	skill	delete; bundle did not earn context
+.agents/skills/maintain-formal-verification-skill/SKILL.md	7012	skill	delete; bundle did not earn context
+.agents/skills/maintain-verification-skill/SKILL.md	5012	skill	delete; bundle did not earn context
+.agents/skills/make-bot-ui/SKILL.md	4649	skill	delete; bundle did not earn context
+.agents/skills/no-comments/SKILL.md	3363	skill	delete; bundle did not earn context
+.agents/skills/no-comments/references/comment-sicko.md	2742	skill reference	delete with skill
+.agents/skills/optimize/SCALING.md	15874	skill reference	delete with skill
+.agents/skills/optimize/SKILL.md	7866	skill	delete; bundle did not earn context
+.agents/skills/poteto-mode/SKILL.md	14502	skill	delete; bundle did not earn context
+.agents/skills/poteto-mode/playbooks/authoring-a-skill.md	927	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/autonomous-run.md	2048	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/autopilot-full.md	6832	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/autopilot-stack.md	854	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/babysit.md	1798	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/bug-fix.md	2317	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/eval.md	2763	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/feature.md	2800	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/hillclimb.md	4466	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/investigation.md	920	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/multi-phase-plan.md	1539	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/opening-a-pr.md	845	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/pause-safely.md	1135	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/perf-issue.md	1539	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/prototype.md	2161	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/refactoring.md	3243	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/runtime-forensics.md	1287	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/session-pickup.md	1824	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/shipping.md	4428	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/trace-forensics.md	1840	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/visual-parity.md	1197	skill reference	delete with skill
+.agents/skills/poteto-mode/playbooks/worktree-cleanup.md	2920	skill reference	delete with skill
+.agents/skills/poteto-mode/references/bugbot-triage.md	9629	skill reference	delete with skill
+.agents/skills/poteto-mode/scripts/bootstrap.ts	1737	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/bun.lock	6679	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/package.json	347	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/cli.test.ts	7396	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/cli.ts	6983	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/fakes.test-helper.ts	3357	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/github.test.ts	16617	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/github.ts	25733	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/policy.test.ts	14759	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/policy.ts	25407	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/render.ts	7441	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/tsconfig.json	270	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/types.compile.ts	2258	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/types.ts	12688	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/watch-pr/watch-pr	211	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/scripts/worktree-audit.sh	6806	skill asset	delete unused fixtures and tools with skill
+.agents/skills/poteto-mode/worker.md	1352	skill reference	delete with skill
+.agents/skills/pr/CREDITS.md	1076	skill reference	delete with skill
+.agents/skills/pr/SKILL.md	9281	skill	delete; bundle did not earn context
+.agents/skills/pr/agents/openai.yaml	106	skill asset	delete unused fixtures and tools with skill
+.agents/skills/principle-attack-the-premise/SKILL.md	958	skill	delete; bundle did not earn context
+.agents/skills/principle-boundary-discipline/SKILL.md	911	skill	delete; bundle did not earn context
+.agents/skills/principle-build-the-lever/SKILL.md	1127	skill	delete; bundle did not earn context
+.agents/skills/principle-encode-lessons-in-structure/SKILL.md	558	skill	delete; bundle did not earn context
+.agents/skills/principle-exhaust-the-design-space/SKILL.md	395	skill	delete; bundle did not earn context
+.agents/skills/principle-experience-first/SKILL.md	1184	skill	delete; bundle did not earn context
+.agents/skills/principle-explain-the-number/SKILL.md	1200	skill	delete; bundle did not earn context
+.agents/skills/principle-fix-root-causes/SKILL.md	1060	skill	delete; bundle did not earn context
+.agents/skills/principle-foundational-thinking/SKILL.md	807	skill	delete; bundle did not earn context
+.agents/skills/principle-guard-the-context-window/SKILL.md	519	skill	delete; bundle did not earn context
+.agents/skills/principle-laziness-protocol/SKILL.md	552	skill	delete; bundle did not earn context
+.agents/skills/principle-make-operations-idempotent/SKILL.md	1052	skill	delete; bundle did not earn context
+.agents/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md	637	skill	delete; bundle did not earn context
+.agents/skills/principle-minimize-reader-load/SKILL.md	1004	skill	delete; bundle did not earn context
+.agents/skills/principle-model-the-domain/SKILL.md	1035	skill	delete; bundle did not earn context
+.agents/skills/principle-never-block-on-the-human/SKILL.md	910	skill	delete; bundle did not earn context
+.agents/skills/principle-outcome-oriented-execution/SKILL.md	1078	skill	delete; bundle did not earn context
+.agents/skills/principle-prove-it-works/SKILL.md	768	skill	delete; bundle did not earn context
+.agents/skills/principle-redesign-from-first-principles/SKILL.md	758	skill	delete; bundle did not earn context
+.agents/skills/principle-separate-before-serializing-shared-state/SKILL.md	947	skill	delete; bundle did not earn context
+.agents/skills/principle-sequence-verifiable-units/SKILL.md	883	skill	delete; bundle did not earn context
+.agents/skills/principle-subtract-before-you-add/SKILL.md	909	skill	delete; bundle did not earn context
+.agents/skills/principle-test-behavior-not-implementation/SKILL.md	1408	skill	delete; bundle did not earn context
+.agents/skills/principle-type-system-discipline/SKILL.md	1036	skill	delete; bundle did not earn context
+.agents/skills/react-doctor/SKILL.md	4896	skill	delete; bundle did not earn context
+.agents/skills/react-doctor/references/explain.md	4358	skill reference	delete with skill
+.agents/skills/recall/SKILL.md	6060	skill	delete; bundle did not earn context
+.agents/skills/reflect/SKILL.md	1745	skill	delete; bundle did not earn context
+.agents/skills/release/SKILL.md	8353	skill	delete; bundle did not earn context
+.agents/skills/research/SKILL.md	794	skill	delete; bundle did not earn context
+.agents/skills/research/agents/openai.yaml	94	skill asset	delete unused fixtures and tools with skill
+.agents/skills/retro/SKILL.md	4369	skill	delete; bundle did not earn context
+.agents/skills/retro/agents/openai.yaml	146	skill asset	delete unused fixtures and tools with skill
+.agents/skills/sandbox-migrate-to-next/SKILL.md	9440	skill	delete; bundle did not earn context
+.agents/skills/sandbox-next/SKILL.md	20193	skill	delete; bundle did not earn context
+.agents/skills/sandbox-next/references/api-quick-ref.md	3442	skill reference	delete with skill
+.agents/skills/sandbox-next/references/examples.md	803	skill reference	delete with skill
+.agents/skills/sandbox-stable/SKILL.md	18205	skill	delete; bundle did not earn context
+.agents/skills/shadcn/SKILL.md	19526	skill	delete; bundle did not earn context
+.agents/skills/shadcn/agents/openai.yml	238	skill asset	delete unused fixtures and tools with skill
+.agents/skills/shadcn/assets/shadcn-small.png	1049	skill asset	delete unused fixtures and tools with skill
+.agents/skills/shadcn/assets/shadcn.png	3852	skill asset	delete unused fixtures and tools with skill
+.agents/skills/shadcn/cli.md	17416	skill reference	delete with skill
+.agents/skills/shadcn/customization.md	6068	skill reference	delete with skill
+.agents/skills/shadcn/evals/evals.json	6330	skill asset	delete unused fixtures and tools with skill
+.agents/skills/shadcn/mcp.md	3510	skill reference	delete with skill
+.agents/skills/shadcn/registry.md	8817	skill reference	delete with skill
+.agents/skills/shadcn/rules/base-vs-radix.md	6964	skill reference	delete with skill
+.agents/skills/shadcn/rules/chat.md	6944	skill reference	delete with skill
+.agents/skills/shadcn/rules/composition.md	5731	skill reference	delete with skill
+.agents/skills/shadcn/rules/forms.md	4879	skill reference	delete with skill
+.agents/skills/shadcn/rules/icons.md	1965	skill reference	delete with skill
+.agents/skills/shadcn/rules/styling.md	4681	skill reference	delete with skill
+.agents/skills/sharpen/SKILL.md	816	skill	delete; bundle did not earn context
+.agents/skills/show-me-your-work/SKILL.md	6826	skill	delete; bundle did not earn context
+.agents/skills/show-me-your-work/references/decision-log-template.tsv	38	skill asset	delete unused fixtures and tools with skill
+.agents/skills/show-me-your-work/scripts/log.sh	1377	skill asset	delete unused fixtures and tools with skill
+.agents/skills/simplify/SKILL.md	6181	skill	delete; bundle did not earn context
+.agents/skills/simplify/agents/openai.yaml	161	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/SKILL.md	9311	skill	delete; bundle did not earn context
+.agents/skills/statechart/references/render.md	3716	skill reference	delete with skill
+.agents/skills/statechart/scripts/backends/cfg.ts	1230	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/backends/mermaid.ts	9170	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/backends/plain-text.ts	2343	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/backends/report.ts	7060	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/config.ts	10698	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/dot.ts	2596	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/marks.ts	3257	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/messages.ts	1842	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/spec.ts	4198	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/trace.ts	988	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/value.ts	4757	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/verdict.ts	1756	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/frontends/view.ts	4354	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/ir.ts	15141	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/janitor.ts	549	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/kill.ts	421	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/package.json	233	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/annotate.ts	3738	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/label.ts	8555	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/lift.ts	2888	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/loop-check.ts	2149	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/paths.ts	1900	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/reach.ts	4063	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/region-check.ts	3525	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/passes/regions.ts	9475	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/pipeline.ts	2931	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/run.ts	17946	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/statechart	991	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/statechart.ts	6337	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/ConfigOracle.java	2717	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/chart.test.ts	41034	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/charts/Braces.mmd	312	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/charts/Escapes.mmd	244	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/charts/Phases.mmd	584	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/cli.test.ts	51410	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/config-fuzz.test.ts	8719	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus.test.ts	14042	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/ChartRun.out	2658	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/Counter.cfg	64	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/Counter.tla	185	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/chart.mmd	112	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/graph.dot	633	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/report.md	243	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/sany.out	38148	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Counter/verdict-1.out	2199	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/ChartRun.out	2780	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/CounterAction.cfg	89	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/CounterAction.tla	255	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/chart.mmd	518	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/graph.dot	798	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/report.md	436	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/sany.out	43961	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/verdict-1.out	2152	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/verdict-2.out	3148	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterAction/verdict-3.out	2690	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/ChartRun.out	2752	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/CounterDeadlock.cfg	63	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/CounterDeadlock.tla	225	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/chart.mmd	462	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/graph.dot	633	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/report.md	624	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/sany.out	42836	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/verdict-1.out	2160	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterDeadlock/verdict-2.out	3024	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/ChartRun.out	3140	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/CounterFan.cfg	37	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/CounterFan.tla	338	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/chart.mmd	1771	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/graph.dot	5433	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/report.md	239	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/sany.out	49584	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/verdict-1.out	2497	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterFan/verdict-2.out	2688	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/ChartRun.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/ChartRun.out	3415	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/CounterGuard.cfg	66	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/CounterGuard.tla	192	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/chart.mmd	63	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/graph.dot	302	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/report.md	954	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/sany.out	36948	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/verdict-1.out	2433	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterGuard/verdict-2.out	2985	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/ChartRun.out	2564	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/CounterInitPast.cfg	54	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/CounterInitPast.tla	169	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/chart.mmd	282	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/graph.dot	84	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/report.md	425	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/sany.out	36125	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/verdict-1.out	1362	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPast/verdict-2.out	2540	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/ChartRun.out	2547	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/CounterInitPastHolds.cfg	50	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/CounterInitPastHolds.tla	171	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/chart.mmd	16	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/graph.dot	84	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/report.md	211	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/sany.out	35616	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInitPastHolds/verdict-1.out	2089	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/ChartRun.out	2833	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/CounterInstance.cfg	41	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/CounterInstance.tla	217	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/CounterSteps.tla	113	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/chart.mmd	326	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/graph.dot	599	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/report.md	295	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/sany.out	75094	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterInstance/verdict-1.out	3043	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/ChartRun.out	2752	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/CounterJump.cfg	57	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/CounterJump.tla	303	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/chart.mmd	547	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/graph.dot	1075	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/report.md	374	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/sany.out	46017	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/verdict-1.out	2178	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterJump/verdict-2.out	2687	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/ChartRun.out	2674	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/CounterLoop.cfg	41	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/CounterLoop.tla	232	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/chart.mmd	320	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/graph.dot	593	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/report.md	285	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/sany.out	42493	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterLoop/verdict-1.out	2866	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/ChartRun.out	2734	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/CounterOrder.cfg	51	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/CounterOrder.tla	194	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/chart.mmd	406	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/graph.dot	299	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/report.md	606	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/sany.out	39895	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/verdict-1.out	2141	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterOrder/verdict-2.out	2762	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/ChartRun.out	2927	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/CounterRules.cfg	79	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/CounterRules.tla	265	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/Moves.tla	70	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/chart.mmd	485	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/graph.dot	302	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/report.md	509	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/sany.out	62215	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/verdict-1.out	2290	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/verdict-2.out	2758	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/verdict-3.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/verdict-3.out	3041	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterRules/verdict-4.out	2824	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/ChartRun.out	2725	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/CounterStart.cfg	53	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/CounterStart.tla	180	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/chart.mmd	351	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/graph.dot	466	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/report.md	343	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/sany.out	37436	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/verdict-1.out	1353	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStart/verdict-2.out	2702	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/ChartRun.out	2674	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/CounterStop.cfg	53	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/CounterStop.tla	172	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/chart.mmd	87	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/graph.dot	466	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/report.md	127	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/sany.out	36919	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterStop/verdict-1.out	2217	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/ChartRun.out	2833	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/CounterTie.cfg	96	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/CounterTie.tla	263	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/chart.mmd	600	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/graph.dot	798	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/report.md	675	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/sany.out	45338	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/verdict-1.out	2137	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/verdict-2.out	2606	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/verdict-3.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/verdict-3.out	3248	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTie/verdict-4.out	2682	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/ChartRun.out	2798	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/CounterTieInGraph.cfg	72	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/CounterTieInGraph.tla	283	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/chart.mmd	455	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/graph.dot	933	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/report.md	192	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/sany.out	47544	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/verdict-1.out	2168	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterTieInGraph/verdict-2.out	2702	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/ChartRun.out	2836	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/CounterView.cfg	96	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/CounterView.tla	264	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/chart.mmd	502	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/graph.dot	798	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/report.md	686	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/sany.out	45402	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/verdict-1.out	2141	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/verdict-2.out	2610	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/verdict-3.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/verdict-3.out	3256	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/verdict-4.out	2683	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/CounterView/view.mjs	67	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/ChartRun.out	2746	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/DieHard.cfg	51	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/DieHard.tla	900	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/chart.mmd	2098	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/graph.dot	10782	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/report.md	427	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/sany.out	67417	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/verdict-1.out	3059	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/DieHard/verdict-2.out	2679	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/ChartRun.out	2773	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/FirstRule.cfg	69	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/FirstRule.tla	173	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/chart.mmd	523	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/graph.dot	636	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/report.md	380	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/sany.out	35468	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-1.out	2134	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-2.out	2607	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-3.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-3.out	2604	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-4.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/FirstRule/verdict-4.out	2991	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/ChartRun.out	2675	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/HiddenClock.cfg	71	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/HiddenClock.tla	290	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/chart.mmd	277	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/graph.dot	467	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/report.md	491	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/sany.out	44753	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/HiddenClock/verdict-1.out	2716	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/ChartRun.out	2662	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/Login.cfg	46	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/Login.tla	2804	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/chart.mmd	750	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/graph.dot	2946	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/report.md	304	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/Login/sany.out	61094	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/verdict-1.out	2084	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Login/view.mjs	47	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/ChartRun.out	2683	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/LoginGuarded.cfg	56	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/LoginGuarded.tla	3297	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/chart.mmd	856	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/graph.dot	2836	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/report.md	295	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/sany.out	86678	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/verdict-1.out	2105	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginGuarded/view.mjs	75	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/ChartRun.out	2765	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/LoginParallel.cfg	76	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/LoginParallel.tla	2619	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/chart.mmd	1114	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/graph.dot	5138	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/report.md	696	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/sany.out	65596	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/verdict-1.out	3109	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/verdict-2.out	2697	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/LoginParallel/view.mjs	75	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/ChartRun.out	2747	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/MediaPlayer.cfg	77	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/MediaPlayer.tla	3514	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/chart.mmd	1202	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/graph.dot	8433	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/report.md	506	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/sany.out	106159	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/verdict-1.out	2239	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/verdict-2.out	3573	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayer/view.mjs	195	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/ChartRun.out	2698	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/MediaPlayerFixed.cfg	52	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/MediaPlayerFixed.tla	3472	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/chart.mmd	880	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/graph.dot	7629	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/report.md	363	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/sany.out	107448	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/verdict-1.out	2120	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerFixed/view.mjs	195	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/ChartRun.out	2853	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/MediaPlayer.tla	3514	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/MediaPlayerProps.cfg	107	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/MediaPlayerProps.tla	164	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/chart.mmd	1125	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/graph.dot	8433	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/report.md	766	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/sany.out	110999	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-1.out	2408	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-2.out	2861	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-3.out	2828	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-4.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-4.out	2669	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-5.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-5.out	2292	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/verdict-6.out	2274	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/MediaPlayerProps/view.mjs	195	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/ChartRun.out	2672	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/PickWorker.cfg	125	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/PickWorker.tla	298	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/chart.mmd	67	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/graph.dot	403	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/report.md	303	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/sany.out	262944	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/PickWorker/verdict-1.out	3349	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/ChartRun.out	2935	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/Shadow.cfg	88	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/Shadow.tla	225	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/ShadowLib.tla	146	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/ShadowSub.tla	43	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/chart.mmd	115	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/graph.dot	636	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/report.md	372	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/sany.out	44875	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/Shadow/verdict-1.out	3026	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/ChartRun.out	2745	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/SpacedNames.cfg	35	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/SpacedNames.tla	268	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/chart.mmd	513	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/graph.dot	855	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/report.md	297	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/sany.out	24142	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/verdict-1.out	2353	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/SpacedNames/verdict-2.out	2928	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/ChartRun.out	3023	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/TwoPhase.cfg	76	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/TwoPhase.tla	2140	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/chart.mmd	1878	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/graph.dot	38927	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/report.md	818	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/sany.out	89545	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/verdict-1.out	3529	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/verdict-2.out	2685	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhase/view.mjs	90	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/ChartRun.out	2692	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.cfg	76	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.tla	2108	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/chart.mmd	1068	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/graph.dot	28548	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/report.md	468	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/sany.out	90332	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/verdict-1.out	2113	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TwoPhaseFixed/view.mjs	90	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/ChartRun.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/ChartRun.out	2966	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/TypeGuard.cfg	54	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/TypeGuard.tla	187	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/chart.mmd	370	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/graph.dot	560	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/report.md	738	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/sany.out	37427	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/verdict-1.out	2419	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/TypeGuard/verdict-2.out	2975	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/ChartRun.out	2713	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/UserNoDeadlock.cfg	40	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/UserNoDeadlock.tla	154	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/chart.mmd	477	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/graph.dot	636	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/report.md	254	skill reference	delete with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/sany.out	35387	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/verdict-1.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/verdict-1.out	2158	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/verdict-2.exit	3	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/corpus/UserNoDeadlock/verdict-2.out	3022	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/differential.test.ts	18644	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/drawn.ts	980	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/grid/Grid.cfg	40	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/grid/Grid.tla	205	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/grid/sany.out	40105	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/java.ts	2639	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/labels.ts	19980	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/messages.test.ts	8468	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/pipeline.test.ts	9720	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/plain-tlc.test.ts	7180	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/render.test.ts	5684	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/tlc-out.test.ts	3630	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/test/tlc.ts	5743	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/tsconfig.json	225	skill asset	delete unused fixtures and tools with skill
+.agents/skills/statechart/scripts/worker.ts	1095	skill asset	delete unused fixtures and tools with skill
+.agents/skills/swarm/SKILL.md	3448	skill	delete; bundle did not earn context
+.agents/skills/system-design/SKILL.md	18708	skill	delete; bundle did not earn context
+.agents/skills/system-design/references/building-blocks.md	14533	skill reference	delete with skill
+.agents/skills/system-design/references/common-designs.md	15165	skill reference	delete with skill
+.agents/skills/system-design/references/database-scaling.md	14814	skill reference	delete with skill
+.agents/skills/system-design/references/estimation-numbers.md	9925	skill reference	delete with skill
+.agents/skills/system-design/references/four-step-process.md	10899	skill reference	delete with skill
+.agents/skills/system-design/references/reliability-operations.md	18522	skill reference	delete with skill
+.agents/skills/systematic-debugging/CREATION-LOG.md	4271	skill reference	delete with skill
+.agents/skills/systematic-debugging/SKILL.md	10085	skill	delete; bundle did not earn context
+.agents/skills/systematic-debugging/condition-based-waiting-example.ts	5059	skill asset	delete unused fixtures and tools with skill
+.agents/skills/systematic-debugging/condition-based-waiting.md	3699	skill reference	delete with skill
+.agents/skills/systematic-debugging/defense-in-depth.md	3642	skill reference	delete with skill
+.agents/skills/systematic-debugging/find-polluter.sh	1986	skill asset	delete unused fixtures and tools with skill
+.agents/skills/systematic-debugging/root-cause-tracing.md	5330	skill reference	delete with skill
+.agents/skills/systematic-debugging/test-academic.md	653	skill reference	delete with skill
+.agents/skills/systematic-debugging/test-pressure-1.md	1907	skill reference	delete with skill
+.agents/skills/systematic-debugging/test-pressure-2.md	2290	skill reference	delete with skill
+.agents/skills/systematic-debugging/test-pressure-3.md	2698	skill reference	delete with skill
+.agents/skills/teach/SKILL.md	5370	skill	delete; bundle did not earn context
+.agents/skills/technical-writing/SKILL.md	4437	skill	delete; bundle did not earn context
+.agents/skills/to-tickets/SKILL.md	5907	skill	delete; bundle did not earn context
+.agents/skills/to-tickets/agents/openai.yaml	146	skill asset	delete unused fixtures and tools with skill
+.agents/skills/turnstile-spin/README.md	2711	skill reference	delete with skill
+.agents/skills/turnstile-spin/SKILL.md	29126	skill	delete; bundle did not earn context
+.agents/skills/turnstile-spin/references/astro.md	6021	skill reference	delete with skill
+.agents/skills/turnstile-spin/references/hugo.md	3912	skill reference	delete with skill
+.agents/skills/turnstile-spin/references/nextjs-app.md	8005	skill reference	delete with skill
+.agents/skills/turnstile-spin/references/nextjs-pages.md	2788	skill reference	delete with skill
+.agents/skills/turnstile-spin/references/sveltekit.md	5579	skill reference	delete with skill
+.agents/skills/turnstile-spin/references/vanilla-html.md	5831	skill reference	delete with skill
+.agents/skills/turnstile-spin/scripts/auth-probe.sh	11270	skill asset	delete unused fixtures and tools with skill
+.agents/skills/turnstile-spin/scripts/persist-skill.sh	3576	skill asset	delete unused fixtures and tools with skill
+.agents/skills/turnstile-spin/scripts/validate.sh	4438	skill asset	delete unused fixtures and tools with skill
+.agents/skills/turnstile-spin/scripts/widget-create.sh	4149	skill asset	delete unused fixtures and tools with skill
+.agents/skills/turnstile-spin/tests/validation.md	2916	skill reference	delete with skill
+.agents/skills/typescript-best-practices/SKILL.md	2765	skill	delete; bundle did not earn context
+.agents/skills/typescript-best-practices/references/patterns.md	9287	skill reference	delete with skill
+.agents/skills/ui-sdk/SKILL.md	7001	skill	delete; bundle did not earn context
+.agents/skills/ui-sdk/references/agent-ready.md	12324	skill reference	delete with skill
+.agents/skills/ui-sdk/references/build-interface.md	14945	skill reference	delete with skill
+.agents/skills/ui-sdk/references/create-component.md	11910	skill reference	delete with skill
+.agents/skills/ui-sdk/references/patterns.md	9488	skill reference	delete with skill
+.agents/skills/ui-sdk/references/report-a-bug.md	4549	skill reference	delete with skill
+.agents/skills/ui-sdk/references/styles.md	7348	skill reference	delete with skill
+.agents/skills/ui-sdk/references/testing.md	9928	skill reference	delete with skill
+.agents/skills/ui-sdk/references/web-components.md	4658	skill reference	delete with skill
+.agents/skills/unslop/SKILL.md	2380	skill	delete; bundle did not earn context
+.agents/skills/web-perf/SKILL.md	9584	skill	delete; bundle did not earn context
+.agents/skills/why/SKILL.md	551	skill	delete; bundle did not earn context
+.agents/skills/workers-best-practices/SKILL.md	7443	skill	delete; bundle did not earn context
+.agents/skills/workers-best-practices/references/configuration.md	5675	skill reference	delete with skill
+.agents/skills/workers-best-practices/references/platform-apis.md	5260	skill reference	delete with skill
+.agents/skills/workers-best-practices/references/runtime-patterns.md	13670	skill reference	delete with skill
+.agents/skills/wrangler/SKILL.md	14159	skill	delete; bundle did not earn context
+.agents/skills/writing-for-agents/SKILL-MECHANICS.md	2629	skill reference	delete with skill
+.agents/skills/writing-for-agents/SKILL.md	10886	skill	delete; bundle did not earn context
+.agents/skills/writing-for-agents/agents/openai.yaml	102	skill asset	delete unused fixtures and tools with skill
+.claude/skills	17	skill alias	delete
+.github/ISSUE_TEMPLATE/agent_task.md	662	human contribution template	keep; not auto-loaded
+.github/ISSUE_TEMPLATE/bug_report.md	607	human contribution template	keep; not auto-loaded
+.github/ISSUE_TEMPLATE/feature_request.md	692	human contribution template	keep; not auto-loaded
+.github/PULL_REQUEST_TEMPLATE.md	811	human contribution template	keep; not auto-loaded
+.kiro/skills	17	skill alias	delete
+AGENTS.md	9122	root instructions	replace with minimal condition
+CLAUDE.md	9	root alias	keep alias; no independent content
+CONTRIBUTING.md	8225	domain, design or operations	no root pointer; see claim map
+LICENSE.md	35929	public or legal	keep outside agent discovery
+LICENSES/impeccable-NOTICE.md	503	public or legal	keep outside agent discovery
+README.md	7437	domain, design or operations	no root pointer; see claim map
+THIRD_PARTY_NOTICES.md	16277	public or legal	keep outside agent discovery
+docs/CONTEXT.md	8224	domain, design or operations	no root pointer; see claim map
+docs/DESIGN.md	15003	domain, design or operations	no root pointer; see claim map
+docs/PRODUCT.md	6563	domain, design or operations	no root pointer; see claim map
+docs/STATE.md	5253	domain, design or operations	no root pointer; see claim map
+docs/adr/0003-selfhost-worker-runtime.md	3077	domain, design or operations	no root pointer; see claim map
+docs/agents/domain.md	1177	agent/developer documentation	delete; see claim map
+docs/agents/issue-tracker.md	1423	agent/developer documentation	delete; see claim map
+docs/agents/skills.md	2210	agent/developer documentation	delete; see claim map
+docs/agents/triage-labels.md	830	agent/developer documentation	delete; see claim map
+docs/device-authorization.md	14942	domain, design or operations	no root pointer; see claim map
+docs/frontend-capabilities.md	20922	agent/developer documentation	delete; see claim map
+docs/frontend-layout.md	13672	agent/developer documentation	delete; see claim map
+docs/frontend-ui.md	30999	agent/developer documentation	delete; see claim map
+docs/frontend-verification.md	6186	agent/developer documentation	delete; see claim map
+docs/i18n.md	10046	domain, design or operations	no root pointer; see claim map
+docs/improvement-reporting.md	17211	domain, design or operations	no root pointer; see claim map
+docs/licensing.md	8640	domain, design or operations	no root pointer; see claim map
+docs/public-ci.md	8325	domain, design or operations	no root pointer; see claim map
+docs/release-acceptance.md	24047	domain, design or operations	no root pointer; see claim map
+docs/self-hosting.md	30555	domain, design or operations	no root pointer; see claim map
+frontend/app/README.md	7628	domain, design or operations	no root pointer; see claim map
+frontend/public/content/docs/agent.mdx	2000	public or legal	keep outside agent discovery
+frontend/public/content/docs/analytics.mdx	10031	public or legal	keep outside agent discovery
+frontend/public/content/docs/channels.mdx	10622	public or legal	keep outside agent discovery
+frontend/public/content/docs/cookies.mdx	6208	public or legal	keep outside agent discovery
+frontend/public/content/docs/getting-started.mdx	7106	public or legal	keep outside agent discovery
+frontend/public/content/docs/inbox.mdx	1864	public or legal	keep outside agent discovery
+frontend/public/content/docs/index.mdx	3501	public or legal	keep outside agent discovery
+frontend/public/content/docs/media.mdx	3942	public or legal	keep outside agent discovery
+frontend/public/content/docs/privacy.mdx	15383	public or legal	keep outside agent discovery
+frontend/public/content/docs/publishing.mdx	29696	public or legal	keep outside agent discovery
+frontend/public/content/docs/resource-limits.mdx	2091	public or legal	keep outside agent discovery
+frontend/public/content/docs/settings.mdx	7605	public or legal	keep outside agent discovery
+frontend/public/content/docs/terms.mdx	12691	public or legal	keep outside agent discovery
+frontend/public/content/docs/troubleshooting.mdx	9822	public or legal	keep outside agent discovery
+frontend/public/content/docs/workspaces.mdx	4294	public or legal	keep outside agent discovery
+infra/cloudflare/README.md	52461	domain, design or operations	no root pointer; see claim map
+lint/anti-slop/UPSTREAM.md	196	domain, design or operations	no root pointer; see claim map
+lint/anti-slop/vendor/eslint-stylistic/UPSTREAM.md	3401	domain, design or operations	no root pointer; see claim map
+packages/contracts/CHANGELOG.md	12189	domain, design or operations	no root pointer; see claim map
+packages/contracts/README.md	9988	domain, design or operations	no root pointer; see claim map
+packages/contracts/endpoint-readiness.md	70153	generated documentation	keep as generated release evidence

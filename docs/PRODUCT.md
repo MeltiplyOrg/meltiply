@@ -39,8 +39,7 @@ contract with documented local equivalents. Neither target is part of the guaran
   provider channels (Facebook, Instagram, Threads, TikTok, YouTube).
 - Core surfaces: Posts (composition, scheduling, publishing outcomes), Analytics
   (read-only performance for a published cohort), Channels (Platform accounts and Brand
-  Profiles). Removed capabilities are recorded in the
-  [frontend capability inventory](frontend-capabilities.md).
+  Profiles), and Queues (reusable weekly publishing plans).
 - Queue messages are at-least-once: consumers stay idempotent, back off on transient
   failures, and route poison pills to DLQs.
 
@@ -75,9 +74,7 @@ reference task/team/billing examples do not become Meltiply capabilities. Keep
 Meltiply's faceted mark and actual provider identities.
 
 [`frontend/shared/tokens.css`](../frontend/shared/tokens.css) owns the implemented palette,
-fonts, density, radius, and elevation. For rules that govern implementation, see
-[the visual system](DESIGN.md), [shared UI ownership](frontend-ui.md), and
-[layout](frontend-layout.md); this document owns intent only.
+fonts, density, radius, and elevation. See [the visual system](DESIGN.md) for design intent.
 
 #### Calm Workbench
 

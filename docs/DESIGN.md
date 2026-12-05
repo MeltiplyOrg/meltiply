@@ -150,7 +150,7 @@ composition: **Shared Content**, media, and each selected channel's customizatio
 continuous editor beside a compact 340px destinations/publishing column on wide panels.
 The editor scrolls independently while destinations and timing stay in view, and the
 draft's save state and single publishing action stay pinned below. The split follows the
-panel's width, not the viewport. See [layout ownership](frontend-layout.md).
+panel's width, not the viewport.
 
 ## Elevation & Depth
 

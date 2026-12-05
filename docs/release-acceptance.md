@@ -3,7 +3,7 @@
 Use this checklist to decide whether an exact release candidate can serve persistent
 live users under [STATE.md](STATE.md). Checked items apply only to the candidate
 identified in the evidence below; they do not establish live acceptance. The
-[capability inventory](frontend-capabilities.md) defines the shipped scope; this
+[public user guides](../frontend/public/content/docs/) describe the shipped scope; this
 checklist does not add features.
 
 ## Scope, evidence, and safety
@@ -39,7 +39,7 @@ real credentials, app review, external mail delivery, or actual publication.
 - [ ] The full application gate passes on the candidate (`cloudflare-full`, or an
       applicable extended lane that includes `bun run cloudflare:check`).
 - [ ] `frontend-full` and `frontend-ui` pass for browser journeys and actual-surface
-      coverage described in [frontend verification](frontend-verification.md).
+      coverage in the [Playwright journeys](../frontend/app/e2e/).
 - [ ] `publishing-flow`, `publishing-browser`, and `publishing-queues` pass for durable
       publication, browser behavior, and weekly allocation.
 - [ ] `device-authorization`, `object-storage`, and the applicable portable-caching

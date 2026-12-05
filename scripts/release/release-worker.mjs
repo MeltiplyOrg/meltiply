@@ -9,7 +9,6 @@ import { plainObject } from "./validation.mjs";
 
 const ansiEscapePattern = /\u001b\[[0-9;]*m/g;
 const createdVersionPattern = /Success! Created version ([0-9a-f-]{36}) with ([0-9]+) secrets\./g;
-const currentVersionPattern = /Current Version ID:\s*([0-9a-f-]{36})(?:\s|$)/g;
 const secretLineBreakPattern = /[\u0000\r\n]/;
 const workerNotFoundApiCodePattern = /\[code:\s*10007\]/;
 const gitShaPattern = /^[0-9a-f]{40}$/;
@@ -120,15 +119,6 @@ export function parseSecretVersionOutput(source, expectedCount) {
   }
   if (Number(matches[0][2]) !== expectedCount) {
     throw new TypeError("Wrangler secret output count does not match the submitted bundle");
-  }
-  return validateWorkerVersionId(matches[0][1]);
-}
-
-export function parseRollbackVersionOutput(source) {
-  const sanitized = source.replace(ansiEscapePattern, "");
-  const matches = [...sanitized.matchAll(currentVersionPattern)];
-  if (matches.length !== 1) {
-    throw new TypeError("Wrangler rollback output must contain exactly one current version ID");
   }
   return validateWorkerVersionId(matches[0][1]);
 }

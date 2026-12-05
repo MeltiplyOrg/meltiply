@@ -20,15 +20,15 @@ Compose `Layer.mergeAll(Layer.succeed(RequestContext, data), effectLoggerLayer(c
 
 Provider failures (`packages/providers/src/failures.ts`) classify into seven classes; learn the table before writing retry or mapping logic:
 
-| Class           | Meaning                                                 | Retryable        | Handling                                                   |
-| --------------- | ------------------------------------------------------- | ---------------- | ---------------------------------------------------------- |
-| `ambiguous`     | Write timed out or malformed after possible side effect | No               | Reconcile via lookup, never blind-retry                    |
-| `timeout`       | No outcome confirmed (timeout / 408)                    | At caller        | Propagate; let the workload policy decide                  |
-| `transient`     | Malformed response or 5xx                               | At caller        | Propagate; let the workload policy decide                  |
-| `rate_limit`    | 429 or parsed rate-limit reason                         | Outer only       | Propagate with `retryAfterSeconds`; worker scheduler parks |
-| `auth`          | 401 / 403                                               | No               | Re-authenticate                                            |
-| `quota`         | 402 / 507 or parsed quota reason                        | No               | Surface quota error                                        |
-| `deterministic` | Provider rejected the request                           | No               | Fail typed                                                 |
+| Class           | Meaning                                                 | Retryable  | Handling                                                   |
+| --------------- | ------------------------------------------------------- | ---------- | ---------------------------------------------------------- |
+| `ambiguous`     | Write timed out or malformed after possible side effect | No         | Reconcile via lookup, never blind-retry                    |
+| `timeout`       | No outcome confirmed (timeout / 408)                    | At caller  | Propagate; let the workload policy decide                  |
+| `transient`     | Malformed response or 5xx                               | At caller  | Propagate; let the workload policy decide                  |
+| `rate_limit`    | 429 or parsed rate-limit reason                         | Outer only | Propagate with `retryAfterSeconds`; worker scheduler parks |
+| `auth`          | 401 / 403                                               | No         | Re-authenticate                                            |
+| `quota`         | 402 / 507 or parsed quota reason                        | No         | Surface quota error                                        |
+| `deterministic` | Provider rejected the request                           | No         | Fail typed                                                 |
 
 Job failures (`workers/automation/src/effect/job-errors.ts`) mirror the same discipline: `RetryableJobError` redelivers with backoff, `TerminalJobError` acks poison (bad payload, producer-contract violation) and records diagnostics, `AmbiguousJobError` reconciles. `classifyJobError` preserves explicit typed outcomes and ambiguous provider classifications; every other throw stays retryable because an error's class or message cannot prove a delivery is invalid — payload guards must signal terminal explicitly. `unwrapJobError` rebuilds the original named Error so log grouping keeps the true `error_type` instead of the wrapper name.
 

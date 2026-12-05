@@ -6,14 +6,6 @@ config_dir="$repo_root/.dev-tunnel"
 config_file="$config_dir/config.yml"
 hostname_script="$repo_root/scripts/cloudflare-local/tunnel-hostname.mjs"
 
-tunnel_name() {
-  if [[ "${MELTIPLY_TUNNEL_SHARED:-0}" == "1" ]]; then
-    printf '%s\n' "${MELTIPLY_TUNNEL_NAME:-meltiply-dev}"
-    return 0
-  fi
-  node "$hostname_script" --tunnel-name
-}
-
 # Prints a derived hostname, or fails with a reason when it cannot be derived.
 #
 # @param $1 `app` or `public`.
@@ -33,7 +25,7 @@ covered_hostname() {
 write_config() {
   local frontend_port=$1 public_port=$2
   local name app_hostname public_hostname
-  name="$(tunnel_name)"
+  name="$(node "$hostname_script" --tunnel-name)"
   app_hostname="$(hostname app)"
   public_hostname="$(hostname public)"
 

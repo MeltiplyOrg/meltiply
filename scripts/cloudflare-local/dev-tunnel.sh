@@ -84,14 +84,6 @@ run_named_tunnel() {
   fi
   exec "$cloudflared" --config "$config" --no-autoupdate tunnel run "$name"
 }
-tunnel_name() {
-  if [[ "${MELTIPLY_TUNNEL_SHARED:-0}" == "1" ]]; then
-    printf '%s\n' "${MELTIPLY_TUNNEL_NAME:-meltiply-dev}"
-    return 0
-  fi
-  node "$repo_root/scripts/cloudflare-local/tunnel-hostname.mjs" --tunnel-name
-}
-
 # Reports whether a named tunnel can be created and run for this branch. The
 # connector and the account authorization are both required; the tunnel itself
 # need not exist yet, because `make dev` provisions it on demand.
@@ -264,8 +256,7 @@ api_call() {
 
 # @return 0 when a tunnel with the configured name is visible to this account.
 cloudflared_tunnel_exists() {
-  local cloudflared=$1 name
-  name="$(tunnel_name)"
+  local cloudflared=$1 name=$2
   "$cloudflared" tunnel list --output json 2>/dev/null |
     node -e '
       let raw = "";
@@ -292,7 +283,7 @@ setup_named_tunnel() {
     print_binary >&2
     return 1
   fi
-  name="$(tunnel_name)"
+  name="$(node "$repo_root/scripts/cloudflare-local/tunnel-hostname.mjs" --tunnel-name)" || return 1
   load_tunnel_api_credentials
   local app_hostname
   app_hostname="$("$repo_root/scripts/cloudflare-local/tunnel-config.sh" coverage app)"
@@ -308,7 +299,7 @@ LOGIN
   fi
 
   tunnel_exists=0
-  if cloudflared_tunnel_exists "$cloudflared"; then
+  if cloudflared_tunnel_exists "$cloudflared" "$name"; then
     tunnel_id="$(tunnel_uuid "$cloudflared" "$name")"
     creds_file="$HOME/.cloudflared/${tunnel_id}.json"
     if [[ -z "$tunnel_id" || -s "$creds_file" ]]; then

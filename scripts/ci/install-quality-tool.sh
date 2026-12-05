@@ -18,7 +18,31 @@ case "${1:-}:$(uname -m)" in
     tool=typos version=1.35.5 archive=typos-v1.35.5-aarch64-unknown-linux-musl.tar.gz
     digest=95d9e34fdae0ffb074eac4158c8ea8202a6759a585429e99848934997a6128b3
     ;;
-  *) echo "Usage: install-quality-tool.sh gitleaks|typos (Linux x64/arm64)" >&2; exit 2 ;;
+  osv-scanner:x86_64 | osv-scanner:amd64)
+    tool=osv-scanner version=2.7.1 archive=osv-scanner_linux_amd64
+    digest=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+    ;;
+  osv-scanner:aarch64 | osv-scanner:arm64)
+    tool=osv-scanner version=2.7.1 archive=osv-scanner_linux_arm64
+    digest=983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81
+    ;;
+  trivy:x86_64 | trivy:amd64)
+    tool=trivy version=0.76.2 archive=trivy_0.76.2_Linux-64bit.tar.gz
+    digest=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+    ;;
+  trivy:aarch64 | trivy:arm64)
+    tool=trivy version=0.76.2 archive=trivy_0.76.2_Linux-ARM64.tar.gz
+    digest=ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+    ;;
+  cosign:x86_64 | cosign:amd64)
+    tool=cosign version=3.1.4 archive=cosign-linux-amd64
+    digest=424e2c97d0b45fd7a6b608a87f090f35633f4c23ece5f092d48bba11aaf4bbfa
+    ;;
+  cosign:aarch64 | cosign:arm64)
+    tool=cosign version=3.1.4 archive=cosign-linux-arm64
+    digest=ade83b7aac62e131cacfe96d958948b2150cc9efec46a570a2649b8e27dedad2
+    ;;
+  *) echo "Usage: install-quality-tool.sh gitleaks|typos|osv-scanner|trivy|cosign (Linux x64/arm64)" >&2; exit 2 ;;
 esac
 [[ "$(uname -s)" == Linux ]] || { echo "Linux is required" >&2; exit 2; }
 bin_dir="${QUALITY_TOOL_BIN_DIR:-$HOME/.local/bin}"
@@ -28,13 +52,22 @@ trap 'rm -rf -- "$temporary"' EXIT
 case "$tool" in
   gitleaks) url="https://github.com/gitleaks/gitleaks/releases/download/v$version/$archive" ;;
   typos) url="https://github.com/crate-ci/typos/releases/download/v$version/$archive" ;;
+  osv-scanner) url="https://github.com/google/osv-scanner/releases/download/v$version/$archive" ;;
+  trivy) url="https://github.com/aquasecurity/trivy/releases/download/v$version/$archive" ;;
+  cosign) url="https://github.com/sigstore/cosign/releases/download/v$version/$archive" ;;
 esac
 curl --fail --silent --show-error --location "$url" --output "$temporary/$archive"
 printf '%s  %s\n' "$digest" "$temporary/$archive" | sha256sum --check
-tar -xzf "$temporary/$archive" -C "$temporary" --no-same-owner
-install -m 755 "$temporary/$tool" "$bin_dir/$tool"
-if [[ "$tool" == gitleaks ]]; then
-  "$bin_dir/$tool" version
+if [[ "$archive" == *.tar.gz ]]; then
+  tar -xzf "$temporary/$archive" -C "$temporary" --no-same-owner
+  install -m 755 "$temporary/$tool" "$bin_dir/$tool"
 else
-  "$bin_dir/$tool" --version
+  install -m 755 "$temporary/$archive" "$bin_dir/$tool"
 fi
+case "$tool" in
+  gitleaks) "$bin_dir/$tool" version ;;
+  osv-scanner) "$bin_dir/$tool" --version ;;
+  trivy) "$bin_dir/$tool" version ;;
+  cosign) "$bin_dir/$tool" version ;;
+  *) "$bin_dir/$tool" --version ;;
+esac

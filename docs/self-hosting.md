@@ -398,9 +398,45 @@ without rebuilding. The release tag and `sha-<full-commit>` are multi-architectu
 manifests; Docker selects the native image automatically. Non-prerelease releases
 also update `latest`. Architecture-specific commit tags retain the `-amd64` or
 `-arm64` suffix. Images include source/revision labels; the runtime carries dependency
-license notices and an SBOM. The workflow uses `GITHUB_TOKEN` with package-write
-permission, not Cloudflare deployment secrets. Configure the GHCR packages as
-public if unauthenticated pulls are required.
+license notices and an SBOM. Release publication scans the lockfiles and exact
+image archives, then signs each platform image and multi-architecture index with
+Cosign keyless OIDC. SLSA provenance and CycloneDX SBOM attestations are pushed to
+GHCR. Each published GitHub release also carries per-image index provenance bundles
+and combined platform SBOMs. Release tags are created only after signature,
+provenance, and SBOM verification succeeds. The workflow uses
+`GITHUB_TOKEN` with package-write permission, not Cloudflare deployment secrets.
+Configure the GHCR packages as public if unauthenticated pulls are required.
+
+Verify an image before pulling or upgrading. Install Docker, Cosign 3 or newer,
+GitHub CLI, and `jq`, authenticate Docker to GHCR when the package is private, replace `TAG`,
+and run:
+
+```bash
+TAG=v1.0.0
+IMAGE=ghcr.io/meltiplyorg/meltiply-runtime
+DIGEST=$(docker buildx imagetools inspect "$IMAGE:$TAG" | awk '/^Digest:/ { print $2; exit }')
+IDENTITY='^https://github\.com/MeltiplyOrg/meltiply/\.github/workflows/selfhost\.yml@refs/(heads|tags)/.+$'
+
+cosign verify "$IMAGE@$DIGEST" \
+  --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp="$IDENTITY"
+
+gh attestation verify "oci://$IMAGE@$DIGEST" \
+  --repo MeltiplyOrg/meltiply \
+  --signer-workflow MeltiplyOrg/meltiply/.github/workflows/selfhost.yml
+
+cosign verify-attestation "$IMAGE@$DIGEST" --type cyclonedx \
+  --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp="$IDENTITY" |
+  jq -s '.[-1].payload | @base64d | fromjson | .predicate' > meltiply-runtime.cdx.json
+```
+
+Verification must name this repository's release workflow and the immutable image
+digest. Repeat the same digest procedure for `meltiply-database` and
+`meltiply-processor`; use the native platform image digest when auditing the exact
+architectural layer. The extracted `meltiply-runtime.cdx.json` is the CycloneDX
+inventory of packages in the multi-architecture image index. The matching release
+also carries `meltiply-*-sha-<commit>.cdx.json` assets.
 
 For an image-only installation, obtain `compose.selfhost.yml` from the exact
 release revision. No checkout or build context is required when using `--no-build`.

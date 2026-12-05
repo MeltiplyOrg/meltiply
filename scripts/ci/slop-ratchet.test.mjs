@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import { newFindings, parseRenames } from "./slop-ratchet.mjs";
 
@@ -30,4 +32,14 @@ test("fixing one finding does not pay for another rule, file, or advisory", () =
   ];
   const base = [finding("kept.ts"), finding("package.json", "audit", "old advisory")];
   assert.deepEqual(newFindings(base, head, new Map()), head);
+});
+
+test("pull request ratchets compare against the live base branch", () => {
+  const workflow = readFileSync(
+    resolve(import.meta.dirname, "../../.github/workflows/ci.yml"),
+    "utf8",
+  );
+  const line = workflow.match(/RATCHET_BASE: (.+)/u)?.[1] ?? "";
+  assert.match(line, /github\.event\.pull_request\.base\.ref/u);
+  assert.doesNotMatch(line, /github\.event\.pull_request\.base\.sha/u);
 });

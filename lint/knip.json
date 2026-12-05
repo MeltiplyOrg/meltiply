@@ -82,5 +82,5 @@
     "@oxlint/plugins",
     "oxlint-plugin-effect"
   ],
-  "ignoreBinaries": ["tofu"]
+  "ignoreBinaries": ["tofu", "osv-scanner"]
 }

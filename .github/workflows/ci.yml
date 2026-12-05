@@ -26,11 +26,11 @@ jobs:
       cloudflare: ${{ steps.route.outputs.cloudflare }}
       selfhost: ${{ steps.route.outputs.selfhost }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.18.0"
       - name: Select automatic fast lanes
@@ -41,11 +41,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.18.0"
       - name: Scan full history for secrets
@@ -56,8 +56,21 @@ jobs:
           ./scripts/ci/gitleaks-check.sh --all-history
       - name: Check documentation, routing, and dependency automation behavior
         run: |
-          node --test scripts/ci/docs-links.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/postgres-major.test.mjs
+          node --test scripts/ci/docs-links.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/postgres-major.test.mjs scripts/ci/vulnerability-scan.test.mjs scripts/ci/combine-cyclonedx.test.mjs scripts/ci/release-supply-chain.test.mjs
+          bash scripts/ci/verify-image-evidence.test.sh
           node scripts/ci/docs-links.mjs
+      - name: Scan lockfiles for vulnerabilities
+        run: |
+          ./scripts/ci/install-quality-tool.sh osv-scanner
+          export PATH="$HOME/.local/bin:$PATH"
+          node scripts/ci/vulnerability-scan.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lockfile-vulnerability-scan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/vulnerability-scan/
+          retention-days: 7
+          if-no-files-found: error
 
   frontend-fast:
     needs: changes
@@ -65,7 +78,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
@@ -87,7 +100,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -97,7 +110,7 @@ jobs:
       - name: Validate contracts
         run: bun run contract:check
       - name: Restore content-addressed build tasks
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.vite/task-cache
           key: vite-v1-${{ runner.os }}-${{ runner.arch }}-node24-bun1.4.2-${{ hashFiles('bun.lock', 'bunfig.toml', 'package.json', 'patches/**') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -109,7 +122,7 @@ jobs:
           bunx vp run --filter './packages/*' --filter './workers/*' --concurrency-limit 1 test
           bunx vp run --cache --filter './packages/*' --filter './workers/*' --concurrency-limit 1 build
       - name: Save successful build tasks
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.vite/task-cache
           key: vite-v1-${{ runner.os }}-${{ runner.arch }}-node24-bun1.4.2-${{ hashFiles('bun.lock', 'bunfig.toml', 'package.json', 'patches/**') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -132,7 +145,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
@@ -155,7 +168,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
@@ -171,7 +184,7 @@ jobs:
         run: bun run --cwd frontend/app test:e2e e2e/performance.spec.ts e2e/publishing-preferences.spec.ts --project performance --project chromium
       - name: Upload traces and reports
         if: always()
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-performance-${{ github.run_id }}
           path: |
@@ -190,14 +203,14 @@ jobs:
       matrix:
         check: [rules, deps, "new:code", "new:slop"]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
       - name: Run ${{ matrix.check }} audit
         env:
-          RATCHET_BASE: ${{ github.event.pull_request.base.sha || (github.ref_name == github.event.repository.default_branch && github.event.before) || format('origin/{0}', github.event.repository.default_branch) }}
+          RATCHET_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || (github.ref_name == github.event.repository.default_branch && github.event.before) || format('origin/{0}', github.event.repository.default_branch) }}
         run: bun run audit:${{ matrix.check }}
 
   selfhost-images:

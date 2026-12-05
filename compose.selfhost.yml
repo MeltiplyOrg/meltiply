@@ -2,7 +2,7 @@ name: meltiply-selfhost
 
 services:
   postgres:
-    image: postgres:18.6-alpine
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: meltiply
@@ -159,7 +159,7 @@ services:
       - caddy-config:/config
 
   smtp-test:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     profiles: [verification]
     ports:
       - "127.0.0.1:8025:8025"

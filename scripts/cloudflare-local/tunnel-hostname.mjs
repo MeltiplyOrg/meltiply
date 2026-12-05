@@ -94,8 +94,13 @@ export function coverageHostnames({
   return concrete();
 }
 
-export function tunnelNameFor({ branch, prefix = defaultTunnelNamePrefix }) {
-  const name = `${prefix}-${branchLabelFrom(branch)}`;
+export function tunnelNameFor({
+  branch,
+  prefix = defaultTunnelNamePrefix,
+  shared = false,
+  sharedName = defaultTunnelNamePrefix,
+}) {
+  const name = shared ? sharedName : `${prefix}-${branchLabelFrom(branch)}`;
   if (name.length > 100) {
     throw new Error(`tunnel name is too long (${name.length} > 100): ${name}`);
   }
@@ -126,6 +131,7 @@ function parseArguments(argv) {
     kind: "app",
     style: process.env.MELTIPLY_TUNNEL_HOST_STYLE?.trim() || "wildcard",
     shared: process.env.MELTIPLY_TUNNEL_SHARED === "1",
+    sharedName: process.env.MELTIPLY_TUNNEL_NAME?.trim() || defaultTunnelNamePrefix,
     prefix: process.env.MELTIPLY_TUNNEL_NAME_PREFIX?.trim() || defaultTunnelNamePrefix,
     coverage: false,
     tunnelName: false,
@@ -163,7 +169,7 @@ function parseArguments(argv) {
 if (process.argv[1] === import.meta.filename) {
   try {
     const options = parseArguments(process.argv.slice(2));
-    if (!options.branch) {
+    if (!options.branch && !(options.tunnelName && options.shared)) {
       throw new Error(
         "could not determine the branch; set MELTIPLY_TUNNEL_BRANCH or pass --branch",
       );

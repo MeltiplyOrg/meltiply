@@ -384,7 +384,7 @@ function usageText() {
     "  --token-url            Print the 1-click Cloudflare API token creation link",
     "  --json                 Output JSON summary",
     "",
-    "Environment variables (checked in order): CF_ACCESS_API_TOKEN, CLOUDFLARE_API_TOKEN.",
+    "Environment variable: CLOUDFLARE_API_TOKEN.",
     `1-click API token template:\n  ${CLOUDFLARE_TOKEN_TEMPLATE_URL}`,
   ].join("\n");
 }
@@ -423,11 +423,7 @@ async function main(argv = process.argv.slice(2)) {
     throw new Error(`APP_URL not found in ${args.envFile}; pass --app-url https://your-domain.`);
   }
   const hostname = new URL(appUrl).hostname;
-  const apiToken =
-    cfEnv.CF_ACCESS_API_TOKEN ||
-    cfEnv.CLOUDFLARE_API_TOKEN ||
-    process.env.CF_ACCESS_API_TOKEN ||
-    process.env.CLOUDFLARE_API_TOKEN;
+  const apiToken = cfEnv.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN;
 
   if (!apiToken) {
     const probe = await probeMediaBypass(appUrl);
@@ -439,7 +435,7 @@ async function main(argv = process.argv.slice(2)) {
     }
     stderr.write(
       [
-        `No Cloudflare Access API token found (checked ${args.tokenFile}, CF_ACCESS_API_TOKEN, CLOUDFLARE_API_TOKEN).`,
+        `No Cloudflare Access API token found (checked ${args.tokenFile} and CLOUDFLARE_API_TOKEN).`,
         "",
         `Current probe of ${probe.url}: HTTP ${probe.status}${probe.blockedByAccess ? " (redirected to Cloudflare Access login)" : ""}`,
         "",
@@ -447,7 +443,7 @@ async function main(argv = process.argv.slice(2)) {
         `1. Open this pre-filled link to create a scoped Cloudflare API token:`,
         `   ${CLOUDFLARE_TOKEN_TEMPLATE_URL}`,
         `2. Save it into ${args.tokenFile} (chmod 600):`,
-        `   CF_ACCESS_API_TOKEN=<your_token>`,
+        `   CLOUDFLARE_API_TOKEN=<your_token>`,
         `3. Re-run: node scripts/selfhost/cloudflare-access.mjs --apply`,
       ].join("\n") + "\n",
     );

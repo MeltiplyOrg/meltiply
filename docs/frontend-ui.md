@@ -330,8 +330,8 @@ edited, and preserve intentional blanks independently of later shared edits. Onl
 active override exposes **Remove Custom Override**. Destination cards show the
 display name and platform on one line, then **Username: @handle** and
 **ID: provider-assigned identifier** lines, including for unavailable accounts.
-`ChannelIntegration.username` and `platformUserId` preserve the contract fields;
-Meltiply's internal account id stays the selection key. Missing usernames say
+`PlatformAccount.username` and `platform_user_id` carry the contract handle and
+provider-assigned identifier; Meltiply's internal account id stays the selection key. Missing usernames say
 **Username not provided** and are never inferred from a display name or id.
 
 Each Channel's attachment mode uses the canonical `Switch`: off persists a text-only

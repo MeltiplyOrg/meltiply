@@ -49,8 +49,8 @@ test("matches exact, wildcard, and subpath Access app domains against hostname",
 
 test("parses dotenv values cleanly", () => {
   assert.deepEqual(
-    parseDotEnv('# comment\nAPP_URL="https://dev.meltiply.com"\nCF_ACCESS_API_TOKEN=tok-123\n'),
-    { APP_URL: "https://dev.meltiply.com", CF_ACCESS_API_TOKEN: "tok-123" },
+    parseDotEnv('# comment\nAPP_URL="https://dev.meltiply.com"\nCLOUDFLARE_API_TOKEN=tok-123\n'),
+    { APP_URL: "https://dev.meltiply.com", CLOUDFLARE_API_TOKEN: "tok-123" },
   );
 });
 

@@ -13,7 +13,6 @@ import {
 } from "@playwright/test";
 
 import {
-  acceptanceApiUrl,
   configurePublishingQueue,
   activeBrandProfileName,
   controlledProviderAccountId,
@@ -24,6 +23,7 @@ import {
   readControlledPublications,
   readLiveControlledCopies,
   scriptControlledFailures,
+  tickScheduledDispatcher,
   type ControlledChannelSpec,
   type ControlledPublication,
 } from "./publication-fixtures";
@@ -860,17 +860,6 @@ const expectedVideoProviderOptions = new Map<
   ],
 ]);
 
-async function tickScheduledDispatcher(
-  request: APIRequestContext,
-  headers: Record<string, string>,
-): Promise<void> {
-  const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
-    headers,
-    timeout: 120_000,
-  });
-  expect(tick.status(), await tick.text()).toBe(204);
-}
-
 async function allowStitchOnStoredDraft(
   request: APIRequestContext,
   draftResponse: Response,
@@ -1136,11 +1125,7 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
     await closePostDetails(page);
   }
   for (let index = 0; index < 2; index += 1) {
-    const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
-      headers,
-      timeout: 120_000,
-    });
-    expect(tick.status(), await tick.text()).toBe(204);
+    await tickScheduledDispatcher(request, headers);
   }
   for (const channel of channels) {
     const copies = await readLiveControlledCopies(request, channel.providerUserId);

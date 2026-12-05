@@ -286,8 +286,9 @@ function withLazyModule<M, Args extends unknown[], A, R = never>(
 
 function queueCorrelation(body: unknown, messageId: string) {
   const jobId = isProviderSyncMessage(body) || isOutboxMessage(body) ? body.event_id : messageId;
-  const requestId =
-    isProviderSyncMessage(body) || isOutboxMessage(body)
+  const requestId = isProviderSyncMessage(body)
+    ? body.event_id
+    : isOutboxMessage(body)
       ? (body.request_id ?? undefined)
       : undefined;
   return {

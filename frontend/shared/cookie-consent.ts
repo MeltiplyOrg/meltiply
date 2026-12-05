@@ -5,7 +5,7 @@ export interface CookieConsent {
 }
 
 export const consentCookieName = "meltiply-consent";
-export const consentLifetimeSeconds = 180 * 24 * 60 * 60;
+const consentLifetimeSeconds = 180 * 24 * 60 * 60;
 export const productionCookieDomain = "meltiply.com";
 export const functionalCookieNames = ["meltiply-theme"] as const;
 export const functionalStorageKeys = [
@@ -77,7 +77,7 @@ export function hasCookieConsent(category: ConsentCategory): boolean {
   return readCookieConsent()?.[category] === true;
 }
 
-export function clearFunctionalStorage(): void {
+function clearFunctionalStorage(): void {
   withBrowserStorage(() => {
     for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
       const key = window.localStorage.key(index);

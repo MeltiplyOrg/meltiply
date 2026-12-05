@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { summarizeReleasePlan, verifyReleasePlan } from "./release-plan.mjs";
+import { queueBindings } from "../release/release-lib.mjs";
 
 function planFor(
   { attachAppCustomDomains = false, attachQueueConsumers = false, queueDeliveryPaused = true } = {},
@@ -32,20 +33,20 @@ function change(address, type, actions, after = {}) {
 }
 
 function deliveryChanges(paused) {
-  return Array.from({ length: 11 }, (_, index) => ({
-    address: `module.queues.cloudflare_queue.workload["workload-${index}"]`,
+  return Object.keys(queueBindings).map((workload) => ({
+    address: `module.queues.cloudflare_queue.workload["${workload}"]`,
     type: "cloudflare_queue",
     change: {
       actions: ["update"],
       before: {
-        queue_name: `queue-${index}`,
+        queue_name: `meltiply-${workload}-staging`,
         settings: {
           delivery_paused: !paused,
           message_retention_period: 1_209_600,
         },
       },
       after: {
-        queue_name: `queue-${index}`,
+        queue_name: `meltiply-${workload}-staging`,
         settings: {
           delivery_paused: paused,
           message_retention_period: 1_209_600,
@@ -300,9 +301,18 @@ test("pause and unpause require exactly the delivery flag on all workloads", () 
     attachAppCustomDomains: true,
     attachQueueConsumers: true,
   };
+  const workloadCount = Object.keys(queueBindings).length;
   assert.throws(
     () => verifyReleasePlan(planFor(pauseVariables, deliveryChanges(true).slice(0, 9)), "pause"),
-    /must update exactly 11 workload Queues, got 9/,
+    new RegExp(`must update exactly ${workloadCount} workload Queues, got 9`),
+  );
+  assert.throws(
+    () =>
+      verifyReleasePlan(
+        planFor(pauseVariables, deliveryChanges(true).slice(0, workloadCount - 1)),
+        "pause",
+      ),
+    new RegExp(`must update exactly ${workloadCount} workload Queues, got ${workloadCount - 1}`),
   );
 
   const broadChanges = deliveryChanges(true);

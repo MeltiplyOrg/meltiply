@@ -1,5 +1,6 @@
 import type { Language } from "@/lib/i18n";
 import { platformDisplayName } from "@/lib/platforms";
+import { platformAccountName } from "@/lib/platform-accounts";
 import {
   isCancellablePublicationStatus,
   publicationStatusFilterBucket,
@@ -62,7 +63,9 @@ export function resolvePostAnalytics(row: PostRow): PostAnalyticsSummary {
     return {
       id: item.distribution_id,
       platform: item.platform,
-      label: outcome?.integration?.name ?? platformDisplayName(item.platform),
+      label: outcome?.integration
+        ? platformAccountName(outcome.integration)
+        : platformDisplayName(item.platform),
       analytics: item.analytics,
     };
   });
@@ -192,7 +195,7 @@ export function resolveRowCaption(row: PostRow): string {
 export function resolveRowProviders(row: PostRow): string[] {
   const providers = new Set<string>();
   for (const channel of row.channels) {
-    const provider = channel.integration?.providerIdentifier ?? channel.distribution?.platform;
+    const provider = channel.integration?.platform ?? channel.distribution?.platform;
     if (provider) providers.add(provider);
   }
   return [...providers];
@@ -241,7 +244,7 @@ export function filterAndSortPosts(
     );
     list = list.filter((row) =>
       row.channels.some((c) => {
-        const provider = c.integration?.providerIdentifier ?? c.distribution?.platform;
+        const provider = c.integration?.platform ?? c.distribution?.platform;
         return provider ? platformTargets.has(provider.toLowerCase()) : false;
       }),
     );

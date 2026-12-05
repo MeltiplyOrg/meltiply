@@ -50,34 +50,6 @@
       "source_url": "https://github.com/wondelai/skills/blob/main/LICENSE",
       "path": "LICENSES/wondelai-skills.txt"
     },
-    "herdr": {
-      "source": "herdrdev/herdr",
-      "license": "Apache-2.0",
-      "license_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
-      "source_url": "https://github.com/herdrdev/herdr/blob/master/LICENSE",
-      "path": "LICENSES/herdr.txt"
-    },
-    "emil-design-eng": {
-      "source": "emilkowalski/skills",
-      "license": "MIT",
-      "license_blob": "57b46f1fd11dc62351ea548104a88aa3f659c11b",
-      "source_url": "https://github.com/emilkowalski/skills/blob/main/LICENSE",
-      "path": "LICENSES/emil-design-eng.txt"
-    },
-    "make-interfaces-feel-better": {
-      "source": "jakubkrehel/make-interfaces-feel-better",
-      "license": "MIT",
-      "license_blob": "6a067e906e1346e640a0cda6ed37c5fb793104e4",
-      "source_url": "https://github.com/jakubkrehel/make-interfaces-feel-better/blob/main/LICENSE",
-      "path": "LICENSES/make-interfaces-feel-better.txt"
-    },
-    "ui-skills": {
-      "source": "ibelick/ui-skills",
-      "license": "MIT",
-      "license_blob": "cac7c466df604fc44527fd89d9662626bab57354",
-      "source_url": "https://github.com/ibelick/ui-skills/blob/main/LICENSE",
-      "path": "LICENSES/ui-skills.txt"
-    },
     "react-doctor": {
       "source": "millionco/react-doctor",
       "license": "NOASSERTION",

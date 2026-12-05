@@ -617,15 +617,11 @@ async function main(argv = process.argv.slice(2)) {
   }
   const hostname = new URL(appUrl).hostname;
 
-  const apiToken =
-    cfEnv.CF_ACCESS_API_TOKEN ||
-    cfEnv.CLOUDFLARE_API_TOKEN ||
-    process.env.CF_ACCESS_API_TOKEN ||
-    process.env.CLOUDFLARE_API_TOKEN;
+  const apiToken = cfEnv.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN;
   if (!apiToken) {
     stderr.write(
       [
-        `No Cloudflare API token found (checked ${args.tokenFile}, CF_ACCESS_API_TOKEN, CLOUDFLARE_API_TOKEN).`,
+        `No Cloudflare API token found (checked ${args.tokenFile} and CLOUDFLARE_API_TOKEN).`,
         "",
         "Minimal least-privilege permissions needed for automated setup:",
         ...MINIMAL_TOKEN_PERMISSIONS.map((line) => `  - ${line}`),

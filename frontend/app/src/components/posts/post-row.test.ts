@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { toCalendarRows, toPostRow } from "./post-row";
-import type { ChannelIntegration } from "@/api/types";
 import { contractSuccessBody } from "@/test/contract-fixtures";
-import type { CalendarEvent, Distribution, Post, PostTarget } from "@/types";
+import type { CalendarEvent, Distribution, PlatformAccount, Post, PostTarget } from "@/types";
 
 const basePost = contractSuccessBody<Post>("getPost");
 const baseDistribution = contractSuccessBody<Distribution>("getDistribution");
@@ -39,7 +38,7 @@ const distribution: Distribution = {
   status: "queued",
   title_override: null,
 };
-const integration = { id: "account", name: "Alpha" } as ChannelIntegration;
+const integration = { id: "account", display_name: "Alpha" } as PlatformAccount;
 
 const channel = {
   id: "distribution",

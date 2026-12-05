@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { claimJobLease, finishJobLease, jobLeaseOutcome } from "./job-lease";
+import { claimJobLease, finishJobLease } from "./job-lease";
 import {
   cachedProviderRegistryFromEnvironment,
   type ProviderOperationResult,
@@ -374,20 +374,16 @@ function prepare(
 ): Effect.Effect<DistributionPreparation, DatabaseError> {
   return transaction(env, (client) =>
     Effect.gen(function* () {
-      if (
-        !(yield* claimJobLease(client, {
-          aggregateId: message.aggregate_id,
-          aggregateType: "distribution",
-          eventKey: eventKey(message),
-          jobType: message.topic,
-          leaseSeconds,
-          orgId: message.organization_id,
-        }))
-      ) {
-        return (yield* jobLeaseOutcome(client, eventKey(message))) === "processing"
-          ? { outcome: "deferred" }
-          : { outcome: "skipped" };
-      }
+      const lease = yield* claimJobLease(client, {
+        aggregateId: message.aggregate_id,
+        aggregateType: "distribution",
+        eventKey: eventKey(message),
+        jobType: message.topic,
+        leaseSeconds,
+        orgId: message.organization_id,
+      });
+      if (lease === "processing") return { outcome: "deferred" };
+      if (lease === "settled") return { outcome: "skipped" };
       const result = yield* client.query<DistributionRow>(
         `SELECT distribution.id, distribution.org_id, distribution.platform,
                 distribution.platform_account_id, distribution.status,

@@ -16,11 +16,9 @@ export type NotificationKind = "publication_failed" | "channel_disconnected";
 
 export interface NotificationPayload {
   aggregate_id: string;
-  brand_profile_id?: string;
   channel_name?: string | null;
   connection_status?: string;
   delivery_key: string;
-  distribution_id?: string;
   kind: NotificationKind;
   platform: string;
   post_id?: string;
@@ -40,7 +38,6 @@ export type ProviderSyncWorkload = "analytics" | "comments" | "token_refresh";
 
 export interface ProviderSyncMessage {
   event_id: string;
-  request_id: string;
   target_id: string;
   type: "provider.sync";
   version: 1;
@@ -56,17 +53,11 @@ export function sanitizeNotificationPayload(value: Record<string, unknown>) {
     ...(typeof value.delivery_key === "string" ? { delivery_key: value.delivery_key } : {}),
     ...(typeof value.kind === "string" ? { kind: value.kind } : {}),
     ...(typeof value.aggregate_id === "string" ? { aggregate_id: value.aggregate_id } : {}),
-    ...(typeof value.brand_profile_id === "string"
-      ? { brand_profile_id: value.brand_profile_id }
-      : {}),
     ...(typeof value.channel_name === "string" || value.channel_name === null
       ? { channel_name: value.channel_name }
       : {}),
     ...(typeof value.connection_status === "string"
       ? { connection_status: value.connection_status }
-      : {}),
-    ...(typeof value.distribution_id === "string"
-      ? { distribution_id: value.distribution_id }
       : {}),
     ...(typeof value.platform === "string" ? { platform: value.platform } : {}),
     ...(typeof value.post_id === "string" ? { post_id: value.post_id } : {}),
@@ -136,9 +127,6 @@ export function isProviderSyncMessage(value: unknown): value is ProviderSyncMess
     typeof value.workload === "string" &&
     ["analytics", "comments", "token_refresh"].includes(value.workload) &&
     isUuid(value.event_id) &&
-    typeof value.request_id === "string" &&
-    value.request_id.length > 0 &&
-    value.request_id.length <= 255 &&
     isUuid(value.target_id)
   );
 }
@@ -150,7 +138,6 @@ export function providerSyncMessage(
 ): ProviderSyncMessage {
   return {
     event_id: eventId,
-    request_id: eventId,
     target_id: targetId,
     type: "provider.sync",
     version: 1,

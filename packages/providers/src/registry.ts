@@ -2,6 +2,7 @@ import {
   oauthCallbackPath,
   PLATFORM_IDS,
   PROVIDER_MEDIA_ROUTE_PREFIX,
+  type EngagementMetric,
   type Platform,
   type PlatformCapability,
 } from "@meltiply/domain";
@@ -18,12 +19,7 @@ import {
 } from "./origin-overrides";
 import { createThreadsAdapter } from "./threads/adapter";
 import { createTikTokAdapter } from "./tiktok/adapter";
-import type {
-  ProviderAdapter,
-  ProviderAnalyticsMetric,
-  ProviderOperationMetadata,
-  ProviderRequestContext,
-} from "./types";
+import type { ProviderAdapter, ProviderOperationMetadata, ProviderRequestContext } from "./types";
 import { assertHttpsOrLoopbackUrl } from "./values";
 import { createYouTubeAdapter } from "./youtube/adapter";
 
@@ -226,7 +222,7 @@ export class ProviderRegistry {
     return this.#adapters.get(platform);
   }
 
-  ambiguousZeroMetrics(platform: Platform): readonly ProviderAnalyticsMetric[] {
+  ambiguousZeroMetrics(platform: Platform): readonly EngagementMetric[] {
     return this.#adapters.get(platform)?.ambiguousZeroMetrics ?? [];
   }
 

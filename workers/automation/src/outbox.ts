@@ -47,15 +47,11 @@ const queueDispatchConcurrency = 16;
 
 function safePayload(row: OutboxRow) {
   switch (row.topic) {
-    case "asset.upload.created":
     case "asset.processing.requested":
       return {
         asset_id: row.aggregate_id,
         ...(typeof row.payload.session_id === "string"
           ? { session_id: row.payload.session_id }
-          : {}),
-        ...(row.payload.strategy === "single" || row.payload.strategy === "multipart"
-          ? { strategy: row.payload.strategy }
           : {}),
       };
     case "asset.deletion.requested":
@@ -87,9 +83,9 @@ function safePayload(row: OutboxRow) {
 function queueFor(
   env: AutomationEnv,
   row: OutboxRow,
-): Effect.Effect<Queue<unknown> | null, AutomationError, PublishQueueResolver> {
+): Effect.Effect<Queue<unknown>, AutomationError, PublishQueueResolver> {
   return Effect.gen(function* () {
-    if (row.topic.startsWith("asset.")) {
+    if (row.topic === "asset.processing.requested" || row.topic === "asset.deletion.requested") {
       if (!env.ASSET_PROCESSING_QUEUE) {
         return yield* Effect.fail(
           new AutomationError({ message: "asset-processing Queue binding is unavailable" }),
@@ -132,7 +128,6 @@ function queueFor(
       const resolver = yield* PublishQueueResolver;
       return yield* resolver.queueFor(row.platform);
     }
-    if (row.topic.startsWith("telemetry.")) return null;
     return yield* Effect.fail(
       new AutomationError({ message: `unsupported outbox topic: ${row.topic}` }),
     );
@@ -240,10 +235,6 @@ export function relayOutbox(
       }
       const queue = routed.value;
       const pending = { message: prepared.value.message, row };
-      if (!queue) {
-        publishedWithoutQueue.push({ ...pending, delaySeconds: null });
-        continue;
-      }
       const delaySeconds = prepared.value.delaySeconds;
       if (delaySeconds !== null && delaySeconds > maximumDelayedDeliverySeconds) {
         publishedWithoutQueue.push({ ...pending, delaySeconds });

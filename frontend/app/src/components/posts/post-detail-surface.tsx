@@ -31,6 +31,7 @@ import { useWorkspace } from "@/context/workspace.context";
 import { instantToWallClock, wallClockToInstant } from "@/lib/publishing-preferences";
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { platformDisplayName } from "@/lib/platforms";
+import { platformAccountName } from "@/lib/platform-accounts";
 import { isCancellablePublicationStatus } from "@/lib/publication-status";
 import {
   formatPostDate,
@@ -76,9 +77,12 @@ function ChannelOutcomeRow({
 
   const distribution = item.distribution;
   const status = item.status;
-  const channelName =
-    item.integration?.name ?? (distribution ? platformDisplayName(distribution.platform) : null);
-  const provider = item.integration?.providerIdentifier ?? distribution?.platform ?? "";
+  const channelName = item.integration
+    ? platformAccountName(item.integration)
+    : distribution
+      ? platformDisplayName(distribution.platform)
+      : null;
+  const provider = item.integration?.platform ?? distribution?.platform ?? "";
   const scheduledLabel = formatPostDate(distribution?.scheduled_at, timeZone, language);
   const publishedLabel = formatPostDate(distribution?.published_at, timeZone, language);
   const cancellable = distribution ? isCancellablePublicationStatus(status) : false;

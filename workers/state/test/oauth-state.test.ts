@@ -258,9 +258,11 @@ describe("OAuthStateCoordinator", () => {
       async (instance: OAuthStateCoordinator, ctx: DurableObjectState) => {
         const listSpy = vi.spyOn(ctx.storage, "list");
         try {
-          expect(await instance.cancelSelection(selectionId, actor, "idem-cancel")).toEqual({
-            status: "cancelled",
-          });
+          for (let attempt = 0; attempt < 2; attempt += 1) {
+            expect(await instance.cancelSelection(selectionId, actor)).toEqual({
+              status: "cancelled",
+            });
+          }
           const cleanupCalls = listSpy.mock.calls
             .map(([options]) => options)
             .filter((options) => options?.prefix === `selection-account:${selectionId}:`);
@@ -313,7 +315,6 @@ describe("OAuthStateCoordinator", () => {
             account_ids: ["p2"],
             claim: {
               brand_profile_id: "profile-1",
-              claimed_at: now - 5_000,
               expires_at: now + 25_000,
               idempotency_key: "idem-1",
               token: "tok-1",

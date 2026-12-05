@@ -763,16 +763,12 @@ export function registerPlatformRoutes(
           c.req.param("selectionId"),
           actor.workspace.id,
         );
-        const key = yield* fromPromise(() => idempotencyKey(c));
+        yield* fromPromise(() => idempotencyKey(c));
         const result = yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).cancelSelection(
-            selectionId,
-            {
-              organizationId: actor.workspace.id,
-              userId: actor.userId,
-            },
-            key,
-          ),
+          oauthStateStub(c.env, routingKey).cancelSelection(selectionId, {
+            organizationId: actor.workspace.id,
+            userId: actor.userId,
+          }),
         );
         if (result.status === "not_found") {
           return yield* Effect.fail(new CoreApiError(404, "not_found", selectionNotFoundMessage));

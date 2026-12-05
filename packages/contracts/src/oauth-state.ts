@@ -91,6 +91,5 @@ export interface OAuthStateCoordinatorStub {
   cancelSelection(
     selectionId: string,
     actor: { organizationId: string; userId: string },
-    idempotencyKey: string,
   ): Promise<CancelSelectionResult>;
 }

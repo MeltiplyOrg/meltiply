@@ -909,7 +909,3 @@ class BrowserAssetUploadTask implements AssetUploadTask {
 export function createAssetUpload(options: UploadAssetFileOptions): AssetUploadTask {
   return new BrowserAssetUploadTask(options);
 }
-
-export function uploadAssetFile(options: UploadAssetFileOptions): Promise<Asset> {
-  return createAssetUpload(options).result;
-}

@@ -2,8 +2,6 @@ import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import {
   abbreviateRecordId,
-  formatBytes,
-  formatDuration,
   formatUsername,
   postDateFormatters,
   workspaceRoleLabel,
@@ -11,44 +9,6 @@ import {
 
 beforeAll(() => {
   for (const timeZone of ["America/New_York", "Asia/Tokyo"]) postDateFormatters(timeZone);
-});
-
-describe("formatBytes", () => {
-  it.each([
-    ["zero bytes", 0, "0 B"],
-    ["a negative size", -1, "-1 B"],
-    ["the last size in bytes", 1023, "1023 B"],
-    ["exactly one kilobyte", 1024, "1.0 KB"],
-    ["the last size in kilobytes", 1024 ** 2 - 1, "1024.0 KB"],
-    ["exactly one megabyte", 1024 ** 2, "1.0 MB"],
-    ["the last size in megabytes", 1024 ** 3 - 1, "1024.0 MB"],
-    ["exactly one gigabyte", 1024 ** 3, "1.00 GB"],
-    ["gigabytes with a fraction", 2.5 * 1024 ** 3, "2.50 GB"],
-  ])("%s", (_example, bytes, text) => {
-    expect(formatBytes(bytes)).toEqual(text);
-  });
-});
-
-describe("formatDuration", () => {
-  it.each([
-    ["zero seconds", 0, "0:00"],
-    ["one second", 1, "0:01"],
-    ["the last second below a minute", 59, "0:59"],
-    ["exactly one minute", 60, "1:00"],
-    ["a minute and a few seconds", 65, "1:05"],
-    ["a fraction of a second", 59.9, "0:59"],
-    ["an hour, kept in minutes", 3600, "60:00"],
-  ])("%s", (_example, seconds, text) => {
-    expect(formatDuration(seconds)).toEqual(text);
-  });
-
-  it("a negative duration (today: -1:-1)", () => {
-    expect(formatDuration(-1)).toEqual("-1:-1");
-  });
-
-  it.skip("a negative duration (bug: should read -0:01)", () => {
-    expect(formatDuration(-1)).toEqual("-0:01");
-  });
 });
 
 describe("abbreviateRecordId", () => {

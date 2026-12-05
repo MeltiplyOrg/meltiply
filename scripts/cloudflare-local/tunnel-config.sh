@@ -86,18 +86,6 @@ validate_config() {
   "$cloudflared" --config "$config_file" tunnel ingress validate
 }
 
-# Reports which ingress rule a URL matches; used to prove routing is correct.
-#
-# @param $1 URL to test.
-ingress_rule() {
-  local cloudflared
-  cloudflared="$("$repo_root/scripts/cloudflare-local/dev-tunnel.sh" binary 2>/dev/null)" || {
-    printf 'cloudflared is not installed\n' >&2
-    return 1
-  }
-  "$cloudflared" --config "$config_file" tunnel ingress rule "$1"
-}
-
 case "${1:-}" in
   write)
     [[ $# -eq 3 ]] || {
@@ -114,16 +102,8 @@ case "${1:-}" in
     covered_hostname "$2"
     ;;
   validate) validate_config ;;
-  rule)
-    [[ $# -eq 2 ]] || {
-      printf 'usage: %s rule <url>\n' "$0" >&2
-      exit 2
-    }
-    ingress_rule "$2"
-    ;;
-  path) printf '%s\n' "$config_file" ;;
   *)
-    printf 'usage: %s {write <frontend-port> <public-port>|coverage <kind>|validate|rule <url>|path}\n' \
+    printf 'usage: %s {write <frontend-port> <public-port>|coverage <kind>|validate}\n' \
       "$0" >&2
     exit 2
     ;;

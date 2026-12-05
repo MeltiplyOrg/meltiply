@@ -194,7 +194,7 @@ launch_local_wrangler_backend() {
 
   "$repo_root/scripts/cloudflare-local/database.sh" start
 
-  local wrangler_port="${requested_wrangler_port:-${WRANGLER_DEV_PORT:-8787}}"
+  local wrangler_port="${WRANGLER_DEV_PORT:-8787}"
   local frontend_port="${MELTIPLY_FRONTEND_PORT:-3000}"
   configure_local_wrangler_network "$repo_root" "$frontend_port" "$wrangler_port"
 

@@ -431,7 +431,6 @@ export function registerPlatformRoutes(
           yield* fromPromise(() =>
             oauthStateStub(c.env, routingKey).createSelection(selectionId, {
               expires_at: Date.now() + 10 * 60 * 1_000,
-              id: selectionId,
               organization_id: record.organization_id,
               platform: selected,
               user_id: record.user_id,

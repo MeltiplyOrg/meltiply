@@ -21,7 +21,6 @@ export interface OAuthSelectionCandidate {
 
 export interface OAuthSelectionInit {
   readonly expires_at: number;
-  readonly id: string;
   readonly organization_id: string;
   readonly platform: string;
   readonly user_id: string;

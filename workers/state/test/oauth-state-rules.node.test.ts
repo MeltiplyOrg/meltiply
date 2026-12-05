@@ -41,7 +41,6 @@ const stateRecord = (patch: Partial<OAuthStateRecord> = {}): OAuthStateRecord =>
 
 const selectionInit = (patch: Partial<OAuthSelectionInit> = {}): OAuthSelectionInit => ({
   expires_at: FUTURE,
-  id: SELECTION_ID,
   organization_id: "org-1",
   platform: "facebook",
   user_id: "user-1",
@@ -98,7 +97,7 @@ describe("validateOAuthSelectionCreateEffect", () => {
     ["a 16-character selection id", "a".repeat(16)],
     ["a 256-character selection id", "a".repeat(256)],
   ])("%s", async (_example, id) => {
-    expect(await run(validateOAuthSelectionCreateEffect(id, selectionInit({ id }), NOW))).toEqual(
+    expect(await run(validateOAuthSelectionCreateEffect(id, selectionInit(), NOW))).toEqual(
       undefined,
     );
   });

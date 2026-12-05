@@ -32,7 +32,6 @@ async function seedFinalizedSelection(
   const selectionId = `${org}.nonce1234567890`;
   await coordinator.createSelection(selectionId, {
     expires_at: expiresAt,
-    id: selectionId,
     organization_id: org,
     platform: "facebook",
     user_id: `user-${org}`,
@@ -135,7 +134,6 @@ describe("OAuthStateCoordinator", () => {
     const selectionId = "do-append-atomic.nonce1234567890";
     await coordinator.createSelection(selectionId, {
       expires_at: Date.now() + 600_000,
-      id: selectionId,
       organization_id: "do-append-atomic",
       platform: "facebook",
       user_id: "user-1",

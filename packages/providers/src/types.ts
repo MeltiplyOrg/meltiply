@@ -1,8 +1,6 @@
 import type { components } from "@meltiply/contracts/schema";
 import type { EngagementMetric, PlatformCapability, ProviderFailureClass } from "@meltiply/domain";
 
-export type { ProviderFailureClass };
-
 export interface RateLimitBudget {
   percentUsed: number | null;
   remaining: number | null;
@@ -258,8 +256,6 @@ export interface ProviderPage<T> {
   nextCursor?: string;
 }
 
-export type ProviderAnalyticsMetric = EngagementMetric;
-
 export interface ProviderAnalyticsRecord {
   /** Nullable counters are Provider metrics that may be unavailable, never zero by default. */
   clicks?: number | null;
@@ -427,7 +423,7 @@ export interface ProviderAdapter {
    * that reject an incomplete response omit the field: their zeros are
    * observations. This is the only place the distinction is stated.
    */
-  ambiguousZeroMetrics?: readonly ProviderAnalyticsMetric[];
+  ambiguousZeroMetrics?: readonly EngagementMetric[];
   retryPolicy?: ProviderRetryPolicy;
   revoke?(accessToken: string, context?: ProviderRequestContext): Promise<void>;
   transferModes: readonly ProviderTransferMode[];

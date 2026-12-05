@@ -720,10 +720,7 @@ const oauthState = {
     if (contractFailureStatus === 404) return { status: "not_found" as const };
     if (contractFailureStatus === 400)
       return { status: "invalid_account" as const, message: "Invalid account" };
-    const cipher = new TokenCipher({
-      currentKeyId: "primary",
-      keys: [{ id: "primary", material: conformanceTestKey }],
-    });
+    const cipher = new TokenCipher(conformanceTestKey);
     const sealed = await cipher.encrypt(
       JSON.stringify({
         accessToken: "provider-access-token",

@@ -170,7 +170,7 @@ fi
 print_section "Step 3/5: Cloudflare Tunnel, DNS, Zero Trust Lockdown & Edge Hardening"
 used_cloudflare_setup=false
 has_token=false
-if [[ -f "$token_file" ]] && [[ -n "$(read_env_value "$token_file" "CF_ACCESS_API_TOKEN")$(read_env_value "$token_file" "CLOUDFLARE_API_TOKEN")" ]]; then
+if [[ -f "$token_file" ]] && [[ -n "$(read_env_value "$token_file" "CLOUDFLARE_API_TOKEN")" ]]; then
   has_token=true
 fi
 
@@ -297,7 +297,7 @@ fi
 
 if [[ -f "$token_file" ]]; then
   printf '\nCloudflare token hygiene:\n'
-  printf '  %s contains a setup token (%s).\n' "$token_file" "$(mask_secret "$(read_env_value "$token_file" "CLOUDFLARE_API_TOKEN")$(read_env_value "$token_file" "CF_ACCESS_API_TOKEN")")"
+  printf '  %s contains a setup token (%s).\n' "$token_file" "$(mask_secret "$(read_env_value "$token_file" "CLOUDFLARE_API_TOKEN")")"
   if prompt_yes_no "Remove $token_file from disk now (recommended)?" "y"; then
     rm -f "$token_file"
     printf '  -> Removed %s.\n' "$token_file"

@@ -694,7 +694,8 @@ foundation or `paused-consumers` against an attached stack:
 5. Run version smoke; plan/review `domain` and create its `traffic` receipt as
    above even when domain attachments are unchanged. Apply the reviewed domain
    plan. Frontend evidence is mandatory for updates too.
-6. Run each API stage in order, stopping on any failed smoke:
+6. Run each API stage in order. Both the previous and candidate API Workers must
+   return `contract_version` in their health responses. Stop on any failed smoke:
 
    ```bash
    for percentage in 5 25 50 100; do

@@ -12,7 +12,7 @@ load_local_env "$repo_root/.env"
 "$repo_root/scripts/cloudflare-local/database.sh" start
 
 wrangler_port="${requested_wrangler_port:-${WRANGLER_DEV_PORT:-8787}}"
-frontend_port="${MELTIPLY_FRONTEND_PORT:-${FRONTEND_DEV_PORT:-3000}}"
+frontend_port="${MELTIPLY_FRONTEND_PORT:-3000}"
 configure_local_wrangler_network "$repo_root" "$frontend_port" "$wrangler_port"
 printf 'API Worker using http://%s:%s\n' "${WRANGLER_DEV_IP:-127.0.0.1}" "$wrangler_port"
 

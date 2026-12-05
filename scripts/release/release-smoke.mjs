@@ -47,13 +47,7 @@ function versionUrlOrigin(spec, versionId) {
   return `https://${versionId.slice(0, 8)}-${origin.hostname}`;
 }
 
-export async function fetchHealth({
-  expectedEnvironment,
-  fetchImpl,
-  origin,
-  requestBudgetMs,
-  legacyVersion,
-}) {
+export async function fetchHealth({ expectedEnvironment, fetchImpl, origin, requestBudgetMs }) {
   let response;
   try {
     response = await fetchImpl(new URL(`${origin}${healthPath}`), {
@@ -69,24 +63,14 @@ export async function fetchHealth({
     throw new Error(`API health request failed with status ${response.status}`);
   }
   const body = await readBoundedJsonResponse(response, maximumResponseBytes, "API health response");
-  const legacy =
-    body !== null &&
-    typeof body === "object" &&
-    !Object.hasOwn(body, "contract_version") &&
-    legacyVersion !== undefined &&
-    body.version === legacyVersion;
   if (
     !body ||
     typeof body !== "object" ||
     Array.isArray(body) ||
     JSON.stringify(Object.keys(body).sort()) !==
-      JSON.stringify(
-        legacy
-          ? ["environment", "status", "version"]
-          : ["contract_version", "environment", "status", "version"],
-      ) ||
-    (!legacy &&
-      (typeof body.contract_version !== "string" || body.contract_version.length === 0)) ||
+      JSON.stringify(["contract_version", "environment", "status", "version"]) ||
+    typeof body.contract_version !== "string" ||
+    body.contract_version.length === 0 ||
     body.environment !== expectedEnvironment ||
     body.status !== "ok" ||
     typeof body.version !== "string" ||
@@ -95,7 +79,7 @@ export async function fetchHealth({
     throw new TypeError(`API health response is not the ${expectedEnvironment} contract`);
   }
   return {
-    contract_version: legacy ? null : body.contract_version,
+    contract_version: body.contract_version,
     environment: body.environment,
     status: body.status,
     version: body.version,
@@ -106,7 +90,6 @@ async function pollHealth({
   acceptedVersions,
   expectedEnvironment,
   fetchImpl = fetch,
-  legacyVersion,
   maximumElapsedMs = smokeDeadlineMs,
   now = () => performance.now(),
   origin,
@@ -132,7 +115,6 @@ async function pollHealth({
       const health = await fetchHealth({
         expectedEnvironment,
         fetchImpl,
-        legacyVersion,
         origin,
         requestBudgetMs: budget,
       });
@@ -246,7 +228,6 @@ export async function smokeLiveApi({
   const configPath = workerConfigPath(outDir, "api");
   let expectedTraffic;
   let previousSha;
-  let previousVersionId;
   if (spec.deployment_mode === "bootstrap") {
     const deployment = assertReleaseBound(
       await readJsonFile(
@@ -278,7 +259,6 @@ export async function smokeLiveApi({
       if (!previousVersion) {
         throw new TypeError("partial rollout evidence lacks the previous version");
       }
-      previousVersionId = previousVersion.version_id;
       previousSha = await workerVersionBindingSha({
         configPath,
         environment,
@@ -306,7 +286,6 @@ export async function smokeLiveApi({
     acceptedVersions,
     expectedEnvironment: spec.environment,
     fetchImpl,
-    legacyVersion: previousSha !== spec.git_sha ? previousSha : undefined,
     origin: spec.app_url,
     pause,
     pollAttempts,
@@ -330,11 +309,6 @@ export async function smokeLiveApi({
     release_id: spec.release_id,
     schema_version: 1,
     status: "passed",
-    ...(result.health.contract_version === null
-      ? {
-          previous_version: { version_id: previousVersionId, git_sha: previousSha },
-        }
-      : {}),
     traffic: observedTraffic,
     version_id: versionId,
     worker: "api",

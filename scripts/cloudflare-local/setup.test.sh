@@ -176,6 +176,9 @@ case " $* " in
     ;;
   *" exec -T postgres sh -c test -f "*)
     printf 'marker-checked\n' >>"$INIT_CHECKS"
+    [[ "${INIT_MARKER_PRESENT:-1}" == 1 ]]
+    ;;
+  *" logs postgres "*)
     exit 0
     ;;
   *" exec -T postgres /local/migrate.sh "*)
@@ -202,5 +205,18 @@ printf '0\n' >"$PG_READY_COUNT"
 [[ "$(cat "$PG_READY_COUNT")" == "5" ]]
 [[ -f "$MIGRATION_RAN" ]]
 [[ -s "$INIT_CHECKS" ]]
+
+: >"$COMMAND_LOG"
+if INIT_MARKER_PRESENT=0 "$repo_root/scripts/cloudflare-local/database.sh" start \
+  >"$fixture/init.stdout" 2>"$fixture/init.stderr"; then
+  echo "database startup accepted a missing initialization marker" >&2
+  exit 1
+fi
+grep -Fq 'Run ./scripts/cloudflare-local/database.sh reset' "$fixture/init.stderr"
+grep -Fq 'logs postgres' "$COMMAND_LOG"
+if grep -Eq 'postgres (psql|/local/)' "$COMMAND_LOG"; then
+  echo "database startup tried to reuse an uninitialized volume" >&2
+  exit 1
+fi
 
 printf 'cloudflare local setup tests passed\n'

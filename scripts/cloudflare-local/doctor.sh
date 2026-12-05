@@ -45,7 +45,7 @@ load_local_env "$repo_root/.env"
 source "$repo_root/scripts/cloudflare-local/container-runtime.sh"
 
 api_port="${WRANGLER_DEV_PORT:-8787}"
-frontend_port="${MELTIPLY_FRONTEND_PORT:-${FRONTEND_DEV_PORT:-3000}}"
+frontend_port="${MELTIPLY_FRONTEND_PORT:-3000}"
 postgres_port="${MELTIPLY_CLOUDFLARE_POSTGRES_PORT:-5433}"
 compose=("$repo_root/scripts/cloudflare-local/compose.sh")
 dev_host="$(node "$repo_root/scripts/cloudflare-local/development-host.mjs")"

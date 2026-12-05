@@ -771,7 +771,7 @@ function processDistributionSync<T>(
     const now = dependencies.now?.() ?? new Date();
     const execution = yield* operation.execute(
       registry,
-      { operationId: message.event_id, requestId: message.request_id },
+      { operationId: message.event_id, requestId: message.event_id },
       {
         connectionStatus: row.connection_status ?? "unavailable",
         cursor: row.cursor,
@@ -992,7 +992,7 @@ function processTokenRefresh(
     const now = dependencies.now?.() ?? new Date();
     const execution = yield* executeProviderTokenRefreshEffect(
       registry,
-      { operationId: message.event_id, requestId: message.request_id },
+      { operationId: message.event_id, requestId: message.event_id },
       {
         platform: row.platform,
         storedAccessToken: row.access_token,

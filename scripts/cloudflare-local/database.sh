@@ -68,7 +68,6 @@ case "${1:-start}" in
   reset)
     "${compose[@]}" down --volumes postgres
     start
-    "${compose[@]}" exec -T postgres /local/seed.sh
     ;;
   stop)
     "${compose[@]}" down --volumes postgres

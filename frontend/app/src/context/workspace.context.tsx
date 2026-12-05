@@ -9,21 +9,16 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
-import type { ChannelIntegration, UserProfile } from "@/api/types";
+import type { UserProfile } from "@/api/types";
 import { useMeltiplyAuth } from "@/components/auth/auth-provider";
 import { useSessionScope } from "@/hooks/use-session-scope";
 import { useBrandProfiles, useCurrentUser, usePlatforms } from "@/lib/queries";
 import type { BrandProfile, PlatformAccount, UserProfile as ContractUserProfile } from "@/types";
-export interface ChannelStatusInfo {
-  integration: ChannelIntegration;
-  isAvailable: boolean;
-  reason?: string;
-}
 
 export interface WorkspaceContextValue {
   user: UserProfile | null;
   brandProfiles: BrandProfile[];
-  integrations: ChannelIntegration[];
+  integrations: PlatformAccount[];
   selectedBrandProfileId: string | null;
   selectedBrandProfile: BrandProfile | null;
   workspaceName: string | null;
@@ -33,7 +28,6 @@ export interface WorkspaceContextValue {
   canWriteContent: boolean;
   canManageConfiguration: boolean;
   selectedChannelIds: string[];
-  channelStatuses: ChannelStatusInfo[];
   isLoading: boolean;
   error: string | null;
   setSelectedBrandProfileId: (id: string | null) => void;
@@ -59,30 +53,11 @@ function toSourceUser(profile: ContractUserProfile): UserProfile {
   };
 }
 
-function toSourceIntegration(account: PlatformAccount): ChannelIntegration {
-  const refreshNeeded =
-    account.connection_status === "expired" || account.connection_status === "reconnect_required";
-  return {
-    id: account.id,
-    platformUserId: account.platform_user_id,
-    username: account.username,
-    name: account.display_name ?? account.platform_user_id,
-    picture: account.avatar_url,
-    providerIdentifier: account.platform,
-    type: account.platform,
-    disabled: account.connection_status === "revoked",
-    refreshNeeded,
-    brandProfileId: account.brand_profile_id,
-  };
+function channelIsSelectable(account: PlatformAccount): boolean {
+  return !["revoked", "expired", "reconnect_required"].includes(account.connection_status);
 }
 
-export function WorkspaceProvider({
-  children,
-  initialUser,
-}: {
-  children: ReactNode;
-  initialUser?: UserProfile | null;
-}) {
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const {
     isLoaded,
     isSignedIn,
@@ -102,7 +77,6 @@ export function WorkspaceProvider({
   const [selectedChannelIds, setSelectedChannelIds] = useState<string[] | null>(null);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const user = useMemo<UserProfile | null>(() => {
-    if (initialUser !== undefined) return initialUser;
     if (!isSignedIn) return null;
     if (userQuery.data) return toSourceUser(userQuery.data);
     if (authUser) {
@@ -115,15 +89,15 @@ export function WorkspaceProvider({
       };
     }
     return null;
-  }, [initialUser, isSignedIn, userQuery.data, authUser, workspaceId]);
+  }, [isSignedIn, userQuery.data, authUser, workspaceId]);
 
   const brandProfiles = useMemo<BrandProfile[]>(
     () => brandProfilesQuery.data ?? [],
     [brandProfilesQuery.data],
   );
 
-  const integrations = useMemo<ChannelIntegration[]>(
-    () => (platformsQuery.data ?? []).map(toSourceIntegration),
+  const integrations = useMemo<PlatformAccount[]>(
+    () => platformsQuery.data ?? [],
     [platformsQuery.data],
   );
 
@@ -148,28 +122,10 @@ export function WorkspaceProvider({
   const canManageConfiguration = can(role, isInstallationOwner, "brand-profile:manage");
 
   const defaultSelectedChannelIds = useMemo(
-    () => integrations.filter((ch) => !ch.disabled && !ch.refreshNeeded).map((ch) => ch.id),
+    () => integrations.filter(channelIsSelectable).map((account) => account.id),
     [integrations],
   );
   const effectiveSelectedChannelIds = selectedChannelIds ?? defaultSelectedChannelIds;
-
-  const channelStatuses = useMemo<ChannelStatusInfo[]>(
-    () =>
-      integrations.map((ch) => {
-        if (ch.disabled) {
-          return { integration: ch, isAvailable: false, reason: "Channel is currently disabled" };
-        }
-        if (ch.refreshNeeded) {
-          return {
-            integration: ch,
-            isAvailable: false,
-            reason: "Authentication expired — reconnection required",
-          };
-        }
-        return { integration: ch, isAvailable: true };
-      }),
-    [integrations],
-  );
 
   const toggleChannelSelection = useCallback(
     (channelId: string) => {
@@ -206,7 +162,6 @@ export function WorkspaceProvider({
       canWriteContent,
       canManageConfiguration,
       selectedChannelIds: effectiveSelectedChannelIds,
-      channelStatuses,
       isLoading,
       error,
       setSelectedBrandProfileId: setBrandProfileId,
@@ -230,7 +185,6 @@ export function WorkspaceProvider({
       canWriteContent,
       canManageConfiguration,
       effectiveSelectedChannelIds,
-      channelStatuses,
       isLoading,
       error,
       setBrandProfileId,

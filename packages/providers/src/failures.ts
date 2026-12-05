@@ -1,6 +1,6 @@
-import type { Platform } from "@meltiply/domain";
+import type { Platform, ProviderFailureClass } from "@meltiply/domain";
 
-import type { ProviderFailure, ProviderFailureClass, ProviderPageInput } from "./types";
+import type { ProviderFailure, ProviderPageInput } from "./types";
 import { boundedCursor, providerIdentifier } from "./values";
 
 const failureCodePattern = /^[a-z0-9][a-z0-9._-]{0,99}$/;

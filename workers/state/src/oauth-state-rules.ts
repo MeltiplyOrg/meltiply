@@ -14,7 +14,6 @@ export interface OAuthSelectionRecord {
   readonly account_ids: ReadonlyArray<string>;
   claim?: {
     readonly brand_profile_id: string;
-    readonly claimed_at: number;
     readonly expires_at: number;
     readonly idempotency_key: string;
     readonly token: string;
@@ -22,7 +21,6 @@ export interface OAuthSelectionRecord {
   completed_account_id?: string;
   completed_brand_profile_id?: string;
   completed_idempotency_key?: string;
-  cancelled_idempotency_key?: string;
   expires_at: number;
   readonly id: string;
   readonly organization_id: string;
@@ -325,7 +323,6 @@ export type CancelDecision =
 export function decideSelectionCancel(
   record: OAuthSelectionRecord | undefined,
   actor: { organizationId: string; userId: string },
-  idempotencyKey: string,
   now: number,
 ): CancelDecision {
   if (!record || !record.ready) {
@@ -363,7 +360,6 @@ export function decideSelectionCancel(
     updated: {
       ...record,
       account_ids: [],
-      cancelled_idempotency_key: idempotencyKey,
       claim: undefined,
       status: "cancelled",
     },

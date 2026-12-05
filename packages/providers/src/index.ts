@@ -6,7 +6,6 @@ export {
   ProviderService,
   publishEffect,
   revokeEffect,
-  withReadRetry,
   type ProviderAdapterSource,
   type ProviderServiceShape,
 } from "./effect";
@@ -58,13 +57,11 @@ export type {
   OAuthExchangeResult,
   ProviderAccountAnalytics,
   ProviderAdapter,
-  ProviderAnalyticsMetric,
   ProviderAnalyticsRecord,
   ProviderBroadcastInfo,
   ProviderCommentRecord,
   ProviderCredentials,
   ProviderFailure,
-  ProviderFailureClass,
   ProviderMedia,
   ProviderMediaMetadata,
   ProviderOperationMetadata,
@@ -95,7 +92,6 @@ export {
   hasProviderHostedContent,
   validatePublishInput,
   type CaptionSource,
-  type ValidationIssue,
 } from "./validator";
 export {
   parseProviderWireOptions,

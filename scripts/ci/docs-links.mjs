@@ -138,10 +138,6 @@ export function collectLinkFailures(root, markdownFiles) {
   return { failures: failures.sort(), localLinks };
 }
 
-export function existingMarkdownFiles(root, files) {
-  return files.filter((file) => existsSync(resolve(root, file)));
-}
-
 export function runDocumentationLinkGate() {
   const files = trackedMarkdownFiles(repositoryRoot);
   const result = collectLinkFailures(repositoryRoot, files);

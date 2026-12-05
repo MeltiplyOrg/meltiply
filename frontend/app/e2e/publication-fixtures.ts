@@ -64,7 +64,7 @@ function fixtureUrl(path: string): string {
   return `${controlledProviderOrigin()}${controlledProviderRoutePrefix}${path}`;
 }
 
-export function acceptanceApiUrl(path: string): string {
+function acceptanceApiUrl(path: string): string {
   return `${controlledProviderOrigin()}${path}`;
 }
 
@@ -121,6 +121,17 @@ export async function closeComposer(page: Page): Promise<void> {
   const composer = page.getByRole("dialog", { name: /^(?:new post|edit post)$/i });
   await composer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(composer).toBeHidden();
+}
+
+export async function tickScheduledDispatcher(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+): Promise<void> {
+  const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
+    headers,
+    timeout: 120_000,
+  });
+  expect(tick.status(), await tick.text()).toBe(204);
 }
 
 export async function provisionControlledChannels(

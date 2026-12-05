@@ -327,7 +327,6 @@ async function refreshConnectedAccount(platform: "tiktok" | "youtube", id: strin
   );
   const message = {
     event_id: eventId,
-    request_id: randomUUID(),
     target_id: id,
     type: "provider.sync" as const,
     version: 1 as const,

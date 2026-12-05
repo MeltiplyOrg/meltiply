@@ -41,7 +41,6 @@ const stateRecord = (patch: Partial<OAuthStateRecord> = {}): OAuthStateRecord =>
 
 const selectionInit = (patch: Partial<OAuthSelectionInit> = {}): OAuthSelectionInit => ({
   expires_at: FUTURE,
-  id: SELECTION_ID,
   organization_id: "org-1",
   platform: "facebook",
   user_id: "user-1",
@@ -98,7 +97,7 @@ describe("validateOAuthSelectionCreateEffect", () => {
     ["a 16-character selection id", "a".repeat(16)],
     ["a 256-character selection id", "a".repeat(256)],
   ])("%s", async (_example, id) => {
-    expect(await run(validateOAuthSelectionCreateEffect(id, selectionInit({ id }), NOW))).toEqual(
+    expect(await run(validateOAuthSelectionCreateEffect(id, selectionInit(), NOW))).toEqual(
       undefined,
     );
   });
@@ -291,7 +290,6 @@ describe("decideSelectionClaim", () => {
     const record = selectionRecord({
       claim: {
         brand_profile_id: "profile-1",
-        claimed_at: NOW - 40_000,
         expires_at: NOW,
         idempotency_key: "idem-old",
         token: "tok-old",
@@ -416,7 +414,6 @@ describe("decideSelectionClaim", () => {
       selectionRecord({
         claim: {
           brand_profile_id: "profile-1",
-          claimed_at: NOW - 40_000,
           expires_at: NOW - 1_000,
           idempotency_key: "idem-old",
           token: "tok-old",
@@ -438,7 +435,6 @@ describe("decideSelectionClaim", () => {
       selectionRecord({
         claim: {
           brand_profile_id: "profile-1",
-          claimed_at: NOW - 1_000,
           expires_at: NOW + 1_000,
           idempotency_key: "idem-1",
           token: "tok-1",
@@ -478,7 +474,6 @@ describe("decideSelectionCompletion", () => {
     selectionRecord({
       claim: {
         brand_profile_id: "profile-1",
-        claimed_at: NOW - 1_000,
         expires_at: NOW + 29_000,
         idempotency_key: "idem-1",
         token: "tok-1",
@@ -523,7 +518,6 @@ describe("decideSelectionRelease", () => {
     const record = selectionRecord({
       claim: {
         brand_profile_id: "profile-1",
-        claimed_at: NOW,
         expires_at: FUTURE,
         idempotency_key: "idem-1",
         token: "tok-1",
@@ -545,7 +539,6 @@ describe("decideSelectionRelease", () => {
       selectionRecord({
         claim: {
           brand_profile_id: "profile-1",
-          claimed_at: NOW,
           expires_at: FUTURE,
           idempotency_key: "idem-1",
           token: "tok-other",
@@ -561,12 +554,11 @@ describe("decideSelectionCancel", () => {
   it("cancels a pending claim-free selection", () => {
     const record = selectionRecord();
 
-    expect(decideSelectionCancel(record, ACTOR, "idem-cancel", NOW)).toEqual({
+    expect(decideSelectionCancel(record, ACTOR, NOW)).toEqual({
       kind: "cancel",
       updated: {
         ...record,
         account_ids: [],
-        cancelled_idempotency_key: "idem-cancel",
         claim: undefined,
         status: "cancelled",
       },
@@ -593,7 +585,6 @@ describe("decideSelectionCancel", () => {
       selectionRecord({
         claim: {
           brand_profile_id: "profile-1",
-          claimed_at: NOW - 40_000,
           expires_at: NOW - 100,
           idempotency_key: "idem-1",
           token: "tok-1",
@@ -627,7 +618,7 @@ describe("decideSelectionCancel", () => {
       { status: "not_found" },
     ],
   ])("returns decision for %s", (_example, record, actor, result) => {
-    expect(decideSelectionCancel(record, actor, "idem-cancel", NOW)).toEqual({
+    expect(decideSelectionCancel(record, actor, NOW)).toEqual({
       kind: "return",
       result,
     });
@@ -668,7 +659,6 @@ describe("planAlarmSweep", () => {
     const expiredClaimed = selectionRecord({
       claim: {
         brand_profile_id: "profile-1",
-        claimed_at: NOW - 5_000,
         expires_at: NOW + 25_000,
         idempotency_key: "idem-1",
         token: "tok-1",

@@ -166,8 +166,4 @@
   :is(.dark, [data-palette="dark"]) .platform-icon-dark {
     display: block;
   }
-
-  :is(.dark, [data-palette="dark"]) .platform-icon-invert {
-    filter: invert(1);
-  }
 }

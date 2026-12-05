@@ -19,7 +19,7 @@
     "db:lock": "node scripts/ci/migration-lock.mjs --write",
     "catalog:check": "node scripts/ci/catalog-drift.mjs",
     "preview:seed": "bun scripts/lib/preview-seed.ts",
-    "reset": "./scripts/cloudflare-local/reset.sh",
+    "reset": "./scripts/cloudflare-local/database.sh reset",
     "contract:lint": "redocly lint meltiply@v1 --config packages/contracts/redocly.yaml",
     "contract:bundle": "redocly bundle meltiply@v1 --config packages/contracts/redocly.yaml --output packages/contracts/dist/openapi.yaml --ext yaml && redocly bundle meltiply@v1 --config packages/contracts/redocly.yaml --output packages/contracts/dist/openapi.json --ext json",
     "contract:diff": "node packages/contracts/scripts/contract-diff.mjs",

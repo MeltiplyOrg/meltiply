@@ -1,11 +1,10 @@
-import type { ChannelIntegration } from "@/api/types";
-import type { CalendarEvent, Distribution, Post, PostTarget } from "@/types";
+import type { CalendarEvent, Distribution, PlatformAccount, Post, PostTarget } from "@/types";
 import { summarizePublicationStatuses } from "@/lib/publication-status";
 import type { PostDetailItem, PostRow } from "./types";
 import { calendarDateKey } from "./calendar-dates";
 import { resolveChannelMedia, resolveChannelText, resolvePostDisplayDate } from "./posts-helpers";
 
-type IntegrationById = Map<string, ChannelIntegration>;
+type IntegrationById = Map<string, PlatformAccount>;
 function distributionDate(d: Distribution): string {
   return d.scheduled_at ?? d.published_at ?? d.created_at;
 }

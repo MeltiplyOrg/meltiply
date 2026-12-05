@@ -15,7 +15,6 @@ import {
 } from "vite-plus/test";
 import { contractSuccessBody } from "@/test/contract-fixtures";
 import type * as I18nModule from "@/lib/i18n";
-import type { ChannelIntegration } from "@/api/types";
 import type {
   Asset,
   BrandProfile,
@@ -43,8 +42,7 @@ function notifyWorkspace() {
 const workspace = vi.hoisted(() => ({
   brandProfiles: [] as BrandProfile[],
   canWriteContent: true,
-  channelStatuses: [],
-  integrations: [] as ChannelIntegration[],
+  integrations: [] as PlatformAccount[],
   isAdmin: true,
   selectedBrandProfile: null as BrandProfile | null,
   selectedBrandProfileId: null as string | null,
@@ -285,7 +283,6 @@ const publishedEvent: CalendarEvent = {
 function resetScope() {
   workspace.brandProfiles = [alphaProfile];
   workspace.canWriteContent = true;
-  workspace.channelStatuses = [];
   workspace.integrations = [];
   workspace.isAdmin = true;
   workspace.selectedBrandProfile = null;
@@ -525,7 +522,9 @@ describe("Channels table contract", () => {
 
     const row = within(screen.getByTestId(`channel-row-${expiredAccount.id}`));
     expect(row.getByRole("checkbox", { name: "Select channel" })).toBeDisabled();
-    fireEvent.click(row.getByRole("button", { name: "expired" }));
+    fireEvent.click(
+      row.getByRole("button", { name: "Authentication expired — reconnection required" }),
+    );
     expect(screen.queryByRole("menuitem", { name: /Re-authenticate/ })).not.toBeInTheDocument();
     fireEvent.click(row.getByRole("button", { name: "Channel settings" }));
     const dialog = screen.getByRole("dialog");
@@ -644,18 +643,7 @@ describe("Channels table contract", () => {
     workspace.brandProfiles = [alphaProfile, betaProfile];
     workspace.selectedBrandProfileId = alphaProfile.id;
     queryResults.platforms.data = [connectedAccount];
-    workspace.integrations = [
-      {
-        brandProfileId: alphaProfile.id,
-        disabled: false,
-        id: connectedAccount.id,
-        name: "Alpha TikTok",
-        platformUserId: connectedAccount.platform_user_id,
-        providerIdentifier: "tiktok",
-        refreshNeeded: false,
-        type: "tiktok",
-      },
-    ];
+    workspace.integrations = [connectedAccount];
     renderChannels();
 
     fireEvent.click(screen.getByRole("button", { name: "Add account" }));
@@ -669,18 +657,7 @@ describe("Channels table contract", () => {
     workspace.brandProfiles = [alphaProfile];
     workspace.selectedBrandProfileId = alphaProfile.id;
     queryResults.platforms.data = [connectedAccount];
-    workspace.integrations = [
-      {
-        brandProfileId: alphaProfile.id,
-        disabled: false,
-        id: connectedAccount.id,
-        name: "Alpha TikTok",
-        platformUserId: connectedAccount.platform_user_id,
-        providerIdentifier: "tiktok",
-        refreshNeeded: false,
-        type: "tiktok",
-      },
-    ];
+    workspace.integrations = [connectedAccount];
     renderChannels();
 
     fireEvent.click(screen.getByRole("button", { name: "Add account" }));

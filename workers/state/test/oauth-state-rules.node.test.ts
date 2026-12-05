@@ -139,15 +139,9 @@ describe("validateOAuthSelectionCreateEffect", () => {
 });
 
 describe("selectionEvidenceExpiry", () => {
-  it("defaults to ten minutes past expires_at", () => {
+  it("returns ten minutes past expires_at", () => {
     expect(selectionEvidenceExpiry(selectionRecord({ expires_at: NOW }))).toEqual(
       NOW + SELECTION_EVIDENCE_RETENTION_MS,
-    );
-  });
-
-  it("keeps an explicit evidence_expires_at", () => {
-    expect(selectionEvidenceExpiry(selectionRecord({ evidence_expires_at: NOW + 5_000 }))).toEqual(
-      NOW + 5_000,
     );
   });
 });
@@ -340,7 +334,10 @@ describe("decideSelectionClaim", () => {
     ["foreign user", selectionRecord(), "page-1", { ...CLAIM_ACTOR, userId: "user-2" }, "idem-1"],
     [
       "past evidence expiry",
-      selectionRecord({ evidence_expires_at: NOW, status: "completed" }),
+      selectionRecord({
+        expires_at: NOW - SELECTION_EVIDENCE_RETENTION_MS,
+        status: "completed",
+      }),
       "page-1",
       CLAIM_ACTOR,
       "idem-1",
@@ -509,7 +506,13 @@ describe("decideSelectionCompletion", () => {
     ["wrong claim token", claimed(), "page-1", "tok-wrong", "idem-1"],
     ["wrong account id", claimed(), "page-2", "tok-1", "idem-1"],
     ["wrong idempotency key", claimed(), "page-1", "tok-1", "idem-wrong"],
-    ["at evidence expiry", claimed({ evidence_expires_at: NOW }), "page-1", "tok-1", "idem-1"],
+    [
+      "at evidence expiry",
+      claimed({ expires_at: NOW - SELECTION_EVIDENCE_RETENTION_MS }),
+      "page-1",
+      "tok-1",
+      "idem-1",
+    ],
   ])("rejects %s", (_example, record, accountId, token, key) => {
     expect(decideSelectionCompletion(record, accountId, token, key, NOW)).toEqual(null);
   });
@@ -674,8 +677,7 @@ describe("planAlarmSweep", () => {
       id: "sel-claimed",
     });
     const evidenceDone = selectionRecord({
-      evidence_expires_at: NOW,
-      expires_at: NOW - 10_000,
+      expires_at: NOW - SELECTION_EVIDENCE_RETENTION_MS,
       id: "sel-evidence-done",
       status: "completed",
     });
@@ -700,7 +702,6 @@ describe("planAlarmSweep", () => {
         "selection:sel-claimed": {
           ...expiredClaimed,
           account_ids: [],
-          evidence_expires_at: NOW - 100 + SELECTION_EVIDENCE_RETENTION_MS,
         },
       },
     });

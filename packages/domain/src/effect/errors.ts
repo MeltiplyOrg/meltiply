@@ -8,14 +8,6 @@ export class InvalidRequestError extends Data.TaggedError("InvalidRequestError")
   readonly status = 400;
 }
 
-/** Missing or invalid credentials; HTTP 401 `authentication_required`. */
-export class AuthenticationRequiredError extends Data.TaggedError("AuthenticationRequiredError")<{
-  readonly message: string;
-}> {
-  readonly code = "authentication_required";
-  readonly status = 401;
-}
-
 /** Authenticated identity without an active Workspace membership; HTTP 403 `active_organization_required`. */
 export class ActiveOrganizationRequiredError extends Data.TaggedError(
   "ActiveOrganizationRequiredError",

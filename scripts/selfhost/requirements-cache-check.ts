@@ -26,10 +26,7 @@ const pool = new pg.Pool({ connectionString: adminUrl });
 const profileId = randomUUID();
 const accountId = randomUUID();
 const key = randomBytes(32).toString("base64url");
-const cipher = new TokenCipher({
-  currentKeyId: "primary",
-  keys: [{ id: "primary", material: key }],
-});
+const cipher = new TokenCipher(key);
 let upstreamCalls = 0;
 let held = false;
 const pending: (() => void)[] = [];

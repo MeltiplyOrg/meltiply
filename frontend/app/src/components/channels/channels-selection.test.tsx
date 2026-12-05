@@ -15,7 +15,6 @@ function notifyWorkspace() {
 
 const workspace = vi.hoisted(() => ({
   brandProfiles: [] as BrandProfile[],
-  channelStatuses: [],
   integrations: [],
   isAdmin: true,
   selectedBrandProfile: null as BrandProfile | null,
@@ -199,7 +198,6 @@ const betaAccount: PlatformAccount = {
 
 function resetScope() {
   workspace.brandProfiles = [alphaProfile, betaProfile];
-  workspace.channelStatuses = [];
   workspace.integrations = [];
   workspace.isAdmin = true;
   workspace.selectedBrandProfile = null;

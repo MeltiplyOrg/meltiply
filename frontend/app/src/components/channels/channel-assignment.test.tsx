@@ -3,8 +3,12 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ChannelIntegration } from "@/api/types";
-import type { BrandProfile, OAuthSelection, OAuthSelectionConfirmRequest } from "@/types";
+import type {
+  BrandProfile,
+  OAuthSelection,
+  OAuthSelectionConfirmRequest,
+  PlatformAccount,
+} from "@/types";
 import type * as I18nModule from "@/lib/i18n";
 
 const alphaProfile: BrandProfile = {
@@ -50,20 +54,45 @@ const singleSelection: OAuthSelection = {
   accounts: [selection.accounts[0]],
 };
 
-const alphaFacebookChannel: ChannelIntegration = {
-  brandProfileId: alphaProfile.id,
-  disabled: false,
+const alphaFacebookChannel: PlatformAccount = {
+  avatar_url: null,
+  brand_profile_id: alphaProfile.id,
+  capabilities: {
+    accepted_mime_types: [],
+    analytics: false,
+    asset_types: [],
+    comments: false,
+    connect_available: false,
+    max_caption_length: null,
+    max_file_size: null,
+    max_hashtags: null,
+    max_media_count: null,
+    max_video_duration_sec: null,
+    min_media_count: 0,
+    multi_asset_types: [],
+    notes: [],
+    platform: "facebook",
+    publish: false,
+    reply: false,
+  },
+  connection_status: "connected",
+  created_at: "2026-01-01T00:00:00.000Z",
+  display_name: "Alpha Facebook",
   id: "00000000-0000-4000-8000-000000000101",
-  name: "Alpha Facebook",
-  platformUserId: "page-alpha",
-  providerIdentifier: "facebook",
-  refreshNeeded: false,
-  type: "facebook",
+  last_synced_at: null,
+  org_id: alphaProfile.org_id,
+  platform: "facebook",
+  platform_user_id: "page-alpha",
+  rate_limit_budget: null,
+  scopes: [],
+  token_expires_at: null,
+  updated_at: "2026-01-01T00:00:00.000Z",
+  username: null,
 };
 
 const workspace = vi.hoisted(() => ({
   brandProfiles: [] as BrandProfile[],
-  integrations: [] as ChannelIntegration[],
+  integrations: [] as PlatformAccount[],
 }));
 
 const queryState = vi.hoisted(() => ({
@@ -169,7 +198,7 @@ describe("Channel assignment", () => {
     queryState.selection = singleSelection;
     workspace.brandProfiles = [alphaProfile, betaProfile];
     workspace.integrations = [
-      { ...alphaFacebookChannel, platformUserId: singleSelection.accounts[0].id },
+      { ...alphaFacebookChannel, platform_user_id: singleSelection.accounts[0].id },
     ];
     renderAssignment();
 

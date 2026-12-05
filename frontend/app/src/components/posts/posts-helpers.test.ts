@@ -407,8 +407,8 @@ describe("resolveRowProviders", () => {
     const connected = channel({
       integration: {
         id: "account",
-        name: "Alpha",
-        providerIdentifier: "youtube",
+        display_name: "Alpha",
+        platform: "youtube",
       } as NonNullable<PostDetailItem["integration"]>,
     });
     const orphaned = channel({
@@ -546,7 +546,7 @@ describe("resolvePostAnalytics", () => {
   it("per-Channel snapshots for a named and an unnamed Channel", () => {
     const named = channel({
       distribution: distribution("published", { id: "dist-youtube" }),
-      integration: { name: "Alpha Shorts" } as NonNullable<PostDetailItem["integration"]>,
+      integration: { display_name: "Alpha Shorts" } as NonNullable<PostDetailItem["integration"]>,
     });
     const post: Post = {
       ...analysed,

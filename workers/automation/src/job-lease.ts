@@ -1,4 +1,4 @@
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import type { DatabaseError } from "@meltiply/domain";
 
@@ -11,13 +11,7 @@ export interface JobLeaseInput {
   orgId: string | null;
 }
 
-export class JobInProgressError extends Data.TaggedError("JobInProgressError")<{
-  readonly message: string;
-}> {
-  constructor() {
-    super({ message: "job is already being processed" });
-  }
-}
+export type JobLeaseClaim = "claimed" | "processing" | "settled";
 
 const assetProcessingLeaseSeconds = 600;
 
@@ -32,7 +26,7 @@ export function assetLeaseSeconds(topic: string): number {
 export function claimJobLease(
   client: EffectTransactionClient,
   input: JobLeaseInput,
-): Effect.Effect<boolean, DatabaseError> {
+): Effect.Effect<JobLeaseClaim, DatabaseError> {
   return client
     .query(
       `INSERT INTO async_job_events
@@ -58,18 +52,22 @@ export function claimJobLease(
         input.leaseSeconds,
       ],
     )
-    .pipe(Effect.map((result) => result.rowCount === 1));
-}
-
-export function jobLeaseOutcome(
-  client: EffectTransactionClient,
-  eventKey: string,
-): Effect.Effect<string | undefined, DatabaseError> {
-  return client
-    .query<{
-      outcome: string;
-    }>("SELECT outcome FROM async_job_events WHERE event_key = $1", [eventKey])
-    .pipe(Effect.map((result) => result.rows[0]?.outcome));
+    .pipe(
+      Effect.flatMap((result) => {
+        if (result.rowCount === 1) return Effect.succeed("claimed" as const);
+        return client
+          .query<{
+            outcome: string;
+          }>("SELECT outcome FROM async_job_events WHERE event_key = $1", [input.eventKey])
+          .pipe(
+            Effect.map((existing) =>
+              existing.rows[0]?.outcome === "processing"
+                ? ("processing" as const)
+                : ("settled" as const),
+            ),
+          );
+      }),
+    );
 }
 
 export function finishJobLease(

@@ -300,7 +300,6 @@ export class OAuthStateCoordinator
         ...decision.record,
         claim: {
           brand_profile_id: actor.brandProfileId,
-          claimed_at: now,
           expires_at: now + leaseMs,
           idempotency_key: idempotencyKey,
           token: claimToken,
@@ -371,7 +370,6 @@ export class OAuthStateCoordinator
   async cancelSelection(
     selectionId: string,
     actor: { organizationId: string; userId: string },
-    idempotencyKey: string,
   ): Promise<CancelSelectionResult> {
     const storage = this.ctx.storage;
     const key = `selection:${selectionId}`;
@@ -379,7 +377,7 @@ export class OAuthStateCoordinator
       const record = yield* storageEffect("Failed to read OAuth selection for cancellation.", () =>
         storage.get<OAuthSelectionRecord>(key),
       );
-      const decision = decideSelectionCancel(record, actor, idempotencyKey, Date.now());
+      const decision = decideSelectionCancel(record, actor, Date.now());
       if (decision.kind === "return") {
         return decision.result;
       }

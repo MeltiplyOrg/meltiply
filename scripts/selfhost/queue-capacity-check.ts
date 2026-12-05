@@ -18,10 +18,7 @@ const database = new pg.Pool({
 });
 const systemUrl = LOCAL_SYSTEM_URL;
 const key = randomBytes(32).toString("base64url");
-const cipher = new TokenCipher({
-  currentKeyId: "primary",
-  keys: [{ id: "primary", material: key }],
-});
+const cipher = new TokenCipher(key);
 const resultSchema = z.object({
   outcome: z.literal("ok"),
   explicitAcks: z.array(z.string()),

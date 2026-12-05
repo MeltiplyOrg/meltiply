@@ -282,6 +282,14 @@ describe("tunnel-hostname CLI", () => {
     assert.equal(result.stdout, "meltiply-dev-dev-tunnel\n");
   });
 
+  it("uses the configured shared name independently of the branch", () => {
+    const result = runScript(["--branch", "dev-tunnel", "--tunnel-name", "--shared"], {
+      MELTIPLY_TUNNEL_NAME: "team-preview",
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "team-preview\n");
+  });
+
   it("prints an explicit coverage hostname per branch, never a wildcard", () => {
     const result = runScript(["--branch", "dev-tunnel", "--kind", "app", "--coverage"]);
     assert.equal(result.status, 0);

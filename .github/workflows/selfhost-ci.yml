@@ -107,10 +107,6 @@ jobs:
           node scripts/selfhost/configure.mjs --ci
       - name: Validate durable broker behavior
         run: docker run --rm -v "$PWD/scripts/selfhost/jobs.test.mjs:/app/scripts/selfhost/jobs.test.mjs:ro" --entrypoint node "${SELFHOST_IMAGE_PREFIX}-runtime:ci" --test scripts/selfhost/jobs.test.mjs
-      - name: Upgrade and roll back state written by the previous release
-        env:
-          SELFHOST_UPGRADE_FROM: v0.1.0-beta.1
-        run: node scripts/selfhost/upgrade-check.mjs
       - name: Enable test-only aggregate observation
         run: |
           docker compose --env-file .env.selfhost -f compose.selfhost.yml -f scripts/selfhost/compose.ci.yml up -d --wait postgres

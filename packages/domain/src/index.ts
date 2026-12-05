@@ -79,7 +79,6 @@ export {
 } from "./capabilities";
 export {
   ActiveOrganizationRequiredError,
-  AuthenticationRequiredError,
   DatabaseError,
   ForbiddenError,
   InvalidRequestError,

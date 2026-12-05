@@ -60,7 +60,7 @@ interface ProviderValidationContext<S> {
 }
 
 interface ProviderSpec<S> {
-  providers: readonly string[];
+  provider: string;
   usesRequirements?: boolean;
   read: (settings: Record<string, unknown>) => Partial<S>;
   Editor: React.ComponentType<ProviderEditorProps<S>>;
@@ -77,7 +77,7 @@ interface ProviderSpec<S> {
 
 export interface ProviderDescriptor {
   usesRequirements?: boolean;
-  providers: readonly string[];
+  provider: string;
   read: (settings: Record<string, unknown>) => Record<string, unknown>;
   Editor: React.ComponentType<ProviderEditorProps<Record<string, unknown>>>;
   applyTarget?: (
@@ -105,7 +105,7 @@ function defineProviderDescriptor<S>(spec: ProviderSpec<S>): ProviderDescriptor 
     />
   );
   return {
-    providers: spec.providers,
+    provider: spec.provider,
     usesRequirements: spec.usesRequirements,
     read,
     Editor: ErasedEditor,
@@ -854,7 +854,7 @@ function ThreadsEditor(props: ProviderEditorProps<ThreadsComposerSettings>): Rea
 
 const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
   defineProviderDescriptor<YouTubeComposerSettings>({
-    providers: ["youtube"],
+    provider: "youtube",
     read: (settings) => settings,
     Editor: YoutubeEditor,
     applyTarget: (target, yt) => {
@@ -922,7 +922,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
     },
   }),
   defineProviderDescriptor<TikTokComposerSettings>({
-    providers: ["tiktok", "tiktok-business"],
+    provider: "tiktok",
     usesRequirements: true,
 
     read: (settings) => settings,
@@ -1003,7 +1003,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
     },
   }),
   defineProviderDescriptor<InstagramComposerSettings>({
-    providers: ["instagram"],
+    provider: "instagram",
     read: (settings) => settings,
     Editor: InstagramEditor,
     applyTarget: (target, instagram) => {
@@ -1050,7 +1050,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
     },
   }),
   defineProviderDescriptor<FacebookComposerSettings>({
-    providers: ["facebook"],
+    provider: "facebook",
     read: (settings) => settings,
     Editor: FacebookEditor,
     applyTarget: (target, settings) => {
@@ -1078,7 +1078,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
     readTarget: (target) => target.provider_options?.facebook ?? {},
   }),
   defineProviderDescriptor<ThreadsComposerSettings>({
-    providers: ["threads"],
+    provider: "threads",
     read: (settings) => settings,
     Editor: ThreadsEditor,
     applyTarget: (target, settings, mediaKinds, _requirements, purpose) => {
@@ -1091,7 +1091,7 @@ const PROVIDER_DESCRIPTORS: readonly ProviderDescriptor[] = [
 
 export function providerDescriptorFor(provider: string): ProviderDescriptor | undefined {
   const normalized = provider.toLowerCase();
-  return PROVIDER_DESCRIPTORS.find((descriptor) => descriptor.providers.includes(normalized));
+  return PROVIDER_DESCRIPTORS.find((descriptor) => descriptor.provider === normalized);
 }
 
 interface PlatformSettingsProps {

@@ -6,14 +6,6 @@ config_dir="$repo_root/.dev-tunnel"
 config_file="$config_dir/config.yml"
 hostname_script="$repo_root/scripts/cloudflare-local/tunnel-hostname.mjs"
 
-tunnel_name() {
-  if [[ "${MELTIPLY_TUNNEL_SHARED:-0}" == "1" ]]; then
-    printf '%s\n' "${MELTIPLY_TUNNEL_NAME:-meltiply-dev}"
-    return 0
-  fi
-  node "$hostname_script" --tunnel-name
-}
-
 # Prints a derived hostname, or fails with a reason when it cannot be derived.
 #
 # @param $1 `app` or `public`.
@@ -33,7 +25,7 @@ covered_hostname() {
 write_config() {
   local frontend_port=$1 public_port=$2
   local name app_hostname public_hostname
-  name="$(tunnel_name)"
+  name="$(node "$hostname_script" --tunnel-name)"
   app_hostname="$(hostname app)"
   public_hostname="$(hostname public)"
 
@@ -86,18 +78,6 @@ validate_config() {
   "$cloudflared" --config "$config_file" tunnel ingress validate
 }
 
-# Reports which ingress rule a URL matches; used to prove routing is correct.
-#
-# @param $1 URL to test.
-ingress_rule() {
-  local cloudflared
-  cloudflared="$("$repo_root/scripts/cloudflare-local/dev-tunnel.sh" binary 2>/dev/null)" || {
-    printf 'cloudflared is not installed\n' >&2
-    return 1
-  }
-  "$cloudflared" --config "$config_file" tunnel ingress rule "$1"
-}
-
 case "${1:-}" in
   write)
     [[ $# -eq 3 ]] || {
@@ -114,16 +94,8 @@ case "${1:-}" in
     covered_hostname "$2"
     ;;
   validate) validate_config ;;
-  rule)
-    [[ $# -eq 2 ]] || {
-      printf 'usage: %s rule <url>\n' "$0" >&2
-      exit 2
-    }
-    ingress_rule "$2"
-    ;;
-  path) printf '%s\n' "$config_file" ;;
   *)
-    printf 'usage: %s {write <frontend-port> <public-port>|coverage <kind>|validate|rule <url>|path}\n' \
+    printf 'usage: %s {write <frontend-port> <public-port>|coverage <kind>|validate}\n' \
       "$0" >&2
     exit 2
     ;;

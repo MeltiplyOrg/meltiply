@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { components } from "@meltiply/contracts/schema";
-import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
-  acceptanceApiUrl,
   activeBrandProfileName,
   closeComposer,
   configurePublishingQueue,
@@ -10,6 +9,7 @@ import {
   provisionControlledChannels,
   readLiveControlledCopies,
   scriptControlledFailures,
+  tickScheduledDispatcher,
 } from "./publication-fixtures";
 import { attachmentTitle, publicationVideoFixture } from "./media-fixtures";
 import { openIsolatedOwnerWorkspace, waitForWorkspace } from "./workspace-session";
@@ -50,17 +50,6 @@ async function exercisePhoneQueueEditor(
   await expect(phonePost).toContainText(queueName);
   await phonePost.getByRole("button", { name: "Close", exact: true }).click();
   await expect(phonePost).toHaveCount(0);
-}
-
-async function tickScheduledDispatcher(
-  request: APIRequestContext,
-  headers: Record<string, string>,
-): Promise<void> {
-  const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
-    headers,
-    timeout: 120_000,
-  });
-  expect(tick.status(), await tick.text()).toBe(204);
 }
 
 // Production browser/API/PostgreSQL/Outbox/transport/background paths, with only

@@ -1,4 +1,4 @@
-import type { Platform } from "@meltiply/domain";
+import type { Platform, ProviderFailureClass } from "@meltiply/domain";
 
 import {
   isProviderFailureClass,
@@ -6,7 +6,6 @@ import {
   type DiagnosticErrorShape,
   type DiagnosticReportInput,
   type OperationCategory,
-  type ProviderFailureClass,
 } from "./contracts";
 
 const maximumStackCharacters = 8_192;

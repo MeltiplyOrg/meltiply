@@ -1,6 +1,6 @@
 locals {
   protected_hostnames = sort(distinct(values(var.protected_app_hostnames)))
-  host_expression = length(local.protected_hostnames) == 1 ? "http.host eq ${jsonencode(local.protected_hostnames[0])}" : "http.host in {${join(" ", [for hostname in local.protected_hostnames : jsonencode(hostname)])}}"
+  host_expression     = length(local.protected_hostnames) == 1 ? "http.host eq ${jsonencode(local.protected_hostnames[0])}" : "http.host in {${join(" ", [for hostname in local.protected_hostnames : jsonencode(hostname)])}}"
 }
 
 moved {

@@ -1,4 +1,4 @@
-stabilizing
+developing
 
 # Project State
 

@@ -25,7 +25,6 @@ export {
   type FeedbackDeliveryStatus,
   type OperationCategory,
   type PendingReportCategory,
-  type ProviderFailureClass,
   type ReportingCategory,
   type ReportingCategoryReason,
   type ReportingCategoryStatus,

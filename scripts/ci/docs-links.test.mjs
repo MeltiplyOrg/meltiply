@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, test } from "node:test";
 
-import { collectLinkFailures, existingMarkdownFiles } from "./docs-links.mjs";
+import { collectLinkFailures } from "./docs-links.mjs";
 
 const temporaryRoots = [];
 
@@ -63,12 +63,6 @@ test("rejects a local link that escapes the repository", () => {
   assert.deepEqual(collectLinkFailures(root, ["nested/index.md"]).failures, [
     "nested/index.md:1: ../../outside.md escapes the repository",
   ]);
-});
-
-test("skips tracked Markdown deleted from the current worktree", () => {
-  const root = fixture({ "kept.md": "# Kept\n" });
-
-  assert.deepEqual(existingMarkdownFiles(root, ["kept.md", "deleted.md"]), ["kept.md"]);
 });
 
 test("ignores links after a nested info-string fence and scans after a longer closing fence", () => {

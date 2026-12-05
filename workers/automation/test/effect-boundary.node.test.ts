@@ -12,7 +12,6 @@ import {
   TerminalJobError,
 } from "../src/effect/index";
 import { unwrapJobError } from "../src/effect/job-errors";
-import { JobInProgressError } from "../src/job-lease";
 
 function scope() {
   return jobScope(
@@ -50,27 +49,33 @@ describe("automation Effect boundary mapping", () => {
     expect(mapped.diagnostic?.error).toMatchObject({ name: "Error" });
   });
 
-  it("keeps the JobInProgressError name through classification and unwrap", () => {
-    const classified = classifyJobError(new JobInProgressError());
+  it("keeps a named operational error through classification and unwrap", () => {
+    const operational = Object.assign(new Error("job is already being processed"), {
+      name: "OperationalConflictError",
+    });
+    const classified = classifyJobError(operational);
     expect(classified).toBeInstanceOf(RetryableJobError);
-    expect(classified).toMatchObject({ cause: "JobInProgressError" });
+    expect(classified).toMatchObject({ cause: "OperationalConflictError" });
     const unwrapped = unwrapJobError(classified);
     expect(unwrapped).toBeInstanceOf(Error);
-    expect(unwrapped.name).toEqual("JobInProgressError");
+    expect(unwrapped.name).toEqual("OperationalConflictError");
   });
 
-  it("emits the original lease-conflict type in retry diagnostics", async () => {
+  it("emits the original named operational error in retry diagnostics", async () => {
+    const operational = Object.assign(new Error("job is already being processed"), {
+      name: "OperationalConflictError",
+    });
     const exit = await runJobProgram(
       Effect.tryPromise({
         catch: (cause) => classifyJobError(cause),
-        try: () => Promise.reject(new JobInProgressError()),
+        try: () => Promise.reject(operational),
       }),
       scope().runtimeLayer,
     );
     const mapped = exitToJobOutcome(exit);
     expect(mapped.outcome).toEqual("retry");
     expect(mapped.diagnostic?.error_code).toEqual("queue_job_failed");
-    expect(mapped.diagnostic?.error).toMatchObject({ name: "JobInProgressError" });
+    expect(mapped.diagnostic?.error).toMatchObject({ name: "OperationalConflictError" });
   });
 
   it("maps terminal failures to rejected for ack-and-surface handling", async () => {

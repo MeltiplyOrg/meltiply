@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { releaseEnvironments } from "../lib/release-environments.mjs";
-import { validateReleaseSpec } from "../release/release-lib.mjs";
+import { queueBindings, validateReleaseSpec } from "../release/release-lib.mjs";
 
 const transitionByPhase = Object.freeze({
   foundation: Object.freeze({
@@ -39,6 +39,7 @@ const variableNames = Object.freeze({
   queueDeliveryPaused: "queue_delivery_paused",
 });
 
+const workloadNames = new Set(Object.keys(queueBindings));
 const workloadQueueAddress = /^module\.queues\.cloudflare_queue\.workload\["[^"]+"\]$/;
 const workloadConsumerAddress = /^module\.queues\.cloudflare_queue_consumer\.workload\["[^"]+"\]$/;
 
@@ -125,9 +126,9 @@ function assertPhaseResourceScope(plan, phase, expected) {
       throw new Error(`${phase} plan contains a non-Queue transition: ${outOfScope.address}`);
     }
 
-    if (changes.length !== 11) {
+    if (changes.length !== workloadNames.size) {
       throw new Error(
-        `${phase} plan must update exactly 11 workload Queues, got ${changes.length}`,
+        `${phase} plan must update exactly ${workloadNames.size} workload Queues, got ${changes.length}`,
       );
     }
     for (const change of changes) {

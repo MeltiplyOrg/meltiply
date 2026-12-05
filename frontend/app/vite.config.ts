@@ -154,6 +154,7 @@ export default defineConfig(({ mode, command }) => {
       uiPreview && previewContractPlugin(),
       !uiPreview &&
         cloudflare({
+          inspectorPort: 9230,
           viteEnvironment: { name: "frontend" },
           config: (config) =>
             localApp
@@ -172,7 +173,7 @@ export default defineConfig(({ mode, command }) => {
     ]),
     server: {
       host: process.env.FRONTEND_DEV_HOST ?? "127.0.0.1",
-      port: Number(process.env.FRONTEND_DEV_PORT ?? 3000),
+      port: Number(process.env.MELTIPLY_FRONTEND_PORT ?? 3000),
       allowedHosts: canonical ? [canonical.hostname] : [],
     },
     resolve: {

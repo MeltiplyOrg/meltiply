@@ -2,7 +2,7 @@ import type { components } from "@meltiply/contracts/schema";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ApiClientService, createApiClientServiceTest } from "./api-client";
+import { ApiClientService, type ApiClientServiceShape } from "./api-client";
 import { runQueryEffect } from "./runtime";
 
 const profile: components["schemas"]["UserProfile"] = {
@@ -25,6 +25,82 @@ function pendingUntilAborted(finalized: string[]) {
 
 class ExpectedTestFailure extends Error {
   readonly _tag = "ExpectedTestFailure";
+}
+
+function unstubbed(name: string) {
+  return () => Effect.die(new Error(`ApiClientService.${name} is not stubbed in this test`));
+}
+
+const unstubbedShape: ApiClientServiceShape = {
+  abortUploadSession: unstubbed("abortUploadSession"),
+  acceptWorkspaceInvitation: unstubbed("acceptWorkspaceInvitation"),
+  cancelDistribution: unstubbed("cancelDistribution"),
+  cancelOAuthSelection: unstubbed("cancelOAuthSelection"),
+  completeOnboarding: unstubbed("completeOnboarding"),
+  completeUploadSession: unstubbed("completeUploadSession"),
+  confirmOAuthSelection: unstubbed("confirmOAuthSelection"),
+  createBrandProfile: unstubbed("createBrandProfile"),
+  createPost: unstubbed("createPost"),
+  createQueue: unstubbed("createQueue"),
+  createUploadPartUrls: unstubbed("createUploadPartUrls"),
+  createUploadSession: unstubbed("createUploadSession"),
+  createWorkspaceInvitation: unstubbed("createWorkspaceInvitation"),
+  deleteBrandProfile: unstubbed("deleteBrandProfile"),
+  deleteInstallationMember: unstubbed("deleteInstallationMember"),
+  deletePost: unstubbed("deletePost"),
+  deleteQueue: unstubbed("deleteQueue"),
+  disconnectPlatform: unstubbed("disconnectPlatform"),
+  endBroadcast: unstubbed("endBroadcast"),
+  getAnalyticsDashboard: unstubbed("getAnalyticsDashboard"),
+  getAnalyticsPosts: unstubbed("getAnalyticsPosts"),
+  getAsset: unstubbed("getAsset"),
+  getAssetPreviewUrl: unstubbed("getAssetPreviewUrl"),
+  getBroadcast: unstubbed("getBroadcast"),
+  getCalendar: unstubbed("getCalendar"),
+  getCurrentUser: unstubbed("getCurrentUser"),
+  getDistribution: unstubbed("getDistribution"),
+  getDistributionAnalytics: unstubbed("getDistributionAnalytics"),
+  getInstallation: unstubbed("getInstallation"),
+  getOAuthSelection: unstubbed("getOAuthSelection"),
+  getOnboarding: unstubbed("getOnboarding"),
+  getPlatformPublishingRequirements: unstubbed("getPlatformPublishingRequirements"),
+  getPost: unstubbed("getPost"),
+  getPublishingPreferences: unstubbed("getPublishingPreferences"),
+  getReportingFeedback: unstubbed("getReportingFeedback"),
+  getReportingPolicy: unstubbed("getReportingPolicy"),
+  getUploadSession: unstubbed("getUploadSession"),
+  listBrandProfiles: unstubbed("listBrandProfiles"),
+  listPlatformCapabilities: unstubbed("listPlatformCapabilities"),
+  listPlatforms: unstubbed("listPlatforms"),
+  listPosts: unstubbed("listPosts"),
+  listQueues: unstubbed("listQueues"),
+  listWorkspaceAudit: unstubbed("listWorkspaceAudit"),
+  listWorkspaceInvitations: unstubbed("listWorkspaceInvitations"),
+  listWorkspaceMembers: unstubbed("listWorkspaceMembers"),
+  reactivateInstallationMember: unstubbed("reactivateInstallationMember"),
+  removePostFromQueue: unstubbed("removePostFromQueue"),
+  removeWorkspaceMember: unstubbed("removeWorkspaceMember"),
+  resendWorkspaceInvitation: unstubbed("resendWorkspaceInvitation"),
+  retryDistribution: unstubbed("retryDistribution"),
+  revokeWorkspaceInvitation: unstubbed("revokeWorkspaceInvitation"),
+  saveOnboarding: unstubbed("saveOnboarding"),
+  schedulePost: unstubbed("schedulePost"),
+  startPlatformOAuth: unstubbed("startPlatformOAuth"),
+  submitReportingFeedback: unstubbed("submitReportingFeedback"),
+  suspendInstallationMember: unstubbed("suspendInstallationMember"),
+  transferInstallationOwnership: unstubbed("transferInstallationOwnership"),
+  updateBrandProfile: unstubbed("updateBrandProfile"),
+  updatePost: unstubbed("updatePost"),
+  updatePublishingPreferences: unstubbed("updatePublishingPreferences"),
+  updateQueue: unstubbed("updateQueue"),
+  updateReportingPreferences: unstubbed("updateReportingPreferences"),
+  updateScheduledDistribution: unstubbed("updateScheduledDistribution"),
+  updateWorkspaceMember: unstubbed("updateWorkspaceMember"),
+  updateWorkspaceName: unstubbed("updateWorkspaceName"),
+};
+
+function createApiClientServiceTest(impl?: Partial<ApiClientServiceShape>): ApiClientServiceShape {
+  return { ...unstubbedShape, ...impl };
 }
 
 describe("runQueryEffect", () => {

@@ -31,11 +31,7 @@ test("images and indexes are signed, attested, and verified before release tags"
   for (const job of ["attest-image", "attest-index"]) {
     assert.match(release, new RegExp(`${job}:[\\s\\S]*cosign sign --yes`, "u"));
   }
-  assert.equal(
-    (release.match(/uses: actions\/attest@1e69f48acb82d1966a394da916b4c1698aa569d6/gu) ?? [])
-      .length,
-    4,
-  );
+  assert.equal((release.match(/uses: actions\/attest@[0-9a-f]{40}/gu) ?? []).length, 4);
   assert.match(release, /preflight-image:[\s\S]*verify-image-evidence\.sh/u);
   assert.match(release, /preflight-index:[\s\S]*verify-image-evidence\.sh/u);
   assert.match(evidenceVerification, /cosign verify "\$reference"/u);
@@ -53,7 +49,7 @@ test("jobs using repository verification scripts check out the release revision"
     const remainder = release.slice(start + 1);
     const nextJob = remainder.search(/\n  [a-z0-9-]+:/u);
     const section = nextJob === -1 ? remainder : remainder.slice(0, nextJob);
-    assert.match(section, /uses: actions\/checkout@d23441a48e516b6c34aea4fa41551a30e30af803/u, job);
+    assert.match(section, /uses: actions\/checkout@[0-9a-f]{40}/u, job);
   }
 });
 

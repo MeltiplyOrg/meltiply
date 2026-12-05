@@ -3,19 +3,19 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "miniflare": "5.20261006.0-alpha",
-    "nodemailer": "10.2.1",
-    "pg": "8.22.0",
+    "miniflare": "5.20261129.0-beta",
+    "nodemailer": "10.6.1",
+    "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.10.4",
-    "@types/pg": "8.20.0",
+    "@types/pg": "8.23.1",
     "effect": "4.1.7"
   },
   "overrides": {
     "sharp": "0.35.5",
-    "undici": "7.30.1",
+    "undici": "7.30.2",
     "ws": "8.23.1"
   }
 }

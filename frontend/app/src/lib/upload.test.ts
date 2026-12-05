@@ -24,7 +24,7 @@ import type {
   UploadSessionResponse,
 } from "@/types";
 import type { ApiRequestOptions } from "./api";
-import { listResumableUploads, uploadAssetFile, type UploadApi } from "./upload";
+import { createAssetUpload, listResumableUploads, type UploadApi } from "./upload";
 
 const completedAsset = { id: "asset-1" } as Asset;
 const BRAND_PROFILE_ID = "00000000-0000-4000-8000-000000000111";
@@ -286,19 +286,19 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe("uploadAssetFile", () => {
+describe("createAssetUpload", () => {
   it("uploads and completes a single-part session", async () => {
     const api = new FakeUploadApi(singleSession("session-1", "https://upload.example.test/single"));
     const progress: number[] = [];
 
-    const result = await uploadAssetFile({
+    const result = await createAssetUpload({
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file: new File([new Uint8Array([1, 2, 3])], "cover.png", { type: "image/png" }),
       onProgress: (percent) => progress.push(percent),
       retryBaseDelayMs: 0,
       workspaceId: "workspace-1",
-    });
+    }).result;
 
     expect(result).toEqual(completedAsset);
     expect(api.creations).toEqual([
@@ -334,14 +334,14 @@ describe("uploadAssetFile", () => {
       singleSession("session-no-consent", "https://upload.example.test/no-consent"),
     );
 
-    const result = await uploadAssetFile({
+    const result = await createAssetUpload({
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file: new File([new Uint8Array([1, 2, 3])], "cover.png", { type: "image/png" }),
       retryBaseDelayMs: 0,
       storage,
       workspaceId: "workspace-1",
-    });
+    }).result;
 
     expect(result).toEqual(completedAsset);
     expect(storage.length).toEqual(0);
@@ -365,7 +365,7 @@ describe("uploadAssetFile", () => {
     const api = new FakeUploadApi(singleSession("session-1", "https://upload.example.test/single"));
     const started: string[] = [];
 
-    const result = await uploadAssetFile({
+    const result = await createAssetUpload({
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file: new File([new Uint8Array([1, 2, 3])], "cover.png", { type: "image/png" }),
@@ -375,7 +375,7 @@ describe("uploadAssetFile", () => {
       },
       retryBaseDelayMs: 0,
       workspaceId: "workspace-1",
-    });
+    }).result;
 
     expect(result).toEqual(completedAsset);
     expect(started).toEqual(["asset-1"]);
@@ -391,25 +391,25 @@ describe("uploadAssetFile", () => {
     api.nextCreateFailures = [new Error("response lost after acceptance")];
 
     await expect(
-      uploadAssetFile({
+      createAssetUpload({
         api,
         brandProfileId: BRAND_PROFILE_ID,
         file,
         retryBaseDelayMs: 0,
         storage,
         workspaceId: "workspace-1",
-      }),
+      }).result,
     ).rejects.toThrow("response lost after acceptance");
     const firstKey = api.creations[0]?.options?.idempotencyKey;
 
-    const result = await uploadAssetFile({
+    const result = await createAssetUpload({
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file,
       retryBaseDelayMs: 0,
       storage,
       workspaceId: "workspace-1",
-    });
+    }).result;
 
     expect(result).toEqual(completedAsset);
     expect(api.creations[1]?.options?.idempotencyKey).toEqual(firstKey);
@@ -425,23 +425,23 @@ describe("uploadAssetFile", () => {
     api.nextCreateFailures = [new Error("response lost after acceptance")];
 
     await expect(
-      uploadAssetFile({
+      createAssetUpload({
         api,
         brandProfileId: BRAND_PROFILE_ID,
         file,
         retryBaseDelayMs: 0,
         storage,
         workspaceId: "workspace-1",
-      }),
+      }).result,
     ).rejects.toThrow("response lost after acceptance");
-    await uploadAssetFile({
+    await createAssetUpload({
       api,
       brandProfileId: OTHER_PROFILE_ID,
       file,
       retryBaseDelayMs: 0,
       storage,
       workspaceId: "workspace-1",
-    });
+    }).result;
 
     expect(api.creations[1]?.options?.idempotencyKey).not.toEqual(
       api.creations[0]?.options?.idempotencyKey,
@@ -453,13 +453,13 @@ describe("uploadAssetFile", () => {
     const api = new FakeUploadApi(multipartSession("session-multipart", 9, 4));
     api.partResponse = signedParts([3, 1, 2]);
 
-    const result = await uploadAssetFile({
+    const result = await createAssetUpload({
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file,
       retryBaseDelayMs: 0,
       workspaceId: "workspace-1",
-    });
+    }).result;
 
     expect(result).toEqual(completedAsset);
     expect(api.partRequests).toEqual([
@@ -505,14 +505,14 @@ describe("uploadAssetFile", () => {
     });
 
     let settled = false;
-    const upload = uploadAssetFile({
+    const upload = createAssetUpload({
       api,
       brandProfileId: BRAND_PROFILE_ID,
       file,
       retryBaseDelayMs: 0,
       storage,
       workspaceId: "workspace-1",
-    });
+    }).result;
     void upload.catch(() => {
       settled = true;
     });
@@ -551,13 +551,13 @@ describe("uploadAssetFile", () => {
     );
 
     await expect(
-      uploadAssetFile({
+      createAssetUpload({
         api,
         brandProfileId: BRAND_PROFILE_ID,
         file: new File([new Uint8Array([1])], "movie.mp4", { type: "video/mp4" }),
         retryBaseDelayMs: 0,
         workspaceId: "workspace-1",
-      }),
+      }).result,
     ).rejects.toThrow("status 500");
     expect(api.aborts).toEqual([]);
     expect(api.completions).toEqual([]);
@@ -584,11 +584,11 @@ describe("uploadAssetFile", () => {
     onTestFinished(() => server.close());
 
     await expect(
-      uploadAssetFile({
+      createAssetUpload({
         brandProfileId: BRAND_PROFILE_ID,
         file: new File([new Uint8Array([1])], "cover.png", { type: "image/png" }),
         workspaceId: "workspace-1",
-      }),
+      }).result,
     ).rejects.toMatchObject({ code: "quota_exceeded", status: 409 });
   });
 });

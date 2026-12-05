@@ -26,7 +26,7 @@ jobs:
       cloudflare: ${{ steps.route.outputs.cloudflare }}
       selfhost: ${{ steps.route.outputs.selfhost }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -56,7 +56,7 @@ jobs:
           ./scripts/ci/gitleaks-check.sh --all-history
       - name: Check documentation, routing, and dependency automation behavior
         run: |
-          node --test scripts/ci/docs-links.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/vulnerability-scan.test.mjs scripts/ci/combine-cyclonedx.test.mjs scripts/ci/release-supply-chain.test.mjs
+          node --test scripts/ci/docs-links.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/postgres-major.test.mjs scripts/ci/vulnerability-scan.test.mjs scripts/ci/combine-cyclonedx.test.mjs scripts/ci/release-supply-chain.test.mjs
           bash scripts/ci/verify-image-evidence.test.sh
           node scripts/ci/docs-links.mjs
       - name: Scan lockfiles for vulnerabilities
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
@@ -100,7 +100,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -145,7 +145,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
@@ -168,7 +168,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
@@ -203,7 +203,7 @@ jobs:
       matrix:
         check: [rules, deps, "new:code", "new:slop"]
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false

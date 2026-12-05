@@ -6,7 +6,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 compose_file="$repo_root/scripts/cloudflare-local/compose.yml"
 project_name="${COMPOSE_PROJECT_NAME:-meltiply-cloudflare}"
 
-frontend_port="${MELTIPLY_FRONTEND_PORT:-${FRONTEND_DEV_PORT:-3000}}"
+frontend_port="${MELTIPLY_FRONTEND_PORT:-3000}"
 api_port="${WRANGLER_DEV_PORT:-8787}"
 public_port="${PUBLIC_SITE_DEV_PORT:-4321}"
 

@@ -1,5 +1,3 @@
-import { InvalidRequestError } from "@meltiply/domain";
-import { Effect } from "effect";
 import { beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { R2SigV4Signer } from "../src/r2";
@@ -375,28 +373,6 @@ describe("SigV4UrlSigner", () => {
       );
     });
   });
-
-  describe.each(["signUploadEffect", "signDownloadEffect", "signMultipartPartEffect"] as const)(
-    "%s",
-    (method) => {
-      it("a signed request", async () => {
-        expect(await Effect.runPromise(urlSigner()[method](part))).toEqual(
-          expect.stringMatching(/X-Amz-Signature=[0-9a-f]{64}/),
-        );
-      });
-
-      it("an unsignable request", async () => {
-        const signer = urlSigner();
-        const invalid = { ...part, expiresInSeconds: 0 };
-
-        const error = await Effect.runPromise(Effect.flip(signer[method](invalid)));
-
-        expect(error).toEqual(
-          new InvalidRequestError({ message: "expiresInSeconds must be between 1 and 604800" }),
-        );
-      });
-    },
-  );
 
   it("concurrent parts derive one signing key for the day", async () => {
     let now = NOW;

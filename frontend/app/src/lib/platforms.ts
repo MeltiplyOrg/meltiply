@@ -1,11 +1,7 @@
-import { isPlatform, PLATFORM_IDS } from "@meltiply/domain";
+import { isPlatform, type Platform } from "@meltiply/domain";
 import { reportUnknownContractValue } from "./frontend-telemetry";
 import { translate, type Language } from "./i18n";
-import type { Asset, ConnectionStatus, PlatformAccount } from "@/types";
-
-const SUPPORTED_PLATFORMS = PLATFORM_IDS;
-
-export type SupportedPlatform = (typeof SUPPORTED_PLATFORMS)[number];
+import type { ConnectionStatus } from "@/types";
 
 const CONNECTION_STATUS_ROSTER = {
   connected: true,
@@ -51,7 +47,7 @@ const displayNames = {
   instagram: "Instagram",
   facebook: "Facebook",
   threads: "Threads",
-} satisfies Record<SupportedPlatform, string>;
+} satisfies Record<Platform, string>;
 
 export function platformDisplayName(platform: string): string {
   if (isPlatform(platform)) {
@@ -59,52 +55,6 @@ export function platformDisplayName(platform: string): string {
   }
   reportUnknownContractValue("platform", platform);
   return platform;
-}
-
-export function getAvailablePlatforms(connected: string[]): SupportedPlatform[] {
-  return SUPPORTED_PLATFORMS.filter((p) => !connected.includes(p));
-}
-
-export function distributionTargetBlockReason(
-  account: PlatformAccount,
-  asset: Asset,
-  language: Language = "en",
-): string | null {
-  const name = platformDisplayName(account.platform);
-  if (!["connected", "expiring"].includes(account.connection_status)) {
-    return translate(language, "Reconnect {name} before publishing.", { name });
-  }
-  if (!account.capabilities.publish) {
-    return translate(language, "{name} publishing is not available for this account.", { name });
-  }
-  if (!account.capabilities.asset_types.includes(asset.asset_type)) {
-    return translate(language, "{name} does not accept {type} assets.", {
-      name,
-      type: translate(language, asset.asset_type),
-    });
-  }
-  if (
-    asset.file_size !== null &&
-    account.capabilities.max_file_size !== null &&
-    asset.file_size > account.capabilities.max_file_size
-  ) {
-    return translate(language, "This asset exceeds the {name} file-size limit.", { name });
-  }
-  if (
-    asset.duration_sec !== null &&
-    account.capabilities.max_video_duration_sec !== null &&
-    asset.duration_sec > account.capabilities.max_video_duration_sec
-  ) {
-    return translate(language, "This asset exceeds the {name} video-duration limit.", { name });
-  }
-  if (
-    asset.mime_type &&
-    account.capabilities.accepted_mime_types.length > 0 &&
-    !account.capabilities.accepted_mime_types.includes(asset.mime_type)
-  ) {
-    return translate(language, "{name} does not accept this asset's media type.", { name });
-  }
-  return null;
 }
 
 export function oauthOutcomeMessage(

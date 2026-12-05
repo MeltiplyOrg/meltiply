@@ -17,6 +17,7 @@ import { processProviderSyncMessage } from "../../workers/automation/src/provide
 import { queuePublisherLive } from "../../workers/automation/src/effect/services";
 import { systemPoolFor as automationPoolFor } from "../../workers/automation/src/database";
 import { tokenCipherFor } from "../../workers/api/src/token-credentials";
+import { wranglerCompatibilityDate } from "../lib/wrangler-config";
 
 const nonce = randomUUID().replaceAll("-", "");
 const organizationId = "20000000-0000-4000-8000-000000000001";
@@ -201,7 +202,9 @@ const runtime = new Miniflare(
       {
         name: "oauth-state-smoke",
         modules: true,
-        compatibilityDate: "2026-07-18",
+        compatibilityDate: wranglerCompatibilityDate(
+          new URL("../../workers/state/wrangler.jsonc", import.meta.url),
+        ),
         compatibilityFlags: ["nodejs_compat"],
         scriptPath: "workers/state/dist/index.js",
         durableObjects: { OAUTH_STATE: { className: "OAuthStateCoordinator", useSQLite: true } },
@@ -324,7 +327,6 @@ async function refreshConnectedAccount(platform: "tiktok" | "youtube", id: strin
   );
   const message = {
     event_id: eventId,
-    request_id: randomUUID(),
     target_id: id,
     type: "provider.sync" as const,
     version: 1 as const,

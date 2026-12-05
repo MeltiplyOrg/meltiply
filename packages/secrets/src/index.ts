@@ -2,12 +2,11 @@ import { errorMessage } from "@meltiply/domain";
 
 const base64PaddingPattern = /=+$/;
 
-const legacyPrefix = "meltiply:v1:";
-const currentPrefix = "meltiply:v2:";
+const currentPrefix = "meltiply:v2:primary:";
 const nonceLength = 12;
 type Bytes = Uint8Array<ArrayBuffer>;
 
-/** A stored token ciphertext is malformed, names an unknown key, or fails AES-GCM authentication. */
+/** A stored token ciphertext is malformed, unsupported, or fails AES-GCM authentication. */
 export class TokenCiphertextError extends TypeError {
   constructor(message: string) {
     super(message);
@@ -21,17 +20,6 @@ export class TokenCipherUnavailableError extends Error {
     super(message);
     this.name = "TokenCipherUnavailableError";
   }
-}
-
-interface TokenKey {
-  id: string;
-  material: string;
-}
-
-export interface TokenCipherOptions {
-  currentKeyId: string;
-  keys: readonly TokenKey[];
-  randomBytes?: (length: number) => Bytes;
 }
 
 function decodeBase64(value: string): Bytes | undefined {
@@ -59,10 +47,6 @@ function encodeBase64Url(value: Bytes): string {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(base64PaddingPattern, "");
 }
 
-function defaultRandomBytes(length: number): Bytes {
-  return crypto.getRandomValues(new Uint8Array(length));
-}
-
 async function decryptPayload(key: Promise<CryptoKey>, encoded: string): Promise<string> {
   const payload = decodeBase64(encoded);
   if (!payload || payload.byteLength <= nonceLength) {
@@ -84,76 +68,38 @@ async function decryptPayload(key: Promise<CryptoKey>, encoded: string): Promise
 }
 
 /**
- * AES-256-GCM token cipher over a key ring. Writes `meltiply:v2:<keyId>:<base64url(nonce ‖ ciphertext)>`;
- * reads v2, key-less v1 (by scanning the ring), and unprefixed plaintext rows unchanged.
+ * AES-256-GCM token cipher with one configured key. Writes `meltiply:v2:primary:<base64url(nonce ‖ ciphertext)>`
+ * and reads only that format.
  */
 export class TokenCipher {
-  readonly #currentKeyId: string;
-  readonly #importedKeys = new Map<string, Promise<CryptoKey>>();
-  readonly #keys: ReadonlyMap<string, Bytes>;
-  readonly #randomBytes: (length: number) => Bytes;
+  readonly #key: Promise<CryptoKey>;
 
-  constructor(options: TokenCipherOptions) {
-    const keys = new Map(
-      options.keys.map((key) => [key.id.trim(), decodeKey(key.material)] as const),
-    );
-    const currentKeyId = options.currentKeyId.trim();
-    if (!currentKeyId || !keys.has(currentKeyId)) {
-      throw new TypeError("current token key ID must reference a configured key");
-    }
-    this.#currentKeyId = currentKeyId;
-    this.#keys = keys;
-    this.#randomBytes = options.randomBytes ?? defaultRandomBytes;
-  }
-
-  #key(keyId: string): Promise<CryptoKey> {
-    let key = this.#importedKeys.get(keyId);
-    if (!key) {
-      const material = this.#keys.get(keyId);
-      if (!material) throw new TokenCiphertextError("token ciphertext references an unknown key");
-      key = crypto.subtle.importKey("raw", material, "AES-GCM", false, ["decrypt", "encrypt"]);
-      this.#importedKeys.set(keyId, key);
-    }
-    return key;
+  constructor(material: string) {
+    this.#key = crypto.subtle.importKey("raw", decodeKey(material), "AES-GCM", false, [
+      "decrypt",
+      "encrypt",
+    ]);
   }
 
   async encrypt(plaintext: string): Promise<string> {
-    const nonce = this.#randomBytes(nonceLength);
-    if (nonce.byteLength !== nonceLength) {
-      throw new TypeError("token nonce source returned an invalid length");
-    }
+    const nonce = crypto.getRandomValues(new Uint8Array(nonceLength));
     const ciphertext = await crypto.subtle.encrypt(
       { iv: nonce, name: "AES-GCM" },
-      await this.#key(this.#currentKeyId),
+      await this.#key,
       new TextEncoder().encode(plaintext),
     );
     const payload = new Uint8Array(nonce.byteLength + ciphertext.byteLength);
     payload.set(nonce);
     payload.set(new Uint8Array(ciphertext), nonce.byteLength);
-    return `${currentPrefix}${this.#currentKeyId}:${encodeBase64Url(payload)}`;
+    return `${currentPrefix}${encodeBase64Url(payload)}`;
   }
 
-  /** Throws `TokenCiphertextError` for an undecryptable v1 or v2 value. */
+  /** Throws `TokenCiphertextError` for unsupported or undecryptable ciphertext. */
   async decrypt(value: string): Promise<string> {
-    if (value.startsWith(currentPrefix)) {
-      const [keyId, encoded, ...extra] = value.slice(currentPrefix.length).split(":");
-      if (!keyId || !this.#keys.has(keyId) || !encoded || extra.length > 0) {
-        throw new TokenCiphertextError("token ciphertext references an unknown key");
-      }
-      return decryptPayload(this.#key(keyId), encoded);
+    if (!value.startsWith(currentPrefix)) {
+      throw new TokenCiphertextError("token ciphertext format is unsupported");
     }
-    if (value.startsWith(legacyPrefix)) {
-      const encoded = value.slice(legacyPrefix.length);
-      for (const keyId of this.#keys.keys()) {
-        try {
-          return await decryptPayload(this.#key(keyId), encoded);
-        } catch (cause) {
-          if (!(cause instanceof TokenCiphertextError)) throw cause;
-        }
-      }
-      throw new TokenCiphertextError("legacy token ciphertext cannot be decrypted");
-    }
-    return value;
+    return decryptPayload(this.#key, value.slice(currentPrefix.length));
   }
 }
 
@@ -174,10 +120,7 @@ export function createIsolateTokenCipherCache(): (env: {
     }
     if (!cachedCipher || cachedKey !== key) {
       try {
-        cachedCipher = new TokenCipher({
-          currentKeyId: "primary",
-          keys: [{ id: "primary", material: key }],
-        });
+        cachedCipher = new TokenCipher(key);
       } catch (cause) {
         throw new TokenCipherUnavailableError(
           errorMessage(cause, "Token encryption is unavailable."),

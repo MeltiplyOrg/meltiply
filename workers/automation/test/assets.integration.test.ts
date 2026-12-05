@@ -1766,10 +1766,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     expect(
       outcomes.every(
         (outcome) =>
-          outcome === "processed" ||
-          outcome === "skipped" ||
-          outcome === "JobInProgressError" ||
-          outcome === "RetryableJobError",
+          outcome === "processed" || outcome === "skipped" || outcome === "RetryableJobError",
       ),
     ).toBe(true);
     expect(outcomes.filter((outcome) => outcome === "processed")).toHaveLength(1);

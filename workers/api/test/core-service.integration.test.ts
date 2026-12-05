@@ -7415,12 +7415,31 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       transferModes: [],
     });
     const accountId = "50000000-0000-4000-8000-000000000001";
+    const encrypted = await tokenCipherFor(env).encrypt("local-only-not-a-provider-credential");
+    await systemTransaction(env, (client) =>
+      client.query("UPDATE platform_accounts SET access_token = $2 WHERE id = $1", [
+        accountId,
+        encrypted,
+      ]),
+    );
 
-    await revokeOAuthConnection(env, beta, accountId, registry);
-    expect(revoke).not.toHaveBeenCalled();
+    try {
+      await revokeOAuthConnection(env, beta, accountId, registry);
+      expect(revoke).not.toHaveBeenCalled();
 
-    await revokeOAuthConnection(env, alpha, accountId, registry);
-    expect(revoke).toHaveBeenCalledWith("local-only-not-a-provider-credential", expect.any(Object));
+      await revokeOAuthConnection(env, alpha, accountId, registry);
+      expect(revoke).toHaveBeenCalledWith(
+        "local-only-not-a-provider-credential",
+        expect.any(Object),
+      );
+    } finally {
+      await systemTransaction(env, (client) =>
+        client.query(
+          "UPDATE platform_accounts SET access_token = 'local-only-not-a-provider-credential' WHERE id = $1",
+          [accountId],
+        ),
+      );
+    }
   });
 
   it("reveals publication credentials only after an owning-tenant read", async () => {

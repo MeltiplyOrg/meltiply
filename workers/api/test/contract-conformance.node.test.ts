@@ -1090,8 +1090,11 @@ function expectedLocationView(testCase: ConformanceCase, location: string) {
 }
 
 describe("API Worker OpenAPI conformance", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     contractFailureStatus = undefined;
+    const accessToken = await new TokenCipher(conformanceTestKey).encrypt(
+      "test-only-provider-token",
+    );
     const query = vi
       .fn<EffectTransactionClient["query"]>()
       .mockImplementationOnce(() => {
@@ -1104,7 +1107,7 @@ describe("API Worker OpenAPI conformance", () => {
                   platform: "youtube",
                   platform_user_id: "contract-channel",
                   provider_operation_id: "live:contract-broadcast",
-                  access_token: "test-only-provider-token",
+                  access_token: accessToken,
                   token_expires_at: null,
                   revoked_at: null,
                   connection_status: contractFailureStatus === 409 ? "disconnected" : "connected",

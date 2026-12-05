@@ -38,11 +38,9 @@ describe("TokenCipher", () => {
     await expect(cipher.decrypt(currentCiphertext)).resolves.toBe("provider-token");
   });
 
-  it("passes through an unprefixed fixture token", async () => {
-    await expect(currentCipher().decrypt("plaintext-token")).resolves.toBe("plaintext-token");
-  });
-
   it.each([
+    "plaintext-token",
+    "",
     "meltiply:v1:old-ciphertext",
     "meltiply:v3:unknown-ciphertext",
     currentCiphertext.replace(":primary:", ":secondary:"),

@@ -2,8 +2,7 @@ import { errorMessage } from "@meltiply/domain";
 
 const base64PaddingPattern = /=+$/;
 
-const ciphertextPrefix = "meltiply:";
-const currentPrefix = `${ciphertextPrefix}v2:primary:`;
+const currentPrefix = "meltiply:v2:primary:";
 const nonceLength = 12;
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -69,8 +68,8 @@ async function decryptPayload(key: Promise<CryptoKey>, encoded: string): Promise
 }
 
 /**
- * AES-256-GCM token cipher with one configured key. Writes `meltiply:v2:primary:<base64url(nonce ‖ ciphertext)>`.
- * Reads that format and passes through unprefixed local fixture values.
+ * AES-256-GCM token cipher with one configured key. Writes `meltiply:v2:primary:<base64url(nonce ‖ ciphertext)>`
+ * and reads only that format.
  */
 export class TokenCipher {
   readonly #key: Promise<CryptoKey>;
@@ -97,13 +96,10 @@ export class TokenCipher {
 
   /** Throws `TokenCiphertextError` for unsupported or undecryptable ciphertext. */
   async decrypt(value: string): Promise<string> {
-    if (value.startsWith(currentPrefix)) {
-      return decryptPayload(this.#key, value.slice(currentPrefix.length));
-    }
-    if (value.startsWith(ciphertextPrefix)) {
+    if (!value.startsWith(currentPrefix)) {
       throw new TokenCiphertextError("token ciphertext format is unsupported");
     }
-    return value;
+    return decryptPayload(this.#key, value.slice(currentPrefix.length));
   }
 }
 

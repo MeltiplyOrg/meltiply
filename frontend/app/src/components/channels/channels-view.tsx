@@ -11,6 +11,7 @@ import {
 } from "@/lib/queries";
 import { usePathname, useSearchParams } from "@/lib/navigation";
 import { CONNECTION_STATUSES, oauthOutcomeMessage, platformDisplayName } from "@/lib/platforms";
+import { platformAccountName, platformAccountUnavailableReason } from "@/lib/platform-accounts";
 import { Trans, useI18n } from "@/lib/i18n";
 import { useSmoothScrollContainer } from "@/components/layout/smooth-scroll";
 import {
@@ -122,7 +123,6 @@ export interface ChannelsViewProps {
 export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
   const {
     integrations,
-    channelStatuses,
     brandProfiles,
     selectedBrandProfile,
     selectedBrandProfileId,
@@ -223,14 +223,6 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
       counts.set(account.brand_profile_id, (counts.get(account.brand_profile_id) ?? 0) + 1);
     return counts;
   }, [accounts]);
-  const integrationById = useMemo(
-    () => new Map(integrations.map((i) => [i.id, i])),
-    [integrations],
-  );
-  const statusById = useMemo(
-    () => new Map(channelStatuses.map((s) => [s.integration.id, s])),
-    [channelStatuses],
-  );
   const capabilityByPlatform = useMemo(
     () => new Map((capabilitiesQuery.data ?? []).map((c) => [c.platform, c])),
     [capabilitiesQuery.data],
@@ -252,14 +244,14 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
     const counts = new Map<string, number>();
     const profileIds = new Map<string, Set<string>>();
     for (const account of integrations) {
-      const key = account.providerIdentifier.toLowerCase();
+      const key = account.platform.toLowerCase();
       counts.set(key, (counts.get(key) ?? 0) + 1);
       let profiles = profileIds.get(key);
       if (!profiles) {
         profiles = new Set();
         profileIds.set(key, profiles);
       }
-      if (account.brandProfileId) profiles.add(account.brandProfileId);
+      profiles.add(account.brand_profile_id);
     }
     return { counts, profileIds };
   }, [integrations]);
@@ -286,8 +278,7 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
       if (!query) return true;
 
       const platformName = platformDisplayName(account.platform);
-      const integration = integrationById.get(account.id);
-      const displayName = integration?.name ?? account.display_name ?? platformName;
+      const displayName = platformAccountName(account);
       const profileName = profileById.get(account.brand_profile_id)?.name ?? t("Unknown profile");
 
       return [platformName, displayName, profileName].some((value) =>
@@ -297,7 +288,6 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
   }, [
     accounts,
     accountQuery,
-    integrationById,
     selectedPlatforms,
     profileById,
     selectedBrandProfileId,
@@ -307,18 +297,15 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
 
   const channelEntries = useMemo<ChannelTableEntry[]>(
     () =>
-      filteredChannels.map((account) => {
-        const integration = integrationById.get(account.id);
-        return {
-          account,
-          profile: profileById.get(account.brand_profile_id) ?? null,
-          displayName: integration?.name ?? account.display_name,
-          picture: integration?.picture ?? account.avatar_url,
-          statusReason: statusById.get(account.id)?.reason ?? null,
-          isReconnecting: connectingPlatform === account.platform,
-        };
-      }),
-    [filteredChannels, integrationById, profileById, statusById, connectingPlatform],
+      filteredChannels.map((account) => ({
+        account,
+        profile: profileById.get(account.brand_profile_id) ?? null,
+        displayName: platformAccountName(account),
+        picture: account.avatar_url,
+        statusReason: platformAccountUnavailableReason(account),
+        isReconnecting: connectingPlatform === account.platform,
+      })),
+    [filteredChannels, profileById, connectingPlatform],
   );
 
   const visibleSelectedCount = useMemo(

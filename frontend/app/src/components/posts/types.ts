@@ -1,10 +1,10 @@
-import type { ChannelIntegration } from "@/api/types";
 import type { WorkspaceView } from "@/lib/navigation";
 import type {
   Asset,
   BrandProfile,
   CalendarEvent,
   Distribution,
+  PlatformAccount,
   Post,
   PostAttachment,
   PostTarget,
@@ -30,7 +30,7 @@ export interface PostDetailItem {
   publishDate: string;
   status: string;
   errorMessage?: string | null;
-  integration?: ChannelIntegration;
+  integration?: PlatformAccount;
   caption: string;
   attachments: ChannelMediaItem[];
   distribution?: Distribution;

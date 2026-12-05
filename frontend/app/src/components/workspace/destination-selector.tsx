@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
-import { useWorkspace, type ChannelStatusInfo } from "@/context/workspace.context";
-import type { ChannelIntegration } from "@/api/types";
+import { useWorkspace } from "@/context/workspace.context";
+import type { PlatformAccount } from "@/types";
 import type { WorkspaceView } from "@/lib/navigation";
 import {
   BrandProfileFilterSelect,
@@ -13,6 +13,7 @@ import { Button } from "@meltiply/ui/button";
 import { ChannelAvatar } from "@/components/channels/channel-avatar";
 import { ChannelIdentityLines } from "@/components/channels/channel-identity-lines";
 import { formatUsername } from "@/lib/format";
+import { platformAccountName, platformAccountUnavailableReason } from "@/lib/platform-accounts";
 import { RollingCount } from "@meltiply/ui/rolling-count";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
 import { Check, Share2, Plus } from "lucide-react";
@@ -33,14 +34,8 @@ export function DestinationSelector({
   onNavigate,
   onAddChannel,
 }: DestinationSelectorProps) {
-  const {
-    brandProfiles,
-    integrations,
-
-    selectedChannelIds,
-    channelStatuses,
-    toggleChannelSelection,
-  } = useWorkspace();
+  const { brandProfiles, integrations, selectedChannelIds, toggleChannelSelection } =
+    useWorkspace();
   const { t } = useI18n();
 
   const handleAddChannel = useCallback(() => {
@@ -52,27 +47,19 @@ export function DestinationSelector({
   }, [onAddChannel, onNavigate]);
 
   const profileIds = new Set(selectedProfileIds);
-  const displayedChannels = integrations.filter(
-    (channel) => channel.brandProfileId !== null && profileIds.has(channel.brandProfileId),
+  const displayedChannels = integrations.filter((channel) =>
+    profileIds.has(channel.brand_profile_id),
   );
-  const groupedChannels = new Map<string, ChannelIntegration[]>();
+  const groupedChannels = new Map<string, PlatformAccount[]>();
   for (const channel of displayedChannels) {
-    const provider = channel.providerIdentifier.toLowerCase();
+    const provider = channel.platform.toLowerCase();
     const group = groupedChannels.get(provider);
     if (group) group.push(channel);
     else groupedChannels.set(provider, [channel]);
   }
   const profileNames = new Map(brandProfiles.map((profile) => [profile.id, profile.name]));
   const selectedChannelIdSet = new Set(selectedChannelIds);
-  const statusByChannelId = new Map<string, ChannelStatusInfo>();
-  for (const status of channelStatuses) {
-    if (!statusByChannelId.has(status.integration.id)) {
-      statusByChannelId.set(status.integration.id, status);
-    }
-  }
-  const selectedCount = displayedChannels.filter((ch: ChannelIntegration) =>
-    selectedChannelIdSet.has(ch.id),
-  ).length;
+  const selectedCount = displayedChannels.filter((ch) => selectedChannelIdSet.has(ch.id)).length;
 
   const profileLabel =
     selectedProfileIds.length > 1
@@ -153,10 +140,11 @@ export function DestinationSelector({
                   <PlatformIcon provider={provider} className="size-3.5" />
                   {platformDisplayName(provider)}
                 </h4>
-                {channels.map((channel: ChannelIntegration) => {
-                  const statusInfo = statusByChannelId.get(channel.id);
-                  const isAvailable = statusInfo?.isAvailable ?? true;
+                {channels.map((channel: PlatformAccount) => {
+                  const unavailableReason = platformAccountUnavailableReason(channel);
+                  const isAvailable = unavailableReason === null;
                   const isSelected = selectedChannelIdSet.has(channel.id);
+                  const channelName = platformAccountName(channel);
                   const username = formatUsername(channel.username);
                   const usernameLabel = username
                     ? t("Username: {username}", { username })
@@ -164,17 +152,17 @@ export function DestinationSelector({
                   const avatar = (
                     <span aria-hidden="true" className="shrink-0">
                       <ChannelAvatar
-                        provider={channel.providerIdentifier}
-                        channelName={channel.name}
-                        picture={channel.picture}
+                        provider={channel.platform}
+                        channelName={channelName}
+                        picture={channel.avatar_url}
                         size="card"
                       />
                     </span>
                   );
 
                   const profileName =
-                    profileNames.get(channel.brandProfileId ?? "") ?? t("Unknown profile");
-                  const idLabel = t("ID: {id}", { id: channel.platformUserId });
+                    profileNames.get(channel.brand_profile_id) ?? t("Unknown profile");
+                  const idLabel = t("ID: {id}", { id: channel.platform_user_id });
 
                   if (!isAvailable) {
                     return (
@@ -190,21 +178,21 @@ export function DestinationSelector({
                           >
                             {avatar}
                             <ChannelIdentityLines
-                              name={channel.name}
-                              platformLabel={platformDisplayName(channel.providerIdentifier)}
+                              name={channelName}
+                              platformLabel={platformDisplayName(channel.platform)}
                               profileName={profileName}
                               usernameLabel={usernameLabel}
                               idLabel={idLabel}
                             />
-                            {(channel.disabled || channel.refreshNeeded) && (
-                              <span className="flex shrink-0 items-center gap-1 text-(length:--font-size-micro) text-red">
-                                {channel.disabled ? t("Disabled") : t("Expired")}
-                              </span>
-                            )}
+                            <span className="flex shrink-0 items-center gap-1 text-(length:--font-size-micro) text-red">
+                              {channel.connection_status === "revoked"
+                                ? t("Disabled")
+                                : t("Expired")}
+                            </span>
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p>{statusInfo?.reason ?? t("Channel is unavailable")}</p>
+                          <p>{unavailableReason ?? t("Channel is unavailable")}</p>
                         </TooltipContent>
                       </Tooltip>
                     );
@@ -227,8 +215,8 @@ export function DestinationSelector({
                     >
                       {avatar}
                       <ChannelIdentityLines
-                        name={channel.name}
-                        platformLabel={platformDisplayName(channel.providerIdentifier)}
+                        name={channelName}
+                        platformLabel={platformDisplayName(channel.platform)}
                         profileName={profileName}
                         usernameLabel={usernameLabel}
                         idLabel={idLabel}

@@ -920,7 +920,7 @@ async function captureVideoControls(
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       await facebookPanel
-        .getByRole("combobox", { name: "Visibility", exact: true })
+        .getByRole("combobox", { name: "Delivery", exact: true })
         .scrollIntoViewIfNeeded();
       await page.screenshot({
         path: testInfo.outputPath(`video-controls-${width}-${colorScheme}.png`),
@@ -1014,14 +1014,18 @@ test("delivers video to every Platform through Now, Schedule, and Queue", async 
       name: "Video acceptance facebook",
       exact: true,
     });
-    await facebookPanel.getByRole("combobox", { name: "Visibility", exact: true }).click();
-    await expect(page.getByRole("option")).toHaveText(["Public"]);
-    await page.getByRole("option", { name: "Public", exact: true }).click();
-    await expect(
-      facebookPanel.getByText("This Reel will be shared publicly on your Facebook Page.", {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expect(facebookPanel.getByRole("combobox", { name: "Publishing method" })).toHaveText(
+      "Reel",
+    );
+    const facebookDelivery = facebookPanel.getByRole("combobox", { name: "Delivery", exact: true });
+    await expect(facebookDelivery).toBeVisible();
+    await facebookDelivery.click();
+    await expect(page.getByRole("option")).toHaveText([
+      "Publish publicly",
+      "Save a native Page draft",
+    ]);
+    await page.getByRole("option", { name: "Publish publicly", exact: true }).click();
+    await expect(facebookDelivery).toHaveText("Publish publicly");
     const draftSaved = page.waitForResponse(
       (response) =>
         /\/api\/v1\/posts(?:\/[^/]+)?$/.test(response.url()) &&

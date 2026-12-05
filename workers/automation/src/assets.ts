@@ -187,6 +187,55 @@ function markPermanentFailure(
   );
 }
 
+function handleAssetJobFailure(
+  env: AutomationEnv,
+  event: AssetEventDescriptor,
+  cause: Error,
+  claimedRow: AssetJobRow | undefined,
+): Effect.Effect<"processed", Error> {
+  return Effect.gen(function* () {
+    if (cause instanceof TerminalJobError) {
+      const row =
+        claimedRow ??
+        (yield* withSystemTransactionEffect(env, (client) => assetRow(client, event)).pipe(
+          Effect.mapError(asError),
+        ));
+      if (row) {
+        yield* markPermanentFailure(env, event.eventKey, row, cause).pipe(Effect.mapError(asError));
+        emitLifecycleEvidence(
+          env,
+          "error",
+          event.eventKey,
+          {
+            asset_id: row.id,
+            error_code: cause.code,
+            event: "asset_processing_failed_permanently",
+            outcome: "failed",
+            topic: event.topic,
+          },
+          cause,
+        );
+        return "processed" as const;
+      }
+    }
+    yield* recordFailedEvent(env, event, cause);
+    emitLifecycleEvidence(
+      env,
+      "error",
+      event.eventKey,
+      {
+        asset_id: event.aggregateId,
+        error_code: "asset_job_failed",
+        event: "asset_job_failed",
+        outcome: "retry",
+        topic: event.topic,
+      },
+      cause,
+    );
+    return yield* Effect.fail(cause);
+  });
+}
+
 function remainingLiveObjectCount(
   env: AutomationEnv,
   assetIds: readonly string[],
@@ -746,55 +795,8 @@ export function createAssetJobProcessor(
           }
           return yield* processMedia(event, prepared.row);
         });
-        const outcome = yield* Effect.catch(
-          work,
-          (cause): Effect.Effect<"processed" | "skipped", Error> =>
-            Effect.gen(function* () {
-              const recordFailure: Effect.Effect<never, Error> = Effect.gen(function* () {
-                yield* recordFailedEvent(env, event, cause);
-                emitLifecycleEvidence(
-                  env,
-                  "error",
-                  event.eventKey,
-                  {
-                    asset_id: event.aggregateId,
-                    error_code: "asset_job_failed",
-                    event: "asset_job_failed",
-                    outcome: "retry",
-                    topic: event.topic,
-                  },
-                  cause,
-                );
-                return yield* Effect.fail(cause);
-              });
-              if (cause instanceof TerminalJobError) {
-                const row =
-                  claimedRow ??
-                  (yield* withSystemTransactionEffect(env, (client) =>
-                    assetRow(client, event),
-                  ).pipe(Effect.mapError(asError)));
-                if (row) {
-                  yield* markPermanentFailure(env, event.eventKey, row, cause).pipe(
-                    Effect.mapError(asError),
-                  );
-                  emitLifecycleEvidence(
-                    env,
-                    "error",
-                    event.eventKey,
-                    {
-                      asset_id: row.id,
-                      error_code: cause.code,
-                      event: "asset_processing_failed_permanently",
-                      outcome: "failed",
-                      topic: event.topic,
-                    },
-                    cause,
-                  );
-                  return "processed" as const;
-                }
-              }
-              return yield* recordFailure;
-            }),
+        const outcome = yield* Effect.catch(work, (cause) =>
+          handleAssetJobFailure(env, event, cause, claimedRow),
         );
         if (outcome === "deferred") {
           return yield* Effect.fail(

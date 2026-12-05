@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
-import { useWorkspace } from "@/context/workspace.context";
-import type { PlatformAccount } from "@/types";
+import type { BrandProfile, PlatformAccount } from "@/types";
 import type { WorkspaceView } from "@/lib/navigation";
 import {
   BrandProfileFilterSelect,
@@ -22,6 +21,10 @@ import { cn } from "@meltiply/ui/utils";
 import { Trans, useI18n } from "@/lib/i18n";
 
 export interface DestinationSelectorProps {
+  brandProfiles: BrandProfile[];
+  accounts: PlatformAccount[];
+  selectedChannelIds: string[];
+  onChannelToggle: (channelId: string) => void;
   selectedProfileIds: string[];
   onProfilesChange: (ids: string[]) => void;
   onNavigate?: (view: WorkspaceView, options?: { search?: string }) => void;
@@ -29,13 +32,15 @@ export interface DestinationSelectorProps {
 }
 
 export function DestinationSelector({
+  brandProfiles,
+  accounts,
+  selectedChannelIds,
+  onChannelToggle,
   selectedProfileIds,
   onProfilesChange,
   onNavigate,
   onAddChannel,
 }: DestinationSelectorProps) {
-  const { brandProfiles, integrations, selectedChannelIds, toggleChannelSelection } =
-    useWorkspace();
   const { t } = useI18n();
 
   const handleAddChannel = useCallback(() => {
@@ -47,9 +52,7 @@ export function DestinationSelector({
   }, [onAddChannel, onNavigate]);
 
   const profileIds = new Set(selectedProfileIds);
-  const displayedChannels = integrations.filter((channel) =>
-    profileIds.has(channel.brand_profile_id),
-  );
+  const displayedChannels = accounts.filter((channel) => profileIds.has(channel.brand_profile_id));
   const groupedChannels = new Map<string, PlatformAccount[]>();
   for (const channel of displayedChannels) {
     const provider = channel.platform.toLowerCase();
@@ -205,7 +208,7 @@ export function DestinationSelector({
                       variant="ghost"
                       size="sm"
                       aria-pressed={isSelected}
-                      onClick={() => toggleChannelSelection(channel.id)}
+                      onClick={() => onChannelToggle(channel.id)}
                       className={cn(
                         "h-auto w-full justify-start gap-2 rounded-control border p-2 text-(length:--font-size-control) font-normal",
                         isSelected

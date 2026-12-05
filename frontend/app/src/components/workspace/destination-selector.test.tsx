@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type * as I18nModule from "@/lib/i18n";
+import { afterEach, describe, expect, it } from "vite-plus/test";
+import { I18nProvider } from "@/lib/i18n";
+import { platformAccountUnavailableReason } from "@/lib/platform-accounts";
+import { DestinationSelector } from "./destination-selector";
 import type { BrandProfile, PlatformAccount } from "@/types";
 
 const alphaProfile: BrandProfile = {
@@ -56,51 +58,27 @@ function account(overrides: Partial<PlatformAccount>): PlatformAccount {
   };
 }
 
-const workspace = vi.hoisted(() => ({
-  brandProfiles: [] as BrandProfile[],
-  integrations: [] as PlatformAccount[],
-  selectedChannelIds: [] as string[],
-  toggleChannelSelection: vi.fn(),
-}));
+afterEach(cleanup);
 
-vi.mock("@/context/workspace.context", () => ({
-  useWorkspace: () => workspace,
-}));
-vi.mock("@/lib/i18n", async (importOriginal) => {
-  const actual = await importOriginal<typeof I18nModule>();
-  return {
-    ...actual,
-    useI18n: () => ({
-      language: "en" as const,
-      t: (value: string, values?: Record<string, string | number>) =>
-        actual.translate("en", value, values),
-    }),
-  };
-});
-
-import { platformAccountUnavailableReason } from "@/lib/platform-accounts";
-import { DestinationSelector } from "./destination-selector";
-
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-  workspace.brandProfiles = [];
-  workspace.integrations = [];
-  workspace.selectedChannelIds = [];
-});
-
-function renderSelector() {
-  workspace.brandProfiles = [alphaProfile];
+function renderSelector(status: PlatformAccount["connection_status"], selected = false) {
+  const channel = account({ connection_status: status });
   return render(
-    <DestinationSelector selectedProfileIds={[alphaProfile.id]} onProfilesChange={() => {}} />,
+    <I18nProvider>
+      <DestinationSelector
+        brandProfiles={[alphaProfile]}
+        accounts={[channel]}
+        selectedChannelIds={selected ? [channel.id] : []}
+        onChannelToggle={() => {}}
+        selectedProfileIds={[alphaProfile.id]}
+        onProfilesChange={() => {}}
+      />
+    </I18nProvider>,
   );
 }
 
 describe("DestinationSelector channel availability", () => {
   it("offers a connected Channel as a pressed-toggle destination", () => {
-    workspace.integrations = [account({})];
-    workspace.selectedChannelIds = ["00000000-0000-4000-8000-000000000011"];
-    renderSelector();
+    renderSelector("connected", true);
 
     const destination = screen.getByRole("button", { name: /Alpha TikTok/ });
     expect(destination).toHaveAttribute("aria-pressed", "true");
@@ -108,8 +86,7 @@ describe("DestinationSelector channel availability", () => {
   });
 
   it("marks an expired Channel as unavailable", () => {
-    workspace.integrations = [account({ connection_status: "expired" })];
-    renderSelector();
+    renderSelector("expired");
 
     const destination = screen.getByRole("button", { name: /Alpha TikTok/ });
     expect(destination).toHaveAttribute("aria-disabled", "true");
@@ -119,8 +96,7 @@ describe("DestinationSelector channel availability", () => {
   });
 
   it("marks a revoked Channel as disabled", () => {
-    workspace.integrations = [account({ connection_status: "revoked" })];
-    renderSelector();
+    renderSelector("revoked");
 
     const destination = screen.getByRole("button", { name: /Alpha TikTok/ });
     expect(destination).toHaveAttribute("aria-disabled", "true");
@@ -128,9 +104,7 @@ describe("DestinationSelector channel availability", () => {
   });
 
   it("keeps an expiring Channel selectable", () => {
-    workspace.integrations = [account({ connection_status: "expiring" })];
-    workspace.selectedChannelIds = ["00000000-0000-4000-8000-000000000011"];
-    renderSelector();
+    renderSelector("expiring", true);
 
     const destination = screen.getByRole("button", { name: /Alpha TikTok/ });
     expect(destination).toHaveAttribute("aria-pressed", "true");

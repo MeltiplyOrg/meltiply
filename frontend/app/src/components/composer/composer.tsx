@@ -362,6 +362,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
     integrations,
     selectedChannelIds,
     selectedBrandProfileId: collectionProfileId,
+    toggleChannelSelection,
     setSelectedChannelIds,
     refreshWorkspace,
   } = useWorkspace();
@@ -2518,6 +2519,10 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
 
         <div className="flex min-w-0 flex-col gap-6 @4xl:-my-1 @4xl:min-h-0 @4xl:w-85 @4xl:shrink-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-line @4xl:py-1 @4xl:pr-1 @4xl:pl-6">
           <DestinationSelector
+            brandProfiles={brandProfiles}
+            accounts={integrations}
+            selectedChannelIds={selectedChannelIds}
+            onChannelToggle={toggleChannelSelection}
             onNavigate={requestNavigate}
             selectedProfileIds={selectedProfileIds}
             onProfilesChange={(ids) => {

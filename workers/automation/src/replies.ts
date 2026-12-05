@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { claimJobLease, finishJobLease, jobLeaseOutcome } from "./job-lease";
+import { claimJobLease, finishJobLease } from "./job-lease";
 import type { DatabaseError, Platform } from "@meltiply/domain";
 import type { EffectTransactionClient } from "@meltiply/database";
 import {
@@ -166,20 +166,16 @@ function prepare(
 ): Effect.Effect<ReplyPreparation, DatabaseError> {
   return transaction(env, (client) =>
     Effect.gen(function* () {
-      if (
-        !(yield* claimJobLease(client, {
-          aggregateId: message.aggregate_id,
-          aggregateType: "comment",
-          eventKey: eventKey(message),
-          jobType: message.topic,
-          leaseSeconds,
-          orgId: message.organization_id,
-        }))
-      ) {
-        return (yield* jobLeaseOutcome(client, eventKey(message))) === "processing"
-          ? { outcome: "deferred" }
-          : { outcome: "skipped" };
-      }
+      const lease = yield* claimJobLease(client, {
+        aggregateId: message.aggregate_id,
+        aggregateType: "comment",
+        eventKey: eventKey(message),
+        jobType: message.topic,
+        leaseSeconds,
+        orgId: message.organization_id,
+      });
+      if (lease === "processing") return { outcome: "deferred" };
+      if (lease === "settled") return { outcome: "skipped" };
 
       const row = yield* selectReply(client, message);
       if (

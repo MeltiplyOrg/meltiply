@@ -23,7 +23,6 @@ export interface OAuthSelectionRecord {
   completed_brand_profile_id?: string;
   completed_idempotency_key?: string;
   cancelled_idempotency_key?: string;
-  evidence_expires_at?: number;
   expires_at: number;
   readonly id: string;
   readonly organization_id: string;
@@ -104,7 +103,7 @@ export function validateOAuthSelectionCreateEffect(
 }
 
 export function selectionEvidenceExpiry(record: OAuthSelectionRecord): number {
-  return record.evidence_expires_at ?? record.expires_at + SELECTION_EVIDENCE_RETENTION_MS;
+  return record.expires_at + SELECTION_EVIDENCE_RETENTION_MS;
 }
 
 export function planCandidateAppend(
@@ -413,7 +412,6 @@ export function planAlarmSweep(
       strippedMasters[key] = {
         ...record,
         account_ids: [],
-        evidence_expires_at: evidenceExpiry,
       };
       scheduleAt(evidenceExpiry);
     }

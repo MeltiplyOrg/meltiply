@@ -37,6 +37,8 @@
     "test:docs-links": "node --test scripts/ci/docs-links.test.mjs",
     "test:docs-discipline": "node --test scripts/ci/docs-discipline.test.mjs",
     "docs:check": "bun run test:docs-links && bun run test:docs-discipline && bun run docs:links",
+    "skills:sync": "node scripts/skills/sync.mjs",
+    "skills:check": "node scripts/skills/sync.mjs --check",
     "i18n:check": "node scripts/i18n/check.mjs",
     "i18n:generate": "node scripts/i18n/generate.mjs",
     "i18n:lock": "node scripts/i18n/lock.mjs",

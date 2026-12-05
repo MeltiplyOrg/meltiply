@@ -59,6 +59,7 @@ jobs:
           bun run --cwd workers/automation test test/account-analytics.test.ts test/channel-revocation.test.ts --coverage.enabled=false || status=1
           bun run lint || status=1
           bun run docs:links || status=1
+          bun run skills:check || status=1
           exit "$status"
       - name: Exercise publishing regressions
         if: inputs.lane == 'publishing-flow'
@@ -403,9 +404,10 @@ jobs:
           bun build scripts/selfhost/requirements-cache-check.ts --target=node --external miniflare --external pg --outfile=scripts/selfhost/.requirements-cache-check.mjs
           REQUIREMENTS_SMOKE_BUNDLE=artifacts/cache-provider-worker/requirements-smoke.js node scripts/selfhost/.requirements-cache-check.mjs
           node scripts/cloudflare-local/cache-smoke.mjs
-      - name: Check documentation
+      - name: Verify managed review guidance
         if: inputs.lane == 'portable-caching' || inputs.lane == 'portable-caching-smoke'
         run: |
+          bun run skills:check
           bun run docs:links
       - name: Check changed React code diagnostics
         if: inputs.lane == 'portable-caching' || inputs.lane == 'portable-caching-smoke'
@@ -888,7 +890,7 @@ jobs:
           bun run --cwd frontend/app test:e2e e2e/workspace-design.spec.ts e2e/analytics.spec.ts e2e/public-site.spec.ts --project workspace --trace on
       - name: Inspect UI design mechanics
         if: inputs.lane == 'frontend-ui'
-        run: node lint/anti-slop/vendor/impeccable/detector/detect-antipatterns.mjs --json frontend/app/src/components/layout frontend/app/src/components/primitives/sidebar-nav.tsx frontend/shared/tokens.css frontend/public/src/styles
+        run: node .agents/skills/impeccable/scripts/detect.mjs --json frontend/app/src/components/layout frontend/app/src/components/primitives/sidebar-nav.tsx frontend/shared/tokens.css frontend/public/src/styles
       - name: Check production performance without rebuilding
         if: inputs.lane == 'frontend-full'
         working-directory: frontend/app

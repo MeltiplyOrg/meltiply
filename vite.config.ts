@@ -27,6 +27,7 @@ export default defineConfig({
       "**/.wrangler/",
       "**/playwright-report/",
       "**/test-results/",
+      ".agents/skills/",
       "lint/anti-slop/",
       "frontend/app/**/*.md",
       "frontend/app/**/cloudflare-env.d.ts",

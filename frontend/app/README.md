@@ -1,12 +1,15 @@
 # Meltiply product application
 
-React/Vite SPA with TanStack Router, served by a Cloudflare Worker. It consumes
+React/Vite SPA with React Router, served by a Cloudflare Worker. It consumes
 [@meltiply/contracts](../../packages/contracts/README.md) for API contracts and
 `@meltiply/ui` in `frontend/shared/` for the canonical controls, palette, fonts,
 icons, dialogs, feedback, and animation recipes. The public site/docs use Astro.
 
 ## UI implementation
 
+Read [shared UI ownership](../../docs/frontend-ui.md),
+[layout/scroll boundaries](../../docs/frontend-layout.md), and the
+[capability inventory](../../docs/frontend-capabilities.md) before changing a surface.
 The [publishing guide](../public/content/docs/publishing.mdx#weekly-queues) owns
 weekly Queue allocation, DST, and historical-membership semantics.
 

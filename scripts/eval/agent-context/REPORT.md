@@ -1,6 +1,6 @@
 # Agent-context ablation
 
-**Decision: C.** The full and domain-only bundles failed the pre-registered +2-point median threshold. Root instructions fell from 9,122 to 113 bytes; the 89 tracked skill entry points and eight agent/developer guides were removed. The human-facing product, design, glossary, ADR, deployment, public and legal records are still available on demand, not rooted in the agent prompt. Impeccable's active CI detector was moved out of skill discovery.
+**Result: C met the threshold for this task.** The full and domain-only bundles did not improve the median score by the pre-registered two points. The repository keeps its root instructions, skills, and documentation: a narrower prompt worked for this repair, but the experiment did not test the value of retaining those resources on demand.
 
 | Condition                          | Scores (/10) | Median | First-request input tokens | Tool calls, median | Wall time, median |
 | ---------------------------------- | ------------ | -----: | -------------------------: | -----------------: | ----------------: |
@@ -21,8 +21,8 @@ Tokens are provider-reported first-request input, including cached tokens; they 
 
 No cross-condition instruction exposure was found. The audit compared system sections, Linux file-open events and tool results. Git's first index refresh opened the corpus for stat/hash verification in A; those file opens were not document reads into the model. After separating startup discovery and this initial bulk operation, A never consulted **84 of 89 skill entry points**. The five whose contents surfaced were `diagnosing-bugs`, `frontend-design`, `react-doctor`, `systematic-debugging` and `ui-sdk`. The [scorecard](scorecard.json) lists every never-consulted path and separates later opens from content returned by tools. B's tool results surfaced only the design and state records, in one replicate; none surfaced in C. Read events are not evidence of attention or causation.
 
-- [Inventory](inventory.tsv) gives each tracked candidate's Git blob bytes, including link payloads and the skill tree's non-prose assets. No tracked Cursor rules were present. [Claim map](claim-map.tsv) groups related claims by source and disposition. The upstream bundle was rejected as a bundle; its individual reference claims were not validated sentence by sentence.
+- [Inventory](inventory.tsv) gives each tracked candidate's Git blob bytes, including link payloads and the skill tree's non-prose assets. No tracked Cursor rules were present. [Claim map](claim-map.tsv) groups claims by source and proposed disposition; it is an audit artifact, not a record of removals. Individual reference claims were not validated sentence by sentence.
 - CI now runs the documentation-discipline check even for docs-only changes. The PR migration check compares against the target branch's lock, so editing a migration and regenerating its checksum no longer bypasses immutability.
 - The shared dropdown regression test now asserts name-by-role precedence and checks that selecting an item changes the trigger name without changing the open menu name. The shared wrapper, not a caller workaround, owns the behavior.
 
-This experiment covers one frontend repair and one model. It does not establish that release, backend or design tasks would score the same. The cutoff chose the automatic-context bundle, not the archival value of each document.
+This experiment covers one frontend repair and one model. It does not establish that release, backend or design tasks would score the same.

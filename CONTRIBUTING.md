@@ -109,10 +109,29 @@ Provider-controlled publication journeys require the acceptance backend and
 `MELTIPLY_E2E_ACCEPTANCE=1`; see the [app guide](frontend/app/README.md). Use
 `make frontend-lighthouse` for production-build performance budgets.
 
+## Agent skills
+
+Agent skills live in `.agents/skills` and are shared through the `.claude` and `.kiro`
+symlinks. Pack-managed skills come from
+[`Essential-kit/skills`](https://github.com/Essential-kit/skills); update them with
+`bun run skills:sync` and verify with `bun run skills:check`. Read
+[agent skills](docs/agents/skills.md) before editing the managed set.
+
 ## UI and public-guide changes
 
-Update the public guides when a workflow changes. Review changed interactions in both
-palettes and at phone and desktop widths; builds do not prove visual behavior.
+Treat the current Gr8r-adapted implementation as visual truth. Read [shared UI
+ownership](docs/frontend-ui.md), [layout/scroll boundaries](docs/frontend-layout.md),
+and the [capability inventory](docs/frontend-capabilities.md). Extend exported
+`@meltiply/ui` controls and existing feature compositions instead of copying
+components or building a page-specific CSS system.
+
+Keep feature data, authorization, selection, and async actions with their owners.
+Preserve the existing animation path; new animation work extends shared recipes
+without adding a mode or preference layer. Update public guides when controls, labels,
+navigation, or workflow entry points move.
+
+Follow the scoped completion gate and inspect actual desktop/phone states in both
+palettes. Passing lint or a build alone does not prove the UI.
 
 ## Branches, commits, and pull requests
 
@@ -120,7 +139,9 @@ Start a focused branch from the remote default. Use Conventional Commits with an
 imperative subject under 72 characters and no trailing period. Keep unrelated work out
 of the commit; never push directly to `master`/`main`.
 
-Record the checks actually run and any verification gaps.
+Run the [scoped completion gate](AGENTS.md#completion-gate) and record actual
+commands and results. A blocked required check is a blocker, not a pass; reuse results
+for unchanged code rather than rerunning a full gate just to open a PR.
 
 Write a Markdown body using the [PR template](.github/PULL_REQUEST_TEMPLATE.md):
 changes, verification evidence, and relevant risks/rollback. Optional manual QA steps
@@ -139,5 +160,5 @@ Projects-classic deprecation warning even after it writes, so it cannot gate CI:
 gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@/tmp/pr.md
 ```
 
-Address review feedback and
+Agents use the [pr skill](.agents/skills/pr/SKILL.md). Address review feedback and
 request maintainer approval; do not merge your own PR.

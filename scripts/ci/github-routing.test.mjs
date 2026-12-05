@@ -65,7 +65,7 @@ test("default-branch pushes select only lanes with affected inputs", (t) => {
   for (const [path, expected] of [
     ["docs/example.md", "frontend=false\ncloudflare=false\nselfhost=false\n"],
     [".github/PULL_REQUEST_TEMPLATE.md", "frontend=false\ncloudflare=false\nselfhost=false\n"],
-    ["AGENTS.md", "frontend=false\ncloudflare=false\nselfhost=false\n"],
+    [".agents/skills/pr/SKILL.md", "frontend=false\ncloudflare=false\nselfhost=false\n"],
     ["frontend/app/example.ts", "frontend=true\ncloudflare=false\nselfhost=true\n"],
     ["frontend/public/src/example.astro", "frontend=true\ncloudflare=false\nselfhost=false\n"],
     ["frontend/public/package.json", "frontend=true\ncloudflare=false\nselfhost=true\n"],

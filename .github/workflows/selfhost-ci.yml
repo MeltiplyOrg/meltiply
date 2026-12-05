@@ -64,6 +64,7 @@ jobs:
           cache-from: ${{ matrix.image.component == 'processor' && format('type=gha,scope=selfhost-processor-{0}', matrix.platform.arch) || '' }}
           cache-to: ${{ matrix.image.component == 'processor' && format('type=gha,mode=max,scope=selfhost-processor-{0}', matrix.platform.arch) || '' }}
       - name: Scan the exact image and produce its SBOM
+        id: scan
         env:
           IMAGE_ARCHIVE: ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.tar
           IMAGE_BASENAME: selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}
@@ -85,6 +86,8 @@ jobs:
             exit "$scan_exit"
           fi
           if [ "$FAIL_ON_VULNERABILITIES" = true ] && [ "$scan_exit" -eq 2 ]; then
+            trivy convert --format table --severity HIGH,CRITICAL \
+              "${{ runner.temp }}/$IMAGE_BASENAME.full-trivy.json" || true
             echo "High or critical image vulnerabilities block release publication" >&2
             exit 1
           fi
@@ -100,6 +103,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure') }}
         with:
           name: selfhost-scan-${{ matrix.image.component }}-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -107,7 +111,7 @@ jobs:
             ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.trivy.json
           compression-level: 0
           retention-days: 1
-          if-no-files-found: error
+          if-no-files-found: ${{ steps.scan.outcome == 'success' && 'error' || 'warn' }}
 
   smoke:
     name: Smoke production Compose (${{ matrix.platform.arch }})

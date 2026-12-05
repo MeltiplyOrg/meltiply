@@ -7,7 +7,12 @@ output_dir=${3:-$(mktemp -d)}
 provenance_bundle=${4:-}
 image=$(jq -r .image "$metadata")
 digest=$(jq -r .digest "$metadata")
+[[ -n "$image" && "$image" != null && "$digest" == sha256:* ]] || {
+  echo "Invalid image metadata in $metadata" >&2
+  exit 1
+}
 reference="$image@$digest"
+mkdir -p "$output_dir"
 
 test -s "$sbom"
 if [[ -n "$provenance_bundle" ]]; then
@@ -27,5 +32,6 @@ gh attestation verify "oci://$reference" \
 gh attestation verify "oci://$reference" \
   --repo "$GITHUB_REPOSITORY" \
   --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/selfhost.yml" \
+  --source-digest "$GITHUB_SHA" \
   --predicate-type https://cyclonedx.org/bom \
   --format json > "$output_dir/sbom-attestation.json"

@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 temporary=$(mktemp -d)
 trap 'rm -rf -- "$temporary"' EXIT
-mkdir -p "$temporary/bin" "$temporary/out"
+mkdir -p "$temporary/bin"
 
 cat > "$temporary/metadata.json" <<'JSON'
 {"image":"ghcr.io/meltiplyorg/meltiply-runtime","digest":"sha256:0123456789abcdef"}
@@ -40,5 +40,5 @@ grep -F 'verify ghcr.io/meltiplyorg/meltiply-runtime@sha256:0123456789abcdef' "$
 grep -F -- "--certificate-github-workflow-repository=MeltiplyOrg/meltiply" "$temporary/cosign.log" >/dev/null
 grep -F -- "--certificate-github-workflow-sha=$GITHUB_SHA" "$temporary/cosign.log" >/dev/null
 test "$(wc -l < "$temporary/gh.log")" -eq 2
-grep -F -- "--source-digest $GITHUB_SHA" "$temporary/gh.log" >/dev/null
+test "$(grep -Fc -- "--source-digest $GITHUB_SHA" "$temporary/gh.log")" -eq 2
 grep -F -- "--predicate-type https://cyclonedx.org/bom" "$temporary/gh.log" >/dev/null

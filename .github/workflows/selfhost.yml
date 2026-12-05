@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.18.0"
       - name: Scan lockfiles for release-blocking vulnerabilities
@@ -168,8 +168,10 @@ jobs:
           metadata="${{ runner.temp }}/published-images/${{ matrix.image.component }}-${{ matrix.platform.arch }}.json"
           image=$(jq -r .image "$metadata")
           digest=$(jq -r .digest "$metadata")
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          {
+            echo "image=$image"
+            echo "digest=$digest"
+          } >> "$GITHUB_OUTPUT"
       - name: Sign the immutable platform image
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -184,12 +186,14 @@ jobs:
           subject-name: ${{ steps.image.outputs.image }}
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
       - name: Attest platform image SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.image.outputs.image }}
           subject-digest: ${{ steps.image.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
           sbom-path: ${{ runner.temp }}/scan/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.cdx.json
 
   preflight-image:
@@ -300,6 +304,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.18.0"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: image-indexes-${{ github.run_id }}-${{ github.run_attempt }}
@@ -315,9 +322,11 @@ jobs:
           metadata="${{ runner.temp }}/image-indexes/${{ matrix.component }}.json"
           image=$(jq -r .image "$metadata")
           digest=$(jq -r .digest "$metadata")
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "sbom=${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.cdx.json" >> "$GITHUB_OUTPUT"
+          {
+            echo "image=$image"
+            echo "digest=$digest"
+            echo "sbom=${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.cdx.json"
+          } >> "$GITHUB_OUTPUT"
           node scripts/ci/combine-cyclonedx.mjs \
             --image "$image" \
             --version "sha-$GITHUB_SHA" \
@@ -346,6 +355,7 @@ jobs:
           subject-name: ${{ steps.index.outputs.image }}
           subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
       - name: Preserve the provenance bundle for the release
         run: cp "${{ steps.provenance.outputs.bundle-path }}" "${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.provenance.sigstore.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -361,6 +371,7 @@ jobs:
           subject-name: ${{ steps.index.outputs.image }}
           subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
           sbom-path: ${{ steps.index.outputs.sbom }}
 
   preflight-index:

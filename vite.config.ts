@@ -22,6 +22,7 @@ export default defineConfig({
     ignorePatterns: [
       "**/.next/",
       "packages/contracts/src/generated/",
+      "packages/database/src/generated/",
       "workers/*/worker-configuration.d.ts",
       ".gitleaksignore",
       "**/.wrangler/",
@@ -492,6 +493,12 @@ export default defineConfig({
         files: ["packages/*/src/**/*.ts", "workers/*/src/**/*.ts"],
         rules: {
           "meltiply/no-session-advisory-lock": "error",
+        },
+      },
+      {
+        files: ["workers/api/src/**/*.ts"],
+        rules: {
+          "meltiply/require-schema-routes": "error",
         },
       },
       {

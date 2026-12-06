@@ -44,6 +44,7 @@ import {
 import type {
   CreatePostInput,
   DeletePostInput,
+  MutationCorrelation,
   PostApiService,
   PostFilters,
   PostProviderOptions,
@@ -1314,7 +1315,7 @@ export function createPostApiService(
       postId: string,
       input: SchedulePostInput,
       idempotencyKey: string,
-      requestId?: string,
+      correlation?: MutationCorrelation,
     ) {
       return withTenantIdempotentMutation<Post, PostServiceError>(
         env,
@@ -1493,8 +1494,9 @@ export function createPostApiService(
             );
             const command = {
               now,
-              requestId,
+              requestId: correlation?.requestId,
               scheduledAt: scheduled ? deliveryAt : null,
+              traceparent: correlation?.traceparent,
             };
             yield* insertOutboxBatchEffect(client, organizationId, createdIds, command);
             if (rescheduledIds.length > 0) {

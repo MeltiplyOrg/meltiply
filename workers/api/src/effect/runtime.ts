@@ -117,7 +117,6 @@ interface RequestScope {
   readonly requestId: string;
   readonly runtimeLayer: Layer.Layer<RequestContext>;
   readonly signal: AbortSignal | undefined;
-  readonly spanPromises: Promise<void>[];
 }
 
 function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
@@ -149,20 +148,10 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
 
   const executionCtx = getExecutionCtx(c);
   const signal = c.req?.raw?.signal;
-  const spanPromises: Promise<void>[] = [];
-  const onExportPromise = (promise: Promise<void>) => {
-    spanPromises.push(promise);
-    try {
-      executionCtx?.waitUntil?.(promise);
-    } catch {
-      return;
-    }
-  };
-
   const runtimeLayer = Layer.mergeAll(
     Layer.succeed(RequestContext, requestContextData),
     effectLoggerLayer(logContext),
-    effectTracerLayer(logContext, { onExportPromise }),
+    effectTracerLayer(),
   );
 
   return {
@@ -171,7 +160,6 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
     requestId,
     runtimeLayer,
     signal,
-    spanPromises,
   };
 }
 
@@ -192,9 +180,6 @@ async function runRequestExit<A, E, R>(
       signal: scope.signal,
     },
   );
-  if (!scope.executionCtx?.waitUntil && scope.spanPromises.length > 0) {
-    await Promise.allSettled(scope.spanPromises);
-  }
   return exit;
 }
 

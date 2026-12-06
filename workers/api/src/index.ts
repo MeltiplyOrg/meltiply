@@ -1,14 +1,18 @@
+import { tracing } from "cloudflare:workers";
 import { isDevelopmentEnvironment } from "@meltiply/domain";
 import {
   configureLogSampling,
   createRequestId,
-  createTraceId,
   errorDiagnostic,
   log,
+  createTraceId,
+  registerNativeTracing,
 } from "@meltiply/observability";
 import { createApiApp } from "./app";
 import type { ApiWorkerEnv } from "./env";
 import { bindingStatuses, validateProductionBindings } from "./env";
+
+registerNativeTracing(tracing);
 
 const app = createApiApp();
 

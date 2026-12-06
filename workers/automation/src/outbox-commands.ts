@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import type { DatabaseError } from "@meltiply/domain";
+import { activeNativeTraceContext, traceparentFromNativeContext } from "@meltiply/observability";
 
 type OutboxCommandTopic =
   | "comment.reply.requested"
@@ -76,12 +77,19 @@ export interface OutboxCommandInput {
   readonly orgId: string;
   readonly payload: Readonly<Record<string, unknown>>;
   readonly topic: OutboxCommandTopic;
+  readonly traceparent?: string | null;
+}
+
+function propagatedTraceparent(inherited: string | null | undefined): string | null {
+  const active = activeNativeTraceContext();
+  return active ? traceparentFromNativeContext(active) : (inherited ?? null);
 }
 
 export function armOutboxCommand(
   client: EffectTransactionClient,
   command: OutboxCommandInput,
 ): Effect.Effect<number, DatabaseError> {
+  const traceparent = propagatedTraceparent(command.traceparent);
   return Effect.map(
     client.query(
       `INSERT INTO outbox_events
@@ -94,7 +102,10 @@ export function armOutboxCommand(
         command.aggregateType,
         command.aggregateId,
         command.dedupeKey,
-        JSON.stringify(command.payload),
+        JSON.stringify({
+          ...command.payload,
+          ...(traceparent ? { traceparent } : {}),
+        }),
       ],
     ),
     (result) => result.rowCount ?? 0,
@@ -107,6 +118,7 @@ export function armDistributionReconcile(
     readonly completedAttempts: number;
     readonly distributionId: string;
     readonly orgId: string;
+    readonly traceparent?: string | null;
   },
 ): Effect.Effect<void, DatabaseError> {
   return armOutboxCommand(client, {
@@ -120,5 +132,6 @@ export function armDistributionReconcile(
     orgId: target.orgId,
     payload: { distribution_id: target.distributionId, version: 1 },
     topic: "distribution.reconcile.requested",
+    traceparent: target.traceparent,
   }).pipe(Effect.asVoid);
 }

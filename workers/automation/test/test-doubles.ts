@@ -29,19 +29,38 @@ function unstubbed(name: string): () => Promise<never> {
   };
 }
 
+const compiledSqlKeyword =
+  /\b(insert\s+into|select|from|as|inner\s+join|left\s+join|join|where|update|set|values|returning|on\s+conflict|do\s+update|do\s+nothing|for\s+update|case|when|then|else|end|not\s+in|in|null)\b/gi;
+
+function normalizeCompiledSql(text: string): string {
+  return text
+    .replaceAll(/"([A-Za-z_][A-Za-z0-9_]*)"/g, "$1")
+    .replaceAll(compiledSqlKeyword, (keyword) => keyword.toUpperCase());
+}
+
 export function fakeTransactionClient(handler: FakeQueryHandler): EffectTransactionClient {
   return {
     query: <Row extends Record<string, unknown> = Record<string, unknown>>(
       text: string,
       values?: readonly unknown[],
     ) =>
-      Effect.map(handler(text, values), (result) => ({
-        command: "",
-        fields: [],
-        oid: 0,
-        rowCount: result.rowCount ?? result.rows.length,
-        rows: result.rows as Row[],
-      })),
+      Effect.map(handler(normalizeCompiledSql(text), values), (result) => {
+        const normalized = normalizeCompiledSql(text);
+        const rows =
+          result.rows.length === 0 &&
+          result.rowCount === 1 &&
+          normalized.startsWith("INSERT INTO async_job_events") &&
+          normalized.includes("RETURNING")
+            ? [{}]
+            : result.rows;
+        return {
+          command: "",
+          fields: [],
+          oid: 0,
+          rowCount: result.rowCount ?? result.rows.length,
+          rows: rows as Row[],
+        };
+      }),
   };
 }
 

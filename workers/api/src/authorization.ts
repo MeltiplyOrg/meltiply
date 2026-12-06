@@ -19,7 +19,7 @@ export function requireActor(c: Context<ApiWorkerEnvironment>): ResolvedActor {
   return actor;
 }
 
-export function requireInstallationOwnerEffect(
+function requireInstallationOwnerEffect(
   actor: ResolvedActor,
   message = "The installation owner role is required.",
 ): Effect.Effect<void, CoreApiError> {
@@ -35,6 +35,13 @@ export function requireWorkspaceAdminEffect(
   return actor.role === "admin" || actor.isInstallationOwner
     ? Effect.void
     : Effect.fail(new CoreApiError(403, "workspace_admin_required", message));
+}
+
+// Pre-validation guard: the Installation Owner check legacy routes ran before reading input.
+export function installationOwnerGuard(
+  c: Context<ApiWorkerEnvironment>,
+): Effect.Effect<void, CoreApiError> {
+  return requireInstallationOwnerEffect(requireActor(c));
 }
 
 const queueMembershipPathPattern = /^\/api\/v1\/queues\/[^/]+\/posts\/[^/]+$/;

@@ -1,6 +1,12 @@
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Predicate } from "effect";
 import { maximumDelayedDeliverySeconds } from "@meltiply/domain";
-import { errorDiagnostic, log } from "@meltiply/observability";
+import {
+  addNativeFollowsFromLink,
+  errorDiagnostic,
+  log,
+  nativeTraceparent,
+  withNativeSpan,
+} from "@meltiply/observability";
 
 import {
   classifyJobError,
@@ -134,7 +140,7 @@ function queueFor(
   });
 }
 
-function messageFor(row: OutboxRow): OutboxMessage {
+function messageFor(row: OutboxRow, traceparent: string | null): OutboxMessage {
   return {
     aggregate_id: row.aggregate_id,
     attempt: row.attempt_count,
@@ -142,6 +148,7 @@ function messageFor(row: OutboxRow): OutboxMessage {
     organization_id: row.org_id,
     payload: safePayload(row),
     request_id: typeof row.payload.request_id === "string" ? row.payload.request_id : null,
+    traceparent,
     topic: row.topic,
     type: "outbox.event",
     version: 1,
@@ -186,7 +193,16 @@ function publishQueueMessages(
       })),
     );
     return { failed: [], published: [...messages] };
-  });
+  }).pipe(
+    Effect.withSpan("outbox.publish", {
+      attributes: {
+        "messaging.destination.name": messages[0]?.message.topic ?? "unknown",
+        "messaging.operation": "publish",
+        "messaging.system": "cloudflare_queues",
+      },
+      kind: "producer",
+    }),
+  );
 }
 
 export function relayOutbox(
@@ -226,7 +242,27 @@ export function relayOutbox(
       const prepared = yield* Effect.exit(
         Effect.try({
           catch: automationError("outbox message preparation failed"),
-          try: () => ({ delaySeconds: publishDelaySeconds(row, nowMs), message: messageFor(row) }),
+          try: () => {
+            const inherited = Predicate.isString(row.payload.traceparent)
+              ? row.payload.traceparent
+              : null;
+            return withNativeSpan(
+              "outbox.relay",
+              {
+                "messaging.destination.name": row.topic,
+                "messaging.message_id": row.id,
+                "messaging.operation": "publish",
+                "messaging.system": "cloudflare_queues",
+              },
+              (span) => {
+                addNativeFollowsFromLink(span, inherited);
+                return {
+                  delaySeconds: publishDelaySeconds(row, nowMs),
+                  message: messageFor(row, span.isTraced ? nativeTraceparent(span) : inherited),
+                };
+              },
+            );
+          },
         }),
       );
       if (Exit.isFailure(prepared)) {
@@ -234,7 +270,10 @@ export function relayOutbox(
         continue;
       }
       const queue = routed.value;
-      const pending = { message: prepared.value.message, row };
+      const pending = {
+        message: prepared.value.message,
+        row,
+      };
       const delaySeconds = prepared.value.delaySeconds;
       if (delaySeconds !== null && delaySeconds > maximumDelayedDeliverySeconds) {
         publishedWithoutQueue.push({ ...pending, delaySeconds });

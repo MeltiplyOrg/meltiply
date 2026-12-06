@@ -20,6 +20,7 @@ import type {
   CoreServiceError,
   DistributionFilters,
   DistributionPatch,
+  CancelDistributionResult,
   IdempotentResult,
 } from "./core-types";
 import {
@@ -37,6 +38,20 @@ type Schemas = components["schemas"];
 type Distribution = Schemas["Distribution"];
 type Platform = Schemas["Platform"];
 type DistributionStatus = Schemas["DistributionStatus"];
+type CancelOutcome = { body: Distribution; status: 202 } | { body: null; status: 204 };
+
+function cancelResult(
+  outcome:
+    | { body: unknown; replayed: true; status: number }
+    | ({ replayed: false } & CancelOutcome),
+): CancelDistributionResult {
+  if (outcome.status === 204 || outcome.body === null) {
+    return { replayed: outcome.replayed, status: 204 };
+  }
+  return outcome.replayed
+    ? { replayed: true, status: 202, value: outcome.body }
+    : { replayed: false, status: 202, value: outcome.body };
+}
 
 const distributionPhase = {
   scheduled: "pending",
@@ -338,9 +353,14 @@ export function usageGuardEffect(
 interface OutboxCommand {
   now?: Date;
   requestId?: string;
+  traceparent?: string;
   retryToken?: string;
   scheduledAt?: Date | null;
   topic?: string;
+}
+
+function cancelOutboxCommand(requestId?: string, traceparent?: string): OutboxCommand {
+  return { requestId, topic: "distribution.cancel.requested", traceparent };
 }
 
 function outboxCommandRow(
@@ -365,6 +385,7 @@ function outboxCommandRow(
     JSON.stringify({
       distribution_id: id,
       ...(command.requestId ? { request_id: command.requestId } : {}),
+      ...(command.traceparent ? { traceparent: command.traceparent } : {}),
       version: 1,
     }),
   ];
@@ -550,6 +571,7 @@ export function createDistributionMethods(
       id: string,
       patch: DistributionPatch,
       idempotencyKey: string,
+      traceparent?: string,
     ): Effect.Effect<IdempotentResult<Distribution>, CoreServiceError> {
       return withTenantIdempotentMutation<Distribution, CoreServiceError>(
         env,
@@ -609,6 +631,7 @@ export function createDistributionMethods(
               yield* insertOutboxBatchEffect(client, organizationId, [value.id], {
                 now,
                 scheduledAt: patch.scheduledAt,
+                traceparent,
               });
             }
             return value;
@@ -623,13 +646,14 @@ export function createDistributionMethods(
       id: string,
       idempotencyKey: string,
       requestId?: string,
-    ): Effect.Effect<IdempotentResult<unknown> & { status: 202 | 204 }, CoreServiceError> {
+      traceparent?: string,
+    ): Effect.Effect<CancelDistributionResult, CoreServiceError> {
       return Effect.gen(function* () {
         const requestHash = yield* hashIdempotencyRequestEffect(id);
         const outcome = yield* withTenantTransactionEffectOverride(env, session, (client) =>
           Effect.gen(function* () {
             const organizationId = yield* activeOrganizationIdEffect(client);
-            return yield* withIdempotentMutationStatus(
+            return yield* withIdempotentMutationStatus<CancelOutcome>(
               client,
               organizationId,
               "cancel-distribution",
@@ -676,10 +700,8 @@ export function createDistributionMethods(
                     publication_snapshot: row.publication_snapshot,
                   });
                   if (inFlight) {
-                    yield* insertOutboxBatchEffect(tx, organizationId, [id], {
-                      requestId,
-                      topic: "distribution.cancel.requested",
-                    });
+                    const command = cancelOutboxCommand(requestId, traceparent);
+                    yield* insertOutboxBatchEffect(tx, organizationId, [id], command);
                   } else {
                     yield* deletePendingDistributionOutboxEffect(tx, [id]);
                   }
@@ -690,11 +712,7 @@ export function createDistributionMethods(
             );
           }),
         );
-        return {
-          replayed: outcome.replayed,
-          status: outcome.status === 204 ? 204 : 202,
-          value: outcome.body,
-        };
+        return cancelResult(outcome);
       });
     },
 
@@ -704,6 +722,7 @@ export function createDistributionMethods(
       id: string,
       idempotencyKey: string,
       requestId?: string,
+      traceparent?: string,
     ): Effect.Effect<IdempotentResult<Distribution>, CoreServiceError> {
       return Effect.gen(function* () {
         const commandHash = yield* hashIdempotencyRequestEffect(idempotencyKey);
@@ -752,6 +771,7 @@ export function createDistributionMethods(
               yield* insertOutboxBatchEffect(client, organizationId, [id], {
                 requestId,
                 retryToken: commandHash,
+                traceparent,
               });
               return value;
             }),

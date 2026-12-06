@@ -21,7 +21,8 @@
     "@meltiply/reporting": "workspace:*",
     "@meltiply/secrets": "workspace:*",
     "@meltiply/storage": "workspace:*",
-    "effect": "4.1.7"
+    "effect": "4.1.7",
+    "kysely": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",

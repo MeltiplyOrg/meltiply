@@ -13,6 +13,7 @@
   "dependencies": {
     "@meltiply/contracts": "workspace:*",
     "@meltiply/domain": "workspace:*",
+    "@meltiply/observability": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

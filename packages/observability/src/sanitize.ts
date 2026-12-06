@@ -1,6 +1,10 @@
 const errorNamePattern = /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/;
 const fingerprintPattern = /^[0-9a-f]{16}$/;
 
+export function isSensitiveDiagnosticKey(key: string): boolean {
+  return sensitiveKey.test(key);
+}
+
 const sensitiveKey = /authorization|cookie|email|password|secret|signed.?url|token|upload.?url/i;
 const credentialPair =
   /\b(authorization|access_token|refresh_token|token|password|client_secret|secret|code|state)["']?\s*[=:]\s*(?!\[REDACTED\])(?:"[^"]*"|'[^']*'|[^\s&"',}\]]+)/gi;

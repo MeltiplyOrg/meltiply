@@ -1,7 +1,11 @@
 import type { JwtIdentity, SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 import { ActiveOrganizationRequiredError, DatabaseError } from "@meltiply/domain";
-import { effectTracerLayer, type LogContext, type OtlpSpanInput } from "@meltiply/observability";
+import {
+  effectTracerLayer,
+  registerNativeTracing,
+  resetNativeTracingForTests,
+} from "@meltiply/observability";
 import { Effect, Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -15,6 +19,7 @@ import {
 } from "../src/effect/services/current-user";
 import type { ApiWorkerEnv } from "../src/env";
 import { fakeEnv } from "../test-support/fakes";
+import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 
 type UserProfile = components["schemas"]["UserProfile"];
 
@@ -180,40 +185,25 @@ describe("CurrentUserService", () => {
   });
 
   it("createCurrentUserServiceLive records a current_user.load span with identity attributes", async () => {
-    const exportedSpans: OtlpSpanInput[] = [];
-    const context: LogContext = {
-      environment: "test",
-      service: "api",
-      trace_id: "trace-live-user",
-      version: "1.0.0",
-    };
+    const recorder = createNativeTracingRecorder();
     const layer = createCurrentUserServiceLive(fakeEnv(), alphaActor.claims, async () =>
       profileFor(alphaActor),
     );
 
     await Effect.runPromise(
       Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser).pipe(
-        Effect.provide(
-          Layer.provideMerge(
-            layer,
-            effectTracerLayer(context, {
-              exporter: async (_env, span) => {
-                exportedSpans.push(span);
-              },
-            }),
-          ),
-        ),
+        Effect.provide(Layer.provideMerge(layer, effectTracerLayer({ tracing: recorder.tracing }))),
       ),
     );
 
-    expect(exportedSpans).toHaveLength(1);
-    expect(exportedSpans[0]).toMatchObject({
+    expect(recorder.spans).toHaveLength(1);
+    expect(recorder.spans[0]).toMatchObject({
       attributes: {
         "organization.id": alphaActor.workspace.id,
         "user.id": alphaActor.authUserId,
       },
       name: "current_user.load",
-      status: "ok",
+      status: { code: "ok" },
     });
   });
 });
@@ -245,40 +235,35 @@ describe("GET /api/v1/users/me", () => {
     expect(seenClaims).toEqual([actor.claims]);
   });
 
-  it("exports correlated users.me.get and current_user.load spans", async () => {
-    const spanNames: string[] = [];
-    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
-      if (String(input).includes("/v1/traces") && typeof init?.body === "string") {
-        const payload: unknown = JSON.parse(init.body);
-        const name = (
-          payload as {
-            resourceSpans?: Array<{ scopeSpans?: Array<{ spans?: Array<{ name?: string }> }> }>;
-          }
-        ).resourceSpans?.[0]?.scopeSpans?.[0]?.spans?.[0]?.name;
-        if (name) spanNames.push(name);
-      }
-      return new Response("ok");
-    });
+  it("emits native users.me.get and current_user.load spans", async () => {
+    const recorder = createNativeTracingRecorder();
+    registerNativeTracing(recorder.tracing);
+    try {
+      const app = createApiApp({
+        loadCurrentUser: async () => profileFor(alphaActor),
+        resolveActor: async () => alphaActor,
+        verifyJwtToken: async () => jwtIdentity(alphaActor),
+      });
 
-    const app = createApiApp({
-      loadCurrentUser: async () => profileFor(alphaActor),
-      resolveActor: async () => alphaActor,
-      verifyJwtToken: async () => jwtIdentity(alphaActor),
-    });
-
-    const response = await app.request(
-      "/api/v1/users/me",
-      {
-        headers: {
-          Authorization: "Bearer test-only.jwt",
-          "X-Request-ID": "req-trace-users-me",
+      const response = await app.request(
+        "/api/v1/users/me",
+        {
+          headers: {
+            Authorization: "Bearer test-only.jwt",
+            "X-Request-ID": "req-trace-users-me",
+          },
         },
-      },
-      baseEnv,
-    );
+        baseEnv,
+      );
 
-    expect(response.status).toEqual(200);
-    expect(spanNames).toEqual(expect.arrayContaining(["current_user.load", "users.me.get"]));
+      expect(response.status).toEqual(200);
+      expect(response.headers.get("X-Trace-ID")).toMatch(/^[\da-f]{32}$/);
+      expect(recorder.spans.map((span) => span.name)).toEqual(
+        expect.arrayContaining(["current_user.load", "users.me.get"]),
+      );
+    } finally {
+      resetNativeTracingForTests();
+    }
   });
 
   it("fails closed with 403 when actor resolution rejects the workspace", async () => {

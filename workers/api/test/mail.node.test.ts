@@ -1,5 +1,5 @@
 import { MailSubmissionError } from "@meltiply/domain";
-import { effectTracerLayer, type LogContext, type OtlpSpanInput } from "@meltiply/observability";
+import { effectTracerLayer } from "@meltiply/observability";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -11,6 +11,7 @@ import {
   type MailMessage,
   type MailSender,
 } from "../src/mail";
+import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 
 const message: MailMessage = {
   html: '<p><a href="https://app.test/verify?token=secret-token">Verify</a></p>',
@@ -224,35 +225,22 @@ describe("MailService", () => {
   });
 
   it("emits a mail.send span without recipient or content attributes", async () => {
-    const exportedSpans: OtlpSpanInput[] = [];
-    const context: LogContext = {
-      environment: "test",
-      service: "api",
-      trace_id: "trace-mail-send",
-      version: "1.0.0",
-    };
+    const recorder = createNativeTracingRecorder();
     const layer = createMailServiceLive(
       createCloudflareMailSender(bindingWith({ messageId: "cf-msg-5" }).binding, sender),
     );
 
     await Effect.runPromise(
       Effect.flatMap(MailService, (service) => service.send(message)).pipe(
-        Effect.provide(
-          Layer.provideMerge(
-            layer,
-            effectTracerLayer(context, {
-              exporter: async (_env, span) => {
-                exportedSpans.push(span);
-              },
-            }),
-          ),
-        ),
+        Effect.provide(Layer.provideMerge(layer, effectTracerLayer({ tracing: recorder.tracing }))),
       ),
     );
 
-    expect(exportedSpans).toHaveLength(1);
-    expect(exportedSpans[0]?.name).toEqual("mail.send");
-    expect(JSON.stringify(exportedSpans[0]?.attributes ?? {})).not.toContain("creator@example.com");
+    expect(recorder.spans).toHaveLength(1);
+    expect(recorder.spans[0]?.name).toEqual("mail.send");
+    expect(JSON.stringify(recorder.spans[0]?.attributes ?? {})).not.toContain(
+      "creator@example.com",
+    );
   });
 });
 

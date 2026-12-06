@@ -1,40 +1,13 @@
 import { Effect } from "effect";
 import type { Hono } from "hono";
-import type { z } from "zod";
 
-import { CoreApiError } from "./api-errors";
 import { requireActor } from "./authorization";
+import * as contract from "./contract/queues";
+import { NoContentResult } from "./contract/operation";
+import { registerMutation, registerQuery } from "./contract/register";
 import type { ApiWorkerEnvironment } from "./env";
 import { fromPromise } from "./effect/route";
-import { runRouteEffect } from "./effect/runtime";
 import type { PublishingQueueApiService } from "./publishing-queue-service";
-import { idempotencyHeaders, jsonResponse, noContentResponse } from "./responses";
-import {
-  idempotencyKey,
-  integerParam,
-  jsonBody,
-  queueConfigurationSchema,
-  queuePatchSchema,
-  queueScopeSchema,
-  uuidParam,
-} from "./validation";
-
-function parseQueueSchema<S extends z.ZodType>(
-  schema: S,
-  body: Record<string, unknown>,
-  fallbackMessage?: string,
-): Effect.Effect<z.infer<S>, CoreApiError> {
-  const parsed = schema.safeParse(body);
-  if (parsed.success) return Effect.succeed(parsed.data);
-  return Effect.fail(
-    new CoreApiError(
-      422,
-      "validation_error",
-      fallbackMessage ??
-        parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
-    ),
-  );
-}
 
 export function registerPublishingQueueRoutes(
   app: Hono<ApiWorkerEnvironment>,
@@ -49,126 +22,71 @@ export function registerPublishingQueueRoutes(
     return servicePromise;
   };
 
-  app.get("/api/v1/queues", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const brandProfileId = yield* fromPromise(() =>
-          uuidParam(c.req.query("brand_profile_id") ?? "", "brand_profile_id"),
-        );
-        const limit = yield* fromPromise(() =>
-          integerParam(c.req.query("limit"), "limit", 20, 1, 100),
-        );
-        const cursor = c.req.query("cursor");
-        if (cursor !== undefined) yield* fromPromise(() => uuidParam(cursor, "cursor"));
-        const api = yield* fromPromise(queues);
-        return jsonResponse(
-          yield* api.list(c.env, requireActor(c).claims, brandProfileId, limit, cursor),
-          200,
-          c.get("requestId"),
-        );
-      }),
-    ),
+  registerQuery(app, contract.listQueues, (c, _params, query) =>
+    Effect.gen(function* () {
+      const api = yield* fromPromise(queues);
+      return yield* api.list(
+        c.env,
+        requireActor(c).claims,
+        query.brand_profile_id,
+        query.limit,
+        query.cursor,
+      );
+    }),
   );
 
-  app.get("/api/v1/queues/:queueId", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const id = yield* fromPromise(() => uuidParam(c.req.param("queueId"), "queue_id"));
-        const api = yield* fromPromise(queues);
-        return jsonResponse(
-          yield* api.get(c.env, requireActor(c).claims, id),
-          200,
-          c.get("requestId"),
-        );
-      }),
-    ),
+  registerQuery(app, contract.getQueue, (c, { queue_id: id }) =>
+    Effect.gen(function* () {
+      const api = yield* fromPromise(queues);
+      return yield* api.get(c.env, requireActor(c).claims, id);
+    }),
   );
 
-  app.post("/api/v1/queues", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const body = yield* fromPromise(() => jsonBody(c));
-        const input = yield* parseQueueSchema(queueConfigurationSchema, body);
-        const key = yield* fromPromise(() => idempotencyKey(c));
-        const api = yield* fromPromise(queues);
-        const result = yield* api.createQueue(c.env, requireActor(c).claims, input, key);
-        return jsonResponse(
-          result.value,
-          201,
-          c.get("requestId"),
-          idempotencyHeaders(result.replayed),
-        );
-      }),
-    ),
+  registerMutation(app, contract.createQueue, (c, { body, idempotencyKey }) =>
+    Effect.gen(function* () {
+      const api = yield* fromPromise(queues);
+      return yield* api.createQueue(c.env, requireActor(c).claims, body, idempotencyKey);
+    }),
   );
 
-  app.patch("/api/v1/queues/:queueId", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const id = yield* fromPromise(() => uuidParam(c.req.param("queueId"), "queue_id"));
-        const body = yield* fromPromise(() => jsonBody(c));
-        const input = yield* parseQueueSchema(queuePatchSchema, body);
-        const key = yield* fromPromise(() => idempotencyKey(c));
-        const api = yield* fromPromise(queues);
-        const result = yield* api.updateQueue(c.env, requireActor(c).claims, id, input, key);
-        return jsonResponse(
-          result.value,
-          200,
-          c.get("requestId"),
-          idempotencyHeaders(result.replayed),
-        );
-      }),
-    ),
+  registerMutation(app, contract.updateQueue, (c, { body, idempotencyKey, params }) =>
+    Effect.gen(function* () {
+      const api = yield* fromPromise(queues);
+      return yield* api.updateQueue(
+        c.env,
+        requireActor(c).claims,
+        params.queue_id,
+        body,
+        idempotencyKey,
+      );
+    }),
   );
 
-  app.delete("/api/v1/queues/:queueId", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const id = yield* fromPromise(() => uuidParam(c.req.param("queueId"), "queue_id"));
-        const body = yield* fromPromise(() => jsonBody(c));
-        const input = yield* parseQueueSchema(queueScopeSchema, body);
-        const key = yield* fromPromise(() => idempotencyKey(c));
-        const api = yield* fromPromise(queues);
-        const result = yield* api.deleteQueue(c.env, requireActor(c).claims, id, input, key);
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
-      }),
-    ),
+  registerMutation(app, contract.deleteQueue, (c, { body, idempotencyKey, params }) =>
+    Effect.gen(function* () {
+      const api = yield* fromPromise(queues);
+      const result = yield* api.deleteQueue(
+        c.env,
+        requireActor(c).claims,
+        params.queue_id,
+        body,
+        idempotencyKey,
+      );
+      return new NoContentResult(result.replayed);
+    }),
   );
 
-  app.delete("/api/v1/queues/:queueId/posts/:postId", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const queueId = yield* fromPromise(() => uuidParam(c.req.param("queueId"), "queue_id"));
-        const postId = yield* fromPromise(() => uuidParam(c.req.param("postId"), "post_id"));
-        const body = yield* fromPromise(() => jsonBody(c));
-        const input = yield* parseQueueSchema(
-          queueScopeSchema,
-          body,
-          "Supply only the owning brand_profile_id.",
-        );
-        const key = yield* fromPromise(() => idempotencyKey(c));
-        const api = yield* fromPromise(queues);
-        const result = yield* api.removePost(
-          c.env,
-          requireActor(c).claims,
-          queueId,
-          postId,
-          input.brand_profile_id,
-          key,
-        );
-        return jsonResponse(
-          result.value,
-          200,
-          c.get("requestId"),
-          idempotencyHeaders(result.replayed),
-        );
-      }),
-    ),
+  registerMutation(app, contract.removePostFromQueue, (c, { body, idempotencyKey, params }) =>
+    Effect.gen(function* () {
+      const api = yield* fromPromise(queues);
+      return yield* api.removePost(
+        c.env,
+        requireActor(c).claims,
+        params.queue_id,
+        params.post_id,
+        body.brand_profile_id,
+        idempotencyKey,
+      );
+    }),
   );
 }

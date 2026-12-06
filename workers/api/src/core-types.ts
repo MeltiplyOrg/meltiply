@@ -72,6 +72,10 @@ export type IdempotentResult<T> =
   | { replayed: true; value: unknown }
   | { replayed: false; value: T };
 
+export type CancelDistributionResult =
+  | { replayed: boolean; status: 204 }
+  | (IdempotentResult<Schemas["Distribution"]> & { status: 202 });
+
 export type CoreServiceError = TenantServiceError;
 
 export interface CoreApiService {
@@ -129,6 +133,7 @@ export interface CoreApiService {
     distributionId: string,
     patch: DistributionPatch,
     idempotencyKey: string,
+    traceparent?: string,
   ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError>;
   cancelDistribution(
     env: ApiWorkerEnv,
@@ -136,13 +141,15 @@ export interface CoreApiService {
     distributionId: string,
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<IdempotentResult<unknown> & { status: 202 | 204 }, CoreServiceError>;
+    traceparent?: string,
+  ): Effect.Effect<CancelDistributionResult, CoreServiceError>;
   retryDistribution(
     env: ApiWorkerEnv,
     session: SessionClaims,
     distributionId: string,
     idempotencyKey: string,
     requestId?: string,
+    traceparent?: string,
   ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError>;
   inbox(
     env: ApiWorkerEnv,
@@ -163,6 +170,7 @@ export interface CoreApiService {
     text: string,
     idempotencyKey: string,
     requestId?: string,
+    traceparent?: string,
   ): Effect.Effect<IdempotentResult<InboxComment>, CoreServiceError>;
   summaryAnalytics(
     env: ApiWorkerEnv,

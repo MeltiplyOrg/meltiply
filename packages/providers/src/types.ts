@@ -7,6 +7,8 @@ export interface RateLimitBudget {
   resetsInSeconds: number | null;
 }
 
+export type ProviderHttpMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
+
 export type ProviderTransferMode = "byte_upload" | "remote_ingest" | "resumable_upload";
 
 export interface ProviderOperationMetadata {
@@ -14,8 +16,10 @@ export interface ProviderOperationMetadata {
 }
 
 export interface ProviderRequestContext {
+  environment?: string;
   operationId: string;
   requestId: string;
+  traceparent?: string;
   metadata?: ProviderOperationMetadata;
   signal?: AbortSignal;
 }

@@ -276,4 +276,32 @@ describeIntegration("flow observability integration", () => {
     };
     expect(betaRuns.runs.find((row) => row.request_id === requestId)).toBeUndefined();
   });
+
+  it("coerces the list query and treats a malformed run id as an unknown run", async () => {
+    const instance = appFor(alpha);
+    for (let index = 0; index < 3; index += 1) {
+      await tracedRequest(instance, "/api/v1/platforms/capabilities");
+    }
+    const listed = async (query: string) => {
+      const { response } = await tracedRequest(instance, `/api/v1/flows/runs${query}`);
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { runs: unknown[] }).runs;
+    };
+
+    expect(await listed("?limit=1.5")).toHaveLength(1);
+    expect(await listed("?limit=2.9")).toHaveLength(2);
+    expect(await listed("?limit=-5")).toHaveLength(1);
+    expect((await listed("?limit=abc")).length).toBeGreaterThanOrEqual(3);
+    expect((await listed("?limit=0&environment=&status=")).length).toBeGreaterThanOrEqual(3);
+    expect(await listed("?status=no-such-status")).toEqual([]);
+    expect(await listed("?environment=no-such-environment")).toEqual([]);
+
+    const { response: run } = await tracedRequest(instance, "/api/v1/flows/runs/not-a-uuid");
+    const { response: steps } = await tracedRequest(
+      instance,
+      "/api/v1/flows/runs/not-a-uuid/steps",
+    );
+    expect(run.status).toBe(404);
+    expect(await steps.json()).toEqual({ steps: [] });
+  });
 });

@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
+import type { SessionClaims } from "@meltiply/auth";
+import { executeTypedQuery, typedSql } from "@meltiply/database/typed-sql";
 import { Effect } from "effect";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 
 import type { DisconnectableAccountRow } from "../src/brand-profile-rules";
 import { isUniqueViolation } from "../src/brand-profile-rules";
+import { withTenantTransactionEffect } from "../src/database";
 import type { BrandProfileRepositoryProvider } from "../src/repositories/brand-profile-repository";
 import {
   FakeBrandProfileRepository,
@@ -148,6 +151,67 @@ function fakeHarness(): Harness {
 }
 
 afterAll(closeDatabase);
+
+describe("typed Brand Profile queries under row-level security", () => {
+  const repository = postgresBrandProfileRepository(databaseEnv);
+
+  async function seeded() {
+    const owner = await seedPostgresTenant();
+    const other = await seedPostgresTenant();
+    const { id } = await inTransaction(repository, owner.admin, (tx) =>
+      tx.insertBrandProfile(owner.organizationId, { color: "#b91c1c", name: "Alpha" }),
+    );
+    return { id, other, owner };
+  }
+
+  const unscopedRead = (session: SessionClaims, id: string) =>
+    Effect.runPromise(
+      withTenantTransactionEffect(databaseEnv, session, (client) =>
+        executeTypedQuery(
+          client,
+          typedSql.selectFrom("brand_profiles").select("id").where("id", "=", id),
+        ),
+      ),
+    );
+
+  it("denies a cross-Workspace read that carries no Workspace predicate", async () => {
+    const { id, other, owner } = await seeded();
+
+    expect(await unscopedRead(owner.admin, id)).toEqual([{ id }]);
+    expect(await unscopedRead(other.admin, id)).toEqual([]);
+    expect(await unscopedRead(owner.outsider, id)).toEqual([]);
+  });
+
+  it("denies another Workspace that names the owning Workspace", async () => {
+    const { id, other, owner } = await seeded();
+
+    expect(
+      await inTransaction(repository, other.admin, (tx) =>
+        Effect.all([
+          tx.lockBrandProfileForDeletion(id, owner.organizationId),
+          tx.lockBrandProfileRetention(id, owner.organizationId),
+          tx.updateBrandProfile(id, owner.organizationId, { name: "Taken over" }),
+        ]),
+      ),
+    ).toEqual([false, null, null]);
+  });
+
+  it("carries the authenticated claims for the length of the transaction", async () => {
+    const tenant = await seedPostgresTenant();
+
+    const result = await Effect.runPromise(
+      withTenantTransactionEffect(databaseEnv, tenant.admin, (client) =>
+        client.query<{ claims: string }>("SELECT current_setting('request.jwt.claims') AS claims"),
+      ),
+    );
+
+    expect(JSON.parse(result.rows[0]!.claims)).toEqual({
+      org_id: tenant.organizationId,
+      org_role: "admin",
+      sub: tenant.admin.subject,
+    });
+  });
+});
 
 describe("BrandProfileRepository", () => {
   describe.each([

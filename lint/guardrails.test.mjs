@@ -182,6 +182,33 @@ const guardrailCases = [
     `,
     rules: ["no-fixed-sleep", "no-unsignaled-poll"],
   },
+  {
+    name: "schema-driven API route enforcement",
+    directory: "workers/api/src",
+    filename: "guardrail-example.ts",
+    invalid: `
+      export function mount(
+        app: {
+          post: (path: string, fn: (c: { req: { json: () => Promise<unknown>; raw: Request } }) => unknown) => void;
+          use: (path: string, fn: (c: unknown) => unknown) => void;
+        },
+      ) {
+        const dynamicPath = '/api/v1/manual';
+        app.post(dynamicPath, async (c) => {
+          const req = c.req;
+          const raw = req.raw;
+          return [await req.json(), await raw.text(), await c.req['json']()];
+        });
+        app.use('/api/v1/manual', (c) => c);
+      }
+    `,
+    valid: `
+      export function mount(registerQuery: (app: unknown, op: unknown, fn: () => unknown) => void, app: unknown, op: unknown) {
+        registerQuery(app, op, () => ({ ok: true }));
+      }
+    `,
+    rules: ["require-schema-routes"],
+  },
 ];
 
 for (const scenario of guardrailCases) {

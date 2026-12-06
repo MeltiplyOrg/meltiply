@@ -1,4 +1,5 @@
 import { Effect, type Layer } from "effect";
+import { z } from "zod";
 import type { EffectTransactionClient } from "@meltiply/database";
 import {
   can,
@@ -15,10 +16,12 @@ import type { ResolvedActor } from "./actor-types";
 import { CoreApiError } from "./api-errors";
 import { auditActorFrom, auditActorFromResolved, recordWorkspaceAuditEffect } from "./audit";
 import { normalizeWorkspaceRole, requireActor } from "./authorization";
+import * as workspaces from "./contract/workspaces";
+import { NoContentResult, VerbatimJson } from "./contract/operation";
+import { registerMutation, registerQuery } from "./contract/register";
 import { sha256Hex } from "./crypto";
 import { withSystemTransactionEffect } from "./database";
 import { fromPromise } from "./effect/route";
-import { runRouteEffect } from "./effect/runtime";
 import { requiresEmailVerification, type ApiWorkerEnv, type ApiWorkerEnvironment } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
@@ -28,22 +31,33 @@ import {
   MailService,
   type MailMessage,
 } from "./mail";
-import { idempotencyHeaders, jsonResponse, noContentResponse } from "./responses";
 import { requireSeatCapacityEffect } from "./seats";
-import {
-  idempotencyKey,
-  jsonBody,
-  onlyKeys,
-  optionalStringField,
-  stringField,
-  uuidParam,
-  workspaceNameValue,
-} from "./validation";
+
+const missingWorkspaceViolation = z.object({
+  code: z.literal("23503"),
+  constraint: z.literal("idempotency_keys_org_id_fkey"),
+});
+
+// Reserving the idempotency key precedes the membership check, so a workspace that does not exist
+// would fail on the foreign key. Report it as the same 404 that a forbidden workspace receives.
+function workspaceMutation<Extra extends Record<string, unknown> = Record<never, never>>(
+  ...input: Parameters<typeof idempotentInstallationMutation<Extra>>
+): ReturnType<typeof idempotentInstallationMutation<Extra>> {
+  return idempotentInstallationMutation(...input).pipe(
+    Effect.catchTag(
+      "DatabaseError",
+      (failure): Effect.Effect<never, CoreApiError | DatabaseError> =>
+        missingWorkspaceViolation.safeParse(failure.cause).success
+          ? Effect.fail(
+              new CoreApiError(404, "workspace_not_found", "The workspace was not found."),
+            )
+          : Effect.fail(failure),
+    ),
+  );
+}
 
 const unsafeSubjectCharactersPattern = /[\p{Cc}\p{Cf}]+/gu;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const INVITATION_TTL_DAYS = 7;
 
 interface WorkspaceBody {
@@ -167,21 +181,6 @@ function invitationBody(row: InvitationRow): WorkspaceInvitationBody {
     status: invitationStatus(row),
     updated_at: isoDateTime(row.updated_at),
   };
-}
-
-function normalizedEmail(value: unknown): string {
-  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
-  if (!email || email.length > 320 || !EMAIL_PATTERN.test(email)) {
-    throw new CoreApiError(400, "validation_error", "email must be a valid email address.");
-  }
-  return email;
-}
-
-function workspaceRoleField(value: unknown, field: string): WorkspaceRole {
-  if (!isWorkspaceRole(value)) {
-    throw new CoreApiError(400, "validation_error", `${field} must be admin, editor, or viewer.`);
-  }
-  return value;
 }
 
 function requireMembership(
@@ -359,50 +358,39 @@ export function registerWorkspaceLifecycleRoutes(
   app: Hono<ApiWorkerEnvironment>,
   dependencies: WorkspaceLifecycleDependencies = {},
 ): void {
-  app.get("/api/v1/workspaces/:workspaceId/members", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        const members = yield* withSystemTransactionEffect(c.env, (client) =>
-          Effect.gen(function* () {
-            const { role } = yield* requireMembership(client, workspaceId, actor);
-            yield* requireAdmin(role);
-            const result = yield* client.query<MemberRow>(
-              `SELECT om.user_id, om.role, om.created_at, om.updated_at,
+  registerQuery(app, workspaces.listWorkspaceMembers, (c, { workspaceId }) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      const members = yield* withSystemTransactionEffect(c.env, (client) =>
+        Effect.gen(function* () {
+          const { role } = yield* requireMembership(client, workspaceId, actor);
+          yield* requireAdmin(role);
+          const result = yield* client.query<MemberRow>(
+            `SELECT om.user_id, om.role, om.created_at, om.updated_at,
                       u.email, u.display_name, u.avatar_url, u.suspended_at,
                       u.installation_owner
                FROM org_members om
                JOIN users u ON u.id = om.user_id
                WHERE om.org_id = $1
                ORDER BY om.created_at ASC, om.user_id ASC`,
-              [workspaceId],
-            );
-            return result.rows.map(memberBody);
-          }),
-        );
-        return jsonResponse({ members }, 200, c.get("requestId"));
-      }),
-    ),
+            [workspaceId],
+          );
+          return result.rows.map(memberBody);
+        }),
+      );
+      return { members };
+    }),
   );
 
-  app.get("/api/v1/workspaces/:workspaceId/invitations", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        return yield* withSystemTransactionEffect(c.env, (client) =>
-          Effect.gen(function* () {
-            const { role } = yield* requireMembership(client, workspaceId, actor);
-            yield* requireAdmin(role);
-            const result = yield* client.query<InvitationRow>(
-              `SELECT id, org_id, email, role, expires_at, accepted_at,
+  registerQuery(app, workspaces.listWorkspaceInvitations, (c, { workspaceId }) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      return yield* withSystemTransactionEffect(c.env, (client) =>
+        Effect.gen(function* () {
+          const { role } = yield* requireMembership(client, workspaceId, actor);
+          yield* requireAdmin(role);
+          const result = yield* client.query<InvitationRow>(
+            `SELECT id, org_id, email, role, expires_at, accepted_at,
                       revoked_at, created_at, updated_at
                FROM workspace_invitations
                WHERE org_id = $1
@@ -410,55 +398,27 @@ export function registerWorkspaceLifecycleRoutes(
                  AND revoked_at IS NULL
                  AND expires_at > now()
                ORDER BY created_at DESC, id DESC`,
-              [workspaceId],
-            );
-            return { invitations: result.rows.map(invitationBody) };
-          }),
-        ).pipe(Effect.map((body) => jsonResponse(body, 200, c.get("requestId"))));
-      }),
-    ),
+            [workspaceId],
+          );
+          return { invitations: result.rows.map(invitationBody) };
+        }),
+      );
+    }),
   );
 
-  app.patch("/api/v1/workspaces/:workspaceId", (c) =>
-    runRouteEffect(
+  registerMutation(
+    app,
+    workspaces.updateWorkspace,
+    (
       c,
+      { body: { name: nextName, slug: nextSlug }, idempotencyKey: key, params: { workspaceId } },
+    ) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["name", "slug"]));
-        const name = body.name;
-        const slug = body.slug;
-        if (name === undefined && slug === undefined) {
-          return yield* Effect.fail(
-            new CoreApiError(400, "validation_error", "At least one of name or slug is required."),
-          );
-        }
-        const nextName =
-          name === undefined
-            ? undefined
-            : yield* fromPromise(() => workspaceNameValue(stringField(body, "name"), "name"));
-        const nextSlug =
-          slug === undefined
-            ? undefined
-            : yield* fromPromise(() => {
-                const value = optionalStringField(body, "slug");
-                if (typeof value !== "string" || !SLUG_PATTERN.test(value) || value.length > 100) {
-                  throw new CoreApiError(
-                    400,
-                    "validation_error",
-                    "slug must match ^[a-z0-9]+(?:-[a-z0-9]+)*$ and be at most 100 characters.",
-                  );
-                }
-                return value;
-              });
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(
           JSON.stringify({ name: nextName ?? null, slug: nextSlug ?? null }),
         );
-        const result = yield* idempotentInstallationMutation(
+        const result = yield* workspaceMutation(
           c.env,
           workspaceId,
           "workspace.update",
@@ -499,32 +459,21 @@ export function registerWorkspaceLifecycleRoutes(
               };
             }),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
   );
 
-  app.post("/api/v1/workspaces/:workspaceId/invitations", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    workspaces.createWorkspaceInvitation,
+    (c, { body: { email, role }, idempotencyKey: key, params: { workspaceId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["email", "role"]));
-        const email = yield* fromPromise(() => normalizedEmail(body.email));
-        const role = yield* fromPromise(() => workspaceRoleField(body.role, "role"));
-        yield* requireAssignableRole(actor, role);
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ email, role }));
         const rawToken =
           crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
         const tokenHash = yield* Effect.promise(() => sha256Hex(rawToken));
-        const result = yield* idempotentInstallationMutation(
+        const result = yield* workspaceMutation(
           c.env,
           workspaceId,
           "workspace.invitation.create",
@@ -616,31 +565,23 @@ export function registerWorkspaceLifecycleRoutes(
             true,
           );
         }
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-      resolveMailServiceLayer(c.env, dependencies),
-    ),
+    (env) => resolveMailServiceLayer(env, dependencies),
+    { beforeKey: (c, { body }) => requireAssignableRole(requireActor(c), body.role) },
   );
 
-  app.post("/api/v1/workspaces/:workspaceId/invitations/:invitationId/resend", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    workspaces.resendWorkspaceInvitation,
+    (c, { idempotencyKey: key, params: { invitationId, workspaceId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        const invitationId = yield* fromPromise(() =>
-          uuidParam(c.req.param("invitationId"), "invitation_id"),
-        );
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ invitationId }));
         const rawToken =
           crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
         const tokenHash = yield* Effect.promise(() => sha256Hex(rawToken));
-        const result = yield* idempotentInstallationMutation(
+        const result = yield* workspaceMutation(
           c.env,
           workspaceId,
           "workspace.invitation.resend",
@@ -725,28 +666,19 @@ export function registerWorkspaceLifecycleRoutes(
             false,
           );
         }
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-      resolveMailServiceLayer(c.env, dependencies),
-    ),
+    (env) => resolveMailServiceLayer(env, dependencies),
   );
 
-  app.delete("/api/v1/workspaces/:workspaceId/invitations/:invitationId", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    workspaces.revokeWorkspaceInvitation,
+    (c, { idempotencyKey: key, params: { invitationId, workspaceId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        const invitationId = yield* fromPromise(() =>
-          uuidParam(c.req.param("invitationId"), "invitation_id"),
-        );
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ invitationId }));
-        const result = yield* idempotentInstallationMutation(
+        const result = yield* workspaceMutation(
           c.env,
           workspaceId,
           "workspace.invitation.revoke",
@@ -793,185 +725,163 @@ export function registerWorkspaceLifecycleRoutes(
               return { body: null, status: 204 };
             }),
         );
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
+        return new NoContentResult(result.replayed);
       }),
-    ),
   );
 
-  app.get("/api/v1/workspace-invitations/:token", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const token = c.req.param("token") ?? "";
-        if (token.length < 16 || token.length > 255) {
-          return yield* Effect.fail(
-            new CoreApiError(400, "invalid_request", "A valid invitation token is required."),
-          );
-        }
-        const tokenHash = yield* Effect.promise(() => sha256Hex(token));
-        const preview = yield* withSystemTransactionEffect(c.env, (client) =>
-          client.query<{
-            accepted_at: Date | string | null;
-            email: string;
-            expires_at: Date | string;
-            revoked_at: Date | string | null;
-            role: string;
-            workspace_name: string;
-          }>(
-            `SELECT i.email, i.role, i.expires_at, i.accepted_at, i.revoked_at,
+  registerQuery(app, workspaces.getWorkspaceInvitation, (c, { token }) =>
+    Effect.gen(function* () {
+      const tokenHash = yield* Effect.promise(() => sha256Hex(token));
+      const preview = yield* withSystemTransactionEffect(c.env, (client) =>
+        client.query<{
+          accepted_at: Date | string | null;
+          email: string;
+          expires_at: Date | string;
+          revoked_at: Date | string | null;
+          role: string;
+          workspace_name: string;
+        }>(
+          `SELECT i.email, i.role, i.expires_at, i.accepted_at, i.revoked_at,
                     o.name AS workspace_name
              FROM workspace_invitations i
              JOIN organizations o ON o.id = i.org_id
              WHERE i.token_hash = $1
              LIMIT 1`,
-            [tokenHash],
-          ),
+          [tokenHash],
+        ),
+      );
+      const row = preview.rows[0];
+      if (!row) {
+        return yield* Effect.fail(
+          new CoreApiError(404, "invitation_not_found", "The invitation was not found."),
         );
-        const row = preview.rows[0];
-        if (!row) {
-          return yield* Effect.fail(
-            new CoreApiError(404, "invitation_not_found", "The invitation was not found."),
-          );
-        }
-        return jsonResponse(
-          {
-            email: row.email,
-            expires_at: isoDateTime(row.expires_at),
-            role: normalizeWorkspaceRole(row.role),
-            status: invitationStatus(row),
-            workspace_name: row.workspace_name,
-          },
-          200,
-          c.get("requestId"),
-        );
-      }),
-    ),
+      }
+      return {
+        email: row.email,
+        expires_at: isoDateTime(row.expires_at),
+        role: normalizeWorkspaceRole(row.role),
+        status: invitationStatus(row),
+        workspace_name: row.workspace_name,
+      };
+    }),
   );
 
-  app.post("/api/v1/workspace-invitations/:token/accept", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        const token = c.req.param("token") ?? "";
-        if (token.length < 16 || token.length > 255) {
-          return yield* Effect.fail(
-            new CoreApiError(400, "invalid_request", "A valid invitation token is required."),
-          );
-        }
-        const tokenHash = yield* Effect.promise(() => sha256Hex(token));
-        const outcome = yield* withSystemTransactionEffect(c.env, (client) =>
-          Effect.gen(function* () {
-            const invitation = yield* client.query<InvitationRow>(
-              `SELECT id, org_id, email, role, expires_at, accepted_at,
+  registerMutation(app, workspaces.acceptWorkspaceInvitation, (c, { params: { token } }) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      const tokenHash = yield* Effect.promise(() => sha256Hex(token));
+      const outcome = yield* withSystemTransactionEffect(c.env, (client) =>
+        Effect.gen(function* () {
+          const invitation = yield* client.query<InvitationRow>(
+            `SELECT id, org_id, email, role, expires_at, accepted_at,
                       revoked_at, created_at, updated_at
                FROM workspace_invitations
                WHERE token_hash = $1
                FOR UPDATE`,
-              [tokenHash],
+            [tokenHash],
+          );
+          const row = invitation.rows[0];
+          if (!row) {
+            return yield* Effect.fail(
+              new CoreApiError(404, "invitation_not_found", "The invitation was not found."),
             );
-            const row = invitation.rows[0];
-            if (!row) {
-              return yield* Effect.fail(
-                new CoreApiError(404, "invitation_not_found", "The invitation was not found."),
-              );
-            }
-            if (row.accepted_at !== null) {
-              const existing = yield* client.query<{
-                avatar_url: string | null;
-                created_at: Date | string;
-                display_name: string | null;
-                email: string;
-                installation_owner: boolean;
-                role: string;
-                suspended_at: Date | string | null;
-                updated_at: Date | string;
-                user_id: string;
-              }>(
-                `SELECT om.user_id, om.role, om.created_at, om.updated_at,
+          }
+          if (row.accepted_at !== null) {
+            const existing = yield* client.query<{
+              avatar_url: string | null;
+              created_at: Date | string;
+              display_name: string | null;
+              email: string;
+              installation_owner: boolean;
+              role: string;
+              suspended_at: Date | string | null;
+              updated_at: Date | string;
+              user_id: string;
+            }>(
+              `SELECT om.user_id, om.role, om.created_at, om.updated_at,
                         u.email, u.display_name, u.avatar_url, u.suspended_at,
                         u.installation_owner
                  FROM org_members om
                  JOIN users u ON u.id = om.user_id
                  WHERE om.org_id = $1 AND om.user_id = $2`,
-                [row.org_id, actor.userId],
-              );
-              const member = existing.rows[0];
-              if (member && member.email.toLowerCase() === row.email.toLowerCase()) {
-                const organization = yield* client.query<OrganizationRow>(
-                  `SELECT id, name, slug, created_at, updated_at
+              [row.org_id, actor.userId],
+            );
+            const member = existing.rows[0];
+            if (member && member.email.toLowerCase() === row.email.toLowerCase()) {
+              const organization = yield* client.query<OrganizationRow>(
+                `SELECT id, name, slug, created_at, updated_at
                    FROM organizations WHERE id = $1`,
-                  [row.org_id],
-                );
-                const workspace = organization.rows[0];
-                if (workspace) {
-                  return {
-                    member: memberBody(member),
-                    workspace: workspaceBody(workspace, normalizeWorkspaceRole(member.role)),
-                  };
-                }
+                [row.org_id],
+              );
+              const workspace = organization.rows[0];
+              if (workspace) {
+                return {
+                  member: memberBody(member),
+                  workspace: workspaceBody(workspace, normalizeWorkspaceRole(member.role)),
+                };
               }
-              return yield* Effect.fail(
-                new CoreApiError(409, "invitation_used", "The invitation has already been used."),
-              );
             }
-            if (row.revoked_at !== null) {
-              return yield* Effect.fail(
-                new CoreApiError(410, "invitation_revoked", "The invitation has been revoked."),
-              );
-            }
-            if (new Date(row.expires_at).getTime() <= Date.now()) {
-              return yield* Effect.fail(
-                new CoreApiError(410, "invitation_expired", "The invitation has expired."),
-              );
-            }
-            const user = yield* client.query<{
-              display_name: string | null;
-              email: string;
-              id: string;
-              suspended_at: Date | string | null;
-            }>(
-              `SELECT u.id, u.email, u.display_name, u.suspended_at
+            return yield* Effect.fail(
+              new CoreApiError(409, "invitation_used", "The invitation has already been used."),
+            );
+          }
+          if (row.revoked_at !== null) {
+            return yield* Effect.fail(
+              new CoreApiError(410, "invitation_revoked", "The invitation has been revoked."),
+            );
+          }
+          if (new Date(row.expires_at).getTime() <= Date.now()) {
+            return yield* Effect.fail(
+              new CoreApiError(410, "invitation_expired", "The invitation has expired."),
+            );
+          }
+          const user = yield* client.query<{
+            display_name: string | null;
+            email: string;
+            id: string;
+            suspended_at: Date | string | null;
+          }>(
+            `SELECT u.id, u.email, u.display_name, u.suspended_at
                FROM users u
                WHERE u.id = $1`,
-              [actor.userId],
+            [actor.userId],
+          );
+          const account = user.rows[0];
+          const actorEmail = account?.email.toLowerCase();
+          if (!account || !actorEmail || actorEmail !== row.email.toLowerCase()) {
+            return yield* Effect.fail(
+              new CoreApiError(
+                403,
+                "invitation_email_mismatch",
+                "The invitation was issued to a different email address.",
+              ),
             );
-            const account = user.rows[0];
-            const actorEmail = account?.email.toLowerCase();
-            if (!account || !actorEmail || actorEmail !== row.email.toLowerCase()) {
-              return yield* Effect.fail(
-                new CoreApiError(
-                  403,
-                  "invitation_email_mismatch",
-                  "The invitation was issued to a different email address.",
-                ),
-              );
-            }
-            if (account.suspended_at !== null) {
-              return yield* Effect.fail(
-                new CoreApiError(403, "account_suspended", "This account is suspended."),
-              );
-            }
-            const verified = yield* client.query<{ email_verified: boolean }>(
-              `SELECT u."emailVerified" AS email_verified
+          }
+          if (account.suspended_at !== null) {
+            return yield* Effect.fail(
+              new CoreApiError(403, "account_suspended", "This account is suspended."),
+            );
+          }
+          const verified = yield* client.query<{ email_verified: boolean }>(
+            `SELECT u."emailVerified" AS email_verified
                FROM "user" u WHERE u.id = $1`,
-              [actor.authUserId],
+            [actor.authUserId],
+          );
+          if (!verified.rows[0]?.email_verified && requiresEmailVerification(c.env)) {
+            return yield* Effect.fail(
+              new CoreApiError(
+                403,
+                "email_verification_required",
+                "Verify your email before joining the workspace.",
+              ),
             );
-            if (!verified.rows[0]?.email_verified && requiresEmailVerification(c.env)) {
-              return yield* Effect.fail(
-                new CoreApiError(
-                  403,
-                  "email_verification_required",
-                  "Verify your email before joining the workspace.",
-                ),
-              );
-            }
-            yield* client.query("SELECT id FROM organizations WHERE id = $1 FOR UPDATE", [
-              row.org_id,
-            ]);
-            yield* requireSeatCapacityEffect(client, row.org_id);
-            const membership = yield* client.query<MemberRow>(
-              `INSERT INTO org_members (org_id, user_id, role)
+          }
+          yield* client.query("SELECT id FROM organizations WHERE id = $1 FOR UPDATE", [
+            row.org_id,
+          ]);
+          yield* requireSeatCapacityEffect(client, row.org_id);
+          const membership = yield* client.query<MemberRow>(
+            `INSERT INTO org_members (org_id, user_id, role)
                VALUES ($1, $2, $3)
                ON CONFLICT (org_id, user_id) DO UPDATE
                  SET role = org_members.role
@@ -979,71 +889,62 @@ export function registerWorkspaceLifecycleRoutes(
                          $4::text AS email, $5::text AS display_name,
                          NULL::text AS avatar_url, $6::timestamptz AS suspended_at,
                          FALSE AS installation_owner`,
-              [row.org_id, actor.userId, row.role, account.email, account.display_name, null],
+            [row.org_id, actor.userId, row.role, account.email, account.display_name, null],
+          );
+          const member = membership.rows[0];
+          if (!member) {
+            return yield* Effect.fail(
+              new CoreApiError(500, "internal_error", "The membership could not be recorded."),
             );
-            const member = membership.rows[0];
-            if (!member) {
-              return yield* Effect.fail(
-                new CoreApiError(500, "internal_error", "The membership could not be recorded."),
-              );
-            }
-            yield* client.query(
-              `UPDATE workspace_invitations
+          }
+          yield* client.query(
+            `UPDATE workspace_invitations
                SET accepted_at = now(), updated_at = now()
                WHERE id = $1 AND accepted_at IS NULL`,
-              [row.id],
-            );
-            yield* recordWorkspaceAuditEffect(client, {
-              action: "invitation.accepted",
-              actor: auditActorFrom(account),
-              after: { email: account.email, role: member.role },
-              orgId: row.org_id,
-              requestId: c.get("requestId"),
-              targetId: row.id,
-              targetType: "invitation",
-            });
-            const organization = yield* client.query<OrganizationRow>(
-              `SELECT id, name, slug, created_at, updated_at
+            [row.id],
+          );
+          yield* recordWorkspaceAuditEffect(client, {
+            action: "invitation.accepted",
+            actor: auditActorFrom(account),
+            after: { email: account.email, role: member.role },
+            orgId: row.org_id,
+            requestId: c.get("requestId"),
+            targetId: row.id,
+            targetType: "invitation",
+          });
+          const organization = yield* client.query<OrganizationRow>(
+            `SELECT id, name, slug, created_at, updated_at
                FROM organizations WHERE id = $1`,
-              [row.org_id],
+            [row.org_id],
+          );
+          const workspace = organization.rows[0];
+          if (!workspace) {
+            return yield* Effect.fail(
+              new CoreApiError(
+                500,
+                "internal_error",
+                "The workspace membership could not be loaded.",
+              ),
             );
-            const workspace = organization.rows[0];
-            if (!workspace) {
-              return yield* Effect.fail(
-                new CoreApiError(
-                  500,
-                  "internal_error",
-                  "The workspace membership could not be loaded.",
-                ),
-              );
-            }
-            return {
-              member: memberBody(member),
-              workspace: workspaceBody(workspace, normalizeWorkspaceRole(member.role)),
-            };
-          }),
-        );
-        return jsonResponse(outcome, 200, c.get("requestId"));
-      }),
-    ),
+          }
+          return {
+            member: memberBody(member),
+            workspace: workspaceBody(workspace, normalizeWorkspaceRole(member.role)),
+          };
+        }),
+      );
+      return { replayed: false, value: outcome };
+    }),
   );
 
-  app.patch("/api/v1/workspaces/:workspaceId/members/:memberId", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    workspaces.updateWorkspaceMember,
+    (c, { body: { role }, idempotencyKey: key, params: { memberId, workspaceId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        const memberId = yield* fromPromise(() => uuidParam(c.req.param("memberId"), "member_id"));
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["role"]));
-        const role = yield* fromPromise(() => workspaceRoleField(body.role, "role"));
-        yield* requireAssignableRole(actor, role);
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ memberId, role }));
-        const result = yield* idempotentInstallationMutation(
+        const result = yield* workspaceMutation(
           c.env,
           workspaceId,
           "workspace.member.update",
@@ -1142,25 +1043,20 @@ export function registerWorkspaceLifecycleRoutes(
               };
             }),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    { beforeKey: (c, { body }) => requireAssignableRole(requireActor(c), body.role) },
   );
 
-  app.delete("/api/v1/workspaces/:workspaceId/members/:memberId", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    workspaces.removeWorkspaceMember,
+    (c, { idempotencyKey: key, params: { memberId, workspaceId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        const memberId = yield* fromPromise(() => uuidParam(c.req.param("memberId"), "member_id"));
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ memberId }));
-        const result = yield* idempotentInstallationMutation(
+        const result = yield* workspaceMutation(
           c.env,
           workspaceId,
           "workspace.member.remove",
@@ -1237,8 +1133,7 @@ export function registerWorkspaceLifecycleRoutes(
               return { body: null, status: 204 };
             }),
         );
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
+        return new NoContentResult(result.replayed);
       }),
-    ),
   );
 }

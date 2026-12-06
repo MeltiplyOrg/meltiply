@@ -253,5 +253,6 @@ export type ApiWorkerEnvironment = {
     operator: AccessClaims;
     requestId: string;
     traceId: string;
+    traceparent: string | undefined;
   };
 };

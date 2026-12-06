@@ -9,11 +9,14 @@ import { CONTRACT_VERSION } from "@meltiply/contracts";
 import type { components } from "@meltiply/contracts/schema";
 import {
   createRequestId,
-  createTraceId,
   errorDiagnostic,
   elapsedMilliseconds,
-  exportOtlpSpan,
+  nativeTraceparent,
+  addNativeFollowsFromLink,
+  parseTraceparent,
+  formatTraceparent,
   log,
+  withNativeSpan,
 } from "@meltiply/observability";
 import { PROVIDER_MEDIA_ROUTE_PREFIX } from "@meltiply/storage";
 import { Hono, type Context } from "hono";
@@ -218,6 +221,88 @@ function authRateLimitAction(path: string): AuthRateLimitAction {
   return "generic";
 }
 
+function upstreamTraceFields(trace: NonNullable<ReturnType<typeof parseTraceparent>>) {
+  return {
+    "meltiply.upstream_span_id": trace.spanId,
+    "meltiply.upstream_trace_id": trace.traceId,
+  };
+}
+
+async function traceRequestMiddleware(
+  c: Context<ApiWorkerEnvironment, "*">,
+  next: () => Promise<void>,
+) {
+  const startedAt = performance.now();
+  const requestId = createRequestId(c.req.header("X-Request-ID"));
+  const incomingTrace = parseTraceparent(c.req.header("traceparent"));
+  await withNativeSpan(
+    `${c.req.method} ${observabilityRoute(c)}`,
+    {
+      "http.request.method": c.req.method,
+      "server.address": new URL(c.req.url).hostname,
+      "url.scheme": new URL(c.req.url).protocol.replace(":", ""),
+    },
+    async (span) => {
+      addNativeFollowsFromLink(span, c.req.header("traceparent"));
+      const nativeTrace = parseTraceparent(nativeTraceparent(span));
+      const upstreamDistinct =
+        incomingTrace !== null && incomingTrace.traceId !== nativeTrace?.traceId;
+      if (upstreamDistinct) span.setAttributes(upstreamTraceFields(incomingTrace));
+      const traceId = nativeTrace?.traceId ?? incomingTrace?.traceId ?? requestId;
+      c.set("requestId", requestId);
+      c.set("traceId", traceId);
+      c.set(
+        "traceparent",
+        nativeTrace
+          ? formatTraceparent(nativeTrace)
+          : incomingTrace
+            ? formatTraceparent(incomingTrace)
+            : undefined,
+      );
+      try {
+        await next();
+      } catch (error) {
+        span.setStatus({ code: "error" });
+        throw error;
+      }
+      c.header("X-Request-ID", requestId);
+      c.header("X-Trace-ID", traceId);
+      const route = observabilityRoute(c);
+      const errorCode = await responseErrorCode(c.res);
+      span.updateName(`${c.req.method} ${route}`);
+      span.setAttributes({
+        "http.response.status_code": c.res.status,
+        "http.route": route,
+        ...(errorCode ? { error_code: errorCode } : {}),
+        request_id: requestId,
+      });
+      if (c.res.status >= 500) span.setStatus({ code: "error" });
+      log(
+        "info",
+        {
+          environment: c.env.ENVIRONMENT,
+          request_id: requestId,
+          route,
+          service: "api",
+          trace_id: traceId,
+          version: c.env.VERSION,
+        },
+        {
+          ...requestAuthFields(c),
+          ...(errorCode ? { error_code: errorCode } : {}),
+          event: "http_request",
+          latency_ms: elapsedMilliseconds(startedAt),
+          method: c.req.method,
+          outcome: c.res.status,
+          ...(upstreamDistinct ? upstreamTraceFields(incomingTrace) : {}),
+          ...(route === "/unmatched" ? { path: c.req.path } : {}),
+          retry_class: c.res.status === 429 || c.res.status >= 500 ? "client_retry" : "none",
+        },
+      );
+    },
+  );
+}
+
 export function createApiApp(dependencies: ApiDependencies = {}) {
   const app = new Hono<ApiWorkerEnvironment>();
   let readinessCache: { components: BindingStatus[]; expiresAt: number; key: string } | undefined;
@@ -242,58 +327,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
   const verifyAccessToken =
     dependencies.verifyAccessToken ??
     ((env: ApiWorkerEnv, token: string) => accessVerifierFor(env)(token));
-  app.use("*", async (c: Context<ApiWorkerEnvironment, "*">, next) => {
-    const startedAt = performance.now();
-    const requestId = createRequestId(c.req.header("X-Request-ID"));
-    const traceId = createTraceId(c.req.header("traceparent"), requestId);
-    c.set("requestId", requestId);
-    c.set("traceId", traceId);
-    await next();
-    c.header("X-Request-ID", requestId);
-    const route = observabilityRoute(c);
-    const errorCode = await responseErrorCode(c.res);
-    log(
-      "info",
-      {
-        environment: c.env.ENVIRONMENT,
-        request_id: requestId,
-        route,
-        service: "api",
-        trace_id: traceId,
-        version: c.env.VERSION,
-      },
-      {
-        ...requestAuthFields(c),
-        ...(errorCode ? { error_code: errorCode } : {}),
-        event: "http_request",
-        latency_ms: elapsedMilliseconds(startedAt),
-        method: c.req.method,
-        outcome: c.res.status,
-        ...(route === "/unmatched" ? { path: c.req.path } : {}),
-        retry_class: c.res.status === 429 || c.res.status >= 500 ? "client_retry" : "none",
-      },
-    );
-    const spanExport = exportOtlpSpan(
-      { ENVIRONMENT: c.env.ENVIRONMENT },
-      {
-        attributes: {
-          "http.method": c.req.method,
-          "http.route": route,
-          "http.status_code": c.res.status,
-          ...(errorCode ? { error_code: errorCode } : {}),
-          request_id: requestId,
-        },
-        endTimeMs: Date.now(),
-        name: `${c.req.method} ${route}`,
-        service: "api",
-        spanId: requestId,
-        startTimeMs: Date.now() - Math.max(0, elapsedMilliseconds(startedAt)),
-        status: c.res.status >= 500 ? "error" : "ok",
-        traceId,
-      },
-    );
-    scheduleBackgroundWork(c, spanExport);
-  });
+  app.use("*", traceRequestMiddleware);
   const corsMiddlewareFor = (allowCredentials: boolean) => {
     const exposedHeaders = allowCredentials
       ? "X-Request-ID, ETag, Retry-After, Idempotency-Replayed, Set-Auth-JWT, Set-Auth-Token"

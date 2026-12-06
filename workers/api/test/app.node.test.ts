@@ -4,10 +4,12 @@ import type { components } from "@meltiply/contracts/schema";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ResolvedActor } from "../src/actor-resolution";
+import { registerNativeTracing, resetNativeTracingForTests } from "@meltiply/observability";
 import { createApiApp, responseErrorCode } from "../src/app";
 import { CoreApiError } from "../src/api-errors";
 import type { ApiWorkerEnv, AutomationRelayStub, OAuthStateStub } from "../src/env";
 import { bindingStatuses, requiresEmailVerification, validateProductionBindings } from "../src/env";
+import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 import { logRecords } from "./log-records";
 
 afterEach(() => {
@@ -169,6 +171,54 @@ describe("API Worker foundation", () => {
       });
     },
   );
+
+  it("links a valid inbound traceparent on the native API server span", async () => {
+    const upstream = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
+    const recorder = createNativeTracingRecorder();
+    registerNativeTracing(recorder.tracing);
+    try {
+      const response = await createApiApp().request(
+        "/api/v1/health",
+        { headers: { traceparent: upstream } },
+        { ...stagingEnv, ENVIRONMENT: "test" },
+      );
+
+      expect(response.status).toBe(200);
+      const span = recorder.spans.find((recorded) => recorded.name.startsWith("GET "));
+      expect(span?.links).toContainEqual({
+        attributes: { "link.type": "follows-from" },
+        context: {
+          spanId: "00f067aa0ba902b7",
+          traceFlags: 1,
+          traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
+        },
+      });
+      expect(span?.attributes["meltiply.upstream_trace_id"]).toBe(
+        "4bf92f3577b34da6a3ce929d0e0e4736",
+      );
+      expect(span?.attributes["meltiply.upstream_span_id"]).toBe("00f067aa0ba902b7");
+      expect(response.headers.get("X-Trace-ID")).not.toBe("4bf92f3577b34da6a3ce929d0e0e4736");
+    } finally {
+      resetNativeTracingForTests();
+    }
+  });
+
+  it("does not expose invitation tokens in native API span attributes", async () => {
+    const secret = "single-use-invitation-secret-token";
+    const recorder = createNativeTracingRecorder();
+    registerNativeTracing(recorder.tracing);
+    try {
+      await createApiApp().request(
+        `/api/v1/workspace-invitations/${secret}`,
+        {},
+        { ...stagingEnv, ENVIRONMENT: "test" },
+      );
+
+      expect(JSON.stringify(recorder.spans)).not.toContain(secret);
+    } finally {
+      resetNativeTracingForTests();
+    }
+  });
 
   it("validates accepted provider bindings without making false mandatory", () => {
     expect(() =>

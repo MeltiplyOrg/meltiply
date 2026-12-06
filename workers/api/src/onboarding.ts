@@ -5,15 +5,14 @@ import type { Hono } from "hono";
 
 import type { ResolvedActor } from "./actor-types";
 import { CoreApiError } from "./api-errors";
-import { requireActor, requireInstallationOwnerEffect } from "./authorization";
+import { installationOwnerGuard, requireActor } from "./authorization";
+import * as onboarding from "./contract/onboarding";
+import { VerbatimJson } from "./contract/operation";
+import { registerMutation, registerQuery } from "./contract/register";
 import { withSystemTransactionEffect } from "./database";
-import { fromPromise } from "./effect/route";
-import { runRouteEffect } from "./effect/runtime";
 import type { ApiWorkerEnvironment } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
-import { idempotencyHeaders, jsonResponse } from "./responses";
-import { idempotencyKey, jsonBody, onlyKeys } from "./validation";
 
 interface OnboardingProgress {
   completed_at: string | null;
@@ -145,39 +144,26 @@ function completeOnboardingEffect(
 }
 
 export function registerOnboardingRoutes(app: Hono<ApiWorkerEnvironment>): void {
-  app.get("/api/v1/onboarding", (c) =>
-    runRouteEffect(
-      c,
+  registerQuery(
+    app,
+    onboarding.getOnboarding,
+    (c) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const progress = yield* withSystemTransactionEffect(c.env, (client) =>
+        return yield* withSystemTransactionEffect(c.env, (client) =>
           onboardingProgressEffect(client, actor),
         );
-        return jsonResponse(progress, 200, c.get("requestId"));
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.patch("/api/v1/onboarding", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    onboarding.saveOnboarding,
+    (c, { body: { step }, idempotencyKey: key }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["step"]));
-        const step = yield* fromPromise(() => {
-          if (body.step !== "improvement" && body.step !== "ready") {
-            throw new CoreApiError(
-              400,
-              "validation_error",
-              "step must be `improvement` or `ready`.",
-            );
-          }
-          return body.step;
-        });
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ step }));
         const result = yield* idempotentInstallationMutation(
           c.env,
@@ -191,20 +177,18 @@ export function registerOnboardingRoutes(app: Hono<ApiWorkerEnvironment>): void 
               status: 200,
             })),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.post("/api/v1/onboarding/complete", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    onboarding.completeOnboarding,
+    (c, { idempotencyKey: key }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({}));
         const result = yield* idempotentInstallationMutation(
           c.env,
@@ -218,10 +202,9 @@ export function registerOnboardingRoutes(app: Hono<ApiWorkerEnvironment>): void 
               status: 200,
             })),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 }

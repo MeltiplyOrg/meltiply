@@ -1,4 +1,4 @@
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, tracing } from "cloudflare:workers";
 import { Cause, Effect, Exit } from "effect";
 import type {
   CancelSelectionResult,
@@ -26,6 +26,12 @@ import {
   validateOAuthStateCreateEffect,
   type OAuthSelectionRecord,
 } from "./oauth-state-rules";
+
+import { effectTracerLayer, registerNativeTracing } from "@meltiply/observability";
+
+registerNativeTracing(tracing);
+
+const stateTracerLayer = effectTracerLayer();
 
 export {
   InvalidOAuthStateError,
@@ -129,7 +135,7 @@ function deleteSelectionCandidatesEffect(
 async function runStateProgram<A>(
   program: Effect.Effect<A, InvalidOAuthStateError | OAuthStateStorageError>,
 ): Promise<A> {
-  const exit = await Effect.runPromiseExit(program);
+  const exit = await Effect.runPromiseExit(Effect.provide(program, stateTracerLayer));
   if (Exit.isSuccess(exit)) {
     return exit.value;
   }

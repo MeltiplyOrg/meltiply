@@ -606,6 +606,20 @@ function partSize(row: UploadSessionRow, partNumber: number): number {
     : configured;
 }
 
+export function completeUploadFingerprint(
+  sessionId: string,
+  parts: readonly { etag: string; part_number: number }[] | undefined,
+): string {
+  return JSON.stringify({
+    parts: parts
+      ? [...parts]
+          .sort((left, right) => left.part_number - right.part_number)
+          .map((part) => ({ etag: part.etag, part_number: part.part_number }))
+      : [],
+    session_id: sessionId,
+  });
+}
+
 function validateCompletedParts(
   row: UploadSessionRow,
   parts: CompletedPart[] | undefined,
@@ -1254,12 +1268,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       return withStorage(
         Effect.gen(function* () {
           const requestHash = yield* hashIdempotencyRequestEffect(
-            JSON.stringify({
-              parts: input.parts
-                ? [...input.parts].sort((left, right) => left.part_number - right.part_number)
-                : [],
-              session_id: sessionId,
-            }),
+            completeUploadFingerprint(sessionId, input.parts),
           );
           const preparation = yield* withTenantTransactionEffect(env, session, (client) =>
             Effect.gen(function* () {

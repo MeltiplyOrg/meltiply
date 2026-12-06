@@ -20,6 +20,11 @@ interface PostFilters {
 
 export type PostProviderOptions = ParsedPostProviderOptions;
 
+export interface MutationCorrelation {
+  requestId?: string;
+  traceparent?: string;
+}
+
 interface PostTargetInput {
   attachmentIds?: string[] | null;
   descriptionOverride?: string | null;
@@ -88,7 +93,7 @@ export interface PostApiService {
     postId: string,
     input: SchedulePostInput,
     idempotencyKey: string,
-    requestId?: string,
+    correlation?: MutationCorrelation,
   ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError>;
   updatePost(
     env: ApiWorkerEnv,

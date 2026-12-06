@@ -4,6 +4,7 @@ import {
   ProviderRegistry,
   type ProviderAdapter,
   type ProviderOperationResult,
+  type ProviderRequestContext,
 } from "@meltiply/providers";
 import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -25,6 +26,7 @@ import { createReportingServiceTest } from "@meltiply/reporting";
 import { maximumDelayedDeliverySeconds, overdueRecoveryGraceSeconds } from "../src/due-work";
 import { createQueuePublisherTest } from "../src/effect/services";
 import type { AutomationEnv } from "../src/env";
+import type { OutboxMessage } from "../src/messages";
 import { fakeProviderAdapter, fakeProviderRegistry, fakeTransactionClient } from "./test-doubles";
 
 const env: AutomationEnv = { ENVIRONMENT: "test", VERSION: "test" };
@@ -57,11 +59,21 @@ interface StalledDistributionState {
   updated_at: Date;
 }
 
+function outcomeWriteValues(sql: string, params: readonly unknown[] | undefined) {
+  const reconciliation = sql.includes("status <> 'cancel_requested'");
+  return {
+    errorCode: params?.[reconciliation ? 7 : 9] as string | null,
+    failureRetryable: params?.[reconciliation ? 8 : 11] as boolean | null,
+    platformPostId: params?.[reconciliation ? 11 : 15] as string | null,
+    status: params?.[0] as string,
+  };
+}
+
 describe("Distribution message processing", () => {
   const distributionId = "00000000-0000-4000-8000-000000000001";
   const organizationId = "00000000-0000-4000-8000-000000000002";
 
-  function publishMessage() {
+  function publishMessage(): OutboxMessage {
     return {
       aggregate_id: distributionId,
       event_id: "00000000-0000-4000-8000-000000000104",
@@ -194,12 +206,13 @@ describe("Distribution message processing", () => {
       outcome: "confirmed_success" as const,
       providerPostId: "post-1",
     },
+    message = publishMessage(),
   ) {
-    const publish = vi.fn(async () => publishResult);
+    const publish = vi.fn(async (_context: ProviderRequestContext) => publishResult);
     const decryptToken = vi.fn(async () => "token");
     const respond: RecordingQuery = (sql) => {
       if (sql.includes("INSERT INTO async_job_events")) {
-        return Effect.succeed({ rowCount: 1, rows: [] });
+        return Effect.succeed({ rowCount: 1, rows: [{ event_key: "lease" }] });
       }
       if (sql.includes("FROM distributions AS distribution")) {
         return Effect.succeed({
@@ -228,7 +241,7 @@ describe("Distribution message processing", () => {
     const syncRegistry = threadsRegistry(publish);
     const outcome = await Effect.runPromise(
       Effect.provide(
-        processDistributionMessage(env, publishMessage(), {
+        processDistributionMessage(env, message, {
           decryptToken,
           mediaFor: frozenMediaResolver(),
           now: () => now,
@@ -241,10 +254,29 @@ describe("Distribution message processing", () => {
     return { decryptToken, outcome, publish, query };
   }
 
+  it("passes a rotated valid traceparent to the normal provider publish path", async () => {
+    const inherited = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
+    const result = await publishAgainstBudget(
+      new Date("2026-01-01T00:00:00Z"),
+      null,
+      {
+        outcome: "confirmed_success",
+        providerPostId: "post-1",
+      },
+      { ...publishMessage(), traceparent: inherited },
+    );
+
+    const context = result.publish.mock.calls[0]?.[0];
+    if (!context) throw new Error("provider publish context missing");
+    expect(context.environment).toBe("test");
+    expect(context.traceparent).toMatch(/^00-a{32}-[\da-f]{16}-01$/);
+    expect(context.traceparent).toBe(inherited);
+  });
+
   it("records outcomes through an injectable transaction", async () => {
     const query = vi.fn((sql: string) => {
       if (sql.includes("INSERT INTO async_job_events")) {
-        return Effect.succeed({ rowCount: 1, rows: [] });
+        return Effect.succeed({ rowCount: 1, rows: [{ event_key: "lease" }] });
       }
       if (sql.includes("FROM distributions AS distribution")) {
         return Effect.succeed({
@@ -328,7 +360,7 @@ describe("Distribution message processing", () => {
 
     const query = vi.fn((sql: string, params?: unknown[]) => {
       if (sql.includes("INSERT INTO async_job_events")) {
-        return Effect.succeed({ rowCount: 1, rows: [] });
+        return Effect.succeed({ rowCount: 1, rows: [{ event_key: "lease" }] });
       }
       if (sql.includes("FROM distributions AS distribution")) {
         return Effect.succeed({
@@ -388,22 +420,23 @@ describe("Distribution message processing", () => {
           ],
         });
       }
-      if (sql.includes("UPDATE distributions") && sql.includes("SET status = CASE")) {
-        if (sql.includes("WHEN $2 = 'publish' THEN 'processing'")) {
-          if (params?.[1] === "publish") {
+      if (sql.includes("UPDATE distributions")) {
+        if (sql.includes("last_attempt_at")) {
+          if (params?.[2] === "publish") {
             distributionState.status = "processing";
             distributionState.attempt_count += 1;
-          } else if (params?.[1] === "reconcile") {
+          } else if (params?.[2] === "reconcile") {
             distributionState.reconciliation_attempt_count += 1;
           }
           return Effect.succeed({ rowCount: 1, rows: [] });
         }
-        if (sql.includes("WHEN status = 'cancel_requested' THEN status ELSE $2")) {
-          distributionState.status = params?.[1] as string;
+        if (sql.includes("RETURNING analytics_sync_event_id")) {
+          const outcome = outcomeWriteValues(sql, params);
+          distributionState.status = outcome.status;
           distributionState.platform_post_id =
-            (params?.[3] as string | null) ?? distributionState.platform_post_id;
-          distributionState.failure_code = (params?.[5] as string | null) ?? null;
-          distributionState.failure_retryable = (params?.[6] as boolean | null) ?? null;
+            outcome.platformPostId ?? distributionState.platform_post_id;
+          distributionState.failure_code = outcome.errorCode;
+          distributionState.failure_retryable = outcome.failureRetryable;
           return Effect.succeed({
             rowCount: 1,
             rows: [{ analytics_event_id: null, comments_event_id: null }],
@@ -605,7 +638,7 @@ describe("Distribution message processing", () => {
     const updates: Array<{ params?: unknown[]; sql: string }> = [];
     const query = vi.fn((sql: string, params?: unknown[]) => {
       if (sql.includes("INSERT INTO async_job_events")) {
-        return Effect.succeed({ rowCount: 1, rows: [] });
+        return Effect.succeed({ rowCount: 1, rows: [{ event_key: "lease" }] });
       }
       if (sql.includes("FROM distributions AS distribution")) {
         return Effect.succeed({
@@ -625,7 +658,7 @@ describe("Distribution message processing", () => {
       }
       if (
         sql.includes("UPDATE distributions") &&
-        sql.includes("WHEN status = 'cancel_requested' THEN status ELSE $2")
+        sql.includes("RETURNING analytics_sync_event_id")
       ) {
         updates.push({ params, sql });
         return Effect.succeed({
@@ -677,9 +710,9 @@ describe("Distribution message processing", () => {
 
     expect(outcome).toBe("processed");
     expect(updates).toHaveLength(1);
-    expect(updates[0]?.params?.[1]).toBe("failed");
-    expect(updates[0]?.params?.[5]).toBe("provider_lookup_unavailable");
-    expect(updates[0]?.params?.[8]).toBeNull();
+    expect(updates[0]?.params?.[0]).toBe("failed");
+    expect(updates[0]?.params?.[7]).toBe("provider_lookup_unavailable");
+    expect(updates[0]?.params?.[9]).toBeNull();
     expect(
       query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO outbox_events")),
     ).toBe(false);
@@ -689,7 +722,7 @@ describe("Distribution message processing", () => {
     const outboxInserts: Array<{ params?: unknown[]; sql: string }> = [];
     const query = vi.fn((sql: string, params?: unknown[]) => {
       if (sql.includes("INSERT INTO async_job_events")) {
-        return Effect.succeed({ rowCount: 1, rows: [] });
+        return Effect.succeed({ rowCount: 1, rows: [{ event_key: "lease" }] });
       }
       if (sql.includes("FROM distributions AS distribution")) {
         return Effect.succeed({
@@ -710,7 +743,7 @@ describe("Distribution message processing", () => {
       }
       if (
         sql.includes("UPDATE distributions") &&
-        sql.includes("WHEN status = 'cancel_requested' THEN status ELSE $2")
+        sql.includes("RETURNING analytics_sync_event_id")
       ) {
         return Effect.succeed({
           rowCount: 1,
@@ -812,7 +845,7 @@ describe("Distribution message processing", () => {
     }));
     const query = vi.fn((sql: string, params?: unknown[]) => {
       if (sql.includes("INSERT INTO async_job_events")) {
-        return Effect.succeed({ rowCount: 1, rows: [] });
+        return Effect.succeed({ rowCount: 1, rows: [{ event_key: "lease" }] });
       }
       if (sql.includes("FROM distributions AS distribution")) {
         return Effect.succeed({
@@ -826,8 +859,8 @@ describe("Distribution message processing", () => {
           ],
         });
       }
-      if (sql.includes("UPDATE distributions") && sql.includes("SET status = CASE")) {
-        if (sql.includes("WHEN $2 = 'publish' THEN 'processing'")) {
+      if (sql.includes("UPDATE distributions")) {
+        if (sql.includes("last_attempt_at") && params?.[2] === "publish") {
           state.status = "processing";
           state.attempt_count += 1;
         }
@@ -878,12 +911,24 @@ describe("Distribution message processing", () => {
     ).toBe(false);
     const park = query.mock.calls.find(
       ([sql]) =>
-        String(sql).includes("SET status = 'queued'") && String(sql).includes("next_attempt_at"),
+        String(sql).includes("UPDATE distributions") &&
+        String(sql).includes("next_attempt_at") &&
+        !String(sql).includes("last_attempt_at"),
     );
     expect(park?.[0]).not.toMatch(/attempt_count = attempt_count \+ 1/);
-    expect(park?.[0]).toMatch(/status = 'queued'/);
-    expect(park?.[0]).toMatch(/failure_code = NULL/);
-    expect(park?.[1]).toEqual([distributionId, 3_600]);
+    expect(park?.[0]).toMatch(/status/);
+    expect(park?.[0]).toMatch(/failure_code/);
+    expect(park?.[1]).toEqual([
+      null,
+      null,
+      null,
+      3_600,
+      "queued",
+      distributionId,
+      "queued",
+      "processing",
+      "scheduled",
+    ]);
     expect(
       query.mock.calls.some(
         ([sql, params]) =>
@@ -897,7 +942,7 @@ describe("Distribution message processing", () => {
         ([sql, params]) =>
           String(sql).includes("UPDATE async_job_events") &&
           Array.isArray(params) &&
-          params[1] === "skipped",
+          params.includes("skipped"),
       ),
     ).toBe(true);
   });
@@ -949,6 +994,7 @@ describe("Distribution message processing", () => {
             {
               id: distributionId,
               org_id: organizationId,
+              platform: "threads",
               status: "scheduled",
               scheduled_at: new Date(now.getTime() + 3_600_000),
             },
@@ -989,6 +1035,7 @@ describe("Distribution message processing", () => {
             {
               id: distributionId,
               org_id: organizationId,
+              platform: "threads",
               status: "cancelled",
               scheduled_at: new Date(now.getTime() - 1_000),
             },

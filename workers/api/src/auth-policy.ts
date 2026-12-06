@@ -12,7 +12,7 @@ import {
 } from "./device-authorization";
 import { requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { clonedJsonRecord, clonedStringField } from "./request-json";
-import { workspaceNameValue } from "./validation";
+import { workspaceName } from "./contract/fields";
 
 const controlCharactersPattern = /[\x00-\x1F\x7F]/;
 // Hyperdrive pools in transaction mode, so only transaction-level advisory locks are safe:
@@ -121,14 +121,12 @@ async function signUpWorkspaceName(request: Request): Promise<string | undefined
   const body = await clonedJsonRecord(request);
   if (!body || !("workspace_name" in body)) return undefined;
   if (body.workspace_name === undefined || body.workspace_name === null) return undefined;
-  try {
-    return workspaceNameValue(body.workspace_name, "workspace_name");
-  } catch (cause) {
-    if (cause instanceof CoreApiError) {
-      return Response.json({ message: cause.message }, { status: cause.status });
-    }
-    throw cause;
-  }
+  const parsed = workspaceName("workspace_name").safeParse(body.workspace_name);
+  if (parsed.success) return parsed.data;
+  return Response.json(
+    { message: parsed.error.issues[0]?.message ?? "workspace_name is invalid." },
+    { status: 400 },
+  );
 }
 
 async function recordBootstrapIntent(

@@ -47,7 +47,7 @@ export const DISCOVERY_SOURCES = [
 
 export type DiscoverySource = (typeof DISCOVERY_SOURCES)[number];
 
-const DIAGNOSTIC_CATEGORIES = [
+export const DIAGNOSTIC_CATEGORIES = [
   "unhandled_exception",
   "provider_failure",
   "request_failure",
@@ -57,7 +57,7 @@ const DIAGNOSTIC_CATEGORIES = [
 
 export type DiagnosticCategory = (typeof DIAGNOSTIC_CATEGORIES)[number];
 
-const OPERATION_CATEGORIES = [
+export const OPERATION_CATEGORIES = [
   "publish",
   "analytics",
   "inbox",

@@ -4,5 +4,6 @@ export interface JobContextData {
   readonly requestId?: string;
   readonly source: "queue" | "scheduled" | "workflow" | "direct";
   readonly traceId: string;
+  readonly traceparent?: string;
   readonly workflowId?: string;
 }

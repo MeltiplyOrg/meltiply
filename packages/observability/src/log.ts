@@ -1,3 +1,4 @@
+import { activeNativeTraceContext } from "./native-tracing";
 import { emitsLine, samplingRate, type LogLevel } from "./sampling";
 import { sanitizeErrorText, sanitizeRecord, serializeError } from "./sanitize";
 
@@ -17,6 +18,7 @@ export interface LogContext {
   route?: string;
   service: string;
   trace_id: string;
+  span_id?: string;
   user_id?: string;
   version: string;
   workflow_id?: string;
@@ -77,7 +79,8 @@ export function log(level: LogLevel, context: LogContext, fields: LogFields): vo
     request_id: context.request_id,
     service: context.service,
     timestamp: new Date().toISOString(),
-    trace_id: context.trace_id,
+    trace_id: activeNativeTraceContext()?.traceId ?? context.trace_id,
+    span_id: activeNativeTraceContext()?.spanId ?? context.span_id,
     user_id: context.user_id,
     version: context.version,
     workflow_id: context.workflow_id,

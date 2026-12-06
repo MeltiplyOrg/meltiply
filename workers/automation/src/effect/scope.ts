@@ -95,7 +95,7 @@ export function jobScope(
     }),
     automationReportingLayer(env, { withTransport: true }).layer,
     effectLoggerLayer(logContext),
-    effectTracerLayer(logContext),
+    effectTracerLayer(),
   );
   return { env, job, logContext, runtimeLayer };
 }

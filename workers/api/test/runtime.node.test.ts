@@ -7,6 +7,7 @@ import {
 } from "@meltiply/domain";
 import { ProviderAdapterError } from "@meltiply/providers";
 import { Effect } from "effect";
+import { registerNativeTracing, resetNativeTracingForTests } from "@meltiply/observability";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
@@ -14,6 +15,7 @@ import { toCoreApiErrorOrRethrow } from "../src/core-types";
 import { runWorkerEffect } from "../src/effect/runtime";
 import { reserveIdempotencyEffect, type IdempotencyRecord } from "../src/idempotency";
 import { fakeHonoContext, fakeTransactionClient } from "../test-support/fakes";
+import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 
 function contextWith(
   options: {
@@ -113,23 +115,20 @@ describe("runWorkerEffect", () => {
     expect(await res2.json()).toEqual({ after: "req-2", initial: "req-2" });
   });
 
-  it("registers span export promises with executionCtx.waitUntil", async () => {
-    const waited: Promise<unknown>[] = [];
-    const response = await runWorkerEffect(
-      contextWith({
-        executionCtx: {
-          waitUntil: (promise) => {
-            waited.push(promise);
-          },
-        },
-        requestId: "req-waituntil-test",
-      }),
-      Effect.withSpan("worker.with_waituntil")(Effect.succeed("success")),
-    );
+  it("maps Effect spans onto the registered native tracing adapter", async () => {
+    const recorder = createNativeTracingRecorder();
+    registerNativeTracing(recorder.tracing);
+    try {
+      const response = await runWorkerEffect(
+        contextWith({ requestId: "req-native-span-test" }),
+        Effect.withSpan("worker.native_span")(Effect.succeed("success")),
+      );
 
-    expect(response.status).toEqual(200);
-    expect(waited).toHaveLength(1);
-    await expect(waited[0]).resolves.toEqual(undefined);
+      expect(response.status).toEqual(200);
+      expect(recorder.spans.map((span) => span.name)).toContain("worker.native_span");
+    } finally {
+      resetNativeTracingForTests();
+    }
   });
 
   type MappedFailure =

@@ -799,6 +799,10 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /workspaces/{workspaceId}/invitations/{invitationId}:
     parameters:
       - $ref: "#/components/parameters/WorkspaceIdPath"
@@ -862,6 +866,10 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /workspace-invitations/{token}:
     parameters:
       - $ref: "#/components/parameters/InvitationToken"
@@ -913,6 +921,12 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "410":
+          description: Invitation has been revoked or has expired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           $ref: "#/components/responses/RateLimited"
   /workspaces/{workspaceId}/members:
@@ -1243,6 +1257,8 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
   /installation/reporting:
+    parameters:
+      - $ref: "#/components/parameters/XWorkspaceId"
     get:
       tags: [Installation]
       operationId: getReportingPolicy
@@ -1276,7 +1292,7 @@ paths:
         override or a missing destination is never presented as working
         reporting.
       parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/ReportingIdempotencyKey"
       requestBody:
         required: true
         content:
@@ -1301,6 +1317,8 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
   /installation/reporting/feedback:
+    parameters:
+      - $ref: "#/components/parameters/XWorkspaceId"
     get:
       tags: [Installation]
       operationId: getReportingFeedback
@@ -1331,7 +1349,7 @@ paths:
         "prefer not to say", shares nothing. A retry reuses the recorded logical
         identity instead of creating a second response.
       parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/ReportingIdempotencyKey"
       requestBody:
         required: true
         content:
@@ -1356,6 +1374,8 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
   /installation/reporting/diagnostics:
+    parameters:
+      - $ref: "#/components/parameters/XWorkspaceId"
     post:
       tags: [Installation]
       operationId: ingestDiagnosticReport
@@ -3091,6 +3111,18 @@ components:
         minLength: 8
         maxLength: 128
         pattern: '^[\x20-\x7E]+$'
+    ReportingIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Retry key for an installation-reporting mutation. The server trims the
+        value and requires 1 to 200 characters; it does not restrict the
+        character set. Other mutations keep the stricter shared rule.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
     XWorkspaceId:
       name: X-Workspace-ID
       in: header
@@ -4247,15 +4279,15 @@ components:
           $ref: "#/components/schemas/ProviderFailureClass"
         error_name:
           type: string
-          maxLength: 80
-          description: Error type name; sanitized to a plain identifier.
+          description: |
+            Error type name; sanitized to a plain identifier. A value that is not a string
+            is replaced with `Error`.
         error_stack:
           type: string
-          maxLength: 8192
           description: |
             Raw stack text. Only allowlisted application frames survive
             sanitization; messages, URLs, query strings and identifiers are
-            dropped before transport.
+            dropped before transport. A value that is not a string is ignored.
     DiagnosticReportReceipt:
       type: object
       additionalProperties: false
@@ -5468,17 +5500,12 @@ components:
           format: uuid
         title_override:
           type: [string, "null"]
-          maxLength: 200
         description_override:
           type: [string, "null"]
-          maxLength: 5000
         hashtags:
           type: array
-          maxItems: 30
-          uniqueItems: true
           items:
             type: string
-            pattern: "^[^#\\s]+$"
         provider_options:
           oneOf:
             - $ref: "#/components/schemas/PostProviderOptions"
@@ -5545,7 +5572,6 @@ components:
     UpdatePostRequest:
       type: object
       additionalProperties: false
-      minProperties: 2
       required: [brand_profile_id]
       description: |
         Patch-style save of the same Post. Omitted fields stay unchanged;
@@ -5641,7 +5667,6 @@ components:
           format: uuid
         targets:
           type: array
-          minItems: 1
           maxItems: 20
           items:
             $ref: "#/components/schemas/PostTargetInput"
@@ -6131,6 +6156,34 @@ components:
         position:
           type: integer
           minimum: 0
+    SignatureTemplateInput:
+      type: object
+      additionalProperties: false
+      required: [id, name, body, is_default]
+      description: |
+        One reusable signature. body may use {brand_profile}, {platform}, and
+        {channel}; the composer resolves them against the actual target before
+        saving the Post snapshot.
+        Input form of SignatureTemplate: position is optional and ignored.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        is_default:
+          type: boolean
+        position:
+          description: |
+            Ignored on input: the server assigns each template's position from its
+            place in the array, so a missing, non-integer, negative, or stale value
+            is accepted and replaced.
     NotificationPreferences:
       type: object
       additionalProperties: false
@@ -6167,7 +6220,6 @@ components:
         recipients:
           type: array
           maxItems: 20
-          uniqueItems: true
           items:
             type: string
             format: email
@@ -6209,7 +6261,7 @@ components:
           type: array
           maxItems: 10
           items:
-            $ref: "#/components/schemas/SignatureTemplate"
+            $ref: "#/components/schemas/SignatureTemplateInput"
         notifications:
           $ref: "#/components/schemas/NotificationPreferences"
     FacebookPostType:
@@ -6575,24 +6627,18 @@ components:
     UpdateDistributionRequest:
       type: object
       additionalProperties: false
-      minProperties: 1
       properties:
         scheduled_at:
           type: string
           format: date-time
         title_override:
           type: [string, "null"]
-          maxLength: 200
         description_override:
           type: [string, "null"]
-          maxLength: 5000
         hashtags:
           type: array
-          maxItems: 30
-          uniqueItems: true
           items:
             type: string
-            pattern: "^[^#\\s]+$"
     CalendarEvent:
       type: object
       additionalProperties: false

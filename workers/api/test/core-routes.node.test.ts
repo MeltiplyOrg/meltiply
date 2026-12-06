@@ -380,7 +380,12 @@ describe("core API routes", () => {
       path: "/api/v1/asset-upload-sessions/00000000-0000-4000-8000-000000000601/parts",
     },
     {
-      body: { parts: [{ etag: "part-etag", part_number: 1 }] },
+      body: {
+        parts: [
+          { etag: "part-etag-1", part_number: 1 },
+          { etag: "part-etag-2", part_number: 2 },
+        ],
+      },
       method: "POST",
       path: "/api/v1/asset-upload-sessions/00000000-0000-4000-8000-000000000601/complete",
     },
@@ -1905,6 +1910,7 @@ describe("core API routes", () => {
           ...bearerHeaders,
           "Content-Type": "application/json",
           "Idempotency-Key": "reply-1",
+          traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
           "X-Request-ID": "reply-request",
         },
         method: "POST",
@@ -1921,6 +1927,7 @@ describe("core API routes", () => {
       "Thanks!",
       "reply-1",
       "reply-request",
+      expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/),
     );
   });
 

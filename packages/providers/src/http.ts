@@ -1,4 +1,9 @@
 import type { Platform } from "@meltiply/domain";
+import {
+  activeNativeTraceContext,
+  formatTraceparent,
+  parseTraceparent,
+} from "@meltiply/observability";
 
 import {
   classifyProviderFailure,
@@ -8,9 +13,10 @@ import {
   type ProviderRequestDiagnostic,
 } from "./failures";
 import { extractRateLimitBudget } from "./rate-limit";
-import type { ProviderRequestContext } from "./types";
+import type { ProviderHttpMethod, ProviderRequestContext } from "./types";
 
-export type ProviderHttpMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
+export type { ProviderHttpMethod } from "./types";
+
 export type ProviderHttpResponseType = "empty" | "json" | "json_or_empty";
 
 export interface ProviderHttpRequest {
@@ -263,9 +269,19 @@ export class ProviderHttpClient {
     };
 
     let response: Response;
+    const activeTrace = activeNativeTraceContext();
+    const inheritedTrace = parseTraceparent(context.traceparent);
+    const outboundTrace = activeTrace
+      ? {
+          spanId: activeTrace.spanId.toLowerCase(),
+          traceFlags: activeTrace.traceFlags.toString(16).padStart(2, "0"),
+          traceId: activeTrace.traceId.toLowerCase(),
+        }
+      : inheritedTrace;
     try {
       const headers = new Headers(request.headers);
       if (!headers.has("Accept")) headers.set("Accept", "application/json");
+      if (outboundTrace) headers.set("traceparent", formatTraceparent(outboundTrace));
       response = await this.#fetch.call(globalThis, url, {
         ...(request.body === undefined ? {} : { body: request.body }),
         cache: "no-store",

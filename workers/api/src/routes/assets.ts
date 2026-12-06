@@ -8,23 +8,12 @@ import {
 import { Effect } from "effect";
 import type { Hono } from "hono";
 
-import { CoreApiError } from "../api-errors";
 import { requireActor } from "../authorization";
-import type { AssetApiService } from "../asset-types";
+import * as contract from "../contract/assets";
+import { registerMutation, registerQuery } from "../contract/register";
 import { fromPromise } from "../effect/route";
-import { runRouteEffect } from "../effect/runtime";
 import type { ApiWorkerEnvironment } from "../env";
-import { errorResponse, idempotencyHeaders, jsonResponse, noContentResponse } from "../responses";
-import {
-  completedPartsField,
-  idempotencyKey,
-  jsonBody,
-  onlyKeys,
-  partNumbersField,
-  positiveIntegerField,
-  stringField,
-  uuidParam,
-} from "../validation";
+import { errorResponse } from "../responses";
 import type { CoreRouteServices } from "./shared";
 
 const expiryPattern = /^\d{1,15}$/;
@@ -105,201 +94,112 @@ export function registerAssetRoutes(
     });
   });
 
-  app.post("/api/v1/asset-upload-sessions", (c) => {
-    const storageLayer = services.resolveStorageLayer(c.env);
-    return runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    contract.createUploadSession,
+    (c, { body, idempotencyKey: key }) =>
       Effect.gen(function* () {
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() =>
-          onlyKeys(body, [
-            "asset_type",
-            "brand_profile_id",
-            "filename",
-            "content_type",
-            "file_size",
-            "title",
-          ]),
-        );
-        if (body.asset_type !== "image" && body.asset_type !== "video") {
-          return yield* Effect.fail(
-            new CoreApiError(400, "validation_error", "asset_type must be image or video."),
-          );
-        }
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const assetService = yield* fromPromise(services.assets);
-        const assetType = body.asset_type;
-        const input = yield* fromPromise(
-          () =>
-            ({
-              asset_type: assetType,
-              brand_profile_id: uuidParam(
-                stringField(body, "brand_profile_id"),
-                "brand_profile_id",
-              ),
-              content_type: stringField(body, "content_type"),
-              file_size: positiveIntegerField(body, "file_size"),
-              filename: stringField(body, "filename"),
-              title: stringField(body, "title"),
-            }) satisfies Parameters<AssetApiService["createUploadSession"]>[2],
-        );
-        const result = yield* assetService.createUploadSession(
+        return yield* assetService.createUploadSession(
           c.env,
           requireActor(c).claims,
-          input,
+          body,
           key,
           c.get("requestId"),
         );
-        return jsonResponse(result.value, 201, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
       }),
-      storageLayer,
-    );
-  });
+    services.resolveStorageLayer,
+  );
 
-  app.get("/api/v1/asset-upload-sessions/:sessionId", (c) => {
-    const storageLayer = services.resolveStorageLayer(c.env);
-    return runRouteEffect(
-      c,
+  registerQuery(
+    app,
+    contract.getUploadSession,
+    (c, { session_id: sessionId }) =>
       Effect.gen(function* () {
-        const sessionId = yield* fromPromise(() =>
-          uuidParam(c.req.param("sessionId"), "session_id"),
-        );
         const assetService = yield* fromPromise(services.assets);
-        const sessionResult = yield* assetService.getUploadSession(
-          c.env,
-          requireActor(c).claims,
-          sessionId,
-        );
-        return jsonResponse(sessionResult, 200, c.get("requestId"));
+        return yield* assetService.getUploadSession(c.env, requireActor(c).claims, sessionId);
       }),
-      storageLayer,
-    );
-  });
+    services.resolveStorageLayer,
+  );
 
-  app.delete("/api/v1/asset-upload-sessions/:sessionId", (c) => {
-    const storageLayer = services.resolveStorageLayer(c.env);
-    return runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    contract.abortUploadSession,
+    (c, { idempotencyKey: key, params: { session_id: sessionId } }) =>
       Effect.gen(function* () {
-        const sessionId = yield* fromPromise(() =>
-          uuidParam(c.req.param("sessionId"), "session_id"),
-        );
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const assetService = yield* fromPromise(services.assets);
-        const result = yield* assetService.abortUploadSession(
+        return yield* assetService.abortUploadSession(
           c.env,
           requireActor(c).claims,
           sessionId,
           key,
         );
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
       }),
-      storageLayer,
-    );
-  });
+    services.resolveStorageLayer,
+  );
 
-  app.post("/api/v1/asset-upload-sessions/:sessionId/parts", (c) => {
-    const storageLayer = services.resolveStorageLayer(c.env);
-    return runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    contract.createUploadPartUrls,
+    (c, { body, idempotencyKey: key, params: { session_id: sessionId } }) =>
       Effect.gen(function* () {
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["part_numbers"]));
-        const sessionId = yield* fromPromise(() =>
-          uuidParam(c.req.param("sessionId"), "session_id"),
-        );
-        const partNumbers = yield* fromPromise(() => partNumbersField(body));
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const assetService = yield* fromPromise(services.assets);
-        const urls = yield* assetService.createUploadPartUrls(
+        const value = yield* assetService.createUploadPartUrls(
           c.env,
           requireActor(c).claims,
           sessionId,
-          { part_numbers: partNumbers },
+          body,
           key,
         );
-        return jsonResponse(urls, 200, c.get("requestId"));
+        return { replayed: false as const, value };
       }),
-      storageLayer,
-    );
-  });
+    services.resolveStorageLayer,
+  );
 
-  app.post("/api/v1/asset-upload-sessions/:sessionId/complete", (c) => {
-    const storageLayer = services.resolveStorageLayer(c.env);
-    return runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    contract.completeUploadSession,
+    (c, { body, idempotencyKey: key, params: { session_id: sessionId } }) =>
       Effect.gen(function* () {
-        const body = yield* fromPromise(() => jsonBody(c, true));
-        yield* fromPromise(() => onlyKeys(body, ["parts"]));
-        const sessionId = yield* fromPromise(() =>
-          uuidParam(c.req.param("sessionId"), "session_id"),
-        );
-        const parts = yield* fromPromise(() => completedPartsField(body));
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const assetService = yield* fromPromise(services.assets);
-        const result = yield* assetService.completeUploadSession(
+        return yield* assetService.completeUploadSession(
           c.env,
           requireActor(c).claims,
           sessionId,
-          { parts },
+          body,
           key,
           c.get("requestId"),
         );
-        return jsonResponse(result.value, 202, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
       }),
-      storageLayer,
-    );
-  });
+    services.resolveStorageLayer,
+  );
 
-  app.get("/api/v1/assets/:assetId/download-url", (c) => {
-    const storageLayer = services.resolveStorageLayer(c.env);
-    return runRouteEffect(
-      c,
+  registerQuery(
+    app,
+    contract.getAssetDownloadUrl,
+    (c, { asset_id: assetId }) =>
       Effect.gen(function* () {
-        const assetId = yield* fromPromise(() => uuidParam(c.req.param("assetId"), "asset_id"));
         const assetService = yield* fromPromise(services.assets);
-        const result = yield* assetService.getAssetDownloadUrl(
-          c.env,
-          requireActor(c).claims,
-          assetId,
-        );
-        return jsonResponse(result, 200, c.get("requestId"));
+        return yield* assetService.getAssetDownloadUrl(c.env, requireActor(c).claims, assetId);
       }),
-      storageLayer,
-    );
-  });
+    services.resolveStorageLayer,
+  );
 
-  app.get("/api/v1/assets/:assetId/preview-url", (c) => {
-    const storageLayer = services.resolveStorageLayer(c.env);
-    return runRouteEffect(
-      c,
+  registerQuery(
+    app,
+    contract.getAssetPreviewUrl,
+    (c, { asset_id: assetId }) =>
       Effect.gen(function* () {
-        const assetId = yield* fromPromise(() => uuidParam(c.req.param("assetId"), "asset_id"));
         const assetService = yield* fromPromise(services.assets);
-        const result = yield* assetService.getAssetPreviewUrl(
-          c.env,
-          requireActor(c).claims,
-          assetId,
-        );
-        return jsonResponse(result, 200, c.get("requestId"));
+        return yield* assetService.getAssetPreviewUrl(c.env, requireActor(c).claims, assetId);
       }),
-      storageLayer,
-    );
-  });
+    services.resolveStorageLayer,
+  );
 
-  app.get("/api/v1/assets/:assetId", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const assetId = yield* fromPromise(() => uuidParam(c.req.param("assetId"), "asset_id"));
-        const assetService = yield* fromPromise(services.assets);
-        const result = yield* assetService.getAsset(c.env, requireActor(c).claims, assetId);
-        return jsonResponse(result, 200, c.get("requestId"));
-      }),
-    ),
+  registerQuery(app, contract.getAsset, (c, { asset_id: assetId }) =>
+    Effect.gen(function* () {
+      const assetService = yield* fromPromise(services.assets);
+      return yield* assetService.getAsset(c.env, requireActor(c).claims, assetId);
+    }),
   );
 }

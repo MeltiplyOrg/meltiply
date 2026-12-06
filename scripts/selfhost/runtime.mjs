@@ -13,6 +13,10 @@ function worker({ dist, metadata, workerBindings }, name) {
     compatibilityDate: built.compatibilityDate,
     compatibilityFlags: built.compatibilityFlags,
     bindings: workerBindings(name),
+    observability: {
+      enabled: true,
+      traces: { enabled: true, headSamplingRate: 1, persist: true },
+    },
   };
 }
 
@@ -86,6 +90,7 @@ export async function startRuntime(options) {
       telemetry: { enabled: false },
       resourcePersistencePath: resolve(options.dataDirectory, "resources"),
       unsafeLocalExplorer: false,
+      unsafeObservability: true,
       unsafeProxySharedSecret: options.proxySecret,
       workers: [
         frontendWorker(options),

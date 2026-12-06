@@ -10,6 +10,7 @@ export interface OutboxMessage {
   type: "outbox.event";
   version: 1;
   request_id?: string | null;
+  traceparent?: string | null;
 }
 
 export type NotificationKind = "publication_failed" | "channel_disconnected";
@@ -31,6 +32,7 @@ export interface ReplyWorkflowPayload {
   organization_id: string;
   request_id?: string | null;
   type: "reply.workflow";
+  traceparent?: string | null;
   version: 1;
 }
 
@@ -101,7 +103,10 @@ export function isOutboxMessage(value: unknown): value is OutboxMessage {
     typeof value.event_id === "string" &&
     typeof value.organization_id === "string" &&
     typeof value.aggregate_id === "string" &&
-    typeof value.topic === "string"
+    typeof value.topic === "string" &&
+    (value.traceparent === undefined ||
+      value.traceparent === null ||
+      typeof value.traceparent === "string")
   );
 }
 
@@ -115,7 +120,10 @@ export function isReplyWorkflowPayload(value: unknown): value is ReplyWorkflowPa
     typeof value.organization_id === "string" &&
     (value.request_id === undefined ||
       value.request_id === null ||
-      typeof value.request_id === "string")
+      typeof value.request_id === "string") &&
+    (value.traceparent === undefined ||
+      value.traceparent === null ||
+      typeof value.traceparent === "string")
   );
 }
 
@@ -151,6 +159,7 @@ export function replyWorkflowPayload(message: OutboxMessage): ReplyWorkflowPaylo
     event_id: message.event_id,
     organization_id: message.organization_id,
     request_id: message.request_id,
+    traceparent: message.traceparent,
     type: "reply.workflow",
     version: 1,
   };
@@ -163,6 +172,7 @@ export function replyWorkflowMessage(payload: ReplyWorkflowPayload): OutboxMessa
     organization_id: payload.organization_id,
     payload: { comment_id: payload.comment_id },
     request_id: payload.request_id,
+    traceparent: payload.traceparent,
     topic: "comment.reply.requested",
     type: "outbox.event",
     version: 1,

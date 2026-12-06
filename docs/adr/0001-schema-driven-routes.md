@@ -54,3 +54,37 @@ idempotent mutations, and the `X-Workspace-ID` header. A family needing more, su
 query parameters, empty or binary responses, or public operations, extends
 `operation.ts`, `register.ts`, and the generator together. Replace a shared component,
 such as an error response, only once every family using it is migrated.
+
+## Documented exceptions
+
+1. **Better Auth surface (`ALL /api/auth/*`, including `GET /api/auth/setup-status`):**
+   `GET /api/auth/setup-status` is not derived from a schema. It sits on the Better Auth
+   surface (`app.all("/api/auth/*", ...)` in `workers/api/src/app.ts`), outside the `/api/v1`
+   routes the generator owns, and its public policy lives in `auth-policy.ts`. `openapi.yaml`
+   keeps its hand-written entry, the conformance test pins it, and `openapi-routes check`
+   verifies it remains present.
+
+2. **Parameterless infrastructure and session-introspection endpoints (`GET /api/v1/health`,
+   `GET /api/v1/ready`, `GET /api/v1/users/me`):** Registered directly in
+   `workers/api/src/app.ts` because they accept no path, query, or body input (`c.req.*`
+   input parsing is still forbidden). Their response schemas remain pinned in `openapi.yaml`
+   and are verified by `openapi-routes check` (`missingOpenApiOperations`) and the worker
+   contract tests.
+
+3. **Signed binary media streaming proxy (`GET /api/v1/provider-media/*`):** Registered
+   directly in `workers/api/src/routes/assets.ts` to stream R2 bytes via HMAC-signed URLs
+   (`expires` and `signature` query parameters). Excluded from public `openapi.yaml` and the
+   JSON schema seam so binary streaming stays direct; both the lint rule and
+   `openapi-routes check` exempt only that exact `GET` route.
+
+4. **Internal schema-validated routes (`POST /operator/v1/distributions/{id}/reconciliation`
+   and `GET /api/v1/flows/{graph,runs,runs/{runId},runs/{runId}/steps}`):** Validated by
+   schemas in `contract/operator.ts` and `contract/flows.ts` via `registerMutation` /
+   `registerQuery`, but deliberately absent from `routeFamilies` and `openapi.yaml`. The
+   operator route answers only on the Cloudflare Access host and outside `/api/v1`, and the
+   flow explorer exists only in local and test builds. `internal-operations.node.test.ts` fails
+   if either appears in the public contract, and `openapi-routes check` exempts only those
+   exact five method+path operations. The operator operation carries its own transport rules
+   (`base`, `strictJson`): `application/json` only, and an 8 to 128 printable ASCII
+   `Idempotency-Key`, unlike the shared 1 to 200 character key that `/api/v1` mutations
+   accept.

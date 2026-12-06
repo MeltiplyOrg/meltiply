@@ -21,27 +21,19 @@ import {
   recordWorkspaceAuditBestEffort,
   recordWorkspaceAuditOnceBestEffort,
 } from "../audit";
-import { scheduleBackgroundWork } from "../background-continuation";
 import { fromPromise } from "../effect/route";
-import { runRouteEffect } from "../effect/runtime";
 import {
   applicationOrigin,
   type ApiWorkerEnv,
   type ApiWorkerEnvironment,
   type OAuthStateStub,
 } from "../env";
-import { idempotencyHeaders, jsonResponse, noContentResponse } from "../responses";
 import { tokenCipherFor } from "../token-credentials";
-import {
-  idempotencyKey,
-  jsonBody,
-  OAUTH_ROUTING_KEY_PATTERN,
-  onlyKeys,
-  platformParam,
-  stringField,
-  uuidParam,
-} from "../validation";
-import { optionalBrandProfileParam, type CoreRouteServices } from "./shared";
+import { OAUTH_ROUTING_KEY_PATTERN } from "../validation";
+import * as contract from "../contract/platforms";
+import { RedirectTo } from "../contract/operation";
+import { registerMutation, registerQuery } from "../contract/register";
+import type { CoreRouteServices } from "./shared";
 
 type Schemas = components["schemas"];
 
@@ -193,11 +185,11 @@ function publishingRequirementsBody(
 }
 
 function resolveSelectionRoutingKey(
-  rawSelectionId: string | undefined,
+  rawSelectionId: string,
   organizationId: string,
 ): Effect.Effect<{ routingKey: string; selectionId: string }, CoreApiError> {
   return Effect.gen(function* () {
-    const selectionId = rawSelectionId?.trim() ?? "";
+    const selectionId = rawSelectionId.trim();
     if (selectionId.length < 16 || selectionId.length > 256) {
       return yield* Effect.fail(new CoreApiError(404, "not_found", selectionNotFoundMessage));
     }
@@ -216,146 +208,120 @@ export function registerPlatformRoutes(
   app: Hono<ApiWorkerEnvironment>,
   services: CoreRouteServices,
 ): void {
-  app.get("/api/v1/platforms/capabilities", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const core = yield* fromPromise(services.service);
-        const capabilities = yield* fromPromise(() => core.platformCapabilities());
-        return jsonResponse({ capabilities }, 200, c.get("requestId"));
-      }),
-    ),
+  const providerLayer = () => createProviderServiceLive(services.registry());
+
+  registerQuery(app, contract.listPlatformCapabilities, () =>
+    Effect.gen(function* () {
+      const core = yield* fromPromise(services.service);
+      const capabilities = yield* fromPromise(() => core.platformCapabilities());
+      return { capabilities };
+    }),
   );
 
-  app.get("/api/v1/platforms", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const brandProfileId = yield* fromPromise(() => optionalBrandProfileParam(c));
-        const core = yield* fromPromise(services.service);
-        const accounts = yield* core.listPlatformAccounts(
-          c.env,
-          requireActor(c).claims,
-          brandProfileId,
-        );
-        return jsonResponse({ accounts }, 200, c.get("requestId"));
-      }),
-    ),
+  registerQuery(app, contract.listPlatformAccounts, (c, _params, query) =>
+    Effect.gen(function* () {
+      const core = yield* fromPromise(services.service);
+      const accounts = yield* core.listPlatformAccounts(
+        c.env,
+        requireActor(c).claims,
+        query.brand_profile_id,
+      );
+      return { accounts };
+    }),
   );
 
-  app.get("/api/v1/platforms/:accountId/publishing-requirements", (c) => {
-    const response = runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const accountId = yield* fromPromise(() =>
-          uuidParam(c.req.param("accountId"), "account_id"),
-        );
-        const requirements = yield* services.readPublicationRequirements(
+  registerQuery(
+    app,
+    contract.getPlatformPublishingRequirements,
+    (c, { account_id: accountId }) =>
+      services
+        .readPublicationRequirements(
           c.env,
           requireActor(c).claims,
           accountId,
           c.get("requestId"),
           services.registry(),
-        );
-        return jsonResponse(publishingRequirementsBody(requirements), 200, c.get("requestId"));
-      }),
-      createProviderServiceLive(services.registry()),
-    );
-    scheduleBackgroundWork(
-      c,
-      response.then(
-        () => undefined,
-        () => undefined,
-      ),
-    );
-    return response;
-  });
-
-  app.get("/api/v1/platforms/:platform/connect", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const selected = yield* fromPromise(() => platformParam(c.req.param("platform")));
-        const core = yield* fromPromise(services.service);
-        const capability = core
-          .platformCapabilities()
-          .find((candidate) => candidate.platform === selected);
-        if (!capability?.connect_available) {
-          return yield* Effect.fail(
-            new CoreApiError(
-              422,
-              "unsupported_capability",
-              `${selected} connection is not available.`,
-            ),
-          );
-        }
-        const adapter = services.registry().get(selected);
-        if (!adapter?.authorizationUrl || !adapter.exchangeAuthorizationCode) {
-          return yield* Effect.fail(
-            new CoreApiError(503, "provider_unavailable", `${selected} OAuth is not configured.`),
-          );
-        }
-        const actor = requireActor(c);
-        const organizationId = actor.workspace.id;
-        const routingKey = yield* fromPromise(() => oauthStateRoutingKey(organizationId));
-        const state = `${routingKey}.${randomBase64Url(32)}`;
-        const verifier = randomBase64Url(32);
-        const redirectUri = yield* fromPromise(() => oauthCallbackUrl(c.env, selected));
-        yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).create(state, {
-            expires_at: Date.now() + 10 * 60 * 1_000,
-            organization_id: organizationId,
-            pkce_verifier: verifier,
-            provider: selected,
-            redirect_path: "/channels",
-            user_id: actor.userId,
-          }),
-        );
-        const challenge = yield* fromPromise(() => pkceChallenge(verifier));
-        const authorizationUrl = new URL(
-          adapter.authorizationUrl({
-            codeChallenge: challenge,
-            redirectUri,
-            state,
-          }),
-        );
-        if (authorizationUrl.protocol !== "https:") {
-          return yield* Effect.fail(
-            new CoreApiError(
-              503,
-              "provider_unavailable",
-              `${selected} OAuth returned an insecure authorization URL.`,
-            ),
-          );
-        }
-        if (c.req.header("Accept")?.includes("application/json")) {
-          return jsonResponse(
-            { authorization_url: authorizationUrl.toString() },
-            200,
-            c.get("requestId"),
-          );
-        }
-        return Response.redirect(authorizationUrl.toString(), 307);
-      }),
-    ),
+        )
+        .pipe(Effect.map(publishingRequirementsBody)),
+    providerLayer,
+    { settleInBackground: true },
   );
 
-  app.get("/api/v1/platforms/:platform/callback", (c) =>
-    runRouteEffect(
-      c,
+  registerQuery(app, contract.startPlatformOAuth, (c, { platform: selected }) =>
+    Effect.gen(function* () {
+      const core = yield* fromPromise(services.service);
+      const capability = core
+        .platformCapabilities()
+        .find((candidate) => candidate.platform === selected);
+      if (!capability?.connect_available) {
+        return yield* Effect.fail(
+          new CoreApiError(
+            422,
+            "unsupported_capability",
+            `${selected} connection is not available.`,
+          ),
+        );
+      }
+      const adapter = services.registry().get(selected);
+      if (!adapter?.authorizationUrl || !adapter.exchangeAuthorizationCode) {
+        return yield* Effect.fail(
+          new CoreApiError(503, "provider_unavailable", `${selected} OAuth is not configured.`),
+        );
+      }
+      const actor = requireActor(c);
+      const organizationId = actor.workspace.id;
+      const routingKey = yield* fromPromise(() => oauthStateRoutingKey(organizationId));
+      const state = `${routingKey}.${randomBase64Url(32)}`;
+      const verifier = randomBase64Url(32);
+      const redirectUri = yield* fromPromise(() => oauthCallbackUrl(c.env, selected));
+      yield* fromPromise(() =>
+        oauthStateStub(c.env, routingKey).create(state, {
+          expires_at: Date.now() + 10 * 60 * 1_000,
+          organization_id: organizationId,
+          pkce_verifier: verifier,
+          provider: selected,
+          redirect_path: "/channels",
+          user_id: actor.userId,
+        }),
+      );
+      const challenge = yield* fromPromise(() => pkceChallenge(verifier));
+      const authorizationUrl = new URL(
+        adapter.authorizationUrl({
+          codeChallenge: challenge,
+          redirectUri,
+          state,
+        }),
+      );
+      if (authorizationUrl.protocol !== "https:") {
+        return yield* Effect.fail(
+          new CoreApiError(
+            503,
+            "provider_unavailable",
+            `${selected} OAuth returned an insecure authorization URL.`,
+          ),
+        );
+      }
+      if (c.req.header("Accept")?.includes("application/json")) {
+        return { authorization_url: authorizationUrl.toString() };
+      }
+      return new RedirectTo(authorizationUrl.toString());
+    }),
+  );
+
+  registerQuery(
+    app,
+    contract.completePlatformOAuth,
+    (c, { platform: selected }, query) =>
       Effect.gen(function* () {
-        const selected = yield* fromPromise(() => platformParam(c.req.param("platform")));
         const redirectTo = (outcome: string) =>
-          fromPromise(() => Response.redirect(frontendRedirect(c.env, selected, outcome), 302));
-        const state = c.req.query("state")?.trim() ?? "";
-        if (state.length < 16) {
-          return yield* redirectTo("state_invalid");
-        }
-        const routingKey = state.split(".", 1)[0] ?? "";
+          fromPromise(() => new RedirectTo(frontendRedirect(c.env, selected, outcome)));
+        const routingKey = query.state.split(".", 1)[0] ?? "";
         if (!OAUTH_ROUTING_KEY_PATTERN.test(routingKey)) {
           return yield* redirectTo("state_invalid");
         }
-        const record = yield* fromPromise(() => oauthStateStub(c.env, routingKey).consume(state));
+        const record = yield* fromPromise(() =>
+          oauthStateStub(c.env, routingKey).consume(query.state),
+        );
         if (
           !record ||
           record.provider !== selected ||
@@ -364,13 +330,13 @@ export function registerPlatformRoutes(
         ) {
           return yield* redirectTo("state_invalid");
         }
-        const providerError = c.req.query("error");
+        const providerError = query.error;
         if (providerError) {
           return yield* redirectTo(
             providerError === "access_denied" ? "consent_denied" : "provider_error",
           );
         }
-        const authorizationCode = c.req.query("code");
+        const authorizationCode = query.code;
         if (!authorizationCode) {
           return yield* redirectTo("missing_code");
         }
@@ -379,7 +345,7 @@ export function registerPlatformRoutes(
           return yield* redirectTo("provider_unavailable");
         }
         const codeVerifier = record.pkce_verifier;
-        const exchanged: OAuthExchangeResult | Response = yield* Effect.gen(function* () {
+        const exchanged: OAuthExchangeResult | RedirectTo = yield* Effect.gen(function* () {
           const redirectUri = yield* fromPromise(() => oauthCallbackUrl(c.env, selected));
           const providerService = yield* ProviderService;
           return yield* providerService.exchangeAuthorizationCode(
@@ -419,14 +385,14 @@ export function registerPlatformRoutes(
                   ...oauthExchangeDiagnostic(failure),
                 },
               );
-              return Response.redirect(frontendRedirect(c.env, selected, outcome), 302);
+              return new RedirectTo(frontendRedirect(c.env, selected, outcome));
             });
           }),
         );
-        if (exchanged instanceof Response) return exchanged;
+        if (exchanged instanceof RedirectTo) return exchanged;
         const discovered = "accounts" in exchanged ? exchanged.accounts : [exchanged];
         const selectionId = `${routingKey}.${randomBase64Url(32)}`;
-        const staged: Response | undefined = yield* Effect.gen(function* () {
+        const staged: RedirectTo | undefined = yield* Effect.gen(function* () {
           const cipher = tokenCipherFor(c.env);
           yield* fromPromise(() =>
             oauthStateStub(c.env, routingKey).createSelection(selectionId, {
@@ -489,36 +455,36 @@ export function registerPlatformRoutes(
                   ...errorDiagnostic(Cause.squash(cause)),
                 },
               );
-              return Response.redirect(frontendRedirect(c.env, selected, "connection_failed"), 302);
+              return new RedirectTo(frontendRedirect(c.env, selected, "connection_failed"));
             }),
           ),
         );
-        if (staged instanceof Response) return staged;
-        return yield* fromPromise(() =>
-          Response.redirect(
-            frontendRedirect(
-              c.env,
-              selected,
-              "select_account",
-              { selection_id: selectionId },
-              "/channels/connect",
+        if (staged instanceof RedirectTo) return staged;
+        return yield* fromPromise(
+          () =>
+            new RedirectTo(
+              frontendRedirect(
+                c.env,
+                selected,
+                "select_account",
+                { selection_id: selectionId },
+                "/channels/connect",
+              ),
             ),
-            302,
-          ),
         );
       }),
-      createProviderServiceLive(services.registry()),
-    ),
+    providerLayer,
+    {
+      onInvalidQuery: (c, { platform }) =>
+        fromPromise(() => new RedirectTo(frontendRedirect(c.env, platform, "state_invalid"))),
+    },
   );
 
-  app.delete("/api/v1/platforms/:accountId", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    contract.disconnectPlatformAccount,
+    (c, { idempotencyKey: disconnectKey, params: { account_id: accountId } }) =>
       Effect.gen(function* () {
-        const accountId = yield* fromPromise(() =>
-          uuidParam(c.req.param("accountId"), "account_id"),
-        );
-        const disconnectKey = yield* fromPromise(() => idempotencyKey(c));
         yield* services
           .revokeConnection(c.env, requireActor(c).claims, accountId, services.registry())
           .pipe(
@@ -565,61 +531,42 @@ export function registerPlatformRoutes(
           "channel.disconnect",
           disconnectKey,
         );
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
+        return { replayed: result.replayed };
       }),
-      createProviderServiceLive(services.registry()),
-    ),
+    providerLayer,
   );
 
-  app.get("/api/v1/oauth-selections/:selectionId", (c) =>
-    runRouteEffect(
-      c,
+  registerQuery(app, contract.getOAuthSelection, (c, { selection_id: rawSelectionId }) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      const { routingKey, selectionId } = yield* resolveSelectionRoutingKey(
+        rawSelectionId,
+        actor.workspace.id,
+      );
+      const selection = yield* fromPromise(() =>
+        oauthStateStub(c.env, routingKey).getSelection(selectionId, {
+          organizationId: actor.workspace.id,
+          userId: actor.userId,
+        }),
+      );
+      if (!selection) {
+        return yield* Effect.fail(new CoreApiError(404, "not_found", selectionNotFoundMessage));
+      }
+      return selection;
+    }),
+  );
+
+  registerMutation(
+    app,
+    contract.confirmOAuthSelection,
+    (c, { body, idempotencyKey: key, params: { selection_id: rawSelectionId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
         const { routingKey, selectionId } = yield* resolveSelectionRoutingKey(
-          c.req.param("selectionId"),
+          rawSelectionId,
           actor.workspace.id,
         );
-        const selection = yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).getSelection(selectionId, {
-            organizationId: actor.workspace.id,
-            userId: actor.userId,
-          }),
-        );
-        if (!selection) {
-          return yield* Effect.fail(new CoreApiError(404, "not_found", selectionNotFoundMessage));
-        }
-        return jsonResponse(selection, 200, c.get("requestId"));
-      }),
-    ),
-  );
-
-  app.post("/api/v1/oauth-selections/:selectionId/confirm", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        const { routingKey, selectionId } = yield* resolveSelectionRoutingKey(
-          c.req.param("selectionId"),
-          actor.workspace.id,
-        );
-        const key = yield* fromPromise(() => idempotencyKey(c));
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["account_id", "brand_profile_id"]));
-        const rawAccountId = yield* fromPromise(() => stringField(body, "account_id"));
-        const accountId = rawAccountId.trim();
-        if (!accountId || accountId.length > 255) {
-          return yield* Effect.fail(
-            new CoreApiError(
-              400,
-              "invalid_request",
-              "account_id must be a non-empty string under 255 characters.",
-            ),
-          );
-        }
-        const brandProfileId = yield* fromPromise(() =>
-          uuidParam(stringField(body, "brand_profile_id"), "brand_profile_id"),
-        );
+        const { account_id: accountId, brand_profile_id: brandProfileId } = body;
         const brandProfileService = yield* fromPromise(services.brandProfiles);
         const profile = yield* brandProfileService.getBrandProfile(
           c.env,
@@ -651,7 +598,7 @@ export function registerPlatformRoutes(
           return yield* Effect.fail(new CoreApiError(404, "not_found", selectionNotFoundMessage));
         }
         if (claim.status === "replayed") {
-          return noContentResponse(c.get("requestId"), idempotencyHeaders(true));
+          return { replayed: true };
         }
         if (claim.status === "invalid_account") {
           return yield* Effect.fail(new CoreApiError(400, "invalid_request", claim.message));
@@ -748,21 +695,20 @@ export function registerPlatformRoutes(
           targetId: accountId,
           targetType: "channel",
         });
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(false));
+        return { replayed: false };
       }),
-    ),
   );
 
-  app.delete("/api/v1/oauth-selections/:selectionId", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    contract.cancelOAuthSelection,
+    (c, { params: { selection_id: rawSelectionId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
         const { routingKey, selectionId } = yield* resolveSelectionRoutingKey(
-          c.req.param("selectionId"),
+          rawSelectionId,
           actor.workspace.id,
         );
-        yield* fromPromise(() => idempotencyKey(c));
         const result = yield* fromPromise(() =>
           oauthStateStub(c.env, routingKey).cancelSelection(selectionId, {
             organizationId: actor.workspace.id,
@@ -775,8 +721,7 @@ export function registerPlatformRoutes(
         if (result.status === "conflict") {
           return yield* Effect.fail(new CoreApiError(409, "invalid_state", result.message));
         }
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(false));
+        return { replayed: false };
       }),
-    ),
   );
 }

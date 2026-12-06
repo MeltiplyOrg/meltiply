@@ -16,7 +16,7 @@ const completedPartRule = "Every completed part requires an integer part_number 
 const completedPartsRule = "parts must contain 2 to 10000 items.";
 
 const assetType = z.enum(["image", "video"], { error: "asset_type must be image or video." });
-const AssetType = assetType.meta({ id: "AssetType" });
+export const AssetType = assetType.meta({ id: "AssetType" });
 
 const AssetStatus = z
   .enum(["pending_upload", "uploading", "processing", "ready", "failed", "deleting", "deleted"])

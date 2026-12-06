@@ -2,7 +2,9 @@ import { z } from "zod";
 
 export const noInput = z.undefined();
 
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429;
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 502 | 503;
+
+type RedirectStatus = 302 | 307;
 
 interface Operation<Params, Success> {
   readonly path: `/${string}`;
@@ -12,15 +14,19 @@ interface Operation<Params, Success> {
   readonly params: z.ZodType<Params>;
   readonly success: { readonly description: string; readonly schema: z.ZodType<Success> };
   readonly responseHeaders?: Readonly<Record<string, string>>;
+  readonly public?: boolean;
   readonly errors: readonly ErrorStatus[];
 }
 
-export interface QueryOperation<Params = unknown, Success = unknown> extends Operation<
-  Params,
-  Success
-> {
+export interface QueryOperation<
+  Params = unknown,
+  Success = unknown,
+  Query = unknown,
+> extends Operation<Params, Success> {
   readonly method: "get";
-  readonly status: 200;
+  readonly status: 200 | RedirectStatus;
+  readonly query?: z.ZodType<Query>;
+  readonly redirect?: { readonly status: RedirectStatus; readonly description: string };
 }
 
 export interface MutationOperation<
@@ -39,13 +45,18 @@ export interface RouteFamily {
   readonly prefix: `/${string}`;
   readonly additionalPrefixes?: readonly `/${string}`[];
   readonly pathParameters: Readonly<Record<string, string>>;
+  readonly queryParameters?: Readonly<Record<string, string>>;
   readonly operations: readonly (QueryOperation | MutationOperation)[];
 }
 
-export function defineQuery<Params, Success>(
-  operation: QueryOperation<Params, Success>,
-): QueryOperation<Params, Success> {
+export function defineQuery<Params, Success, Query = undefined>(
+  operation: QueryOperation<Params, Success, Query>,
+): QueryOperation<Params, Success, Query> {
   return operation;
+}
+
+export class RedirectTo {
+  constructor(readonly location: string) {}
 }
 
 export function defineMutation<Params, Body, Success>(

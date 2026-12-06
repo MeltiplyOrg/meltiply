@@ -23,6 +23,8 @@ const errorResponses = {
   415: "UnsupportedMediaType",
   422: "Unprocessable",
   429: "RateLimited",
+  502: "UpstreamError",
+  503: "ServiceUnavailable",
 } satisfies Record<ErrorStatus, string>;
 
 type Section = "parameters" | "paths" | "schemas";
@@ -45,6 +47,7 @@ const reference = (kind: "headers" | "parameters" | "responses", name: string) =
   $ref: `#/components/${kind}/${name}`,
 });
 const content = (schema: z.ZodType) => ({ "application/json": { schema } });
+const redirectHeaders = { Location: { schema: { type: "string", format: "uri" } } } as const;
 
 function route(tag: string, operation: QueryOperation | MutationOperation) {
   const body = operation.method === "get" ? undefined : operation.body;
@@ -57,16 +60,21 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
         ]),
       )
     : undefined;
+  const query = operation.method === "get" ? operation.query : undefined;
+  const redirect = operation.method === "get" ? operation.redirect : undefined;
+  const redirected = operation.status === 302 || operation.status === 307;
   return createRoute({
     tags: [tag],
     operationId: operation.operationId,
     summary: operation.summary,
     ...(operation.description !== undefined ? { description: operation.description } : {}),
+    ...(operation.public ? { security: [] } : {}),
     method: operation.method,
     path: operation.path,
     parameters: operation.method === "get" ? [] : [reference("parameters", "IdempotencyKey")],
     request: {
       ...(operation.params instanceof z.ZodObject ? { params: operation.params } : {}),
+      ...(query instanceof z.ZodObject ? { query } : {}),
       ...(body instanceof z.ZodObject
         ? { body: { required: bodyRequired, content: content(body) } }
         : {}),
@@ -75,15 +83,54 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
       [operation.status]: {
         description: operation.success.description,
         ...(responseHeaders ? { headers: responseHeaders } : {}),
+        ...(redirected ? { headers: redirectHeaders } : {}),
         ...(operation.success.schema instanceof z.ZodUndefined
           ? {}
           : { content: content(operation.success.schema) }),
       },
+      ...(redirect
+        ? { [redirect.status]: { description: redirect.description, headers: redirectHeaders } }
+        : {}),
       ...Object.fromEntries(
         operation.errors.map((status) => [status, reference("responses", errorResponses[status])]),
       ),
     },
   });
+}
+
+const jsonObject = z.record(z.string(), json);
+
+function constOverridesEnum(value: Json): Json {
+  if (Array.isArray(value)) return value.map(constOverridesEnum);
+  const object = jsonObject.safeParse(value);
+  if (!object.success) return value;
+  const entries = Object.entries(object.data);
+  const constant = object.data.const;
+  return Object.fromEntries(
+    entries.flatMap(([key, member]) =>
+      key === "enum" &&
+      constant !== undefined &&
+      Array.isArray(member) &&
+      member.length === 1 &&
+      member[0] === constant
+        ? []
+        : [[key, constOverridesEnum(member)]],
+    ),
+  );
+}
+
+function withoutSchemaDescription<Parameter extends { schema?: object }>(
+  parameter: Parameter,
+): Parameter {
+  if (!parameter.schema || "$ref" in parameter.schema) return parameter;
+  const { description: _description, ...schema } = parameter.schema as { description?: string };
+  return { ...parameter, schema };
+}
+
+function isPublic(family: RouteFamily, path: string): boolean {
+  return family.operations
+    .filter((operation) => operation.path === path)
+    .every((operation) => operation.public);
 }
 
 function familyNodes(family: RouteFamily): ContractNode[] {
@@ -101,16 +148,22 @@ function familyNodes(family: RouteFamily): ContractNode[] {
     const operations = (["get", "put", "post", "delete", "patch"] as const).flatMap((method) => {
       const operation = item[method];
       if (!operation) return [];
-      const own = (operation.parameters ?? []).filter((parameter) => {
-        if (!("in" in parameter) || parameter.in !== "path") return true;
+      const own = (operation.parameters ?? []).flatMap((parameter): (typeof parameter)[] => {
+        if (!("in" in parameter)) return [parameter];
+        if (parameter.in === "query") {
+          const component = family.queryParameters?.[parameter.name];
+          if (!component) return [parameter];
+          parameters.set(component, withoutSchemaDescription(parameter));
+          return [reference("parameters", component)];
+        }
+        if (parameter.in !== "path") return [parameter];
         const component = family.pathParameters[parameter.name];
-        if (!component || !parameter.schema || "$ref" in parameter.schema) {
+        if (!component || !parameter.schema) {
           throw new TypeError(`${path}: no component declared for parameter ${parameter.name}`);
         }
-        const { description: _description, ...schema } = parameter.schema;
-        parameters.set(component, { ...parameter, schema });
+        parameters.set(component, withoutSchemaDescription(parameter));
         shared.add(component);
-        return false;
+        return [];
       });
       return [[method, { ...operation, parameters: own.length > 0 ? own : undefined }] as const];
     });
@@ -118,7 +171,9 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       section: "paths" as const,
       name: path,
       value: {
-        parameters: [...shared, "XWorkspaceId"].map((name) => reference("parameters", name)),
+        parameters: [...shared, ...(isPublic(family, path) ? [] : ["XWorkspaceId"])].map((name) =>
+          reference("parameters", name),
+        ),
         ...Object.fromEntries(operations),
       },
     };
@@ -135,7 +190,10 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       name,
       value,
     })),
-  ].map((node) => ({ ...node, value: json.parse(JSON.parse(JSON.stringify(node.value))) }));
+  ].map((node) => ({
+    ...node,
+    value: constOverridesEnum(json.parse(JSON.parse(JSON.stringify(node.value)))),
+  }));
 }
 
 export function contractDrift(

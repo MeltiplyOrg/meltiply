@@ -7,6 +7,7 @@ import { z } from "zod";
 import { applyDrift, contractDrift } from "../scripts/openapi-routes";
 import { assetRoutes } from "../src/contract/assets";
 import { brandProfileRoutes, getBrandProfile } from "../src/contract/brand-profiles";
+import { completePlatformOAuth, platformRoutes } from "../src/contract/platforms";
 import type { RouteFamily } from "../src/contract/operation";
 
 const specification = readFileSync(
@@ -76,5 +77,42 @@ describe("route schemas and openapi.yaml", () => {
       "  /asset-upload-sessions/extra:\n    get:\n      responses:\n        '200':\n          description: Extra.\n  /asset-upload-sessions:\n",
     );
     expect(drifted([assetRoutes], extraPath)).toEqual(["paths /asset-upload-sessions/extra"]);
+  });
+
+  it("reports edited platform constraints, redirects, and public operations", () => {
+    const secured = specification.replace(
+      "      operationId: completePlatformOAuth\n      security: []\n",
+      "      operationId: completePlatformOAuth\n",
+    );
+    expect(drifted([platformRoutes], secured)).toEqual(["paths /platforms/{platform}/callback"]);
+
+    const unredirected = specification.replace('        "307":\n', '        "308":\n');
+    expect(drifted([platformRoutes], unredirected)).toEqual([
+      "paths /platforms/{platform}/connect",
+    ]);
+
+    const stateless = specification.replace(
+      "        - name: state\n          in: query\n          required: true\n",
+      "        - name: state\n          in: query\n          required: false\n",
+    );
+    expect(drifted([platformRoutes], stateless)).toEqual(["paths /platforms/{platform}/callback"]);
+
+    const extraPath = specification.replace(
+      "  /oauth-selections/{selection_id}:\n",
+      "  /oauth-selections/extra:\n    get:\n      responses:\n        '200':\n          description: Extra.\n  /oauth-selections/{selection_id}:\n",
+    );
+    expect(drifted([platformRoutes], extraPath)).toEqual(["paths /oauth-selections/extra"]);
+  });
+
+  it("drops the workspace header only from paths whose operations are all public", () => {
+    const operations = platformRoutes.operations.filter(
+      ({ path }) => path === completePlatformOAuth.path,
+    );
+    expect(operations).toEqual([completePlatformOAuth]);
+    const mixed: RouteFamily = {
+      ...platformRoutes,
+      operations: [{ ...completePlatformOAuth, public: false }],
+    };
+    expect(drifted([mixed])).toContain("paths /platforms/{platform}/callback");
   });
 });

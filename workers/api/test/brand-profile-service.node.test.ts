@@ -130,7 +130,7 @@ describe("BrandProfileService", () => {
   });
 
   describe("createBrandProfile", () => {
-    const input = { color: "#b91c1c", name: "Bravo" };
+    const input = { color: "#b91c1c" as const, name: "Bravo" };
 
     it("a new name", async () => {
       const { service, store } = setup();

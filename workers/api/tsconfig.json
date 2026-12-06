@@ -6,6 +6,7 @@
   "include": [
     "worker-configuration.d.ts",
     "src/**/*.ts",
+    "scripts/**/*.ts",
     "test/**/*.ts",
     "test-support/**/*.ts",
     "../../scripts/lib/preview-seed.ts",

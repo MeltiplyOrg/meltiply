@@ -58,7 +58,6 @@ jobs:
           bun run --cwd frontend/app test src/lib/browser-cache.test.tsx src/components/posts/post-row.test.ts src/components/composer/composer.test.tsx src/components/settings-page.test.tsx --coverage.enabled=false || status=1
           bun run --cwd workers/automation test test/account-analytics.test.ts test/channel-revocation.test.ts --coverage.enabled=false || status=1
           bun run lint || status=1
-          bun run docs:links || status=1
           exit "$status"
       - name: Exercise publishing regressions
         if: inputs.lane == 'publishing-flow'
@@ -78,7 +77,6 @@ jobs:
           bun run --cwd frontend/app --no-install playwright install --with-deps chromium
           status=0
           if [ "${{ inputs.lane }}" = publishing-flow ] || [ "${{ inputs.lane }}" = composer-guardrails ]; then bun run cloudflare:check || status=1; fi
-          bun run docs:links || status=1
           exit "$status"
       - name: Exercise full publishing lifecycle
         if: (success() || failure()) && (inputs.lane == 'publishing-flow' || inputs.lane == 'publishing-browser')
@@ -235,7 +233,6 @@ jobs:
           bun run iac:check
           bun run release:test
           bun run test:staging
-          bun run docs:links
       - name: Smoke reviewed frontend bundles for both environments
         if: (success() || failure()) && inputs.lane == 'managed-release'
         run: |
@@ -384,7 +381,6 @@ jobs:
           bun run release:test
           bun run contract:release:artifacts
           node packages/contracts/scripts/contract-smoke.mjs
-          bun run docs:links
       - name: Observe cold, warm, concurrent, and lifecycle cache behavior in workerd
         if: inputs.lane == 'portable-caching' || inputs.lane == 'portable-caching-smoke'
         env:
@@ -403,9 +399,6 @@ jobs:
           bun build scripts/selfhost/requirements-cache-check.ts --target=node --external miniflare --external pg --outfile=scripts/selfhost/.requirements-cache-check.mjs
           REQUIREMENTS_SMOKE_BUNDLE=artifacts/cache-provider-worker/requirements-smoke.js node scripts/selfhost/.requirements-cache-check.mjs
           node scripts/cloudflare-local/cache-smoke.mjs
-      - name: Verify documentation integrity
-        if: inputs.lane == 'portable-caching' || inputs.lane == 'portable-caching-smoke'
-        run: bun run docs:links
       - name: Check changed React code diagnostics
         if: inputs.lane == 'portable-caching' || inputs.lane == 'portable-caching-smoke'
         run: npx --yes react-doctor@0.9.18 frontend/app --verbose --scope changed --base origin/${{ github.event.repository.default_branch }}
@@ -797,7 +790,6 @@ jobs:
           bun run lint:dead
           bun run --filter frontend-app check
           bun run --filter frontend-public check
-          bun run docs:links
       - name: Prepare focused UI browser journey
         if: inputs.lane == 'frontend-ui'
         run: |

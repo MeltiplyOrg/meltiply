@@ -63,8 +63,6 @@ export default defineConfig({
       "lint/anti-slop/**",
       ".agents/**",
       ".claude/**",
-      ".opencode/**",
-      ".omp/**",
     ],
     rules: {
       "constructor-super": "error",

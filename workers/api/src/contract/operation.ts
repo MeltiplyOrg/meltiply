@@ -90,9 +90,9 @@ export class RedirectTo {
 }
 
 // A body already serialized as JSON: a stored idempotent response or a database `jsonb` column.
-export class VerbatimJson {
+export class VerbatimJson<Body = unknown> {
   constructor(
-    readonly body: unknown,
+    readonly body: Body,
     readonly wasReplayed = false,
   ) {}
 }

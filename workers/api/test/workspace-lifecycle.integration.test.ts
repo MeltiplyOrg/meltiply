@@ -31,7 +31,7 @@ const foreign = "20000000-0000-4000-8000-000000000002";
 const unknown = "20000000-0000-4000-8000-0000000000ff";
 const gammaUserId = "10000000-0000-4000-8000-000000000003";
 const alphaUserId = "10000000-0000-4000-8000-000000000001";
-const identities: Record<string, JwtIdentity> = {
+const identities = {
   admin: { email: "beta@meltiply.local", name: "Beta Admin", subject: "auth_user_local_beta" },
   editor: {
     email: "gamma@meltiply.local",
@@ -39,7 +39,7 @@ const identities: Record<string, JwtIdentity> = {
     subject: "auth_user_local_gamma",
   },
   owner: { email: "alpha@meltiply.local", name: "Alpha Creator", subject: "auth_user_local_alpha" },
-};
+} satisfies Record<string, JwtIdentity>;
 
 const errorBody = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 const jsonBody = z.record(z.string(), z.json());
@@ -52,7 +52,8 @@ function harness(failure: Failure = () => undefined) {
   const app = createApiApp({
     resolveActor: (environment, identity, request) =>
       resolveActor(environment, identity, request, "workspace-lifecycle-test"),
-    verifyJwtToken: async (_environment, token) => identities[token] ?? identities.owner!,
+    verifyJwtToken: async (_environment, token) =>
+      identities[token === "admin" || token === "editor" ? token : "owner"],
     workspaceLifecycle: {
       mailServiceLayer: createMailServiceTest({
         send: (message) => {

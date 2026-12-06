@@ -16,7 +16,7 @@ import {
 import * as installation from "./contract/installation";
 import { NoContentResult, VerbatimJson } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
-import * as workspaces from "./contract/workspaces";
+import { listWorkspaceAudit } from "./contract/workspace-audit";
 import { betterAuthFor, checkAuthRateLimit } from "./better-auth";
 import { withSystemTransactionEffect } from "./database";
 import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
@@ -209,7 +209,7 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
 
   registerQuery(
     app,
-    workspaces.listWorkspaceAudit,
+    listWorkspaceAudit,
     (c, { workspaceId }, { action, limit, offset, q: search, target_type: targetType }) =>
       Effect.gen(function* () {
         const entries = yield* withSystemTransactionEffect(c.env, (client) =>

@@ -54,3 +54,10 @@ idempotent mutations, and the `X-Workspace-ID` header. A family needing more, su
 query parameters, empty or binary responses, or public operations, extends
 `operation.ts`, `register.ts`, and the generator together. Replace a shared component,
 such as an error response, only once every family using it is migrated.
+
+## Documented exception
+
+`GET /api/auth/setup-status` is not derived from a schema. It sits on the Better Auth
+surface (`/api/auth`), outside the `/api/v1` routes the generator owns, and its public
+policy lives in `auth-policy.ts`. `openapi.yaml` keeps its hand-written entry, and the
+conformance test pins it, so the route cannot drift unnoticed.

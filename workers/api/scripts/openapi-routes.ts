@@ -68,6 +68,18 @@ function successHeaders(operation: QueryOperation | MutationOperation) {
   };
 }
 
+function idempotencyParameters(operation: QueryOperation | MutationOperation) {
+  return operation.method === "get" || operation.keyless
+    ? []
+    : [reference("parameters", "IdempotencyKey")];
+}
+
+function goneResponse(operation: QueryOperation | MutationOperation) {
+  return Object.fromEntries(
+    operation.gone ? [[410, { description: operation.gone, content: content(ErrorEnvelope) }]] : [],
+  );
+}
+
 function route(tag: string, operation: QueryOperation | MutationOperation) {
   const body =
     operation.method !== "get" && objectShape(operation.body) ? operation.body : undefined;
@@ -86,10 +98,7 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
     ...(operation.public ? { security: [] } : {}),
     method: operation.method,
     path: operation.path,
-    parameters:
-      operation.method === "get" || operation.keyless
-        ? []
-        : [reference("parameters", "IdempotencyKey")],
+    parameters: idempotencyParameters(operation),
     request: {
       ...(params ? { params } : {}),
       ...(query ? { query } : {}),
@@ -108,9 +117,7 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
         : {}),
       ...(conditional ? { 304: { description: "Not modified." } } : {}),
       ...(noContent ? { 204: { description: noContent.description } } : {}),
-      ...(operation.gone
-        ? { 410: { description: operation.gone, content: content(ErrorEnvelope) } }
-        : {}),
+      ...goneResponse(operation),
       ...Object.fromEntries(
         operation.errors.map((status) => [status, reference("responses", errorResponses[status])]),
       ),

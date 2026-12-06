@@ -1,6 +1,6 @@
 import { errorMessage } from "@meltiply/domain";
 import React, { useEffect, useRef, useState } from "react";
-import { useBlocker } from "@tanstack/react-router";
+import { deepEqual, useBlocker } from "@tanstack/react-router";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
 import { Alert } from "@meltiply/ui/alert";
@@ -17,14 +17,6 @@ import {
 import { useMeltiplyAuth } from "./auth-provider";
 import { authClient } from "@/lib/auth-client";
 import { useI18n } from "@/lib/i18n";
-
-function searchKey(search: Record<string, unknown>): string {
-  return JSON.stringify(
-    Object.keys(search)
-      .sort()
-      .map((key) => [key, search[key]]),
-  );
-}
 
 export function AccountSecurity(): React.ReactElement {
   const { user, signOut } = useMeltiplyAuth();
@@ -44,7 +36,7 @@ export function AccountSecurity(): React.ReactElement {
     shouldBlockFn: ({ current, next }) =>
       departureBlocked &&
       !signingOut.current &&
-      (current.pathname !== next.pathname || searchKey(current.search) !== searchKey(next.search)),
+      (current.pathname !== next.pathname || !deepEqual(current.search, next.search)),
     enableBeforeUnload: departureBlocked,
     withResolver: true,
   });

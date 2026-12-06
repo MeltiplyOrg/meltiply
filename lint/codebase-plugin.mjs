@@ -28,6 +28,7 @@ const workerEffectRunAllowed = [
 ];
 const workerEffectRunScoped = /\/(?:workers\/(?:api|automation|state)|packages\/[^/]+)\/src\//;
 const motionModePattern = /motion[-_]?mode/i;
+const errorTypeNamePattern = /Error$/;
 
 function readsErrorMessage(node) {
   if (node?.type === "CallExpression" && node.callee.type === "MemberExpression") {
@@ -489,6 +490,22 @@ const codebasePlugin = {
         },
         JSXIdentifier(node) {
           if (motionModePattern.test(node.name)) report(node);
+        },
+      }),
+    ),
+
+    "no-error-type-assertion": rule(
+      "Do not assert error types with `as *Error`. Narrow with `instanceof` or a typed helper instead.",
+      (_context, report) => ({
+        TSAsExpression(node) {
+          const annotation = node.typeAnnotation;
+          if (
+            annotation?.type === "TSTypeReference" &&
+            annotation.typeName?.type === "Identifier" &&
+            errorTypeNamePattern.test(annotation.typeName.name)
+          ) {
+            report(node);
+          }
         },
       }),
     ),

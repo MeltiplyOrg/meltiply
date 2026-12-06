@@ -455,6 +455,7 @@ export default defineConfig({
         ],
         rules: {
           "meltiply/no-chained-type-assertions": "error",
+          "meltiply/no-error-type-assertion": "error",
           "meltiply/no-error-message-classification": "error",
           "meltiply/no-platform-roster-literal": "error",
           "meltiply/no-sql-conditional-fragment": "error",

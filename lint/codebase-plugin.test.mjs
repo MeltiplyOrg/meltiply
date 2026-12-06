@@ -494,6 +494,27 @@ ruleTester.run("meltiply/no-motion-mode-branch", rule("no-motion-mode-branch"), 
   ],
 });
 
+ruleTester.run("meltiply/no-error-type-assertion", rule("no-error-type-assertion"), {
+  valid: [
+    {
+      code: "if (cause instanceof TerminalJobError) expect(cause.code).toBe('bad');",
+      filename: workerFile,
+    },
+  ],
+  invalid: [
+    {
+      code: "expect((error as TerminalJobError).code).toBe('bad');",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const err = cause as ProviderAdapterError;",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+  ],
+});
+
 ruleTester.run("meltiply/no-instanceof-promise", rule("no-instanceof-promise"), {
   valid: [
     {

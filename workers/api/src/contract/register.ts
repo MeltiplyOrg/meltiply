@@ -9,13 +9,27 @@ import type { IdempotentResult } from "../core-types";
 import { fromPromise } from "../effect/route";
 import { runRouteEffect } from "../effect/runtime";
 import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../env";
-import { idempotencyHeaders, jsonResponse, noContentResponse } from "../responses";
+import {
+  conditionalJsonResponse,
+  idempotencyHeaders,
+  jsonResponse,
+  noContentResponse,
+} from "../responses";
 import { idempotencyKey, jsonBody, onlyKeys } from "../validation";
-import { RedirectTo, type MutationOperation, type QueryOperation } from "./operation";
+import {
+  objectShape,
+  NoContentResult,
+  RedirectTo,
+  type MutationOperation,
+  type QueryOperation,
+} from "./operation";
 
 type MutationResult<Success> = [Success] extends [undefined]
   ? { replayed: boolean; value?: undefined }
   : IdempotentResult<Success>;
+
+const noStoreHeaders = { "Cache-Control": "no-store" };
+const codeOverride = z.enum(["invalid_request", "invalid_range"]);
 
 const pathParameterPattern = /\{(\w+)\}/g;
 const snakeSeparatorPattern = /_(\w)/g;
@@ -28,8 +42,23 @@ function honoPath(path: string): string {
   return `/api/v1${path.replace(pathParameterPattern, (_match, name: string) => `:${honoParameter(name)}`)}`;
 }
 
-function invalidInput(error: z.ZodError, code: "invalid_request" | "validation_error") {
-  return new CoreApiError(400, code, error.issues[0]?.message ?? "The request is invalid.");
+function invalidInput(
+  error: z.ZodError,
+  code: "invalid_request" | "validation_error",
+  order: readonly string[] = [],
+) {
+  const rank = (issue: z.core.$ZodIssue) => {
+    const index = order.indexOf(String(issue.path[0]));
+    return issue.path.length === 0 || index < 0 ? order.length : index;
+  };
+  const issue = error.issues.toSorted((left, right) => rank(left) - rank(right))[0];
+  const override =
+    issue?.code === "custom" ? codeOverride.safeParse(issue.params?.code) : undefined;
+  return new CoreApiError(
+    400,
+    override?.success ? override.data : code,
+    issue?.message ?? "The request is invalid.",
+  );
 }
 
 function parseInput<Output>(
@@ -39,7 +68,7 @@ function parseInput<Output>(
 ): Output {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
-  throw invalidInput(result.error, code);
+  throw invalidInput(result.error, code, Object.keys(objectShape(schema)?.shape ?? {}));
 }
 
 function readParams<Output>(
@@ -65,20 +94,25 @@ async function readBody<Output>(
   optional = false,
 ): Promise<Output> {
   const body = schema instanceof z.ZodUndefined ? undefined : await jsonBody(c, optional);
-  if (body && schema instanceof z.ZodObject) onlyKeys(body, Object.keys(schema.shape));
+  const shape = objectShape(schema);
+  if (body && shape) onlyKeys(body, Object.keys(shape.shape));
   return parseInput(schema, body, "validation_error");
 }
 
-function queryInput<Output>(c: Context<ApiWorkerEnvironment>, schema: z.ZodType<Output>) {
-  const value =
-    schema instanceof z.ZodObject
-      ? Object.fromEntries(
-          Object.keys(schema.shape).flatMap((name) => {
-            const raw = c.req.query(name);
-            return raw ? [[name, raw]] : [];
-          }),
-        )
-      : undefined;
+function queryInput<Output>(
+  c: Context<ApiWorkerEnvironment>,
+  schema: z.ZodType<Output>,
+  blank: readonly string[] = [],
+) {
+  const shape = objectShape(schema);
+  const value = shape
+    ? Object.fromEntries(
+        Object.keys(shape.shape).flatMap((name) => {
+          const raw = c.req.query(name);
+          return raw || (raw !== undefined && blank.includes(name)) ? [[name, raw]] : [];
+        }),
+      )
+    : undefined;
   return schema.safeParse(value);
 }
 
@@ -106,16 +140,31 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
       c,
       Effect.gen(function* () {
         const params = yield* fromPromise(() => readParams(c, operation.path, operation.params));
-        const parsed = queryInput(c, operation.query);
+        const parsed = queryInput(c, operation.query, operation.blankQuery);
         const value = parsed.success
           ? yield* handle(c, params, parsed.data)
           : hooks.onInvalidQuery
             ? yield* hooks.onInvalidQuery(c, params)
-            : yield* Effect.fail(invalidInput(parsed.error, "invalid_request"));
+            : yield* Effect.fail(
+                invalidInput(
+                  parsed.error,
+                  "invalid_request",
+                  operation.validationOrder ??
+                    Object.keys(objectShape(operation.query)?.shape ?? {}),
+                ),
+              );
         if (value instanceof RedirectTo) {
           return Response.redirect(value.location, operation.redirect?.status ?? 302);
         }
-        return jsonResponse(value, 200, c.get("requestId"));
+        if (operation.conditional) {
+          return yield* fromPromise(() => conditionalJsonResponse(c, value));
+        }
+        return jsonResponse(
+          value,
+          200,
+          c.get("requestId"),
+          operation.noStore ? noStoreHeaders : undefined,
+        );
       }),
       resolveLayer?.(c.env),
     );
@@ -138,7 +187,7 @@ export function registerMutation<Params, Body, Success, Failure, R = never>(
   handle: (
     c: Context<ApiWorkerEnvironment>,
     input: { body: Body; idempotencyKey: string; params: Params },
-  ) => Effect.Effect<MutationResult<Success>, Failure, RequestContext | R>,
+  ) => Effect.Effect<MutationResult<Success> | NoContentResult, Failure, RequestContext | R>,
   resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, never>,
 ): void {
   app.on(operation.method.toUpperCase(), honoPath(operation.path), (c) =>
@@ -151,8 +200,12 @@ export function registerMutation<Params, Body, Success, Failure, R = never>(
         );
         const key = yield* fromPromise(() => idempotencyKey(c));
         const result = yield* handle(c, { body, idempotencyKey: key, params });
-        const headers = idempotencyHeaders(result.replayed);
-        if (operation.status === 204) {
+        const replayed = result instanceof NoContentResult ? result.wasReplayed : result.replayed;
+        const headers = {
+          ...idempotencyHeaders(replayed),
+          ...(operation.noStore ? noStoreHeaders : {}),
+        };
+        if (result instanceof NoContentResult || operation.status === 204) {
           return noContentResponse(c.get("requestId"), headers);
         }
         return jsonResponse(result.value, operation.status, c.get("requestId"), headers);

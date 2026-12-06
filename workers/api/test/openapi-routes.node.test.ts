@@ -7,7 +7,9 @@ import { z } from "zod";
 import { applyDrift, contractDrift } from "../scripts/openapi-routes";
 import { assetRoutes } from "../src/contract/assets";
 import { brandProfileRoutes, getBrandProfile } from "../src/contract/brand-profiles";
+import { calendarRoutes, distributionRoutes } from "../src/contract/distributions";
 import { completePlatformOAuth, platformRoutes } from "../src/contract/platforms";
+import { postRoutes } from "../src/contract/posts";
 import type { RouteFamily } from "../src/contract/operation";
 
 const specification = readFileSync(
@@ -114,5 +116,56 @@ describe("route schemas and openapi.yaml", () => {
       operations: [{ ...completePlatformOAuth, public: false }],
     };
     expect(drifted([mixed])).toContain("paths /platforms/{platform}/callback");
+  });
+
+  it("reports edited Post, Distribution, and Calendar operations", () => {
+    const families = [postRoutes, distributionRoutes, calendarRoutes];
+    expect(drifted(families)).toEqual([]);
+
+    const described = specification.replace(
+      "Admin and Editor only. Contains secrets; responses are never cached.",
+      "Admin and Editor only.",
+    );
+    expect(drifted(families, described)).toEqual([
+      "paths /distributions/{distribution_id}/broadcast",
+    ]);
+
+    const unbounded = specification.replace(
+      '          maxItems: 20\n          items:\n            $ref: "#/components/schemas/PostTargetInput"\n    SignedUrlResponse',
+      '          minItems: 1\n          maxItems: 20\n          items:\n            $ref: "#/components/schemas/PostTargetInput"\n    SignedUrlResponse',
+    );
+    expect(drifted(families, unbounded)).toEqual(["schemas SchedulePostRequest"]);
+
+    const written = applyDrift(unbounded, contractDrift(unbounded, families));
+    expect(contractDrift(written, families)).toEqual([]);
+    expect(YAML.parse(written)).toEqual(YAML.parse(specification));
+  });
+
+  it("compares shared query parameters except for an implied required: false", () => {
+    const families = [distributionRoutes, calendarRoutes];
+    const start = "    Start:\n      name: start\n      in: query\n      required: false\n";
+    expect(specification).toContain(start);
+    const implied = specification.replace(
+      start,
+      "    Start:\n      name: start\n      in: query\n",
+    );
+    expect(drifted(families, implied)).toEqual([]);
+    const required = specification.replace(start, start.replace("false", "true"));
+    expect(drifted(families, required)).toEqual(["parameters Start"]);
+  });
+
+  it("leaves provider option schemas owned by the specification alone", () => {
+    const families = [postRoutes, distributionRoutes];
+    const edited = specification
+      .replace(
+        "Provider choices saved on a Post, including incomplete drafts.",
+        "Provider choices edited by hand.",
+      )
+      .replace(
+        "    ProviderPublishOptions:\n      type: object\n",
+        "    ProviderPublishOptions:\n      type: object\n      description: Edited by hand.\n",
+      );
+    expect(edited).not.toBe(specification);
+    expect(drifted(families, edited)).toEqual([]);
   });
 });

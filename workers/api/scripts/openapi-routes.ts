@@ -6,11 +6,12 @@ import YAML from "yaml";
 import { z } from "zod";
 
 import { routeFamilies } from "../src/contract/families";
-import type {
-  ErrorStatus,
-  MutationOperation,
-  QueryOperation,
-  RouteFamily,
+import {
+  objectShape,
+  type ErrorStatus,
+  type MutationOperation,
+  type QueryOperation,
+  type RouteFamily,
 } from "../src/contract/operation";
 
 const errorResponses = {
@@ -49,20 +50,33 @@ const reference = (kind: "headers" | "parameters" | "responses", name: string) =
 const content = (schema: z.ZodType) => ({ "application/json": { schema } });
 const redirectHeaders = { Location: { schema: { type: "string", format: "uri" } } } as const;
 
-function route(tag: string, operation: QueryOperation | MutationOperation) {
-  const body = operation.method === "get" ? undefined : operation.body;
-  const bodyRequired = operation.method === "get" ? true : !operation.bodyOptional;
-  const responseHeaders = operation.responseHeaders
-    ? Object.fromEntries(
-        Object.entries(operation.responseHeaders).map(([header, component]) => [
-          header,
-          reference("headers", component),
-        ]),
-      )
-    : undefined;
-  const query = operation.method === "get" ? operation.query : undefined;
-  const redirect = operation.method === "get" ? operation.redirect : undefined;
+function successHeaders(operation: QueryOperation | MutationOperation) {
+  const declared = Object.entries(operation.responseHeaders ?? {}).map(([header, definition]) => {
+    const named = z.string().safeParse(definition);
+    return [
+      header,
+      named.success ? reference("headers", named.data) : { schema: definition },
+    ] as const;
+  });
+  const conditional = operation.method === "get" && operation.conditional;
   const redirected = operation.status === 302 || operation.status === 307;
+  return {
+    ...Object.fromEntries(declared),
+    ...(conditional ? { ETag: { schema: { type: "string" } } } : {}),
+    ...(redirected ? redirectHeaders : {}),
+  };
+}
+
+function route(tag: string, operation: QueryOperation | MutationOperation) {
+  const body =
+    operation.method !== "get" && objectShape(operation.body) ? operation.body : undefined;
+  const bodyRequired = operation.method === "get" ? true : !operation.bodyOptional;
+  const query = operation.method === "get" ? objectShape(operation.query) : undefined;
+  const redirect = operation.method === "get" ? operation.redirect : undefined;
+  const conditional = operation.method === "get" && operation.conditional;
+  const noContent = operation.method === "get" ? undefined : operation.alsoNoContent;
+  const headers = successHeaders(operation);
+  const params = objectShape(operation.params);
   return createRoute({
     tags: [tag],
     operationId: operation.operationId,
@@ -73,17 +87,14 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
     path: operation.path,
     parameters: operation.method === "get" ? [] : [reference("parameters", "IdempotencyKey")],
     request: {
-      ...(operation.params instanceof z.ZodObject ? { params: operation.params } : {}),
-      ...(query instanceof z.ZodObject ? { query } : {}),
-      ...(body instanceof z.ZodObject
-        ? { body: { required: bodyRequired, content: content(body) } }
-        : {}),
+      ...(params ? { params } : {}),
+      ...(query ? { query } : {}),
+      ...(body ? { body: { required: bodyRequired, content: content(body) } } : {}),
     },
     responses: {
       [operation.status]: {
         description: operation.success.description,
-        ...(responseHeaders ? { headers: responseHeaders } : {}),
-        ...(redirected ? { headers: redirectHeaders } : {}),
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
         ...(operation.success.schema instanceof z.ZodUndefined
           ? {}
           : { content: content(operation.success.schema) }),
@@ -91,6 +102,8 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
       ...(redirect
         ? { [redirect.status]: { description: redirect.description, headers: redirectHeaders } }
         : {}),
+      ...(conditional ? { 304: { description: "Not modified." } } : {}),
+      ...(noContent ? { 204: { description: noContent.description } } : {}),
       ...Object.fromEntries(
         operation.errors.map((status) => [status, reference("responses", errorResponses[status])]),
       ),
@@ -127,6 +140,29 @@ function withoutSchemaDescription<Parameter extends { schema?: object }>(
   return { ...parameter, schema };
 }
 
+function queryComponents(
+  family: RouteFamily,
+  path: string,
+  method: "delete" | "get" | "patch" | "post" | "put",
+): Readonly<Record<string, string>> | undefined {
+  const operation = family.operations.find(
+    (candidate) => candidate.path === path && candidate.method === method,
+  );
+  return operation?.method === "get" ? operation.queryComponents : undefined;
+}
+
+function withoutDefaultRequired(value: Json): Json {
+  if (Array.isArray(value)) return value.map(withoutDefaultRequired);
+  const object = jsonObject.safeParse(value);
+  if (!object.success) return value;
+  const parameter = object.data.in !== undefined && object.data.required === false;
+  return Object.fromEntries(
+    Object.entries(object.data).flatMap(([key, member]) =>
+      parameter && key === "required" ? [] : [[key, withoutDefaultRequired(member)]],
+    ),
+  );
+}
+
 function isPublic(family: RouteFamily, path: string): boolean {
   return family.operations
     .filter((operation) => operation.path === path)
@@ -151,8 +187,8 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       const own = (operation.parameters ?? []).flatMap((parameter): (typeof parameter)[] => {
         if (!("in" in parameter)) return [parameter];
         if (parameter.in === "query") {
-          const component = family.queryParameters?.[parameter.name];
-          if (!component) return [parameter];
+          const component = queryComponents(family, path, method)?.[parameter.name];
+          if (!component) return [withoutSchemaDescription(parameter)];
           parameters.set(component, withoutSchemaDescription(parameter));
           return [reference("parameters", component)];
         }
@@ -190,10 +226,16 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       name,
       value,
     })),
-  ].map((node) => ({
-    ...node,
-    value: constOverridesEnum(json.parse(JSON.parse(JSON.stringify(node.value)))),
-  }));
+  ].flatMap((node) =>
+    node.section === "schemas" && family.externalSchemas?.includes(node.name)
+      ? []
+      : [
+          {
+            ...node,
+            value: constOverridesEnum(json.parse(JSON.parse(JSON.stringify(node.value)))),
+          },
+        ],
+  );
 }
 
 export function contractDrift(
@@ -211,7 +253,11 @@ export function contractDrift(
       .map((name) => ({ section: "paths" as const, name, value: undefined }));
     return [
       ...generated.filter(
-        (node) => !isDeepStrictEqual(committed[node.section][node.name], node.value),
+        (node) =>
+          !isDeepStrictEqual(
+            withoutDefaultRequired(committed[node.section][node.name] ?? null),
+            withoutDefaultRequired(node.value ?? null),
+          ),
       ),
       ...stray,
     ];

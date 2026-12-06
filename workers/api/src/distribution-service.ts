@@ -20,6 +20,7 @@ import type {
   CoreServiceError,
   DistributionFilters,
   DistributionPatch,
+  CancelDistributionResult,
   IdempotentResult,
 } from "./core-types";
 import {
@@ -37,6 +38,20 @@ type Schemas = components["schemas"];
 type Distribution = Schemas["Distribution"];
 type Platform = Schemas["Platform"];
 type DistributionStatus = Schemas["DistributionStatus"];
+type CancelOutcome = { body: Distribution; status: 202 } | { body: null; status: 204 };
+
+function cancelResult(
+  outcome:
+    | { body: unknown; replayed: true; status: number }
+    | ({ replayed: false } & CancelOutcome),
+): CancelDistributionResult {
+  if (outcome.status === 204 || outcome.body === null) {
+    return { replayed: outcome.replayed, status: 204 };
+  }
+  return outcome.replayed
+    ? { replayed: true, status: 202, value: outcome.body }
+    : { replayed: false, status: 202, value: outcome.body };
+}
 
 const distributionPhase = {
   scheduled: "pending",
@@ -632,13 +647,13 @@ export function createDistributionMethods(
       idempotencyKey: string,
       requestId?: string,
       traceparent?: string,
-    ): Effect.Effect<IdempotentResult<unknown> & { status: 202 | 204 }, CoreServiceError> {
+    ): Effect.Effect<CancelDistributionResult, CoreServiceError> {
       return Effect.gen(function* () {
         const requestHash = yield* hashIdempotencyRequestEffect(id);
         const outcome = yield* withTenantTransactionEffectOverride(env, session, (client) =>
           Effect.gen(function* () {
             const organizationId = yield* activeOrganizationIdEffect(client);
-            return yield* withIdempotentMutationStatus(
+            return yield* withIdempotentMutationStatus<CancelOutcome>(
               client,
               organizationId,
               "cancel-distribution",
@@ -697,11 +712,7 @@ export function createDistributionMethods(
             );
           }),
         );
-        return {
-          replayed: outcome.replayed,
-          status: outcome.status === 204 ? 204 : 202,
-          value: outcome.body,
-        };
+        return cancelResult(outcome);
       });
     },
 

@@ -5,29 +5,23 @@ import {
   analyticsFormatParam,
   analyticsMetricParam,
   booleanParam,
-  dateField,
   dateRange,
   enumParam,
   integerParam,
+  isRfc3339,
   onlyKeys,
   optionalDateParam,
   optionalStringField,
   platformParam,
-  POST_STATUS_VALUES,
-  postTextField,
-  postTitleField,
   REPLY_STATUS_VALUES,
-  stringArrayField,
   stringField,
   textParam,
-  uuidArrayField,
   uuidParam,
   validateDateSpan,
   workspaceNameValue,
 } from "../src/validation";
 
 const UUID_1 = "00000000-0000-4000-8000-000000000001";
-const UUID_2 = "00000000-0000-4000-8000-000000000002";
 
 function thrownBy(call: () => void): Error | undefined {
   try {
@@ -41,16 +35,15 @@ function thrownBy(call: () => void): Error | undefined {
 
 describe("enumParam and platformParam", () => {
   it.each([
-    ["post status", "draft", "status", POST_STATUS_VALUES, "draft"],
     ["reply status", "replied", "reply_status", REPLY_STATUS_VALUES, "replied"],
-    ["undefined", undefined, "status", POST_STATUS_VALUES, undefined],
-    ["empty string", "", "status", POST_STATUS_VALUES, undefined],
+    ["undefined", undefined, "reply_status", REPLY_STATUS_VALUES, undefined],
+    ["empty string", "", "reply_status", REPLY_STATUS_VALUES, undefined],
   ])("accepts %s", (_example, value, name, allowed, expected) => {
     expect(enumParam(value, name, allowed as ReadonlySet<string>)).toEqual(expected);
   });
 
   it("rejects values outside the enum set", () => {
-    expect(thrownBy(() => enumParam("unknown", "status", POST_STATUS_VALUES))).toEqual(
+    expect(thrownBy(() => enumParam("unknown", "status", REPLY_STATUS_VALUES))).toEqual(
       new CoreApiError(400, "invalid_request", "status is invalid."),
     );
   });
@@ -161,22 +154,20 @@ describe("textParam, uuidParam, integerParam, booleanParam", () => {
   });
 });
 
-describe("dateField, optionalDateParam, dateRange, validateDateSpan", () => {
+describe("isRfc3339, optionalDateParam, dateRange, validateDateSpan", () => {
   it("parses RFC3339 timestamps", () => {
     const iso = "2026-01-15T10:30:00Z";
-    expect(dateField({ scheduled_at: iso }, "scheduled_at")).toEqual(new Date(iso));
+    expect(isRfc3339(iso)).toBe(true);
     expect(optionalDateParam(iso, "since")).toEqual(new Date(iso));
     expect(optionalDateParam(undefined, "since")).toEqual(undefined);
   });
 
   it.each([
-    ["non-string", { scheduled_at: 123 }],
-    ["non-RFC3339 format", { scheduled_at: "2026-01-15" }],
-    ["impossible month", { scheduled_at: "2026-99-01T00:00:00Z" }],
-  ])("dateField rejects %s", (_example, body) => {
-    expect(thrownBy(() => dateField(body, "scheduled_at"))).toEqual(
-      new CoreApiError(400, "validation_error", "scheduled_at must be an RFC3339 timestamp."),
-    );
+    ["a bare date", "2026-01-15"],
+    ["an impossible month", "2026-99-01T00:00:00Z"],
+    ["a time without an offset", "2026-01-15T10:30:00"],
+  ])("isRfc3339 rejects %s", (_example, value) => {
+    expect(isRfc3339(value)).toBe(false);
   });
 
   it("accepts a range up to maximumDays", () => {
@@ -211,37 +202,6 @@ describe("body field validators", () => {
     );
   });
 
-  it("uuidArrayField accepts unique UUIDs, null, undefined and rejects repeats or bad entries", () => {
-    expect(uuidArrayField({}, "asset_ids")).toEqual(undefined);
-    expect(uuidArrayField({ asset_ids: null }, "asset_ids")).toEqual(null);
-    expect(uuidArrayField({ asset_ids: [UUID_1, UUID_2] }, "asset_ids")).toEqual([UUID_1, UUID_2]);
-    expect(thrownBy(() => uuidArrayField({ asset_ids: [UUID_1, UUID_1] }, "asset_ids"))).toEqual(
-      new CoreApiError(400, "validation_error", "asset_ids must not repeat an asset."),
-    );
-    expect(thrownBy(() => uuidArrayField({ asset_ids: ["bad"] }, "asset_ids"))).toEqual(
-      new CoreApiError(400, "validation_error", "asset_ids must be an array of valid UUIDs."),
-    );
-  });
-
-  it("postTitleField and postTextField validate bounds and control characters", () => {
-    expect(postTitleField({ title: "  Launch  " }, "title")).toEqual("Launch");
-    expect(thrownBy(() => postTitleField({ title: "a".repeat(201) }, "title"))).toEqual(
-      new CoreApiError(
-        400,
-        "validation_error",
-        "title must be a string of at most 200 characters.",
-      ),
-    );
-    expect(postTextField({ text: "Line 1\nLine 2" }, "text")).toEqual("Line 1\nLine 2");
-    expect(thrownBy(() => postTextField({ text: "bad\u0000text" }, "text"))).toEqual(
-      new CoreApiError(
-        400,
-        "validation_error",
-        "text must be a string of at most 10000 characters.",
-      ),
-    );
-  });
-
   it("the workspace name validator enforces allowed formats", () => {
     expect(workspaceNameValue("  Acme  ", "name")).toEqual("Acme");
     expect(thrownBy(() => workspaceNameValue(" ", "name"))).toEqual(
@@ -256,6 +216,5 @@ describe("body field validators", () => {
   it("scalar field validators enforce types", () => {
     expect(stringField({ a: "ok" }, "a")).toEqual("ok");
     expect(optionalStringField({ a: null }, "a")).toEqual(null);
-    expect(stringArrayField({ tags: ["a"] }, "tags")).toEqual(["a"]);
   });
 });

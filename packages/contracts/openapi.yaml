@@ -5468,17 +5468,12 @@ components:
           format: uuid
         title_override:
           type: [string, "null"]
-          maxLength: 200
         description_override:
           type: [string, "null"]
-          maxLength: 5000
         hashtags:
           type: array
-          maxItems: 30
-          uniqueItems: true
           items:
             type: string
-            pattern: "^[^#\\s]+$"
         provider_options:
           oneOf:
             - $ref: "#/components/schemas/PostProviderOptions"
@@ -5545,7 +5540,6 @@ components:
     UpdatePostRequest:
       type: object
       additionalProperties: false
-      minProperties: 2
       required: [brand_profile_id]
       description: |
         Patch-style save of the same Post. Omitted fields stay unchanged;
@@ -5641,7 +5635,6 @@ components:
           format: uuid
         targets:
           type: array
-          minItems: 1
           maxItems: 20
           items:
             $ref: "#/components/schemas/PostTargetInput"
@@ -6575,24 +6568,18 @@ components:
     UpdateDistributionRequest:
       type: object
       additionalProperties: false
-      minProperties: 1
       properties:
         scheduled_at:
           type: string
           format: date-time
         title_override:
           type: [string, "null"]
-          maxLength: 200
         description_override:
           type: [string, "null"]
-          maxLength: 5000
         hashtags:
           type: array
-          maxItems: 30
-          uniqueItems: true
           items:
             type: string
-            pattern: "^[^#\\s]+$"
     CalendarEvent:
       type: object
       additionalProperties: false

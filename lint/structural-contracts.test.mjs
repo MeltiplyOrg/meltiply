@@ -164,7 +164,10 @@ test("publication trace carriers survive every asynchronous boundary", () => {
   const relay = readFileSync(join(repositoryRoot, "workers/automation/src/outbox.ts"), "utf8");
   const consumer = readFileSync(join(repositoryRoot, "workers/automation/src/index.ts"), "utf8");
   const providerHttp = readFileSync(join(repositoryRoot, "packages/providers/src/http.ts"), "utf8");
-  const traceHelpers = readFileSync(join(repositoryRoot, "workers/automation/src/trace.ts"), "utf8");
+  const traceHelpers = readFileSync(
+    join(repositoryRoot, "workers/automation/src/trace.ts"),
+    "utf8",
+  );
   const replyWorkflow = readFileSync(
     join(repositoryRoot, "workers/automation/src/messages.ts"),
     "utf8",

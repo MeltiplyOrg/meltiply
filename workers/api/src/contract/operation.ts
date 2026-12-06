@@ -6,6 +6,11 @@ export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 
 
 type RedirectStatus = 302 | 307;
 
+interface InlineHeader {
+  readonly type: "string";
+  readonly const?: string;
+}
+
 interface Operation<Params, Success> {
   readonly path: `/${string}`;
   readonly operationId: string;
@@ -13,7 +18,8 @@ interface Operation<Params, Success> {
   readonly description?: string;
   readonly params: z.ZodType<Params>;
   readonly success: { readonly description: string; readonly schema: z.ZodType<Success> };
-  readonly responseHeaders?: Readonly<Record<string, string>>;
+  readonly responseHeaders?: Readonly<Record<string, string | InlineHeader>>;
+  readonly noStore?: boolean;
   readonly public?: boolean;
   readonly errors: readonly ErrorStatus[];
 }
@@ -26,6 +32,10 @@ export interface QueryOperation<
   readonly method: "get";
   readonly status: 200 | RedirectStatus;
   readonly query: z.ZodType<Query>;
+  readonly queryComponents?: Readonly<Record<string, string>>;
+  readonly validationOrder?: readonly string[];
+  readonly blankQuery?: readonly string[];
+  readonly conditional?: boolean;
   readonly redirect?: { readonly status: RedirectStatus; readonly description: string };
 }
 
@@ -38,6 +48,7 @@ export interface MutationOperation<
   readonly status: 200 | 201 | 202 | 204;
   readonly body: z.ZodType<Body>;
   readonly bodyOptional?: boolean;
+  readonly alsoNoContent?: { readonly description: string };
 }
 
 export interface RouteFamily {
@@ -45,8 +56,14 @@ export interface RouteFamily {
   readonly prefix: `/${string}`;
   readonly additionalPrefixes?: readonly `/${string}`[];
   readonly pathParameters: Readonly<Record<string, string>>;
-  readonly queryParameters?: Readonly<Record<string, string>>;
+  readonly externalSchemas?: readonly string[];
   readonly operations: readonly (QueryOperation | MutationOperation)[];
+}
+
+export function objectShape(schema: z.core.$ZodType): z.ZodObject | undefined {
+  if (schema instanceof z.ZodObject) return schema;
+  if (schema instanceof z.ZodPipe) return objectShape(schema.out);
+  return undefined;
 }
 
 export function defineQuery<Params, Success, Query>(
@@ -57,6 +74,10 @@ export function defineQuery<Params, Success, Query>(
 
 export class RedirectTo {
   constructor(readonly location: string) {}
+}
+
+export class NoContentResult {
+  constructor(readonly wasReplayed: boolean) {}
 }
 
 export function defineMutation<Params, Body, Success>(

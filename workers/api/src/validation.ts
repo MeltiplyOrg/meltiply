@@ -1,7 +1,6 @@
 import { Predicate } from "effect";
 import type { components } from "@meltiply/contracts/schema";
-import { codePointLength, isPlatform, isUuid, type Platform } from "@meltiply/domain";
-import { parseProviderWireOptions, type ParsedPostProviderOptions } from "@meltiply/providers";
+import { isPlatform, isUuid, type Platform } from "@meltiply/domain";
 import type { Context } from "hono";
 import { z } from "zod";
 
@@ -9,8 +8,8 @@ import { CoreApiError } from "./api-errors";
 import type { ApiWorkerEnvironment } from "./env";
 
 const timezoneOffsetPattern = /^[+-]/;
-const controlCharactersPattern = /[\x00-\x1F\x7F]/;
-const unsafePostTextPattern = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
+export const controlCharactersPattern = /[\x00-\x1F\x7F]/;
+export const unsafePostTextPattern = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 const integerPattern = /^\d+$/;
 
 type Schemas = components["schemas"];
@@ -24,7 +23,6 @@ function memberOf<T extends string>(values: ReadonlySet<T>, value: string): valu
   return set.has(value);
 }
 type ReplyStatus = Schemas["ReplyStatus"];
-type PostStatus = Schemas["PostStatus"];
 type AnalyticsMetric = Schemas["AnalyticsMetric"];
 
 export const queueConfigurationSchema = z.strictObject({
@@ -63,57 +61,6 @@ export const queuePatchSchema = queueConfigurationSchema.partial({
 });
 export const queueScopeSchema = z.strictObject({ brand_profile_id: z.uuid() });
 export type QueueConfiguration = z.infer<typeof queueConfigurationSchema>;
-
-export const POST_STATUS_VALUES: ReadonlySet<PostStatus> = new Set<PostStatus>(["draft", "active"]);
-
-export function uuidArrayField(
-  body: Record<string, unknown>,
-  name: string,
-): string[] | null | undefined {
-  const value = body[name];
-  if (value === undefined || value === null) return value;
-  if (
-    !Array.isArray(value) ||
-    !value.every((item): item is string => Predicate.isString(item) && isUuid(item))
-  ) {
-    throw new CoreApiError(400, "validation_error", `${name} must be an array of valid UUIDs.`);
-  }
-  const ids = value;
-  if (new Set(ids).size !== ids.length) {
-    throw new CoreApiError(400, "validation_error", `${name} must not repeat an asset.`);
-  }
-  return ids;
-}
-
-export function postTitleField(body: Record<string, unknown>, name: string): string | undefined {
-  const value = body[name];
-  if (value === undefined) return undefined;
-  if (typeof value !== "string" || value.length > 200 || controlCharactersPattern.test(value)) {
-    throw new CoreApiError(
-      400,
-      "validation_error",
-      `${name} must be a string of at most 200 characters.`,
-    );
-  }
-  return value.trim();
-}
-
-export function postTextField(body: Record<string, unknown>, name: string): string | undefined {
-  const value = body[name];
-  if (value === undefined) return undefined;
-  if (
-    typeof value !== "string" ||
-    codePointLength(value) > 10_000 ||
-    unsafePostTextPattern.test(value)
-  ) {
-    throw new CoreApiError(
-      400,
-      "validation_error",
-      `${name} must be a string of at most 10000 characters.`,
-    );
-  }
-  return value;
-}
 
 export const REPLY_STATUS_VALUES: ReadonlySet<ReplyStatus> = new Set<ReplyStatus>([
   "not_replied",
@@ -154,30 +101,6 @@ export function analyticsFormatParam(
     throw new CoreApiError(400, "invalid_request", "format is invalid.");
   }
   return value;
-}
-
-export const DISTRIBUTION_STATUS_VALUES: ReadonlySet<Schemas["DistributionStatus"]> = new Set([
-  "scheduled",
-  "queued",
-  "processing",
-  "awaiting_provider",
-  "delivered",
-  "published",
-  "failed",
-  "cancel_requested",
-  "cancelled",
-  "needs_reconciliation",
-]);
-
-export function parseProviderOptionsField(
-  body: Record<string, unknown>,
-): ParsedPostProviderOptions | undefined {
-  if (body.provider_options === undefined) return undefined;
-  const parsed = parseProviderWireOptions(body.provider_options);
-  if (!parsed.ok) {
-    throw new CoreApiError(400, "validation_error", parsed.message);
-  }
-  return parsed.value;
 }
 
 export const OAUTH_ROUTING_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
@@ -238,16 +161,8 @@ function dateParam(value: string | undefined, name: string): Date {
   return parsed;
 }
 
-export function dateField(body: Record<string, unknown>, name: string): Date {
-  const value = body[name];
-  if (typeof value !== "string" || !RFC3339_PATTERN.test(value)) {
-    throw new CoreApiError(400, "validation_error", `${name} must be an RFC3339 timestamp.`);
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new CoreApiError(400, "validation_error", `${name} must be an RFC3339 timestamp.`);
-  }
-  return parsed;
+export function isRfc3339(value: string): boolean {
+  return RFC3339_PATTERN.test(value) && !Number.isNaN(new Date(value).getTime());
 }
 
 export function optionalDateParam(value: string | undefined, name: string): Date | undefined {
@@ -373,18 +288,6 @@ export function optionalStringField(
   if (value === undefined || value === null) return value;
   if (typeof value !== "string") {
     throw new CoreApiError(400, "validation_error", `${name} must be a string or null.`);
-  }
-  return value;
-}
-
-export function stringArrayField(
-  body: Record<string, unknown>,
-  name: string,
-): string[] | undefined {
-  const value = body[name];
-  if (value === undefined) return undefined;
-  if (!Array.isArray(value) || !value.every((item): item is string => Predicate.isString(item))) {
-    throw new CoreApiError(400, "validation_error", `${name} must be an array of strings.`);
   }
   return value;
 }

@@ -22,7 +22,7 @@ const AssetStatus = z
   .enum(["pending_upload", "uploading", "processing", "ready", "failed", "deleting", "deleted"])
   .meta({ id: "AssetStatus" });
 
-const FailureSummary = z
+export const FailureSummary = z
   .strictObject({
     code: z.string(),
     message: z.string(),
@@ -31,7 +31,7 @@ const FailureSummary = z
   })
   .meta({ id: "FailureSummary" });
 
-const Asset = z
+export const Asset = z
   .strictObject({
     id: uuid,
     org_id: uuid,

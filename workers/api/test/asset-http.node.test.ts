@@ -6,6 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
 import { createApiApp } from "../src/app";
+import { completeUploadFingerprint } from "../src/asset-service";
 import type { AssetApiService } from "../src/asset-types";
 import { fakeCoreService, fakeEnv } from "../test-support/fakes";
 
@@ -248,6 +249,7 @@ describe("Asset request errors are byte-stable", () => {
     [{ extra: 1 }, unknownField],
     ['{"__proto__":1}', unknownField],
     [{ parts: "nope" }, "parts must be an array."],
+    [{ parts: [] }, completedPartsRule],
     [{ parts: [{ etag: "e1", part_number: 1 }] }, completedPartsRule],
     [
       {
@@ -549,5 +551,29 @@ describe("Asset operations succeed with contract status codes and headers", () =
     expect(calls).toEqual([
       [expect.anything(), claims, sessionId, expectedInput, "key-1", "request-1"],
     ]);
+  });
+});
+
+describe("complete upload idempotency fingerprint", () => {
+  it("keeps the pre-schema key order so in-flight retries replay instead of conflicting", () => {
+    const legacy = JSON.stringify({
+      parts: [
+        { etag: "e1", part_number: 1 },
+        { etag: "e2", part_number: 2 },
+      ],
+      session_id: sessionId,
+    });
+    expect(
+      completeUploadFingerprint(sessionId, [
+        { part_number: 2, etag: "e2" },
+        { part_number: 1, etag: "e1" },
+      ]),
+    ).toBe(legacy);
+  });
+
+  it("fingerprints an omitted parts list as empty", () => {
+    expect(completeUploadFingerprint(sessionId, undefined)).toBe(
+      JSON.stringify({ parts: [], session_id: sessionId }),
+    );
   });
 });

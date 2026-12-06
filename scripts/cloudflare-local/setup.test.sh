@@ -92,7 +92,7 @@ git init --quiet "$fixture"
 )
 assert_logged "bun install --frozen-lockfile"
 assert_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
-[[ "$(git -C "$fixture" config core.hooksPath)" == ".githooks" ]]
+[[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 assert_logged "install-opentofu"
 grep -Fq 'pull postgres' "$COMMAND_LOG" ||
   { echo "expected a postgres image pull" >&2; cat "$COMMAND_LOG" >&2; exit 1; }
@@ -109,7 +109,7 @@ cp "$fixture/.env" "$fixture/first-setup.env"
 assert_not_logged "bun install --frozen-lockfile"
 assert_not_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
 assert_not_logged "install-opentofu"
-[[ "$(git -C "$fixture" config core.hooksPath)" == ".githooks" ]]
+[[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 if grep -Fq 'pull postgres' "$COMMAND_LOG"; then
   echo "--skip-image-pull still pulled postgres" >&2
   cat "$COMMAND_LOG" >&2

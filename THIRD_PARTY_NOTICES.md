@@ -52,7 +52,7 @@ The gate permits `(MPL-2.0 OR Apache-2.0)` through the Apache alternative. It do
 ### Restricted tools are development-only
 
 - `agentation` **3.0.2**: preserve its [shipped PolyForm Shield-named terms](LICENSES/agentation.txt). Use is approved only as a development annotation tool for Meltiply, not to offer a competing annotation product or service. The shipped text, not a similarly named standard license, is the review basis.
-- `react-doctor` and `oxlint-plugin-react-doctor` **0.9.14**: preserve their [modified MIT terms](LICENSES/react-doctor-0.9.14.txt). Do not use their software/source/derivatives as training or evaluation data or in model/AI-system training or improvement pipelines without written permission. Do not sell a hosted analyzer substantially derived from them without permission. The copied skill retains the same upstream terms.
+- `react-doctor` and `oxlint-plugin-react-doctor` **0.9.14**: preserve their [modified MIT terms](LICENSES/react-doctor-0.9.14.txt). Do not use their software/source/derivatives as training or evaluation data or in model/AI-system training or improvement pipelines without written permission. Do not sell a hosted analyzer substantially derived from them without permission.
 
 These are exact-version development approvals, not general license approvals. Moving either tool into the production dependency graph fails the gate. A version or license-text change requires a new review.
 

@@ -12,11 +12,11 @@ const span = {
   traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
 } as const;
 
-function collector(answer = () => Promise.resolve(new Response("ok"))) {
+function collector(answer: typeof fetch = () => Promise.resolve(new Response("ok"))) {
   const requests: unknown[] = [];
   vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
     requests.push([url, init]);
-    return answer();
+    return answer(url, init);
   });
   return requests;
 }
@@ -28,6 +28,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("exportOtlpSpan", () => {
@@ -43,6 +44,7 @@ describe("exportOtlpSpan", () => {
           body: JSON.stringify(otlpTracePayload(ENVIRONMENT, span)),
           headers: { "Content-Type": "application/json" },
           method: "POST",
+          signal: expect.any(AbortSignal),
         },
       ],
     ]);
@@ -69,5 +71,26 @@ describe("exportOtlpSpan", () => {
     collector(() => Promise.reject(new TypeError("offline")));
 
     await expect(exportOtlpSpan({ ENVIRONMENT: "test" }, span)).resolves.toEqual(undefined);
+  });
+
+  it("bounds a collector that never responds", async () => {
+    vi.useFakeTimers();
+    collector(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    let settled = false;
+    const exported = exportOtlpSpan({ ENVIRONMENT: "test" }, span).then(() => {
+      settled = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(149);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await exported;
+    expect(settled).toBe(true);
+    vi.useRealTimers();
   });
 });

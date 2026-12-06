@@ -45,6 +45,10 @@ export interface LogFields extends Record<string, unknown> {
 }
 
 export function isLocalOrTestEnvironment(environment: string | undefined): boolean {
+  return environment === "local" || environment === "test";
+}
+
+export function isOtlpExportEnvironment(environment: string | undefined): boolean {
   return environment === "local" || environment === "selfhost" || environment === "test";
 }
 

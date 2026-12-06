@@ -4,6 +4,7 @@ import {
   ProviderRegistry,
   type ProviderAdapter,
   type ProviderOperationResult,
+  type ProviderRequestContext,
 } from "@meltiply/providers";
 import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -25,6 +26,7 @@ import { createReportingServiceTest } from "@meltiply/reporting";
 import { maximumDelayedDeliverySeconds, overdueRecoveryGraceSeconds } from "../src/due-work";
 import { createQueuePublisherTest } from "../src/effect/services";
 import type { AutomationEnv } from "../src/env";
+import type { OutboxMessage } from "../src/messages";
 import { fakeProviderAdapter, fakeProviderRegistry, fakeTransactionClient } from "./test-doubles";
 
 const env: AutomationEnv = { ENVIRONMENT: "test", VERSION: "test" };
@@ -61,7 +63,7 @@ describe("Distribution message processing", () => {
   const distributionId = "00000000-0000-4000-8000-000000000001";
   const organizationId = "00000000-0000-4000-8000-000000000002";
 
-  function publishMessage() {
+  function publishMessage(): OutboxMessage {
     return {
       aggregate_id: distributionId,
       event_id: "00000000-0000-4000-8000-000000000104",
@@ -194,8 +196,9 @@ describe("Distribution message processing", () => {
       outcome: "confirmed_success" as const,
       providerPostId: "post-1",
     },
+    message = publishMessage(),
   ) {
-    const publish = vi.fn(async () => publishResult);
+    const publish = vi.fn(async (_context: ProviderRequestContext) => publishResult);
     const decryptToken = vi.fn(async () => "token");
     const respond: RecordingQuery = (sql) => {
       if (sql.includes("INSERT INTO async_job_events")) {
@@ -228,7 +231,7 @@ describe("Distribution message processing", () => {
     const syncRegistry = threadsRegistry(publish);
     const outcome = await Effect.runPromise(
       Effect.provide(
-        processDistributionMessage(env, publishMessage(), {
+        processDistributionMessage(env, message, {
           decryptToken,
           mediaFor: frozenMediaResolver(),
           now: () => now,
@@ -240,6 +243,25 @@ describe("Distribution message processing", () => {
     );
     return { decryptToken, outcome, publish, query };
   }
+
+  it("passes a rotated valid traceparent to the normal provider publish path", async () => {
+    const inherited = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
+    const result = await publishAgainstBudget(
+      new Date("2026-01-01T00:00:00Z"),
+      null,
+      {
+        outcome: "confirmed_success",
+        providerPostId: "post-1",
+      },
+      { ...publishMessage(), traceparent: inherited },
+    );
+
+    const context = result.publish.mock.calls[0]?.[0];
+    if (!context) throw new Error("provider publish context missing");
+    expect(context.environment).toBe("test");
+    expect(context.traceparent).toMatch(/^00-a{32}-[\da-f]{16}-01$/);
+    expect(context.traceparent).toBe(inherited);
+  });
 
   it("records outcomes through an injectable transaction", async () => {
     const query = vi.fn((sql: string) => {

@@ -286,7 +286,6 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
           "http.request.method": c.req.method,
           "http.response.status_code": c.res.status,
           "http.route": route,
-          "url.path": c.req.path,
           ...(errorCode ? { error_code: errorCode } : {}),
           request_id: requestId,
         },

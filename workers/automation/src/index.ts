@@ -158,7 +158,7 @@ export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkfl
         const exit = await runJobProgram(program, scope.runtimeLayer);
         const finishedAt = Date.now();
         if (workflowTrace.exportable) {
-          await exportReplyWorkflowSpan(env, {
+          void exportReplyWorkflowSpan(env, {
             context: workflowTrace.context,
             endTimeMs: finishedAt,
             eventId: event.payload.event_id,
@@ -768,7 +768,7 @@ export function createAutomationHandler(
         if (isOutboxMessage(originalBody) && trace.inheritedTraceparent) {
           const topic = isOutboxMessage(body) ? body.topic : "unknown";
           const eventId = isOutboxMessage(body) ? body.event_id : message.id;
-          await exportQueueTraceSpans(env, {
+          void exportQueueTraceSpans(env, {
             attempts: message.attempts,
             consumerContext: trace.consumerContext,
             endTimeMs: processFinishedAt,

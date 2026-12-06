@@ -108,6 +108,7 @@ describe("flowExplorerEnabled", () => {
   it.each([
     ["local", true],
     ["test", true],
+    ["selfhost", false],
     ["staging", false],
     ["production", false],
   ])("the %s environment", (ENVIRONMENT, enabled) => {

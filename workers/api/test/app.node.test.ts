@@ -1,4 +1,7 @@
+import { createServer, type Server } from "node:http";
+
 import type { JwtIdentity } from "@meltiply/auth";
+import { Predicate } from "effect";
 import { CONTRACT_VERSION } from "@meltiply/contracts";
 import type { components } from "@meltiply/contracts/schema";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -169,6 +172,50 @@ describe("API Worker foundation", () => {
       });
     },
   );
+
+  it("does not export invitation tokens in API span attributes", async () => {
+    const secret = "single-use-invitation-secret-token";
+    const bodies: string[] = [];
+    let resolveReceived!: () => void;
+    const received = new Promise<void>((resolve) => {
+      resolveReceived = resolve;
+    });
+    const server: Server = createServer((request, response) => {
+      let body = "";
+      request.on("data", (chunk: Buffer) => {
+        body += chunk.toString("utf8");
+      });
+      request.on("end", () => {
+        bodies.push(body);
+        response.end("ok");
+        resolveReceived();
+      });
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => resolve());
+    });
+    try {
+      const address = server.address();
+      if (!Predicate.isObject(address) || !Predicate.isNumber(address.port)) {
+        throw new Error("server port missing");
+      }
+      await createApiApp().request(
+        `/api/v1/workspace-invitations/${secret}`,
+        {},
+        {
+          ...stagingEnv,
+          ENVIRONMENT: "test",
+          OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${address.port}/v1/traces`,
+        },
+      );
+      await received;
+      expect(bodies.join("\n")).not.toContain(secret);
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
 
   it("validates accepted provider bindings without making false mandatory", () => {
     expect(() =>

@@ -1498,7 +1498,7 @@ export function processDistributionMessage(
     const providers = registry();
     const writeOutcome = (
       outcome: Effect.Effect<void, DatabaseError, QueuePublisher>,
-      operation: "publish" | "reconcile",
+      operation: "cancel" | "publish" | "reconcile",
     ) =>
       withDistributionOutcomeSpan(
         outcome.pipe(Effect.mapError(classifyJobError)),
@@ -1575,17 +1575,18 @@ export function processDistributionMessage(
         },
         dependencies.now?.() ?? new Date(),
       );
-      yield* recordCancelOutcome(env, message, row, execution, transaction).pipe(
-        Effect.mapError(classifyJobError),
-      );
+      yield* writeOutcome(recordCancelOutcome(env, message, row, execution, transaction), "cancel");
       return "processed" as const;
     }
     const now = dependencies.now?.() ?? new Date();
     const execution = yield* executeProviderPublishEffect(
       providers,
       {
+        environment: env.ENVIRONMENT,
         operationId: idempotencyKey(message),
+        ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
         requestId: message.request_id ?? message.event_id,
+        ...(message.traceparent ? { traceparent: message.traceparent } : {}),
       },
       {
         connectionStatus: row.connection_status ?? "unavailable",

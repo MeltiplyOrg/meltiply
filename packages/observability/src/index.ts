@@ -20,7 +20,13 @@ export {
   type StartedTraceContext,
   type TraceparentContext,
 } from "./trace-context";
-export { configureLogSampling, log, type LogContext, type RetryClass } from "./log";
+export {
+  configureLogSampling,
+  isOtlpExportEnvironment,
+  log,
+  type LogContext,
+  type RetryClass,
+} from "./log";
 export { errorDiagnostic } from "./sanitize";
 export { exportOtlpSpan, type OtlpSpanInput } from "./otlp";
 export { effectLoggerLayer } from "./effect-logger";

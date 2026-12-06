@@ -297,7 +297,7 @@ export class ProviderHttpClient {
         timedOut ||
         (cause instanceof DOMException && ["AbortError", "TimeoutError"].includes(cause.name));
       cleanup();
-      await exportHttpSpan(undefined, true);
+      void exportHttpSpan(undefined, true);
       throw failure(
         {
           code: aborted ? "provider_http_timeout" : "provider_http_request_failed",
@@ -309,7 +309,7 @@ export class ProviderHttpClient {
       );
     }
 
-    await exportHttpSpan(response.status, false);
+    void exportHttpSpan(response.status, false);
     try {
       const rateLimitBudget = this.#platform
         ? extractRateLimitBudget(this.#platform, response.headers)

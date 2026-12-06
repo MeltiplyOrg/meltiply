@@ -199,30 +199,28 @@ function publishQueueMessages(
       })),
     );
     const finishedAt = Date.now();
-    yield* Effect.promise(() =>
-      Promise.all(
-        messages.map(({ message, parentSpanId, spanId, traceFlags, traceId }) =>
-          exportOtlpSpan(env, {
-            attributes: {
-              "messaging.destination.name": message.topic,
-              "messaging.message.id": message.event_id,
-              "messaging.operation": "publish",
-              "messaging.system": "cloudflare_queues",
-            },
-            endTimeMs: finishedAt,
-            kind: 4,
-            name: `outbox.publish ${message.topic}`,
-            ...(parentSpanId ? { parentSpanId } : {}),
-            service: "automation",
-            spanId,
-            startTimeMs: startedAt,
-            status: "ok",
-            traceFlags,
-            traceId,
-          }),
-        ),
-      ).then(() => undefined),
-    );
+    yield* Effect.sync(() => {
+      for (const { message, parentSpanId, spanId, traceFlags, traceId } of messages) {
+        void exportOtlpSpan(env, {
+          attributes: {
+            "messaging.destination.name": message.topic,
+            "messaging.message.id": message.event_id,
+            "messaging.operation": "publish",
+            "messaging.system": "cloudflare_queues",
+          },
+          endTimeMs: finishedAt,
+          kind: 4,
+          name: `outbox.publish ${message.topic}`,
+          ...(parentSpanId ? { parentSpanId } : {}),
+          service: "automation",
+          spanId,
+          startTimeMs: startedAt,
+          status: "ok",
+          traceFlags,
+          traceId,
+        });
+      }
+    });
     return { failed: [], published: [...messages] };
   });
 }

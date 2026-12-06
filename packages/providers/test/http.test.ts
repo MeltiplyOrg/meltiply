@@ -1,3 +1,7 @@
+import { createServer, type Server, type ServerResponse } from "node:http";
+import type { Socket } from "node:net";
+
+import { Predicate } from "effect";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import {
@@ -177,6 +181,48 @@ describe("ProviderHttpClient", () => {
       expect(propagated?.endsWith("-01")).toBe(true);
       expect(propagated).toHaveLength(55);
       expect(propagated).not.toEqual(traceparent);
+    });
+
+    it("does not wait for a hung OTLP collector before returning a provider response", async () => {
+      const sockets = new Set<Socket>();
+      const server: Server = createServer((_request, _response: ServerResponse) => {});
+      server.on("connection", (socket) => {
+        sockets.add(socket);
+        socket.on("close", () => sockets.delete(socket));
+      });
+      await new Promise<void>((resolve) => {
+        server.listen(0, "127.0.0.1", () => resolve());
+      });
+      try {
+        const address = server.address();
+        if (!Predicate.isObject(address) || !Predicate.isNumber(address.port)) {
+          throw new Error("server port missing");
+        }
+        const { client } = setup();
+        const traceparent = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
+        const outcome = await Promise.race([
+          client
+            .request(
+              newContext({
+                environment: "test",
+                otlpTracesEndpoint: `http://127.0.0.1:${address.port}/v1/traces`,
+                traceparent,
+              }),
+              get(),
+            )
+            .then(() => "settled"),
+          new Promise<"pending">((resolve) => {
+            setTimeout(() => resolve("pending"), 40);
+          }),
+        ]);
+
+        expect(outcome).toBe("settled");
+      } finally {
+        for (const socket of sockets) socket.destroy();
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+        });
+      }
     });
 
     it("omits traceparent without a valid carrier", async () => {

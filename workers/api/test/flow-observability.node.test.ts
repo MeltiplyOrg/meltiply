@@ -22,6 +22,7 @@ describe("flowExplorerEnabled", () => {
   it.each([
     ["local", true],
     ["test", true],
+    ["selfhost", false],
     ["staging", false],
     ["preview", false],
     ["production", false],

@@ -6,6 +6,7 @@ describe("flowExplorerEnabled", () => {
   it.each([
     ["local", true],
     ["test", true],
+    ["selfhost", false],
     ["staging", false],
     ["production", false],
   ] as const)("%s environment", (environment, enabled) => {

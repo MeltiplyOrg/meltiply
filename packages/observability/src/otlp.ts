@@ -1,4 +1,4 @@
-import { isLocalOrTestEnvironment } from "./log";
+import { isOtlpExportEnvironment } from "./log";
 import { otlpTracePayload, type OtlpSpanInput } from "./otlp-payload";
 
 export type { OtlpSpanInput } from "./otlp-payload";
@@ -23,11 +23,12 @@ export async function exportOtlpSpan(
   env: OtlpExportEnvironment,
   span: OtlpSpanInput,
 ): Promise<void> {
-  if (!isLocalOrTestEnvironment(env.ENVIRONMENT)) return;
+  if (!isOtlpExportEnvironment(env.ENVIRONMENT)) return;
 
   await fetch(otlpTracesEndpoint(env), {
     body: JSON.stringify(otlpTracePayload(env.ENVIRONMENT, span)),
     headers: { "Content-Type": "application/json" },
     method: "POST",
+    signal: AbortSignal.timeout(150),
   }).catch(() => undefined);
 }

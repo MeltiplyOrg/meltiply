@@ -70,7 +70,7 @@ export function runDocumentationDisciplineGate() {
   if (findings.length > 0) {
     throw new Error(
       `Documentation discipline check failed. Edit or delete the stale text rather than ` +
-        `appending history (see AGENTS.md#documentation-discipline):\n${findings.join("\n")}`,
+        `appending history:\n${findings.join("\n")}`,
     );
   }
   return { files: files.length };

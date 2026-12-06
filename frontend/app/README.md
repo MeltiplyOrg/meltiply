@@ -7,10 +7,8 @@ icons, dialogs, feedback, and animation recipes. The public site/docs use Astro.
 
 ## UI implementation
 
-Read [shared UI ownership](../../docs/frontend-ui.md),
-[layout/scroll boundaries](../../docs/frontend-layout.md), and the
-[capability inventory](../../docs/frontend-capabilities.md) before changing a surface.
-The [publishing guide](../public/content/docs/publishing.mdx#weekly-queues) owns
+Extend the canonical `@meltiply/ui` components in `frontend/shared/` and existing feature
+compositions rather than cloning controls. The [publishing guide](../public/content/docs/publishing.mdx#weekly-queues) owns
 weekly Queue allocation, DST, and historical-membership semantics.
 
 ## Local development
@@ -36,8 +34,8 @@ For a built Worker preview, run `make frontend-build` followed by
 Better Auth keeps the HttpOnly session cookie on `/api/auth`. The app exchanges
 it for an in-memory bearer JWT used on `/api/v1`; the session cookie is not an
 API credential. Each protected request also checks that the JWT's session is
-live and belongs to the installation owner. The API resolves `x-workspace-id`
-through workspace membership, or selects the personal workspace when absent.
+live and belongs to the active workspace member. The API resolves `x-workspace-id`
+through workspace membership.
 
 `/sign-in` owns first-run setup, owner sign-in, email verification recovery,
 password reset, and optional authenticator challenges. Setup requires the

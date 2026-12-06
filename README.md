@@ -10,7 +10,7 @@ Compose social posts, organize connected accounts, schedule publishing, and trac
 - Organize accounts into Brand Profiles.
 - Monitor publishing outcomes and retry eligible failures.
 
-The app focuses on **Posts**, **Analytics**, **Channels**, and named weekly **Queues**. Inbox and a standalone media library are not app surfaces. See the [capability inventory](docs/frontend-capabilities.md). Provider features depend on each platform's APIs and account permissions.
+The app focuses on **Posts**, **Analytics**, **Channels**, and named weekly **Queues**. Inbox and a standalone media library are not app surfaces. Provider features depend on each platform's APIs and account permissions.
 
 ## Get started
 
@@ -85,8 +85,7 @@ Bun monorepo. Cloudflare Workers provide the API and asynchronous publishing pip
 ## Contributors and coding agents
 
 - **Contributors:** [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup, workflow, and pull requests.
-- **Coding agents:** [`AGENTS.md`](AGENTS.md) for repository rules and verification; [`CONTEXT.md`](docs/CONTEXT.md) for domain terms, [`PRODUCT.md`](docs/PRODUCT.md) for product intent, [`STATE.md`](docs/STATE.md) before refactors, schema changes, or data resets.
-- **UI work:** [shared UI ownership](docs/frontend-ui.md), [layout](docs/frontend-layout.md), [capability inventory](docs/frontend-capabilities.md).
+- **Coding agents:** [`AGENTS.md`](AGENTS.md) for repository invariants and verification commands.
 - **API work:** [`packages/contracts/README.md`](packages/contracts/README.md) for OpenAPI and generated clients.
 - **UI translations:** [`docs/i18n.md`](docs/i18n.md).
 - **Deployment:** [`infra/cloudflare/README.md`](infra/cloudflare/README.md) for infrastructure ownership and release safety.

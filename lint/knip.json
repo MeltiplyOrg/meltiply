@@ -69,7 +69,6 @@
     }
   },
   "ignore": [
-    ".agents/**",
     "scripts/cloudflare-local/k6/**",
     "frontend/app/src/components/evilcharts/**",
     "lint/anti-slop/**"

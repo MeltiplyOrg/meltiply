@@ -1,38 +1,22 @@
 import { Effect } from "effect";
-import { requireActor } from "../authorization";
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 
+import { requireActor } from "../authorization";
+import * as contract from "../contract/analytics";
 import type { AnalyticsFilters } from "../core-types";
 import { fromPromise } from "../effect/route";
-import { runRouteEffect } from "../effect/runtime";
 import type { ApiWorkerEnvironment } from "../env";
-import { jsonResponse } from "../responses";
-import {
-  analyticsFormatParam,
-  analyticsMetricParam,
-  dateRange,
-  integerParam,
-  optionalDateParam,
-  platformParam,
-  uuidParam,
-  validateDateSpan,
-} from "../validation";
-import { optionalBrandProfileParam, type CoreRouteServices } from "./shared";
+import { registerQuery } from "../contract/register";
+import type { CoreRouteServices } from "./shared";
 
-function parseAnalyticsFilters(c: Context<ApiWorkerEnvironment>): AnalyticsFilters {
-  const requested = dateRange(c.req.query("start"), c.req.query("end"), 366);
-  const platformValue = c.req.query("platform");
-  const platform = platformValue ? platformParam(platformValue) : undefined;
-  const brandProfileId = optionalBrandProfileParam(c);
-  const accountValue = c.req.query("account_id");
-  const accountId = accountValue ? uuidParam(accountValue, "account_id") : undefined;
-  const format = analyticsFormatParam(c.req.query("format"));
+function filters(query: contract.CohortQuery): AnalyticsFilters {
   return {
-    ...requested,
-    ...(platform ? { platform } : {}),
-    ...(brandProfileId ? { brandProfileId } : {}),
-    ...(accountId ? { accountId } : {}),
-    ...(format ? { format } : {}),
+    end: new Date(query.end),
+    start: new Date(query.start),
+    ...(query.platform ? { platform: query.platform } : {}),
+    ...(query.brand_profile_id ? { brandProfileId: query.brand_profile_id } : {}),
+    ...(query.account_id ? { accountId: query.account_id } : {}),
+    ...(query.format ? { format: query.format } : {}),
   };
 }
 
@@ -40,78 +24,49 @@ export function registerAnalyticsRoutes(
   app: Hono<ApiWorkerEnvironment>,
   services: CoreRouteServices,
 ): void {
-  app.get("/api/v1/analytics", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const filters = yield* fromPromise(() => parseAnalyticsFilters(c));
-        const core = yield* fromPromise(services.service);
-        const summary = yield* core.summaryAnalytics(c.env, requireActor(c).claims, filters);
-        return jsonResponse(summary, 200, c.get("requestId"));
-      }),
-    ),
+  registerQuery(app, contract.getAnalyticsSummary, (c, _params, query) =>
+    Effect.gen(function* () {
+      const core = yield* fromPromise(services.service);
+      return yield* core.summaryAnalytics(c.env, requireActor(c).claims, filters(query));
+    }),
   );
 
-  app.get("/api/v1/analytics/posts", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const filters = yield* fromPromise(() => parseAnalyticsFilters(c));
-        const metric = yield* fromPromise(() => analyticsMetricParam(c.req.query("metric")));
-        const limit = yield* fromPromise(() =>
-          integerParam(c.req.query("limit"), "limit", 10, 1, 100),
-        );
-        const offset = yield* fromPromise(() =>
-          integerParam(c.req.query("offset"), "offset", 0, 0, 2_147_483_647),
-        );
-        const core = yield* fromPromise(services.service);
-        const posts = yield* core.analyticsPosts(c.env, requireActor(c).claims, {
-          ...filters,
-          limit,
-          metric,
-          offset,
-        });
-        return jsonResponse(posts, 200, c.get("requestId"));
-      }),
-    ),
+  registerQuery(app, contract.getAnalyticsPosts, (c, _params, query) =>
+    Effect.gen(function* () {
+      const core = yield* fromPromise(services.service);
+      return yield* core.analyticsPosts(c.env, requireActor(c).claims, {
+        ...filters(query),
+        limit: query.limit,
+        metric: query.metric ?? "views",
+        offset: query.offset,
+      });
+    }),
   );
 
-  app.get("/api/v1/analytics/dashboard", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const filters = yield* fromPromise(() => parseAnalyticsFilters(c));
-        const core = yield* fromPromise(services.service);
-        const dashboard = yield* core.dashboardAnalytics(c.env, requireActor(c).claims, filters);
-        return jsonResponse(dashboard, 200, c.get("requestId"));
-      }),
-    ),
+  registerQuery(app, contract.getAnalyticsDashboard, (c, _params, query) =>
+    Effect.gen(function* () {
+      const core = yield* fromPromise(services.service);
+      return yield* core.dashboardAnalytics(c.env, requireActor(c).claims, filters(query));
+    }),
   );
 
-  app.get("/api/v1/analytics/:distributionId", (c) =>
-    runRouteEffect(
-      c,
+  registerQuery(
+    app,
+    contract.getDistributionAnalytics,
+    (c, { distribution_id: distributionId }, query) =>
       Effect.gen(function* () {
-        const distributionId = yield* fromPromise(() =>
-          uuidParam(c.req.param("distributionId"), "distribution_id"),
-        );
-        const start = yield* fromPromise(() => optionalDateParam(c.req.query("start"), "start"));
-        const end = yield* fromPromise(() => optionalDateParam(c.req.query("end"), "end"));
-        if (start && end) {
-          yield* fromPromise(() => validateDateSpan(start, end, 366));
-        }
-        const limit = yield* fromPromise(() =>
-          integerParam(c.req.query("limit"), "limit", 100, 1, 500),
-        );
         const core = yield* fromPromise(services.service);
         const snapshots = yield* core.distributionAnalytics(
           c.env,
           requireActor(c).claims,
           distributionId,
-          { end, limit, start },
+          {
+            end: query.end === undefined ? undefined : new Date(query.end),
+            limit: query.limit,
+            start: query.start === undefined ? undefined : new Date(query.start),
+          },
         );
-        return jsonResponse({ snapshots }, 200, c.get("requestId"));
+        return { snapshots };
       }),
-    ),
   );
 }

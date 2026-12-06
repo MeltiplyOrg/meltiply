@@ -9,7 +9,18 @@
   and idempotent completion. Upgraded installations report `not_applicable`.
 - Add optional `SignUpEmailRequest.workspace_name`: bootstrap data applied once
   to the shared Workspace, surviving verification. Omission keeps the derived default.
-- All additions are additive; existing operations and required fields are unchanged.
+- **Breaking:** [contract-change:94857cdb78745dc6563843ea2ce46e78b894320b607526523845151edccf2e1c]
+  [contract-change:b148b85bcee5609c168d4b423273ed07497cb2e25de832c06e21ffd5869addaa]
+  `PUT /publishing-preferences` request: `signature_templates[].position` is now
+  optional and unconstrained (the new `SignatureTemplateInput` request schema)
+  and `notifications.channels.email.recipients` no longer declares
+  `uniqueItems`. The server already ignored `position` (it reassigns positions
+  from array order) and already trimmed, lowercased, and de-duplicated recipients,
+  so runtime behavior is unchanged; both are request-side relaxations, flagged
+  only because the compatibility check treats a removed request type as
+  incompatible. Clients need no migration; no deprecation window applies.
+  Responses (`SignatureTemplate.position` stays a required integer >= 0) are unchanged.
+- All other additions are additive; existing operations and required fields are unchanged.
 
 ## 1.0.0 - 2026-11-03
 

@@ -6124,6 +6124,34 @@ components:
         position:
           type: integer
           minimum: 0
+    SignatureTemplateInput:
+      type: object
+      additionalProperties: false
+      required: [id, name, body, is_default]
+      description: |
+        One reusable signature. body may use {brand_profile}, {platform}, and
+        {channel}; the composer resolves them against the actual target before
+        saving the Post snapshot.
+        Input form of SignatureTemplate: position is optional and ignored.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        is_default:
+          type: boolean
+        position:
+          description: |
+            Ignored on input: the server assigns each template's position from its
+            place in the array, so a missing, non-integer, negative, or stale value
+            is accepted and replaced.
     NotificationPreferences:
       type: object
       additionalProperties: false
@@ -6160,7 +6188,6 @@ components:
         recipients:
           type: array
           maxItems: 20
-          uniqueItems: true
           items:
             type: string
             format: email
@@ -6202,7 +6229,7 @@ components:
           type: array
           maxItems: 10
           items:
-            $ref: "#/components/schemas/SignatureTemplate"
+            $ref: "#/components/schemas/SignatureTemplateInput"
         notifications:
           $ref: "#/components/schemas/NotificationPreferences"
     FacebookPostType:

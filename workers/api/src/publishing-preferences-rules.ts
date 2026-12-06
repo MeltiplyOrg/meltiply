@@ -32,7 +32,7 @@ export function emailDeliveryAvailable(env: ApiWorkerEnv): boolean {
 }
 
 export function normalizeSignatureTemplates(
-  templates: readonly Schemas["SignatureTemplate"][],
+  templates: readonly Schemas["SignatureTemplateInput"][],
 ): Schemas["SignatureTemplate"][] {
   if (templates.length > 10) {
     throw new CoreApiError(422, "validation_error", "Use no more than 10 signature templates.");

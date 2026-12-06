@@ -2,7 +2,7 @@ import type { components } from "@meltiply/contracts/schema";
 import { isoDateTime } from "@meltiply/domain";
 
 import { CoreApiError } from "./api-errors";
-import type { QueueConfiguration } from "./validation";
+import type { QueueConfiguration } from "./contract/queues";
 
 type Schemas = components["schemas"];
 

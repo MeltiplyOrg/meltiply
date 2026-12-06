@@ -132,10 +132,14 @@ function constOverridesEnum(value: Json): Json {
   );
 }
 
-function withoutSchemaDescription<Parameter extends { schema?: object }>(
+function withoutSchemaDescription<Parameter extends { description?: string; schema?: object }>(
   parameter: Parameter,
-): Parameter {
-  if (!parameter.schema || "$ref" in parameter.schema) return parameter;
+): Omit<Parameter, "description"> | Parameter {
+  if (!parameter.schema) return parameter;
+  if ("$ref" in parameter.schema) {
+    const { description: _hoisted, ...named } = parameter;
+    return named;
+  }
   const { description: _description, ...schema } = parameter.schema as { description?: string };
   return { ...parameter, schema };
 }
@@ -181,6 +185,7 @@ function familyNodes(family: RouteFamily): ContractNode[] {
   const parameters = new Map<string, object>();
   const paths = Object.entries(document.paths ?? {}).map(([path, item]) => {
     const shared = new Set<string>();
+    const inline = new Map<string, object>();
     const operations = (["get", "put", "post", "delete", "patch"] as const).flatMap((method) => {
       const operation = item[method];
       if (!operation) return [];
@@ -193,6 +198,10 @@ function familyNodes(family: RouteFamily): ContractNode[] {
           return [reference("parameters", component)];
         }
         if (parameter.in !== "path") return [parameter];
+        if (family.inlinePathParameters?.includes(parameter.name)) {
+          inline.set(parameter.name, withoutSchemaDescription(parameter));
+          return [];
+        }
         const component = family.pathParameters[parameter.name];
         if (!component || !parameter.schema) {
           throw new TypeError(`${path}: no component declared for parameter ${parameter.name}`);
@@ -207,9 +216,14 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       section: "paths" as const,
       name: path,
       value: {
-        parameters: [...shared, ...(isPublic(family, path) ? [] : ["XWorkspaceId"])].map((name) =>
-          reference("parameters", name),
-        ),
+        parameters: [
+          ...[
+            ...(family.workspaceFirst && !isPublic(family, path) ? ["XWorkspaceId"] : []),
+            ...shared,
+            ...(!family.workspaceFirst && !isPublic(family, path) ? ["XWorkspaceId"] : []),
+          ].map((name) => reference("parameters", name)),
+          ...inline.values(),
+        ],
         ...Object.fromEntries(operations),
       },
     };

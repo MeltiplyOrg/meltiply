@@ -162,7 +162,7 @@ const SchedulePostRequest = preflight(
 export type CreatePostBody = z.output<typeof CreatePostRequest>;
 export type SchedulePostBody = z.output<typeof SchedulePostRequest>;
 
-const postParams = z.object({
+export const postParams = z.object({
   post_id: z
     .string()
     .refine(isUuid, "post_id must be a valid UUID.")

@@ -35,12 +35,16 @@ export function preflight<Schema extends z.ZodType>(
 export function closedObject<Shape extends z.ZodRawShape>(
   object: z.ZodObject<Shape, z.core.$strict>,
   notObject: string,
+  nested?: { readonly message: string; readonly names: readonly string[] },
 ) {
   const allowed = Object.keys(object.shape);
   return preflight((value, report) => {
     const record = plainRecord.safeParse(value);
     if (!record.success) report(notObject);
     else if (Object.keys(record.data).some((key) => !allowed.includes(key))) report(unknownField);
+    else if (nested?.names.some((name) => !plainRecord.safeParse(record.data[name]).success)) {
+      report(nested.message);
+    }
   }, object);
 }
 
@@ -79,6 +83,17 @@ export function integerQuery<Documented extends z.ZodType>(
     }
     return value;
   }, documented);
+}
+
+export function booleanQuery(name: string) {
+  return z.preprocess((raw, context) => {
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+    if (raw !== undefined) {
+      context.addIssue({ code: "custom", input: raw, message: `${name} must be true or false.` });
+    }
+    return undefined;
+  }, z.boolean().optional());
 }
 
 export const brandProfileIdQuery = queryUuid("brand_profile_id")

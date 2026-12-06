@@ -5,11 +5,15 @@ import YAML from "yaml";
 import { z } from "zod";
 
 import { applyDrift, contractDrift } from "../scripts/openapi-routes";
+import { analyticsRoutes } from "../src/contract/analytics";
 import { assetRoutes } from "../src/contract/assets";
 import { brandProfileRoutes, getBrandProfile } from "../src/contract/brand-profiles";
 import { calendarRoutes, distributionRoutes } from "../src/contract/distributions";
+import { inboxRoutes } from "../src/contract/inbox";
 import { completePlatformOAuth, platformRoutes } from "../src/contract/platforms";
 import { postRoutes } from "../src/contract/posts";
+import { preferencesRoutes } from "../src/contract/preferences";
+import { queueRoutes } from "../src/contract/queues";
 import type { RouteFamily } from "../src/contract/operation";
 
 const specification = readFileSync(
@@ -152,6 +156,37 @@ describe("route schemas and openapi.yaml", () => {
     expect(drifted(families, implied)).toEqual([]);
     const required = specification.replace(start, start.replace("false", "true"));
     expect(drifted(families, required)).toEqual(["parameters Start"]);
+  });
+
+  it("reports edited Analytics, Inbox, preferences, and Queue operations", () => {
+    const families = [analyticsRoutes, inboxRoutes, preferencesRoutes, queueRoutes];
+    expect(drifted(families)).toEqual([]);
+
+    const widened = specification.replace(
+      "    Limit:\n      name: limit\n      in: query\n      schema:\n        type: integer\n        minimum: 1\n        maximum: 100\n",
+      "    Limit:\n      name: limit\n      in: query\n      schema:\n        type: integer\n        minimum: 1\n        maximum: 500\n",
+    );
+    expect(widened).not.toBe(specification);
+    expect(new Set(drifted(families, widened))).toEqual(new Set(["parameters Limit"]));
+
+    const unbounded = specification.replace(
+      "            maxLength: 254\n    PublishingPreferences:",
+      "            maxLength: 255\n    PublishingPreferences:",
+    );
+    expect(drifted(families, unbounded)).toEqual(["schemas EmailNotificationChannel"]);
+  });
+
+  it("keeps inline path parameters and the workspace header first on Queue paths", () => {
+    const families = [queueRoutes];
+    const stripped = specification.replace(
+      '  /queues/{queue_id}:\n    parameters:\n      - $ref: "#/components/parameters/XWorkspaceId"\n      - name: queue_id\n',
+      '  /queues/{queue_id}:\n    parameters:\n      - name: queue_id\n        in: path\n        required: true\n        schema: { type: string, format: uuid }\n      - $ref: "#/components/parameters/XWorkspaceId"\n      - name: queue_id\n',
+    );
+    expect(stripped).not.toBe(specification);
+    expect(drifted(families, stripped)).toEqual(["paths /queues/{queue_id}"]);
+
+    const unscoped: RouteFamily = { ...queueRoutes, workspaceFirst: false };
+    expect(drifted([unscoped])).toEqual(["paths /queues/{queue_id}/posts/{post_id}"]);
   });
 
   it("leaves provider option schemas owned by the specification alone", () => {

@@ -25,7 +25,7 @@ import type {
   PublishingQueueTransaction,
 } from "./repositories/publishing-queue-repository";
 import { requireSupportedTimezone } from "./repositories/tenant-repository";
-import type { QueueConfiguration } from "./validation";
+import type { QueueConfiguration } from "./contract/queues";
 
 type Schemas = components["schemas"];
 type QueuePatchInput = Pick<QueueConfiguration, "brand_profile_id"> &

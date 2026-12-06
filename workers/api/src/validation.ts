@@ -1,118 +1,17 @@
 import { Predicate } from "effect";
-import type { components } from "@meltiply/contracts/schema";
-import { isPlatform, isUuid, type Platform } from "@meltiply/domain";
+import { isUuid } from "@meltiply/domain";
 import type { Context } from "hono";
-import { z } from "zod";
 
 import { CoreApiError } from "./api-errors";
 import type { ApiWorkerEnvironment } from "./env";
 
-const timezoneOffsetPattern = /^[+-]/;
 export const controlCharactersPattern = /[\x00-\x1F\x7F]/;
 export const unsafePostTextPattern = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 const integerPattern = /^\d+$/;
 
-type Schemas = components["schemas"];
-
-function keyOf<T extends string>(values: Record<T, true>, value: string): value is T {
-  return Object.hasOwn(values, value);
-}
-
-function memberOf<T extends string>(values: ReadonlySet<T>, value: string): value is T {
-  const set: ReadonlySet<string> = values;
-  return set.has(value);
-}
-type ReplyStatus = Schemas["ReplyStatus"];
-type AnalyticsMetric = Schemas["AnalyticsMetric"];
-
-export const queueConfigurationSchema = z.strictObject({
-  brand_profile_id: z.uuid(),
-  name: z.string().trim().min(1).max(100),
-  timezone: z
-    .string()
-    .min(1)
-    .max(100)
-    .refine((value) => {
-      try {
-        new Intl.DateTimeFormat("en", { timeZone: value });
-        return !timezoneOffsetPattern.test(value);
-      } catch {
-        return false;
-      }
-    }, "Use a supported IANA timezone"),
-  slots: z
-    .array(
-      z.strictObject({
-        weekday: z.number().int().min(0).max(6),
-        time: z.string().regex(/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/),
-      }),
-    )
-    .min(1)
-    .max(168)
-    .refine(
-      (slots) => new Set(slots.map((slot) => `${slot.weekday}/${slot.time}`)).size === slots.length,
-      "Slots must be unique",
-    ),
-});
-export const queuePatchSchema = queueConfigurationSchema.partial({
-  name: true,
-  timezone: true,
-  slots: true,
-});
-export const queueScopeSchema = z.strictObject({ brand_profile_id: z.uuid() });
-export type QueueConfiguration = z.infer<typeof queueConfigurationSchema>;
-
-export const REPLY_STATUS_VALUES: ReadonlySet<ReplyStatus> = new Set<ReplyStatus>([
-  "not_replied",
-  "queued",
-  "processing",
-  "replied",
-  "failed",
-  "needs_reconciliation",
-]);
-
-const ANALYTICS_FORMATS: Record<Schemas["AnalyticsFormat"], true> = {
-  carousel: true,
-  image: true,
-  text: true,
-  video: true,
-};
-
-const ANALYTICS_METRICS: Record<AnalyticsMetric, true> = {
-  comments: true,
-  likes: true,
-  shares: true,
-  views: true,
-};
-
-export function analyticsMetricParam(value: string | undefined): AnalyticsMetric {
-  if (value === undefined || value === "") return "views";
-  if (!keyOf(ANALYTICS_METRICS, value)) {
-    throw new CoreApiError(400, "invalid_request", "metric is invalid.");
-  }
-  return value;
-}
-
-export function analyticsFormatParam(
-  value: string | undefined,
-): Schemas["AnalyticsFormat"] | undefined {
-  if (value === undefined || value === "") return undefined;
-  if (!keyOf(ANALYTICS_FORMATS, value)) {
-    throw new CoreApiError(400, "invalid_request", "format is invalid.");
-  }
-  return value;
-}
-
 export const OAUTH_ROUTING_KEY_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 const RFC3339_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const JSON_BODY_MAXIMUM_BYTES = 512 * 1024;
-
-export function platformParam(value: string): Platform {
-  if (!isPlatform(value)) {
-    throw new CoreApiError(400, "invalid_request", "The platform is not supported.");
-  }
-  return value;
-}
 
 export function uuidParam(value: string, name: string): string {
   if (!isUuid(value)) {
@@ -143,54 +42,8 @@ export function integerParam(
   return parsed;
 }
 
-export function booleanParam(value: string | undefined, name: string): boolean | undefined {
-  if (value === undefined || value === "") return undefined;
-  if (value === "true") return true;
-  if (value === "false") return false;
-  throw new CoreApiError(400, "invalid_request", `${name} must be true or false.`);
-}
-
-function dateParam(value: string | undefined, name: string): Date {
-  if (!value || !RFC3339_PATTERN.test(value)) {
-    throw new CoreApiError(400, "invalid_request", `${name} must be an RFC3339 timestamp.`);
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new CoreApiError(400, "invalid_request", `${name} must be an RFC3339 timestamp.`);
-  }
-  return parsed;
-}
-
 export function isRfc3339(value: string): boolean {
   return RFC3339_PATTERN.test(value) && !Number.isNaN(new Date(value).getTime());
-}
-
-export function optionalDateParam(value: string | undefined, name: string): Date | undefined {
-  return value ? dateParam(value, name) : undefined;
-}
-
-export function dateRange(
-  startValue: string | undefined,
-  endValue: string | undefined,
-  maximumDays: number,
-) {
-  const start = dateParam(startValue, "start");
-  const end = dateParam(endValue, "end");
-  validateDateSpan(start, end, maximumDays);
-  return { end, start };
-}
-
-export function validateDateSpan(start: Date, end: Date, maximumDays: number): void {
-  if (end.getTime() < start.getTime()) {
-    throw new CoreApiError(400, "invalid_range", "end must be at or after start.");
-  }
-  if (end.getTime() - start.getTime() > maximumDays * 24 * 60 * 60 * 1_000) {
-    throw new CoreApiError(
-      400,
-      "invalid_range",
-      `The requested range cannot exceed ${maximumDays} days.`,
-    );
-  }
 }
 
 export function idempotencyKey(c: Context<ApiWorkerEnvironment>): string {
@@ -288,18 +141,6 @@ export function optionalStringField(
   if (value === undefined || value === null) return value;
   if (typeof value !== "string") {
     throw new CoreApiError(400, "validation_error", `${name} must be a string or null.`);
-  }
-  return value;
-}
-
-export function enumParam<T extends string>(
-  value: string | undefined,
-  name: string,
-  allowed: ReadonlySet<T>,
-): T | undefined {
-  if (value === undefined || value === "") return undefined;
-  if (!memberOf(allowed, value)) {
-    throw new CoreApiError(400, "invalid_request", `${name} is invalid.`);
   }
   return value;
 }

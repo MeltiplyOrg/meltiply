@@ -91,9 +91,20 @@ function readParams<Output>(
 async function readBody<Output>(
   c: Context<ApiWorkerEnvironment>,
   schema: z.ZodType<Output>,
-  optional = false,
+  optional: boolean,
+  unprocessable: MutationOperation["unprocessableBody"],
 ): Promise<Output> {
   const body = schema instanceof z.ZodUndefined ? undefined : await jsonBody(c, optional);
+  if (unprocessable) {
+    const result = schema.safeParse(body);
+    if (result.success) return result.data;
+    throw new CoreApiError(
+      422,
+      "validation_error",
+      unprocessable.message ??
+        result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
+    );
+  }
   const shape = objectShape(schema);
   if (body && shape) onlyKeys(body, Object.keys(shape.shape));
   return parseInput(schema, body, "validation_error");
@@ -196,7 +207,7 @@ export function registerMutation<Params, Body, Success, Failure, R = never>(
       Effect.gen(function* () {
         const params = yield* fromPromise(() => readParams(c, operation.path, operation.params));
         const body = yield* fromPromise(() =>
-          readBody(c, operation.body, Boolean(operation.bodyOptional)),
+          readBody(c, operation.body, Boolean(operation.bodyOptional), operation.unprocessableBody),
         );
         const key = yield* fromPromise(() => idempotencyKey(c));
         const result = yield* handle(c, { body, idempotencyKey: key, params });

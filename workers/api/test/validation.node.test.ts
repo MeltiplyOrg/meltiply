@@ -2,22 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
 import {
-  analyticsFormatParam,
-  analyticsMetricParam,
-  booleanParam,
-  dateRange,
-  enumParam,
   integerParam,
   isRfc3339,
   onlyKeys,
-  optionalDateParam,
   optionalStringField,
-  platformParam,
-  REPLY_STATUS_VALUES,
   stringField,
   textParam,
   uuidParam,
-  validateDateSpan,
   workspaceNameValue,
 } from "../src/validation";
 
@@ -33,63 +24,7 @@ function thrownBy(call: () => void): Error | undefined {
   return undefined;
 }
 
-describe("enumParam and platformParam", () => {
-  it.each([
-    ["reply status", "replied", "reply_status", REPLY_STATUS_VALUES, "replied"],
-    ["undefined", undefined, "reply_status", REPLY_STATUS_VALUES, undefined],
-    ["empty string", "", "reply_status", REPLY_STATUS_VALUES, undefined],
-  ])("accepts %s", (_example, value, name, allowed, expected) => {
-    expect(enumParam(value, name, allowed as ReadonlySet<string>)).toEqual(expected);
-  });
-
-  it("rejects values outside the enum set", () => {
-    expect(thrownBy(() => enumParam("unknown", "status", REPLY_STATUS_VALUES))).toEqual(
-      new CoreApiError(400, "invalid_request", "status is invalid."),
-    );
-  });
-
-  it("accepts a canonical platform", () => {
-    expect(platformParam("tiktok")).toEqual("tiktok");
-  });
-
-  it("rejects an unsupported platform", () => {
-    expect(thrownBy(() => platformParam("unknown"))).toEqual(
-      new CoreApiError(400, "invalid_request", "The platform is not supported."),
-    );
-  });
-});
-
-describe("analyticsMetricParam and analyticsFormatParam", () => {
-  it.each([
-    ["omitted metric defaults to views", undefined, "views"],
-    ["empty metric defaults to views", "", "views"],
-    ["explicit likes metric", "likes", "likes"],
-  ])("%s", (_example, value, expected) => {
-    expect(analyticsMetricParam(value)).toEqual(expected);
-  });
-
-  it.each(["unknown", "toString", "constructor"])("rejects invalid metric %s", (value) => {
-    expect(thrownBy(() => analyticsMetricParam(value))).toEqual(
-      new CoreApiError(400, "invalid_request", "metric is invalid."),
-    );
-  });
-
-  it.each([
-    ["omitted format", undefined, undefined],
-    ["empty format", "", undefined],
-    ["video format", "video", "video"],
-  ])("%s", (_example, value, expected) => {
-    expect(analyticsFormatParam(value)).toEqual(expected);
-  });
-
-  it.each(["unknown", "toString"])("rejects invalid format %s", (value) => {
-    expect(thrownBy(() => analyticsFormatParam(value))).toEqual(
-      new CoreApiError(400, "invalid_request", "format is invalid."),
-    );
-  });
-});
-
-describe("textParam, uuidParam, integerParam, booleanParam", () => {
+describe("textParam, uuidParam, integerParam", () => {
   it.each([
     ["trimmed value", "  member.role_changed  ", "member.role_changed"],
     ["blank string", "   ", undefined],
@@ -137,29 +72,11 @@ describe("textParam, uuidParam, integerParam, booleanParam", () => {
       new CoreApiError(400, "invalid_request", message),
     );
   });
-
-  it.each([
-    ["undefined", undefined, undefined],
-    ["empty", "", undefined],
-    ["true", "true", true],
-    ["false", "false", false],
-  ])("booleanParam %s", (_example, value, expected) => {
-    expect(booleanParam(value, "active")).toEqual(expected);
-  });
-
-  it("booleanParam rejects non-boolean text", () => {
-    expect(thrownBy(() => booleanParam("yes", "active"))).toEqual(
-      new CoreApiError(400, "invalid_request", "active must be true or false."),
-    );
-  });
 });
 
-describe("isRfc3339, optionalDateParam, dateRange, validateDateSpan", () => {
+describe("isRfc3339", () => {
   it("parses RFC3339 timestamps", () => {
-    const iso = "2026-01-15T10:30:00Z";
-    expect(isRfc3339(iso)).toBe(true);
-    expect(optionalDateParam(iso, "since")).toEqual(new Date(iso));
-    expect(optionalDateParam(undefined, "since")).toEqual(undefined);
+    expect(isRfc3339("2026-01-15T10:30:00Z")).toBe(true);
   });
 
   it.each([
@@ -168,29 +85,6 @@ describe("isRfc3339, optionalDateParam, dateRange, validateDateSpan", () => {
     ["a time without an offset", "2026-01-15T10:30:00"],
   ])("isRfc3339 rejects %s", (_example, value) => {
     expect(isRfc3339(value)).toBe(false);
-  });
-
-  it("accepts a range up to maximumDays", () => {
-    expect(dateRange("2026-01-01T00:00:00Z", "2026-01-08T00:00:00Z", 7)).toEqual({
-      end: new Date("2026-01-08T00:00:00Z"),
-      start: new Date("2026-01-01T00:00:00Z"),
-    });
-  });
-
-  it("rejects a reversed range", () => {
-    expect(
-      thrownBy(() =>
-        validateDateSpan(new Date("2026-01-02T00:00:00Z"), new Date("2026-01-01T00:00:00Z"), 7),
-      ),
-    ).toEqual(new CoreApiError(400, "invalid_range", "end must be at or after start."));
-  });
-
-  it("rejects a range exceeding maximumDays", () => {
-    expect(
-      thrownBy(() =>
-        validateDateSpan(new Date("2026-01-01T00:00:00Z"), new Date("2026-01-09T00:00:00Z"), 7),
-      ),
-    ).toEqual(new CoreApiError(400, "invalid_range", "The requested range cannot exceed 7 days."));
   });
 });
 

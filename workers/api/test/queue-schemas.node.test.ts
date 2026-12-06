@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { queueConfigurationSchema, queuePatchSchema, queueScopeSchema } from "../src/validation";
+import {
+  CreateQueueRequest as queueConfigurationSchema,
+  DeleteQueueRequest as queueScopeSchema,
+  UpdateQueueRequest as queuePatchSchema,
+} from "../src/contract/queues";
 
 const PROFILE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const slot = { weekday: 1, time: "09:00" };

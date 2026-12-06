@@ -200,7 +200,7 @@ const UpdateDistributionRequest = z
 
 export type UpdateDistributionInput = z.output<typeof UpdateDistributionRequest>;
 
-const distributionParams = z.object({
+export const distributionParams = z.object({
   distribution_id: z
     .string()
     .refine(isUuid, "distribution_id must be a valid UUID.")

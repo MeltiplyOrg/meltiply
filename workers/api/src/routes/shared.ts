@@ -9,17 +9,15 @@ import type {
 } from "@meltiply/providers";
 import type { StorageService } from "@meltiply/storage";
 import type { Effect, Layer } from "effect";
-import type { Context } from "hono";
 
 import type { CoreApiError } from "../api-errors";
 import type { AssetApiService } from "../asset-types";
 import type { BrandProfileApiService } from "../brand-profile-service";
 import type { CoreApiService } from "../core-types";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../env";
+import type { ApiWorkerEnv } from "../env";
 import type { OAuthConnectionOwner } from "../oauth-connection";
 import type { PostApiService } from "../post-types";
 import type { PublishingPreferencesApiService } from "../publishing-preferences-service";
-import { uuidParam } from "../validation";
 
 export type OAuthConnectionRevoker = (
   env: ApiWorkerEnv,
@@ -54,9 +52,4 @@ export interface CoreRouteServices {
   revokeConnection: OAuthConnectionRevoker;
   saveConnection: OAuthConnectionSaver;
   service: () => Promise<CoreApiService>;
-}
-
-export function optionalBrandProfileParam(c: Context<ApiWorkerEnvironment>): string | undefined {
-  const value = c.req.query("brand_profile_id");
-  return value ? uuidParam(value, "brand_profile_id") : undefined;
 }

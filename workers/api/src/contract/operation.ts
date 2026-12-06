@@ -48,6 +48,7 @@ export interface MutationOperation<
   readonly status: 200 | 201 | 202 | 204;
   readonly body: z.ZodType<Body>;
   readonly bodyOptional?: boolean;
+  readonly unprocessableBody?: { readonly message?: string };
   readonly alsoNoContent?: { readonly description: string };
 }
 
@@ -56,6 +57,8 @@ export interface RouteFamily {
   readonly prefix: `/${string}`;
   readonly additionalPrefixes?: readonly `/${string}`[];
   readonly pathParameters: Readonly<Record<string, string>>;
+  readonly inlinePathParameters?: readonly string[];
+  readonly workspaceFirst?: boolean;
   readonly externalSchemas?: readonly string[];
   readonly operations: readonly (QueryOperation | MutationOperation)[];
 }

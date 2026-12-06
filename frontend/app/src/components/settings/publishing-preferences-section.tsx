@@ -21,7 +21,7 @@ import type {
 
 const MAX_TEMPLATES = 10;
 
-function templateFieldId(template: SignatureTemplate, suffix: string): string {
+function templateFieldId(template: Pick<SignatureTemplate, "id">, suffix: string): string {
   return `signature-${template.id}-${suffix}`;
 }
 

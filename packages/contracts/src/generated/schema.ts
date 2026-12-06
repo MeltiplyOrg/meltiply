@@ -3471,6 +3471,25 @@ export interface components {
             is_default: boolean;
             position: number;
         };
+        /**
+         * @description One reusable signature. body may use {brand_profile}, {platform}, and
+         *     {channel}; the composer resolves them against the actual target before
+         *     saving the Post snapshot.
+         *     Input form of SignatureTemplate: position is optional and ignored.
+         */
+        SignatureTemplateInput: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            body: string;
+            is_default: boolean;
+            /**
+             * @description Ignored on input: the server assigns each template's position from its
+             *     place in the array, so a missing, non-integer, negative, or stale value
+             *     is accepted and replaced.
+             */
+            position?: unknown;
+        };
         NotificationPreferences: {
             events: {
                 publication_failed: boolean;
@@ -3506,7 +3525,7 @@ export interface components {
         };
         PublishingPreferencesUpdate: {
             timezone: string | null;
-            signature_templates: components["schemas"]["SignatureTemplate"][];
+            signature_templates: components["schemas"]["SignatureTemplateInput"][];
             notifications: components["schemas"]["NotificationPreferences"];
         };
         /** @enum {string} */

@@ -29,6 +29,113 @@ const workerEffectRunAllowed = [
 const workerEffectRunScoped = /\/(?:workers\/(?:api|automation|state)|packages\/[^/]+)\/src\//;
 const motionModePattern = /motion[-_]?mode/i;
 const errorTypeNamePattern = /Error$/;
+const apiRouteMethods = new Set(["get", "post", "put", "patch", "delete", "on", "all"]);
+const requestParseMethods = new Set([
+  "json",
+  "query",
+  "queries",
+  "param",
+  "text",
+  "formData",
+  "parseBody",
+  "arrayBuffer",
+  "blob",
+  "valid",
+]);
+const appRouteAllowlist = new Set([
+  "all:/api/auth/*",
+  "get:/api/v1/health",
+  "get:/api/v1/ready",
+  "get:/api/v1/users/me",
+]);
+const contractSeamFiles = [
+  "/workers/api/src/contract/register.ts",
+  "/workers/api/src/contract/request.ts",
+];
+
+function staticRoutePath(node) {
+  if (node?.type === "Literal" && node.value === String(node.value)) return node.value;
+  if (node?.type === "TemplateLiteral" && node.expressions.length === 0) {
+    return node.quasis[0]?.value.cooked ?? null;
+  }
+  return null;
+}
+
+function isProviderMediaTemplate(node) {
+  return (
+    node?.type === "TemplateLiteral" &&
+    node.expressions.length === 1 &&
+    node.expressions[0]?.type === "Identifier" &&
+    node.expressions[0].name === "PROVIDER_MEDIA_ROUTE_PREFIX" &&
+    node.quasis[0]?.value.cooked === "" &&
+    node.quasis[1]?.value.cooked === "*"
+  );
+}
+
+function isExemptProviderMediaCall(node, filename) {
+  if (!filename.endsWith("/workers/api/src/routes/assets.ts")) return false;
+  const callee = node?.callee;
+  return (
+    node?.type === "CallExpression" &&
+    callee?.type === "MemberExpression" &&
+    !callee.computed &&
+    callee.object?.type === "Identifier" &&
+    callee.object.name === "app" &&
+    callee.property?.name === "get" &&
+    isProviderMediaTemplate(node.arguments[0])
+  );
+}
+
+function isInsideExemptProviderMediaRoute(node, filename) {
+  let current = node.parent;
+  while (current) {
+    if (isExemptProviderMediaCall(current, filename)) return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function isRequestParseViolation(node, callee, propertyName, filename) {
+  if (!requestParseMethods.has(propertyName) || !isHonoRequestTarget(callee.object)) return false;
+  return !(propertyName === "query" && isInsideExemptProviderMediaRoute(node, filename));
+}
+
+function isDisallowedRouteCall(node, callee, propertyName, filename) {
+  if (!apiRouteMethods.has(propertyName)) return false;
+  const minimumArgs = propertyName === "on" ? 3 : 2;
+  if (node.arguments.length < minimumArgs) return false;
+  const pathArgument = propertyName === "on" ? node.arguments[1] : node.arguments[0];
+  const routePath = staticRoutePath(pathArgument);
+  const isApiPath =
+    routePath !== null &&
+    (routePath.startsWith("/api/v1") ||
+      routePath.startsWith("/operator/v1") ||
+      routePath.startsWith("/api/auth"));
+  const isAppCall = callee.object?.type === "Identifier" && callee.object.name === "app";
+  const hasRouteArg = routePath !== null || isProviderMediaTemplate(pathArgument);
+  if (!isApiPath && !(isAppCall && hasRouteArg)) return false;
+  if (
+    filename.endsWith("/workers/api/src/app.ts") &&
+    routePath !== null &&
+    appRouteAllowlist.has(`${propertyName}:${routePath}`)
+  ) {
+    return false;
+  }
+  return !isExemptProviderMediaCall(node, filename);
+}
+
+function isHonoRequestTarget(node) {
+  if (node?.type !== "MemberExpression" || node.computed) return false;
+  if (node.property?.type === "Identifier" && node.property.name === "req") return true;
+  return (
+    node.property?.type === "Identifier" &&
+    node.property.name === "raw" &&
+    node.object?.type === "MemberExpression" &&
+    !node.object.computed &&
+    node.object.property?.type === "Identifier" &&
+    node.object.property.name === "req"
+  );
+}
 
 function readsErrorMessage(node) {
   if (node?.type === "CallExpression" && node.callee.type === "MemberExpression") {
@@ -604,6 +711,35 @@ const codebasePlugin = {
         comment.type === "Line" &&
         !isToolDirective(comment) &&
         commentedCodePattern.test(comment.value),
+    ),
+
+    "require-schema-routes": rule(
+      "Register API routes and parse request input through registerQuery/registerMutation in the contract seam (workers/api/src/contract/), not directly on app or via c.req.*.",
+      (context, report) => {
+        const filename = filenameOf(context);
+        if (
+          !filename.includes("/workers/api/src/") ||
+          filename.includes(".test.") ||
+          filename.includes(".spec.") ||
+          contractSeamFiles.some((allowed) => filename.endsWith(allowed))
+        ) {
+          return {};
+        }
+        return {
+          CallExpression(node) {
+            const callee = node.callee;
+            if (callee.type !== "MemberExpression" || callee.computed) return;
+            const propertyName = callee.property?.type === "Identifier" ? callee.property.name : "";
+            if (isRequestParseViolation(node, callee, propertyName, filename)) {
+              report(node);
+              return;
+            }
+            if (isDisallowedRouteCall(node, callee, propertyName, filename)) {
+              report(node);
+            }
+          },
+        };
+      },
     ),
   },
 };

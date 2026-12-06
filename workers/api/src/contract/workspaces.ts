@@ -2,6 +2,7 @@ import { isUuid } from "@meltiply/domain";
 import { z } from "zod";
 
 import { defineMutation, defineQuery, noInput, type RouteFamily } from "./operation";
+import { workspaceName } from "./fields";
 import { listWorkspaceAudit } from "./workspace-audit";
 import {
   nullableTimestamp,
@@ -13,7 +14,6 @@ import {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const controlCharacters = /[\x00-\x1F\x7F]/;
 
 const WorkspaceInvitationStatus = z
   .enum(["pending", "accepted", "revoked", "expired"])
@@ -87,20 +87,11 @@ const AcceptWorkspaceInvitationResponse = z
   .strictObject({ workspace: z.lazy(() => Workspace), member: z.lazy(() => WorkspaceMember) })
   .meta({ id: "AcceptWorkspaceInvitationResponse" });
 
-const nameRule = "name must contain 1 to 200 characters without control characters.";
 const slugRule = "slug must match ^[a-z0-9]+(?:-[a-z0-9]+)*$ and be at most 100 characters.";
 
 const UpdateWorkspaceRequest = z
   .strictObject({
-    name: z
-      .string({ error: "name must be a string." })
-      .trim()
-      .refine(
-        (value) => value.length >= 1 && value.length <= 200 && !controlCharacters.test(value),
-        nameRule,
-      )
-      .meta({ minLength: 1, maxLength: 200 })
-      .optional(),
+    name: workspaceName("name").meta({ minLength: 1, maxLength: 200 }).optional(),
     slug: z
       .string({
         error: (issue) => (issue.input === null ? slugRule : "slug must be a string or null."),

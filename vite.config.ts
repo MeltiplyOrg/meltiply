@@ -496,6 +496,12 @@ export default defineConfig({
         },
       },
       {
+        files: ["workers/api/src/**/*.ts"],
+        rules: {
+          "meltiply/require-schema-routes": "error",
+        },
+      },
+      {
         files: ["frontend/app/src/components/composer/**/*.{ts,tsx}"],
         rules: {
           "landmines/no-silent-catch": "error",

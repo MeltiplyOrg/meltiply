@@ -15,7 +15,6 @@ import {
   jsonResponse,
   noContentResponse,
 } from "../responses";
-import { idempotencyKey, jsonBody, onlyKeys } from "../validation";
 import {
   objectShape,
   NoContentResult,
@@ -25,6 +24,7 @@ import {
   type QueryOperation,
   type StrictJson,
 } from "./operation";
+import { jsonBody, rejectUnknownKeys, sharedIdempotencyKey } from "./request";
 
 type MutationResult<Success> = [Success] extends [undefined]
   ? { replayed: boolean; value?: undefined }
@@ -134,14 +134,14 @@ async function readBody<Params, Body>(
   }
   if (strictJson) return parseInput(schema, body, strictJson.invalid.code);
   const shape = objectShape(schema);
-  if (body && shape) onlyKeys(body, Object.keys(shape.shape));
+  if (body && shape) rejectUnknownKeys(body, Object.keys(shape.shape));
   return parseInput(schema, body, "validation_error");
 }
 
 function readKey(c: Context<ApiWorkerEnvironment>, operation: MutationOperation): string {
   if (operation.keyless) return "";
-  if (!operation.strictJson) return idempotencyKey(c);
-  const key = operation.strictJson.key.safeParse(c.req.header("Idempotency-Key") ?? "");
+  const rule = operation.strictJson?.key ?? sharedIdempotencyKey;
+  const key = rule.safeParse(c.req.header("Idempotency-Key") ?? "");
   if (key.success) return key.data;
   throw new CoreApiError(
     400,

@@ -29,7 +29,6 @@ import {
   type OAuthStateStub,
 } from "../env";
 import { tokenCipherFor } from "../token-credentials";
-import { OAUTH_ROUTING_KEY_PATTERN } from "../validation";
 import * as contract from "../contract/platforms";
 import { RedirectTo } from "../contract/operation";
 import { registerMutation, registerQuery } from "../contract/register";
@@ -38,6 +37,7 @@ import type { CoreRouteServices } from "./shared";
 type Schemas = components["schemas"];
 
 const base64PaddingPattern = /=+$/;
+const oauthRoutingKeyPattern = /^[A-Za-z0-9_-]{22}$/;
 const deterministicDatabaseErrorPattern = /^(22|23)[0-9A-Z]{3}$/;
 const selectionNotFoundMessage = "The OAuth account selection does not exist or has expired.";
 
@@ -196,7 +196,7 @@ function resolveSelectionRoutingKey(
     const routingKey = yield* Effect.promise(() => oauthStateRoutingKey(organizationId));
     if (selectionId.includes(".")) {
       const keyPart = selectionId.split(".", 1)[0] ?? "";
-      if (OAUTH_ROUTING_KEY_PATTERN.test(keyPart) && keyPart !== routingKey) {
+      if (oauthRoutingKeyPattern.test(keyPart) && keyPart !== routingKey) {
         return yield* Effect.fail(new CoreApiError(404, "not_found", selectionNotFoundMessage));
       }
     }
@@ -316,7 +316,7 @@ export function registerPlatformRoutes(
         const redirectTo = (outcome: string) =>
           fromPromise(() => new RedirectTo(frontendRedirect(c.env, selected, outcome)));
         const routingKey = query.state.split(".", 1)[0] ?? "";
-        if (!OAUTH_ROUTING_KEY_PATTERN.test(routingKey)) {
+        if (!oauthRoutingKeyPattern.test(routingKey)) {
           return yield* redirectTo("state_invalid");
         }
         const record = yield* fromPromise(() =>

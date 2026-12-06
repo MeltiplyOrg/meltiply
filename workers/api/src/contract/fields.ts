@@ -2,11 +2,17 @@ import { codePointLength, isUuid } from "@meltiply/domain";
 import { Predicate } from "effect";
 import { z } from "zod";
 
-import { controlCharactersPattern, isRfc3339, unsafePostTextPattern } from "../validation";
 
 export type IssueCode = "invalid_range" | "invalid_request" | "operator_confirmation_required";
 
 const integerPattern = /^\d+$/;
+const controlCharactersPattern = /[\x00-\x1F\x7F]/;
+const unsafePostTextPattern = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
+const RFC3339_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+function isRfc3339(value: string): boolean {
+  return RFC3339_PATTERN.test(value) && !Number.isNaN(new Date(value).getTime());
+}
 export const unknownField = "The request contains an unknown field.";
 
 const requestJson = z.json();
@@ -227,4 +233,15 @@ export function rejectWhen<Value>(
     path: [issue.path],
     when: () => true,
   });
+}
+
+// A Workspace name: trimmed, 1 to 200 characters, no control characters.
+export function workspaceName(field: string) {
+  return z
+    .string({ error: `${field} must be a string.` })
+    .trim()
+    .refine(
+      (value) => value.length >= 1 && value.length <= 200 && !controlCharactersPattern.test(value),
+      `${field} must contain 1 to 200 characters without control characters.`,
+    );
 }

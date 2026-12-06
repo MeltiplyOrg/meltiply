@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -33,11 +34,28 @@ describe("internal operations", () => {
     expect(specification).not.toContain("/flows/");
   });
 
-  it("leave no handwritten validation in the migrated route files", () => {
+  it("leave no handwritten validation module or legacy imports in workers/api/src", () => {
+    expect(existsSync(fileURLToPath(new URL("../src/validation.ts", import.meta.url)))).toBe(
+      false,
+    );
+    const srcRoot = fileURLToPath(new URL("../src", import.meta.url));
+    const stack = [srcRoot];
+    while (stack.length > 0) {
+      const directory = stack.pop();
+      if (!directory) continue;
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const fullPath = join(directory, entry.name);
+        if (entry.isDirectory()) {
+          stack.push(fullPath);
+        } else if (entry.name.endsWith(".ts")) {
+          const source = readFileSync(fullPath, "utf8");
+          expect(source, fullPath).not.toMatch(/from "\.\.?\/validation"/);
+        }
+      }
+    }
     for (const file of ["reporting-routes", "operator-routes", "flow-observability"]) {
       const source = read(`../src/${file}.ts`);
 
-      expect(source, file).not.toMatch(/from "\.\/validation"/);
       expect(source, file).not.toMatch(/\b(jsonBody|onlyKeys|isUuid|parseOperatorResolution)\b/);
     }
   });

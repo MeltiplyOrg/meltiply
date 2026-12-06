@@ -4,7 +4,8 @@ import { describe, expect, it } from "vite-plus/test";
 import YAML from "yaml";
 import { z } from "zod";
 
-import { applyDrift, contractDrift } from "../scripts/openapi-routes";
+import { applyDrift, contractDrift, missingOpenApiOperations } from "../scripts/openapi-routes";
+import { createApiApp } from "../src/app";
 import { analyticsRoutes } from "../src/contract/analytics";
 import { assetRoutes } from "../src/contract/assets";
 import { brandProfileRoutes, getBrandProfile } from "../src/contract/brand-profiles";
@@ -202,5 +203,35 @@ describe("route schemas and openapi.yaml", () => {
       );
     expect(edited).not.toBe(specification);
     expect(drifted(families, edited)).toEqual([]);
+  });
+
+  it("reports any registered API route absent from openapi.yaml while allowing ADR exceptions", () => {
+    const app = createApiApp();
+    expect(missingOpenApiOperations(specification, app.routes)).toEqual([]);
+
+    expect(
+      missingOpenApiOperations(specification, [
+        ...app.routes,
+        { method: "GET", path: "/api/v1/undocumented" },
+        { method: "POST", path: "/api/v1/posts/:postId/undocumented" },
+      ]),
+    ).toEqual(["GET /api/v1/undocumented", "POST /api/v1/posts/:postId/undocumented"]);
+
+    const withoutCurrentUser = specification.replace(
+      "  /users/me:\n    parameters:\n      - $ref: \"#/components/parameters/XWorkspaceId\"\n    get:\n",
+      "  /users/me:\n    parameters:\n      - $ref: \"#/components/parameters/XWorkspaceId\"\n    head:\n",
+    );
+    expect(missingOpenApiOperations(withoutCurrentUser, app.routes)).toEqual([
+      "GET /api/v1/users/me",
+    ]);
+
+    expect(
+      missingOpenApiOperations(specification, [
+        { method: "GET", path: "/api/v1/provider-media/*" },
+        { method: "POST", path: "/operator/v1/distributions/:id/reconciliation" },
+        { method: "GET", path: "/api/v1/flows/graph" },
+        { method: "ALL", path: "/api/auth/*" },
+      ]),
+    ).toEqual([]);
   });
 });

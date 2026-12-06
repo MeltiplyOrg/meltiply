@@ -588,3 +588,78 @@ ruleTester.run("meltiply/no-naive-redirect-prefix", rule("no-naive-redirect-pref
     },
   ],
 });
+
+ruleTester.run("meltiply/require-schema-routes", rule("require-schema-routes"), {
+  valid: [
+    {
+      code: "registerQuery(app, contract.listPosts, (_c, _params, query) => listPosts(query));",
+      filename: workerFile,
+    },
+    {
+      code: "registerMutation(app, contract.createPost, (_c, { body }) => createPost(body));",
+      filename: workerFile,
+    },
+    {
+      code: "const accept = c.req.header('Accept');",
+      filename: workerFile,
+    },
+    {
+      code: "const cached = cache.get('/api/v1/posts');",
+      filename: workerFile,
+    },
+    {
+      code: "app.on('GET', '/api/v1/posts', (c) => c.req.json());",
+      filename: `${repositoryRoot}workers/api/src/contract/register.ts`,
+    },
+    {
+      code: "app.get('/api/v1/health', (c) => c.json({ status: 'ok' })); app.all('/api/auth/*', (c) => auth.handler(c.req.raw));",
+      filename: `${repositoryRoot}workers/api/src/app.ts`,
+    },
+    {
+      code: "app.get(`${PROVIDER_MEDIA_ROUTE_PREFIX}*`, (c) => c.req.query('expires'));",
+      filename: `${repositoryRoot}workers/api/src/routes/assets.ts`,
+    },
+  ],
+  invalid: [
+    {
+      code: "app.post('/api/v1/posts', (c) => c.json({ ok: true }));",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "app.post('/operator/v1/distributions/1/reconciliation', (c) => c.json({ ok: true }));",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "router.get('/api/v1/items', (c) => c.json({ ok: true }));",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const body = await c.req.json();",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const id = c.req.param('id');",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const limit = c.req.query('limit');",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const raw = await c.req.raw.json();",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "app.get('/api/v1/health', (c) => c.json({ ok: true }));",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+  ],
+});

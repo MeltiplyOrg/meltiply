@@ -32,8 +32,7 @@ import {
   CenterAlertDialogAction,
   CenterAlertDialogCancel,
 } from "@meltiply/ui/center-alert-dialog";
-import type { ChannelIntegration } from "@/api/types";
-import type { Post, PostQueryParams } from "@/types";
+import type { PlatformAccount, Post, PostQueryParams } from "@/types";
 
 import { PostTableView } from "./post-table-view";
 import { PostCalendarGridView } from "./post-calendar-grid-view";
@@ -218,7 +217,7 @@ export function PostsView({
   const cancelDistribution = useCancelDistribution(scope);
 
   const integrationById = useMemo(() => {
-    const map = new Map<string, ChannelIntegration>();
+    const map = new Map<string, PlatformAccount>();
     for (const integration of integrations) map.set(integration.id, integration);
     return map;
   }, [integrations]);

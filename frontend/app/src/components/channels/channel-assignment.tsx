@@ -59,10 +59,10 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
   let existingOwnerId: string | undefined;
   if (platform) {
     for (const integration of integrations) {
-      if (integration.providerIdentifier.toLowerCase() === platform.toLowerCase()) {
-        channelByProfile[integration.brandProfileId] = integration;
-        if (integration.platformUserId === effectiveAccountId) {
-          existingOwnerId = integration.brandProfileId;
+      if (integration.platform.toLowerCase() === platform.toLowerCase()) {
+        channelByProfile[integration.brand_profile_id] = integration;
+        if (integration.platform_user_id === effectiveAccountId) {
+          existingOwnerId = integration.brand_profile_id;
         }
       }
     }
@@ -347,7 +347,7 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
                   const canReconnect =
                     existingChannel !== undefined &&
                     effectiveAccountId !== null &&
-                    existingChannel.platformUserId === effectiveAccountId;
+                    existingChannel.platform_user_id === effectiveAccountId;
                   const isSelected = selectedProfile === profile.id;
                   return (
                     <label

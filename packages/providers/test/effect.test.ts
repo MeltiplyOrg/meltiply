@@ -1,6 +1,5 @@
 import { unavailableCapabilities } from "@meltiply/domain";
-import { Effect, Fiber, Layer, type Duration } from "effect";
-import { TestClock } from "effect/testing";
+import { Effect, Fiber, Layer } from "effect";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import {
@@ -11,7 +10,6 @@ import {
   ProviderService,
   publishEffect,
   revokeEffect,
-  withReadRetry,
   type ProviderServiceShape,
 } from "../src/effect";
 import { classifyProviderFailure, failureDiagnostic, ProviderAdapterError } from "../src/failures";
@@ -25,7 +23,6 @@ const newContext = (patch: Partial<ProviderRequestContext> = {}): ProviderReques
   ...patch,
 });
 const credentials = { accessToken: "access-secret", accountId: "account-1" };
-const policy = { baseDelaySeconds: 1, maxAttempts: 4, maxDelaySeconds: 2 };
 const input = { caption: "Hello", hashtags: [], idempotencyKey: "key", media: [] };
 const lookup = { providerPostId: "post-1" };
 const page = { limit: 1 };
@@ -350,53 +347,5 @@ describe("ProviderService", () => {
     );
 
     expect(calls).toEqual([["publish", credentials, input]]);
-  });
-});
-
-describe("withReadRetry", () => {
-  async function attempts(failures: ProviderAdapterError[], elapsed: Duration.Input) {
-    let calls = 0;
-    const read = Effect.suspend(() => {
-      const error = failures[calls];
-      calls += 1;
-      return error ? Effect.fail(error) : Effect.succeed("recovered");
-    });
-    const program = Effect.gen(function* () {
-      const fiber = yield* Effect.forkChild(Effect.exit(withReadRetry(read, policy)));
-      yield* TestClock.adjust(elapsed);
-      const seen = calls;
-      yield* Fiber.interrupt(fiber);
-      return seen;
-    });
-    return Effect.runPromise(Effect.provide(program, TestClock.layer()));
-  }
-  const always = Array.from({ length: 10 }, () => fail(503));
-
-  it.each([
-    ["before the first delay", "999 millis", 1],
-    ["after the first delay", "1 second", 2],
-    ["after the doubled delay", "3 seconds", 3],
-    ["after a delay capped at the maximum", "5 seconds", 4],
-    ["long after the last attempt", "1 hour", 4],
-  ] as const)("a read %s", async (_example, elapsed, calls) => {
-    expect(await attempts(always, elapsed)).toEqual(calls);
-  });
-
-  it("a timeout is retried", async () => {
-    expect(await attempts([fail(408), fail(408)], "1 second")).toEqual(2);
-  });
-
-  it.each([
-    ["a deterministic failure", fail(400)],
-    ["an auth failure", fail(401)],
-    ["a rate limit left to the due-work scheduler", fail(429, 42)],
-  ])("%s is not retried", async (_example, error) => {
-    expect(await attempts([error, error], "1 hour")).toEqual(1);
-  });
-
-  it("a recovered read", async () => {
-    const read = Effect.succeed("data");
-
-    expect(await Effect.runPromise(withReadRetry(read, policy))).toEqual("data");
   });
 });

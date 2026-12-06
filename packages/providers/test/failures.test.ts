@@ -12,7 +12,7 @@ import {
   rejected,
   rejection,
 } from "../src/failures";
-import type { ProviderFailureClass } from "../src/types";
+import type { ProviderFailureClass } from "@meltiply/domain";
 
 const MESSAGES: Record<ProviderFailureClass, string> = {
   ambiguous: "The provider outcome could not be confirmed.",

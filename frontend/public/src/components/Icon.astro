@@ -38,11 +38,7 @@ const platformSpec = Glyph ? null : resolvePlatformIconSpec(name);
       alt=""
       decoding="async"
       draggable="false"
-      class:list={[
-        "platform-icon-mark",
-        platformSpec.darkSrc && "platform-icon-light",
-        platformSpec.invertInDark && "platform-icon-invert",
-      ]}
+      class:list={["platform-icon-mark", platformSpec.darkSrc && "platform-icon-light"]}
     />
     {platformSpec.darkSrc && (
       <img

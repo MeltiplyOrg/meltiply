@@ -251,12 +251,6 @@ SET name = EXCLUDED.name,
     color = EXCLUDED.color,
     updated_at = now();
 
-DELETE FROM platform_accounts
-WHERE platform = 'linkedin'
-  AND id IN (
-    'e3000000-0000-4000-8000-000000000002',
-    'e4000000-0000-4000-8000-000000000002'
-  );
 INSERT INTO platform_accounts (
   id, org_id, brand_profile_id, platform, platform_user_id, display_name,
   access_token, scopes, metadata, connection_status, last_synced_at
@@ -1041,12 +1035,6 @@ SET name = EXCLUDED.name,
     color = EXCLUDED.color,
     updated_at = now();
 
-DELETE FROM platform_accounts
-WHERE platform = 'linkedin'
-  AND id IN (
-    'e3000000-0000-4000-8000-000000000002',
-    'e4000000-0000-4000-8000-000000000002'
-  );
 INSERT INTO platform_accounts (
   id, org_id, brand_profile_id, platform, platform_user_id, display_name,
   access_token, scopes, metadata, connection_status, last_synced_at, revoked_at
@@ -2566,18 +2554,18 @@ SELECT *
 FROM (
   VALUES
     ('01'::text, 'c0000000-0000-4000-8000-000000000001'::uuid,
-     'e3000000-0000-4000-8000-000000000003'::uuid, 'threads'::text,
+     'e3000000-0000-4000-8000-000000000003'::uuid,
      'Off-plan: a midweek teardown'::text, interval '2 days 13 hours 15 minutes'),
     ('02', 'c0000000-0000-4000-8000-000000000002',
-     'e3000000-0000-4000-8000-000000000006', 'tiktok',
+     'e3000000-0000-4000-8000-000000000006',
      'Off-plan: the clip everyone asked for', interval '4 days 21 hours 45 minutes'),
     ('03', 'c4000000-0000-4000-8000-000000000001',
-     'e4000000-0000-4000-8000-000000000002', 'linkedin',
+     'e4000000-0000-4000-8000-000000000002',
      'Off-plan: a short note on craft', interval '6 days 8 hours 15 minutes'),
     ('04', 'c0000000-0000-4000-8000-000000000001',
-     'e3000000-0000-4000-8000-000000000001', 'facebook',
+     'e3000000-0000-4000-8000-000000000001',
      'Off-plan: the long-form recap', interval '9 days 16 hours 45 minutes')
-) AS off_plan(slug, brand_profile_id, platform_account_id, platform, title, scheduled_after);
+) AS off_plan(slug, brand_profile_id, platform_account_id, title, scheduled_after);
 
 INSERT INTO posts (id, org_id, brand_profile_id, title, default_text, status, created_at, updated_at)
 SELECT ('5f000000-0000-4000-8000-0000000000' || off_plan.slug)::uuid,
@@ -2606,7 +2594,7 @@ SELECT ('5e000000-0000-4000-8000-0000000000' || off_plan.slug)::uuid,
        off_plan.brand_profile_id,
        ('5f000000-0000-4000-8000-0000000000' || off_plan.slug)::uuid,
        off_plan.platform_account_id,
-       off_plan.platform,
+       account.platform,
        'scheduled',
        date_trunc('hour', now()) + off_plan.scheduled_after,
        NULL,
@@ -2618,6 +2606,7 @@ SELECT ('5e000000-0000-4000-8000-0000000000' || off_plan.slug)::uuid,
        now() - interval '40 days',
        now()
 FROM queue_demo_off_plan off_plan
+LEFT JOIN platform_accounts account ON account.id = off_plan.platform_account_id
 ON CONFLICT (id) DO UPDATE
 SET status = 'scheduled',
     scheduled_at = EXCLUDED.scheduled_at,

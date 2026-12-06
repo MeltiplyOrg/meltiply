@@ -94,7 +94,11 @@ describe("verifyDeviceAuthorization", () => {
 
     const error = await verifyDeviceAuthorization("ABC").catch((caught: unknown) => caught);
 
-    expect((error as DeviceAuthorizationError).retryAfterSeconds).toEqual(retryAfterSeconds);
+    expect(error).toBeInstanceOf(DeviceAuthorizationError);
+    if (!(error instanceof DeviceAuthorizationError)) {
+      throw new Error("expected DeviceAuthorizationError");
+    }
+    expect(error.retryAfterSeconds).toEqual(retryAfterSeconds);
   });
 });
 

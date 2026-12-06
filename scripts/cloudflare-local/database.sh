@@ -36,13 +36,6 @@ wait_for_stable_postgres() {
   exit 1
 }
 
-database_initialized() {
-  "${compose[@]}" exec -T postgres \
-    psql -U postgres -d meltiply -tAc \
-    "SELECT to_regclass('public.schema_migrations') IS NOT NULL" 2>/dev/null |
-    grep -q '^t$'
-}
-
 wait_for_initialization() {
   for _ in $(seq 1 90); do
     if "${compose[@]}" exec -T postgres sh -c \
@@ -51,13 +44,7 @@ wait_for_initialization() {
     fi
     sleep 1
   done
-  if database_initialized; then
-    "${compose[@]}" exec -T postgres /local/migrate.sh
-    "${compose[@]}" exec -T postgres /local/seed.sh
-    "${compose[@]}" exec -T postgres sh -c 'touch "$PGDATA/.meltiply-init-complete"'
-    return
-  fi
-  echo "Cloudflare-target PostgreSQL initialization did not complete" >&2
+  echo "Cloudflare-target PostgreSQL initialization did not complete. Run ./scripts/cloudflare-local/database.sh reset to recreate it." >&2
   "${compose[@]}" logs postgres >&2
   exit 1
 }
@@ -74,9 +61,6 @@ case "${1:-start}" in
   start)
     start
     ;;
-  migrate)
-    start
-    ;;
   seed)
     start
     "${compose[@]}" exec -T postgres /local/seed.sh
@@ -84,13 +68,12 @@ case "${1:-start}" in
   reset)
     "${compose[@]}" down --volumes postgres
     start
-    "${compose[@]}" exec -T postgres /local/seed.sh
     ;;
   stop)
     "${compose[@]}" down --volumes postgres
     ;;
   *)
-    echo "usage: $0 {start|migrate|seed|reset|stop}" >&2
+    echo "usage: $0 {start|seed|reset|stop}" >&2
     exit 2
     ;;
 esac

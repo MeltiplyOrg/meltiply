@@ -1766,10 +1766,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     expect(
       outcomes.every(
         (outcome) =>
-          outcome === "processed" ||
-          outcome === "skipped" ||
-          outcome === "JobInProgressError" ||
-          outcome === "RetryableJobError",
+          outcome === "processed" || outcome === "skipped" || outcome === "RetryableJobError",
       ),
     ).toBe(true);
     expect(outcomes.filter((outcome) => outcome === "processed")).toHaveLength(1);
@@ -7159,6 +7156,25 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     const distributionId = "60000000-0000-4000-8000-000000000001";
     const accountId = "50000000-0000-4000-8000-000000000001";
     const now = new Date("2026-07-19T12:00:00Z");
+    const analyticsMessages: unknown[] = [];
+    const commentsMessages: unknown[] = [];
+    const tokenMessages: unknown[] = [];
+    const queue = (messages: unknown[]) =>
+      fakeQueue({
+        sendBatch: vi.fn(async (batch: Iterable<MessageSendRequest<unknown>>) => {
+          for (const entry of batch) messages.push(entry.body);
+        }),
+      });
+    const syncEnv = {
+      ...env,
+      ANALYTICS_QUEUE: queue(analyticsMessages),
+      COMMENTS_QUEUE: queue(commentsMessages),
+      TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
+      TOKEN_REFRESH_QUEUE: queue(tokenMessages),
+    } satisfies AutomationEnv;
+    const syncCipher = tokenCipherFor(syncEnv);
+    const storedAccessToken = await syncCipher.encrypt("sync-access-old");
+    const storedRefreshToken = await syncCipher.encrypt("sync-refresh-old");
     await runSystemTransaction(env, async (client) => {
       await client.query(
         `DELETE FROM comments
@@ -7195,8 +7211,8 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       );
       await client.query(
         `UPDATE platform_accounts
-         SET access_token = 'sync-access-old',
-             refresh_token = 'sync-refresh-old',
+         SET access_token = $2,
+             refresh_token = $3,
              token_expires_at = now() + INTERVAL '1 day',
              scopes = ARRAY['old-scope'], connection_status = 'connected',
              token_refresh_next_attempt_at = now() - INTERVAL '1 second',
@@ -7206,7 +7222,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
              token_refresh_last_error = NULL, reconnect_notified_at = NULL,
              updated_at = now()
          WHERE id = $1`,
-        [accountId],
+        [accountId, storedAccessToken, storedRefreshToken],
       );
     });
 
@@ -7257,22 +7273,6 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       scopes: ["new-scope"],
     }));
     const registry = youtubeSyncRegistry(listAnalytics, listComments, refreshAccessToken);
-    const analyticsMessages: unknown[] = [];
-    const commentsMessages: unknown[] = [];
-    const tokenMessages: unknown[] = [];
-    const queue = (messages: unknown[]) =>
-      fakeQueue({
-        sendBatch: vi.fn(async (batch: Iterable<MessageSendRequest<unknown>>) => {
-          for (const entry of batch) messages.push(entry.body);
-        }),
-      });
-    const syncEnv = {
-      ...env,
-      ANALYTICS_QUEUE: queue(analyticsMessages),
-      COMMENTS_QUEUE: queue(commentsMessages),
-      TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
-      TOKEN_REFRESH_QUEUE: queue(tokenMessages),
-    } satisfies AutomationEnv;
     const decryptToken = (value: string) => tokenCipherFor(syncEnv).decrypt(value);
 
     await expect(

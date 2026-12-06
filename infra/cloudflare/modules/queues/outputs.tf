@@ -1,10 +1,3 @@
-output "queue_ids" {
-  description = "Workload queue IDs keyed by workload."
-  value = {
-    for name, queue in cloudflare_queue.workload : name => queue.queue_id
-  }
-}
-
 output "queue_names" {
   description = "Workload queue names keyed by workload."
   value       = local.queue_names

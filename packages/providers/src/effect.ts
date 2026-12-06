@@ -1,5 +1,5 @@
 import type { Platform } from "@meltiply/domain";
-import { Context, Duration, Effect, Layer, Schedule } from "effect";
+import { Context, Effect, Layer } from "effect";
 
 import { classifyProviderFailure, ProviderAdapterError, rejected } from "./failures";
 import type {
@@ -18,7 +18,6 @@ import type {
   ProviderPublicationRequirements,
   ProviderPublicationStatus,
   ProviderRequestContext,
-  ProviderRetryPolicy,
   ProviderReplyInput,
   ProviderTokenSet,
   PublishInput,
@@ -105,34 +104,7 @@ export function revokeEffect(
   );
 }
 
-function isRetryableFailure(error: unknown): boolean {
-  return (
-    error instanceof ProviderAdapterError &&
-    error.failure.retryable &&
-    (error.failure.classification === "timeout" || error.failure.classification === "transient")
-  );
-}
-
-function readRetrySchedule(policy: ProviderRetryPolicy): Schedule.Schedule<Duration.Duration> {
-  const base = Duration.millis(policy.baseDelaySeconds * 1_000);
-  const cap = Duration.millis(policy.maxDelaySeconds * 1_000);
-  return Schedule.exponential(base).pipe(
-    Schedule.modifyDelay(({ duration }) => Effect.succeed(Duration.min(duration, cap))),
-    Schedule.upTo({ times: Math.max(policy.maxAttempts - 1, 0) }),
-  );
-}
-
-export function withReadRetry<A>(
-  effect: Effect.Effect<A, ProviderAdapterError>,
-  policy: ProviderRetryPolicy,
-): Effect.Effect<A, ProviderAdapterError> {
-  return Effect.retry(effect, {
-    schedule: readRetrySchedule(policy),
-    while: isRetryableFailure,
-  });
-}
-
-/** Worker-facing Effect boundary: writes execute once and reconcile; only reads are eligible for `withReadRetry`. */
+/** Worker-facing Effect boundary: writes execute once and reconcile. */
 export interface ProviderServiceShape {
   readonly getBroadcastInfo: (
     platform: Platform,

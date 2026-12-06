@@ -551,7 +551,9 @@ describe("createFacebookAdapter", () => {
       );
 
       expect(error).toBeInstanceOf(ProviderAdapterError);
-      const diagnostic = failureDiagnostic(error as ProviderAdapterError);
+      if (!(error instanceof ProviderAdapterError))
+        throw new Error("expected ProviderAdapterError");
+      const diagnostic = failureDiagnostic(error);
       expect(diagnostic).toEqual({
         classification: "transient",
         code: "facebook_oauth_token_expiry_invalid",

@@ -1002,7 +1002,9 @@ describe("createYouTubeAdapter", () => {
       );
 
       expect(error).toBeInstanceOf(ProviderAdapterError);
-      expect((error as ProviderAdapterError).failure).toEqual(expected);
+      if (!(error instanceof ProviderAdapterError))
+        throw new Error("expected ProviderAdapterError");
+      expect(error.failure).toEqual(expected);
       expect(JSON.stringify(error)).not.toMatch(/secret-leak|private\.example/);
     });
 

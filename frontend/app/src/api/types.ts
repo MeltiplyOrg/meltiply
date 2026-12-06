@@ -7,18 +7,6 @@ export interface UserProfile {
   role?: string;
   isInstallationOwner?: boolean;
 }
-export interface ChannelIntegration {
-  id: string;
-  platformUserId: string;
-  username?: string | null;
-  name: string;
-  picture?: string | null;
-  providerIdentifier: string;
-  type: string;
-  disabled: boolean;
-  refreshNeeded: boolean;
-  brandProfileId: string;
-}
 
 export interface YoutubeSettings {
   title: string;

@@ -1,6 +1,5 @@
 export {
   ActiveOrganizationRequiredError,
-  AuthenticationRequiredError,
   DatabaseError,
   ForbiddenError,
   InvalidRequestError,

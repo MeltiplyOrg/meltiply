@@ -17,7 +17,12 @@ function fixture(t, options = {}) {
       ...options,
     },
     "publishing-dlq": { deadLetter: true, source: "publishing" },
-    hourly: { maxBatchSize: 1, maxRetries: 10, deadLetterQueue: "hourly-dlq" },
+    "schedule-hourly": {
+      maxBatchSize: 1,
+      maxRetries: 10,
+      retryDelay: 60,
+      deadLetterQueue: "schedule-hourly-dlq",
+    },
   };
   let store = new JobStore(join(directory, "jobs.sqlite"), policies, () => time);
   t.after(() => {
@@ -125,17 +130,60 @@ test("invalid or oversized batches are rejected atomically", (t) => {
 
 test("schedule slots persist without duplicates and downtime coalesces into a current sweep", (t) => {
   const f = fixture(t);
-  f.store.schedule("hourly", 3600000, "0 * * * *");
+  f.store.schedule("schedule-hourly", 3600000, "0 * * * *");
   f.restart();
-  f.store.schedule("hourly", 3600000, "0 * * * *");
-  const first = f.store.claim("hourly");
+  f.store.schedule("schedule-hourly", 3600000, "0 * * * *");
+  const first = f.store.claim("schedule-hourly");
   assert.equal(first.length, 1);
-  f.store.settle("hourly", first, { outcome: "ok" });
+  f.store.settle("schedule-hourly", first, { outcome: "ok" });
   f.advance(4 * 3600000);
-  f.store.schedule("hourly", 3600000, "0 * * * *");
-  const next = f.store.claim("hourly");
+  f.store.schedule("schedule-hourly", 3600000, "0 * * * *");
+  const next = f.store.claim("schedule-hourly");
   assert.deepEqual(
     next.map((row) => row.body),
     [{ cron: "0 * * * *", scheduledTime: 14400000 }],
+  );
+});
+
+test("a failed schedule record leaves its job available after restart", (t) => {
+  const f = fixture(t);
+  const name = "schedule-hourly";
+  f.store.schedule(name, 3600000, "0 * * * *");
+  const rows = f.store.claim(name);
+  f.store.db.exec(`CREATE TEMP TRIGGER fail_schedule_record BEFORE INSERT ON schedule_deliveries
+    BEGIN SELECT RAISE(ABORT, 'test schedule record failed'); END`);
+  assert.throws(() => f.store.settle(name, rows, { outcome: "ok" }), /test schedule record failed/);
+  f.restart();
+  f.advance(900000);
+  const retry = f.store.claim(name);
+  assert.equal(retry.length, 1);
+  assert.equal(retry[0].id, rows[0].id);
+  f.store.settle(name, retry, { outcome: "ok" });
+  assert.equal(f.store.scheduleDeliveries()[0].outcome, "ok");
+  assert.deepEqual(f.store.counts(), []);
+});
+
+test("schedule deliveries persist across restart and the latest outcome wins", (t) => {
+  const f = fixture(t);
+  assert.deepEqual(f.store.scheduleDeliveries(), []);
+  const name = "schedule-hourly";
+  f.store.schedule(name, 3600000, "0 * * * *");
+  f.store.settle(name, f.store.claim(name), { outcome: "exception" });
+  assert.equal(f.store.scheduleDeliveries()[0].outcome, "exception");
+  assert.deepEqual(f.store.claim(name), []);
+  f.advance(60000);
+  f.store.settle(name, f.store.claim(name), { outcome: "ok" });
+  f.restart();
+  assert.deepEqual(
+    f.store.scheduleDeliveries().map((row) => ({ ...row })),
+    [
+      {
+        name: "schedule-hourly",
+        cron: "0 * * * *",
+        scheduled_time: 0,
+        delivered: 1060000,
+        outcome: "ok",
+      },
+    ],
   );
 });

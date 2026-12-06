@@ -9,8 +9,6 @@ import type { ProviderPublishOptions, PublishInput } from "./types";
 import { codePointLength, mediaKind, normalizeContentType } from "./values";
 import type { ParsedPostProviderOptions } from "./wire-options";
 
-export type { ValidationIssue } from "@meltiply/contracts";
-
 export function captionLength(text: string): number {
   return codePointLength(text);
 }

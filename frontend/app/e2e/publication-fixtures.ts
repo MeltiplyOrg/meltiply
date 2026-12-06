@@ -64,7 +64,7 @@ function fixtureUrl(path: string): string {
   return `${controlledProviderOrigin()}${controlledProviderRoutePrefix}${path}`;
 }
 
-export function acceptanceApiUrl(path: string): string {
+function acceptanceApiUrl(path: string): string {
   return `${controlledProviderOrigin()}${path}`;
 }
 
@@ -121,6 +121,17 @@ export async function closeComposer(page: Page): Promise<void> {
   const composer = page.getByRole("dialog", { name: /^(?:new post|edit post)$/i });
   await composer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(composer).toBeHidden();
+}
+
+export async function tickScheduledDispatcher(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+): Promise<void> {
+  const tick = await request.post(acceptanceApiUrl("/__test__/automation/scheduled"), {
+    headers,
+    timeout: 120_000,
+  });
+  expect(tick.status(), await tick.text()).toBe(204);
 }
 
 export async function provisionControlledChannels(
@@ -235,22 +246,27 @@ export async function configurePublishingQueue(
   await expect(timezoneSearch).toBeHidden();
   for (const [index, instant] of instants.entries()) {
     if (index > 0) await editor.getByRole("button", { name: "Add slot", exact: true }).click();
-    await editor.getByRole("combobox", { name: `Weekday ${index + 1}`, exact: true }).click();
+    const weekday = editor.getByRole("combobox", { name: `Weekday ${index + 1}`, exact: true });
+    await weekday.click();
     const day = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(
       instant,
     );
-    await page.getByRole("option", { name: day, exact: true }).click();
-    await editor.getByRole("button", { name: "Choose time", exact: true }).nth(index).click();
-    const timePicker = page.getByRole("dialog", { name: "Choose time", exact: true });
-    await timePicker.getByRole("combobox", { name: "Hour", exact: true }).click();
-    await page
-      .getByRole("option", { name: instant.toISOString().slice(11, 13), exact: true })
-      .click();
-    await timePicker.getByRole("combobox", { name: "Minute", exact: true }).click();
-    await page
-      .getByRole("option", { name: instant.toISOString().slice(14, 16), exact: true })
-      .click();
-    await timePicker.getByRole("button", { name: "Done", exact: true }).click();
+    const dayOption = page.getByRole("option", { name: day, exact: true });
+    await dayOption.click();
+    await expect(weekday).toHaveText(day);
+    await expect(dayOption)
+      .toBeHidden({ timeout: 500 })
+      .catch(async () => {
+        await page.keyboard.press("Escape");
+        await expect(dayOption).toBeHidden();
+      });
+    const time = editor.getByRole("group", { name: `Slot time ${index + 1}`, exact: true });
+    const hour = time.getByRole("spinbutton", { name: /hour/i });
+    const minute = time.getByRole("spinbutton", { name: /minute/i });
+    await hour.pressSequentially(instant.toISOString().slice(11, 13));
+    await minute.pressSequentially(instant.toISOString().slice(14, 16));
+    await expect(hour).toHaveValue(instant.toISOString().slice(11, 13));
+    await expect(minute).toHaveValue(instant.toISOString().slice(14, 16));
   }
   const submitted = page.waitForResponse(
     (response) =>

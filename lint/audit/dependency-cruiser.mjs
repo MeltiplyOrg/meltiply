@@ -22,6 +22,42 @@ export default {
       from: { path: "^frontend/" },
       to: { path: "^workers/" },
     },
+    {
+      name: "workers-not-to-frontend",
+      severity: "error",
+      from: { path: "^workers/" },
+      to: { path: "^frontend/" },
+    },
+    {
+      name: "workers-api-src-isolated",
+      severity: "error",
+      from: { path: "^workers/api/src/" },
+      to: { path: "^workers/(?:automation|state)/" },
+    },
+    {
+      name: "workers-automation-src-isolated",
+      severity: "error",
+      from: { path: "^workers/automation/src/" },
+      to: { path: "^workers/(?:api|state)/" },
+    },
+    {
+      name: "workers-state-src-isolated",
+      severity: "error",
+      from: { path: "^workers/state/src/" },
+      to: { path: "^workers/(?:api|automation)/" },
+    },
+    {
+      name: "shared-ui-not-to-apps",
+      severity: "error",
+      from: { path: "^frontend/shared/" },
+      to: { path: "^frontend/(?:app|public)/" },
+    },
+    {
+      name: "automation-effect-no-pg",
+      severity: "error",
+      from: { path: "^workers/automation/src/effect/" },
+      to: { path: "(?:^|/)pg(?:/|$)" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

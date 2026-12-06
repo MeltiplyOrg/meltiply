@@ -10,7 +10,6 @@ import {
   injectWorkerSecrets,
   isMissingWorker,
   parseDeploymentStatus,
-  parseRollbackVersionOutput,
   parseSecretVersionOutput,
   parseVersionDetails,
   parseVersionList,
@@ -77,7 +76,7 @@ test("Wrangler machine output yields one exact Worker version ID", () => {
   );
 });
 
-test("secret and rollback output parsing is strict and ANSI-safe", () => {
+test("secret output parsing is strict and ANSI-safe", () => {
   assert.equal(
     parseSecretVersionOutput(
       `\u001b[32m✨ Success! Created version ${version} with 6 secrets.\u001b[0m\n`,
@@ -85,7 +84,6 @@ test("secret and rollback output parsing is strict and ANSI-safe", () => {
     ),
     version,
   );
-  assert.equal(parseRollbackVersionOutput(`\nCurrent Version ID: ${version}\n`), version);
   assert.throws(
     () => parseSecretVersionOutput(`Created version ${version}`, 1),
     /exactly one created version ID/,

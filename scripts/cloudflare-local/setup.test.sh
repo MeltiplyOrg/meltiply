@@ -92,7 +92,7 @@ git init --quiet "$fixture"
 )
 assert_logged "bun install --frozen-lockfile"
 assert_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
-[[ "$(git -C "$fixture" config core.hooksPath)" == ".githooks" ]]
+[[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 assert_logged "install-opentofu"
 grep -Fq 'pull postgres' "$COMMAND_LOG" ||
   { echo "expected a postgres image pull" >&2; cat "$COMMAND_LOG" >&2; exit 1; }
@@ -109,7 +109,7 @@ cp "$fixture/.env" "$fixture/first-setup.env"
 assert_not_logged "bun install --frozen-lockfile"
 assert_not_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
 assert_not_logged "install-opentofu"
-[[ "$(git -C "$fixture" config core.hooksPath)" == ".githooks" ]]
+[[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 if grep -Fq 'pull postgres' "$COMMAND_LOG"; then
   echo "--skip-image-pull still pulled postgres" >&2
   cat "$COMMAND_LOG" >&2
@@ -168,6 +168,9 @@ case " $* " in
   *" up -d postgres "*)
     exit 0
     ;;
+  *" down --volumes postgres "*)
+    exit 0
+    ;;
   *" exec -T postgres pg_isready "*)
     count="$(cat "$PG_READY_COUNT")"
     count=$((count + 1))
@@ -176,6 +179,9 @@ case " $* " in
     ;;
   *" exec -T postgres sh -c test -f "*)
     printf 'marker-checked\n' >>"$INIT_CHECKS"
+    [[ "${INIT_MARKER_PRESENT:-1}" == 1 ]]
+    ;;
+  *" logs postgres "*)
     exit 0
     ;;
   *" exec -T postgres /local/migrate.sh "*)
@@ -202,5 +208,30 @@ printf '0\n' >"$PG_READY_COUNT"
 [[ "$(cat "$PG_READY_COUNT")" == "5" ]]
 [[ -f "$MIGRATION_RAN" ]]
 [[ -s "$INIT_CHECKS" ]]
+
+: >"$COMMAND_LOG"
+if INIT_MARKER_PRESENT=0 "$repo_root/scripts/cloudflare-local/database.sh" start \
+  >"$fixture/init.stdout" 2>"$fixture/init.stderr"; then
+  echo "database startup accepted a missing initialization marker" >&2
+  exit 1
+fi
+grep -Fq 'Run ./scripts/cloudflare-local/database.sh reset' "$fixture/init.stderr"
+grep -Fq 'logs postgres' "$COMMAND_LOG"
+if grep -Eq 'postgres (psql|/local/)' "$COMMAND_LOG"; then
+  echo "database startup tried to reuse an uninitialized volume" >&2
+  exit 1
+fi
+
+: >"$COMMAND_LOG"
+printf '0\n' >"$PG_READY_COUNT"
+rm -f "$MIGRATION_RAN"
+"$repo_root/scripts/cloudflare-local/database.sh" reset
+assert_logged "docker compose --project-directory $repo_root -f $repo_root/scripts/cloudflare-local/compose.yml down --volumes postgres"
+[[ "$(cat "$PG_READY_COUNT")" == "5" ]]
+[[ -f "$MIGRATION_RAN" ]]
+if grep -Fq 'seed.sh' "$COMMAND_LOG"; then
+  echo "database reset re-seeded a freshly initialized volume" >&2
+  exit 1
+fi
 
 printf 'cloudflare local setup tests passed\n'

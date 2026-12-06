@@ -60,16 +60,13 @@ const LOAD_FEEDBACK_FOR_UPDATE_SQL = `${LOAD_FEEDBACK_SQL}
 /** Persisted row returned when claiming pending reports for delivery. */
 export interface ReportingPendingRow extends Record<string, unknown> {
   attempts: number;
-  category: PendingReportCategory;
   distinct_id: string;
   event_name: string;
   event_timestamp: Date | string;
   event_uuid: string;
   expires_at: Date | string;
   id: string;
-  interval_started_at: Date | string | null;
   lease_token: string | null;
-  logical_id: string;
   payload: Record<string, unknown>;
 }
 
@@ -380,10 +377,10 @@ function postgresReportingTransaction(client: ReportingClient): ReportingTransac
                updated_at = now()
            FROM candidates
            WHERE report.id = candidates.id
-           RETURNING report.id, report.category, report.logical_id, report.event_name,
+           RETURNING report.id, report.event_name,
                      report.event_uuid, report.event_timestamp, report.distinct_id,
                      report.payload, report.attempts, report.expires_at,
-                     report.interval_started_at, report.lease_token`,
+                     report.lease_token`,
           [limit],
         ),
         (result) => result.rows,
@@ -490,9 +487,12 @@ export function createPostgresReportingRepository(
 /** In-memory pending report record stored by `FakeReportingStore`. */
 export interface FakePendingReportRecord extends ReportingPendingRow {
   available_at: Date;
+  category: PendingReportCategory;
   created_at: Date;
+  interval_started_at: string | null;
   last_error_code: string | null;
   lease_expires_at: Date | null;
+  logical_id: string;
   state: "pending" | "leased" | "sent" | "discarded";
   updated_at: Date;
 }

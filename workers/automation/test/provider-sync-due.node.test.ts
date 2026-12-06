@@ -174,7 +174,6 @@ async function processCadence(
           env,
           {
             event_id: eventId,
-            request_id: "request-1",
             target_id: id,
             type: "provider.sync",
             version: 1,
@@ -224,7 +223,6 @@ async function processAnalyticsSnapshot(
           env,
           {
             event_id: eventId,
-            request_id: "request-1",
             target_id: id,
             type: "provider.sync",
             version: 1,
@@ -405,7 +403,6 @@ describe("analytics sync terminal age", () => {
             env,
             {
               event_id: eventId,
-              request_id: "request-1",
               target_id: id,
               type: "provider.sync",
               version: 1,
@@ -482,7 +479,6 @@ describe("demand-driven comment sync threshold", () => {
             env,
             {
               event_id: eventId,
-              request_id: "request-1",
               target_id: id,
               type: "provider.sync",
               version: 1,
@@ -651,7 +647,6 @@ describe("delayed delivery trigger scheduling", () => {
           env,
           {
             event_id: eventId,
-            request_id: "request-1",
             target_id: id,
             type: "provider.sync",
             version: 1,
@@ -710,7 +705,6 @@ describe("delayed delivery trigger scheduling", () => {
           env,
           {
             event_id: eventId,
-            request_id: "request-1",
             target_id: id,
             type: "provider.sync",
             version: 1,
@@ -790,7 +784,6 @@ describe("token refresh authoritative single event guard", () => {
           env,
           {
             event_id: staleEventId,
-            request_id: "req-stale",
             target_id: id,
             type: "provider.sync",
             version: 1,

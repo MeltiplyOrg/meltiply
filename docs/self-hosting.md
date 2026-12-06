@@ -13,7 +13,8 @@ the production app. The public marketing/documentation site is not built or
 included in these images. The runtime image executes immutable app and Worker
 artifacts with Cloudflare's workerd through Miniflare: no Wrangler dev server,
 watcher, HMR, or source compilation runs at startup. Miniflare is the binding
-host, not the Cloudflare managed service or an availability guarantee.
+host, not the Cloudflare managed service or an availability guarantee; the
+[runtime decision](adr/0003-selfhost-worker-runtime.md) records its limits.
 
 ## Services and differences
 
@@ -397,9 +398,45 @@ without rebuilding. The release tag and `sha-<full-commit>` are multi-architectu
 manifests; Docker selects the native image automatically. Non-prerelease releases
 also update `latest`. Architecture-specific commit tags retain the `-amd64` or
 `-arm64` suffix. Images include source/revision labels; the runtime carries dependency
-license notices and an SBOM. The workflow uses `GITHUB_TOKEN` with package-write
-permission, not Cloudflare deployment secrets. Configure the GHCR packages as
-public if unauthenticated pulls are required.
+license notices and an SBOM. Release publication scans the lockfiles and exact
+image archives, then signs each platform image and multi-architecture index with
+Cosign keyless OIDC. SLSA provenance and CycloneDX SBOM attestations are pushed to
+GHCR. Each published GitHub release also carries per-image index provenance bundles
+and combined platform SBOMs. Release tags are created only after signature,
+provenance, and SBOM verification succeeds. The workflow uses
+`GITHUB_TOKEN` with package-write permission, not Cloudflare deployment secrets.
+Configure the GHCR packages as public if unauthenticated pulls are required.
+
+Verify an image before pulling or upgrading. Install Docker, Cosign 3 or newer,
+GitHub CLI, and `jq`, authenticate Docker to GHCR when the package is private, replace `TAG`,
+and run:
+
+```bash
+TAG=v1.0.0
+IMAGE=ghcr.io/meltiplyorg/meltiply-runtime
+DIGEST=$(docker buildx imagetools inspect "$IMAGE:$TAG" | awk '/^Digest:/ { print $2; exit }')
+IDENTITY='^https://github\.com/MeltiplyOrg/meltiply/\.github/workflows/selfhost\.yml@refs/(heads|tags)/.+$'
+
+cosign verify "$IMAGE@$DIGEST" \
+  --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp="$IDENTITY"
+
+gh attestation verify "oci://$IMAGE@$DIGEST" \
+  --repo MeltiplyOrg/meltiply \
+  --signer-workflow MeltiplyOrg/meltiply/.github/workflows/selfhost.yml
+
+cosign verify-attestation "$IMAGE@$DIGEST" --type cyclonedx \
+  --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp="$IDENTITY" |
+  jq -s '.[-1].payload | @base64d | fromjson | .predicate' > meltiply-runtime.cdx.json
+```
+
+Verification must name this repository's release workflow and the immutable image
+digest. Repeat the same digest procedure for `meltiply-database` and
+`meltiply-processor`; use the native platform image digest when auditing the exact
+architectural layer. The extracted `meltiply-runtime.cdx.json` is the CycloneDX
+inventory of packages in the multi-architecture image index. The matching release
+also carries `meltiply-*-sha-<commit>.cdx.json` assets.
 
 For an image-only installation, obtain `compose.selfhost.yml` from the exact
 release revision. No checkout or build context is required when using `--no-build`.
@@ -416,11 +453,13 @@ docker compose --env-file .env.selfhost -f compose.selfhost.yml up -d --no-build
 ```
 
 Set `SELFHOST_IMAGE_PREFIX` for a fork's GHCR namespace. Use the same immutable
-tag for all three images; do not mix migration and runtime versions. To upgrade,
-first take a consistent backup, change the tag, pull, and recreate the stack.
-The migration service runs the existing migration ledger before starting the
-runtime. A runtime rollback does not reverse database migrations; restore a
-compatible backup if schema compatibility requires it.
+tag for all three images. For a development cutover, start a separate stack with
+empty volumes. Do not assume state can move between development tags.
+
+Before changing tags on an installation whose data you need, take a consistent
+backup and check schema compatibility. The migration service runs before the
+runtime starts. Rolling back a runtime image does not reverse database migrations.
+On restart, the runtime re-arms sleeping Reply Workflow instances.
 
 ## Administration and recovery
 

@@ -431,7 +431,6 @@ export function registerPlatformRoutes(
           yield* fromPromise(() =>
             oauthStateStub(c.env, routingKey).createSelection(selectionId, {
               expires_at: Date.now() + 10 * 60 * 1_000,
-              id: selectionId,
               organization_id: record.organization_id,
               platform: selected,
               user_id: record.user_id,
@@ -763,16 +762,12 @@ export function registerPlatformRoutes(
           c.req.param("selectionId"),
           actor.workspace.id,
         );
-        const key = yield* fromPromise(() => idempotencyKey(c));
+        yield* fromPromise(() => idempotencyKey(c));
         const result = yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).cancelSelection(
-            selectionId,
-            {
-              organizationId: actor.workspace.id,
-              userId: actor.userId,
-            },
-            key,
-          ),
+          oauthStateStub(c.env, routingKey).cancelSelection(selectionId, {
+            organizationId: actor.workspace.id,
+            userId: actor.userId,
+          }),
         );
         if (result.status === "not_found") {
           return yield* Effect.fail(new CoreApiError(404, "not_found", selectionNotFoundMessage));

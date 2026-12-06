@@ -10,9 +10,10 @@ import {
 } from "./failures";
 import { extractRateLimitBudget } from "./rate-limit";
 import { exportProviderHttpSpan, providerHttpTrace } from "./trace";
-import type { ProviderRequestContext } from "./types";
+import type { ProviderHttpMethod, ProviderRequestContext } from "./types";
 
-export type ProviderHttpMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
+export type { ProviderHttpMethod } from "./types";
+
 export type ProviderHttpResponseType = "empty" | "json" | "json_or_empty";
 
 export interface ProviderHttpRequest {

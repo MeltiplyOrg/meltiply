@@ -54,7 +54,7 @@ export function effectTracerLayer(
             ...(options.traceFlags ? { traceFlags: options.traceFlags } : {}),
             traceId: span.traceId,
           },
-        );
+        ).catch(() => undefined);
         options.onExportPromise?.(promise);
       };
       return span;

@@ -6,8 +6,7 @@ import {
   type StartedTraceContext,
 } from "@meltiply/observability";
 
-import type { ProviderHttpMethod } from "./http";
-import type { ProviderRequestContext } from "./types";
+import type { ProviderHttpMethod, ProviderRequestContext } from "./types";
 
 interface ProviderHttpSpanInput {
   readonly context: ProviderRequestContext;

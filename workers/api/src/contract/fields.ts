@@ -1,4 +1,5 @@
 import { codePointLength, isUuid } from "@meltiply/domain";
+import { Predicate } from "effect";
 import { z } from "zod";
 
 import { controlCharactersPattern, isRfc3339, unsafePostTextPattern } from "../validation";
@@ -6,45 +7,63 @@ import { controlCharactersPattern, isRfc3339, unsafePostTextPattern } from "../v
 export type IssueCode = "invalid_range" | "invalid_request";
 
 const integerPattern = /^\d+$/;
-const unknownField = "The request contains an unknown field.";
-const plainRecord = z.record(z.string(), z.unknown());
+export const unknownField = "The request contains an unknown field.";
 
 const requestJson = z.json();
+
+/** A plain JSON object as sent: its own keys, which a parsed copy would drop (`__proto__`). */
+export interface RawObject {
+  readonly keys: readonly string[];
+  readonly at: (name: string) => RawObject | undefined;
+}
+
+const rawObjectOf: z.ZodType<RawObject | undefined> = z.unknown().transform((value) => {
+  if (!Predicate.isObject(value)) return undefined;
+  return {
+    keys: Object.keys(value),
+    at: (name) => rawObjectOf.parse(Object.entries(value).find(([key]) => key === name)?.[1]),
+  };
+});
 
 export function preflight<Schema extends z.ZodType>(
   check: (
     value: z.output<typeof requestJson>,
     report: (message: string, code?: IssueCode) => void,
+    raw: RawObject | undefined,
   ) => void,
   schema: Schema,
 ) {
   return z.preprocess((value, context) => {
     const input = requestJson.safeParse(value);
-    check(input.success ? input.data : null, (message, code) =>
-      context.addIssue({
-        code: "custom",
-        input: value,
-        message,
-        ...(code ? { params: { code } } : {}),
-      }),
+    check(
+      input.success ? input.data : null,
+      (message, code) =>
+        context.addIssue({
+          code: "custom",
+          input: value,
+          message,
+          ...(code ? { params: { code } } : {}),
+        }),
+      rawObjectOf.parse(value),
     );
     return value;
   }, schema);
 }
 
+export function hasUnknownKey(raw: RawObject | undefined, allowed: readonly string[]): boolean {
+  return raw?.keys.some((key) => !allowed.includes(key)) ?? false;
+}
+
 export function closedObject<Shape extends z.ZodRawShape>(
   object: z.ZodObject<Shape, z.core.$strict>,
   notObject: string,
-  nested?: { readonly message: string; readonly names: readonly string[] },
+  structure?: (raw: RawObject, report: (message: string) => void) => void,
 ) {
   const allowed = Object.keys(object.shape);
-  return preflight((value, report) => {
-    const record = plainRecord.safeParse(value);
-    if (!record.success) report(notObject);
-    else if (Object.keys(record.data).some((key) => !allowed.includes(key))) report(unknownField);
-    else if (nested?.names.some((name) => !plainRecord.safeParse(record.data[name]).success)) {
-      report(nested.message);
-    }
+  return preflight((_value, report, raw) => {
+    if (!raw) report(notObject);
+    else if (hasUnknownKey(raw, allowed)) report(unknownField);
+    else structure?.(raw, report);
   }, object);
 }
 

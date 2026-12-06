@@ -13,7 +13,7 @@ import {
 import { defineMutation, defineQuery, noInput, type RouteFamily } from "./operation";
 import { Platform } from "./platforms";
 
-export const ReplyStatus = z
+const ReplyStatus = z
   .enum(["not_replied", "queued", "processing", "replied", "failed", "needs_reconciliation"], {
     error: "reply_status is invalid.",
   })

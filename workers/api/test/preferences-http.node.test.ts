@@ -236,6 +236,7 @@ describe("Publishing preferences HTTP contract", () => {
       const email = { enabled: false, recipients: [] as string[] };
       const notifications = { channels: { email }, events };
       const fields = (patch: Record<string, RequestBody>) => ({ ...valid, ...patch });
+      const ownKey = (name: string) => Object.fromEntries([[name, 1]]);
 
       it.each([
         ["an unknown top-level field", fields({ extra: 1 }), unknownField],
@@ -331,6 +332,67 @@ describe("Publishing preferences HTTP contract", () => {
         [
           "an unknown email field",
           fields({ notifications: { channels: { email: { ...email, extra: 1 } }, events } }),
+          unknownField,
+        ],
+        [
+          "empty events with an unknown email field",
+          fields({ notifications: { channels: { email: { ...email, extra: 1 } }, events: {} } }),
+          unknownField,
+        ],
+        [
+          "a non-boolean event with a non-object email",
+          fields({
+            notifications: {
+              channels: { email: 1 },
+              events: { ...events, publication_failed: "yes" },
+            },
+          }),
+          "Notification email must be an object.",
+        ],
+        [
+          "an unknown events field with a non-object email",
+          fields({
+            notifications: { channels: { email: 1 }, events: { ...events, extra: 1 } },
+          }),
+          unknownField,
+        ],
+        [
+          "a non-boolean event with an unknown email field",
+          fields({
+            notifications: {
+              channels: { email: { ...email, extra: 1 } },
+              events: { ...events, publication_failed: "yes" },
+            },
+          }),
+          unknownField,
+        ],
+        [
+          "a __proto__ key in a signature template",
+          fields({ signature_templates: [{ ...template, ...ownKey("__proto__") }] }),
+          unknownField,
+        ],
+        [
+          "a __proto__ key in notifications",
+          fields({ notifications: { ...notifications, ...ownKey("__proto__") } }),
+          unknownField,
+        ],
+        [
+          "a __proto__ key in events",
+          fields({
+            notifications: { channels: { email }, events: { ...events, ...ownKey("__proto__") } },
+          }),
+          unknownField,
+        ],
+        [
+          "a __proto__ key in channels",
+          fields({ notifications: { channels: { email, ...ownKey("__proto__") }, events } }),
+          unknownField,
+        ],
+        [
+          "a __proto__ key in the email channel",
+          fields({
+            notifications: { channels: { email: { ...email, ...ownKey("__proto__") } }, events },
+          }),
           unknownField,
         ],
         [

@@ -13,7 +13,7 @@ export const queueId = "00000000-0000-4000-8000-000000000601";
 export const postId = "00000000-0000-4000-8000-000000000501";
 export const accountId = "00000000-0000-4000-8000-000000000401";
 
-export const env = fakeEnv({
+const env = fakeEnv({
   ALLOWED_ORIGINS: "http://localhost:3000",
   APP_URL: "http://localhost:3000",
   ENVIRONMENT: "test",
@@ -22,7 +22,7 @@ export const env = fakeEnv({
 export type Role = "admin" | "editor" | "viewer";
 const userId = "00000000-0000-4000-8000-000000000011";
 
-export function claimsFor(role: Role): SessionClaims {
+function claimsFor(role: Role): SessionClaims {
   return {
     organizationId,
     organizationRole: role,

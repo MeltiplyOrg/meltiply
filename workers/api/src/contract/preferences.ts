@@ -1,11 +1,12 @@
 import { z } from "zod";
 
-import { closedObject, preflight } from "./fields";
+import { closedObject, hasUnknownKey, preflight, unknownField, type RawObject } from "./fields";
 import { defineMutation, defineQuery, noInput, type RouteFamily } from "./operation";
 
 const templateRule = "Signature template fields are invalid.";
 const templatesRule = "signature_templates must be an array of at most 10 templates.";
 const choicesRule = "Notification choices must include booleans and a recipient array.";
+const emailRule = "Notification email must be an object.";
 const entriesRule = "Notification events and channels are required.";
 const templateDescription =
   "One reusable signature. body may use {brand_profile}, {platform}, and\n{channel}; the composer resolves them against the actual target before\nsaving the Post snapshot.\n";
@@ -46,12 +47,27 @@ const EmailNotificationChannel = closedObject(
       })
       .max(20, choicesRule),
   }),
-  "Notification email must be an object.",
+  emailRule,
 ).meta({
   id: "EmailNotificationChannel",
   description:
     "Email delivery for enabled notification events. recipients is the\nexplicit list of addresses that receive each alert; it is not derived\nfrom the Installation Owner. A disabled channel may retain recipients\nso they survive a temporary pause.\n",
 });
+
+/** The legacy phase order: entries, exact keys, email object, email keys, then scalars. */
+function notificationStructure(raw: RawObject, report: (message: string) => void): void {
+  const events = raw.at("events");
+  const channels = raw.at("channels");
+  const email = channels?.at("email");
+  if (!events || !channels) report(entriesRule);
+  else if (
+    hasUnknownKey(events, ["publication_failed", "channel_disconnected"]) ||
+    hasUnknownKey(channels, ["email"])
+  ) {
+    report(unknownField);
+  } else if (!email) report(emailRule);
+  else if (hasUnknownKey(email, ["enabled", "recipients"])) report(unknownField);
+}
 
 const NotificationPreferences = closedObject(
   z.strictObject({
@@ -65,7 +81,7 @@ const NotificationPreferences = closedObject(
     channels: closedObject(z.strictObject({ email: EmailNotificationChannel }), entriesRule),
   }),
   "notifications must be an object.",
-  { message: entriesRule, names: ["events", "channels"] },
+  notificationStructure,
 ).meta({ id: "NotificationPreferences" });
 
 const PublishingPreferences = z

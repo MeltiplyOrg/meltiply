@@ -152,7 +152,7 @@ const AnalyticsFollowerSeries = z
   })
   .meta({ id: "AnalyticsFollowerSeries" });
 
-export const AnalyticsFormat = z
+const AnalyticsFormat = z
   .enum(["text", "image", "video", "carousel"], { error: "format is invalid." })
   .meta({ id: "AnalyticsFormat" });
 

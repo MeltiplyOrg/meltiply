@@ -68,7 +68,7 @@ export const DeleteQueueRequest = z
   })
   .meta({ id: "DeleteQueueRequest" });
 
-export const RemovePostFromQueueRequest = z
+const RemovePostFromQueueRequest = z
   .strictObject({
     brand_profile_id: z
       .uuid()

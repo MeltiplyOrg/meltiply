@@ -219,6 +219,7 @@ export const listPlatformCapabilities = defineQuery({
   operationId: "listPlatformCapabilities",
   summary: "List authoritative provider capabilities",
   params: noInput,
+  query: noInput,
   status: 200,
   success: {
     description: "Capability rows for every known platform.",
@@ -247,6 +248,7 @@ export const startPlatformOAuth = defineQuery({
   description:
     "Begins the provider authorization handoff. No Brand Profile is selected\nyet: the callback discovers the authorized account(s), stages a\nshort-lived pending assignment session, and returns the browser to the\nChannel assignment view. The chosen Brand Profile is supplied when the\nassignment is confirmed, immediately before the Channel is persisted.\n",
   params: platformParams,
+  query: noInput,
   status: 200,
   success: {
     description: "Provider authorization URL for authenticated browser clients.",
@@ -283,6 +285,7 @@ export const getOAuthSelection = defineQuery({
   description:
     "Retrieves the public candidate accounts discovered during OAuth authorization\nfor explicit account and Brand Profile selection. Only metadata is returned;\nexternal credentials remain encrypted server-side in durable state.\n",
   params: selectionParams,
+  query: noInput,
   status: 200,
   success: { description: "Pending OAuth account selection session.", schema: OAuthSelection },
   errors: [401, 403, 404],
@@ -339,6 +342,7 @@ export const getPlatformPublishingRequirements = defineQuery({
   operationId: "getPlatformPublishingRequirements",
   summary: "Get current provider publication requirements for an account",
   params: accountParams,
+  query: noInput,
   status: 200,
   success: {
     description: "Current normalized creator and publication requirements.",

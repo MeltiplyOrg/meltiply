@@ -25,7 +25,7 @@ export interface QueryOperation<
 > extends Operation<Params, Success> {
   readonly method: "get";
   readonly status: 200 | RedirectStatus;
-  readonly query?: z.ZodType<Query>;
+  readonly query: z.ZodType<Query>;
   readonly redirect?: { readonly status: RedirectStatus; readonly description: string };
 }
 
@@ -49,7 +49,7 @@ export interface RouteFamily {
   readonly operations: readonly (QueryOperation | MutationOperation)[];
 }
 
-export function defineQuery<Params, Success, Query = undefined>(
+export function defineQuery<Params, Success, Query>(
   operation: QueryOperation<Params, Success, Query>,
 ): QueryOperation<Params, Success, Query> {
   return operation;

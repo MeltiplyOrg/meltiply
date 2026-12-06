@@ -28,6 +28,10 @@ function honoPath(path: string): string {
   return `/api/v1${path.replace(pathParameterPattern, (_match, name: string) => `:${honoParameter(name)}`)}`;
 }
 
+function invalidInput(error: z.ZodError, code: "invalid_request" | "validation_error") {
+  return new CoreApiError(400, code, error.issues[0]?.message ?? "The request is invalid.");
+}
+
 function parseInput<Output>(
   schema: z.ZodType<Output>,
   value: Awaited<ReturnType<typeof jsonBody>> | undefined,
@@ -35,7 +39,7 @@ function parseInput<Output>(
 ): Output {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
-  throw new CoreApiError(400, code, result.error.issues[0]?.message ?? "The request is invalid.");
+  throw invalidInput(result.error, code);
 }
 
 function readParams<Output>(
@@ -65,13 +69,7 @@ async function readBody<Output>(
   return parseInput(schema, body, "validation_error");
 }
 
-const invalidQuery = Symbol("invalidQuery");
-
-function readQuery<Output>(
-  c: Context<ApiWorkerEnvironment>,
-  schema: z.ZodType<Output>,
-  recoverable: boolean,
-): Output | typeof invalidQuery {
+function queryInput<Output>(c: Context<ApiWorkerEnvironment>, schema: z.ZodType<Output>) {
   const value =
     schema instanceof z.ZodObject
       ? Object.fromEntries(
@@ -81,12 +79,7 @@ function readQuery<Output>(
           }),
         )
       : undefined;
-  try {
-    return parseInput(schema, value, "invalid_request");
-  } catch (cause) {
-    if (recoverable && cause instanceof CoreApiError) return invalidQuery;
-    throw cause;
-  }
+  return schema.safeParse(value);
 }
 
 interface QueryHooks<Params, Success, Failure, R> {
@@ -113,15 +106,12 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
       c,
       Effect.gen(function* () {
         const params = yield* fromPromise(() => readParams(c, operation.path, operation.params));
-        const query = operation.query
-          ? yield* fromPromise(() =>
-              readQuery(c, operation.query as z.ZodType<Query>, hooks.onInvalidQuery !== undefined),
-            )
-          : (undefined as Query);
-        const value =
-          query === invalidQuery && hooks.onInvalidQuery
+        const parsed = queryInput(c, operation.query);
+        const value = parsed.success
+          ? yield* handle(c, params, parsed.data)
+          : hooks.onInvalidQuery
             ? yield* hooks.onInvalidQuery(c, params)
-            : yield* handle(c, params, query as Query);
+            : yield* Effect.fail(invalidInput(parsed.error, "invalid_request"));
         if (value instanceof RedirectTo) {
           return Response.redirect(value.location, operation.redirect?.status ?? 302);
         }

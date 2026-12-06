@@ -229,6 +229,7 @@ export const getUploadSession = defineQuery({
   operationId: "getUploadSession",
   summary: "Get resumable upload state",
   params: sessionParams,
+  query: noInput,
   status: 200,
   success: {
     description: "Upload session, asset, and authoritative uploaded parts.",
@@ -280,31 +281,42 @@ export const getAsset = defineQuery({
   operationId: "getAsset",
   summary: "Get an asset",
   params: assetParams,
+  query: noInput,
   status: 200,
   success: { description: "Asset.", schema: Asset },
   errors: [401, 404],
 });
 
-export const getAssetDownloadUrl = defineQuery({
-  method: "get",
+function signedAssetUrl(details: {
+  readonly path: `/${string}`;
+  readonly operationId: string;
+  readonly summary: string;
+  readonly description: string;
+}) {
+  const { description, ...operation } = details;
+  return defineQuery({
+    ...operation,
+    method: "get",
+    params: assetParams,
+    query: noInput,
+    status: 200,
+    success: { description, schema: SignedUrlResponse },
+    errors: [401, 404, 409],
+  });
+}
+
+export const getAssetDownloadUrl = signedAssetUrl({
   path: "/assets/{asset_id}/download-url",
   operationId: "getAssetDownloadUrl",
   summary: "Get a short-lived private asset download URL",
-  params: assetParams,
-  status: 200,
-  success: { description: "Signed download URL.", schema: SignedUrlResponse },
-  errors: [401, 404, 409],
+  description: "Signed download URL.",
 });
 
-export const getAssetPreviewUrl = defineQuery({
-  method: "get",
+export const getAssetPreviewUrl = signedAssetUrl({
   path: "/assets/{asset_id}/preview-url",
   operationId: "getAssetPreviewUrl",
   summary: "Get a short-lived private asset preview URL",
-  params: assetParams,
-  status: 200,
-  success: { description: "Signed inline preview URL.", schema: SignedUrlResponse },
-  errors: [401, 404, 409],
+  description: "Signed inline preview URL.",
 });
 
 export const assetRoutes: RouteFamily = {

@@ -157,6 +157,7 @@ export const listBrandProfiles = defineQuery({
   description:
     "Returns every active Brand Profile in the active workspace, ordered by\nname. Soft-deleted profiles are excluded; workspace admins list them\nthrough GET /brand-profiles/deleted.\n",
   params: noInput,
+  query: noInput,
   status: 200,
   success: { description: "Active brand profiles.", schema: BrandProfileListResponse },
   errors: [401],
@@ -184,6 +185,7 @@ export const listDeletedBrandProfiles = defineQuery({
   description:
     "Returns soft-deleted Brand Profiles still inside their retention\nwindow, ordered by deletion time. Requires the workspace admin role.\n",
   params: noInput,
+  query: noInput,
   status: 200,
   success: {
     description: "Soft-deleted brand profiles awaiting purge.",
@@ -200,6 +202,7 @@ export const getBrandProfile = defineQuery({
   description:
     "Returns one Brand Profile. Soft-deleted profiles resolve only for\nworkspace admins; other members receive 404.\n",
   params: profileParams,
+  query: noInput,
   status: 200,
   success: { description: "Brand profile.", schema: BrandProfile },
   errors: [401, 404],

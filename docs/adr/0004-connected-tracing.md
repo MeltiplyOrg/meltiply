@@ -12,7 +12,7 @@ A Distribution crosses a Worker request, Postgres outbox, an eager or scheduled 
 
 Use W3C `traceparent` as the publication trace carrier. The API validates an incoming carrier or starts a valid random trace, creates the API server span ID, and writes that carrier into the existing JSON outbox payload. The relay rotates the parent span ID for each Queue publish while retaining the trace ID and flags. Queue consumers rotate again for receive/process spans, and provider HTTP calls receive a child carrier in the standard `traceparent` header. Reply Workflow params carry the same carrier. Re-armed outbox events copy the current carrier so retries and reconciliation remain connected.
 
-Keep the existing hand-written OTLP/HTTP JSON exporter as the local, test, and self-host continuity bridge until issue #161 removes or replaces it. Native Workers tracing remains enabled for platform lifecycle and binding spans. The exporter endpoint defaults to `http://127.0.0.1:4318/v1/traces` and can be overridden with `OTLP_TRACES_ENDPOINT`; self-host points at its local Tempo profile.
+Use the Cloudflare Workers native tracing runtime as the only span pipeline. Application and Effect spans are created through the runtime `cloudflare:workers` tracing API, bindings and invocation lifecycles are instrumented by workerd, and self-host enables Miniflare native observability. The hand-written OTLP/HTTP JSON exporter and endpoint configuration are removed.
 
 ## Sampling and persistence
 
@@ -24,4 +24,4 @@ HTTP spans use OpenTelemetry semantic attribute names such as `http.request.meth
 
 ## Verification
 
-`bun run verify:trace` starts a hermetic OTLP/HTTP JSON collector, emits the API → outbox → Queue → provider → outcome and Reply Workflow hop sequence through the production OTLP encoding path, verifies one trace ID and resolved parent IDs, and asserts that secrets and personal content are redacted.
+`bun run verify:trace` executes the production Effect tracer and structured logger against a native-tracing test adapter, verifies parent/child hierarchy, real active trace/span log correlation, and asserts that secrets and personal content are redacted.

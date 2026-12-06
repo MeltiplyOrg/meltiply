@@ -113,7 +113,7 @@ describe("relayOutbox", () => {
     expect(store.publishedIds).toEqual([[eventId(1), eventId(2)]]);
   });
 
-  it("rotates the serialized traceparent span for the Queue publish hop", async () => {
+  it("preserves the upstream traceparent when native tracing is unavailable", async () => {
     const store = new FakeOutboxStore();
     const inherited = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
     store.events.push(
@@ -130,7 +130,7 @@ describe("relayOutbox", () => {
     expect(propagated?.startsWith(`00-${"a".repeat(32)}-`)).toBe(true);
     expect(propagated?.endsWith("-01")).toBe(true);
     expect(propagated).toHaveLength(55);
-    expect(propagated).not.toEqual(inherited);
+    expect(propagated).toEqual(inherited);
   });
 
   it("does not publish or acknowledge retired topics", async () => {

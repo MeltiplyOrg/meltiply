@@ -47,7 +47,6 @@ export interface AutomationEnv extends Partial<Record<ProviderOriginSetting, str
   REPLIES_QUEUE?: Queue<unknown>;
   REPLY_WORKFLOW?: Workflow<ReplyWorkflowPayload>;
   OBJECT_STORAGE_PROVIDER?: string;
-  OTLP_TRACES_ENDPOINT?: string;
   R2_ACCESS_KEY_ID?: string;
   R2_ACCOUNT_ID?: string;
   R2_BUCKET_NAME?: string;

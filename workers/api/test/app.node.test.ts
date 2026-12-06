@@ -1,16 +1,15 @@
-import { createServer, type Server } from "node:http";
-
 import type { JwtIdentity } from "@meltiply/auth";
-import { Predicate } from "effect";
 import { CONTRACT_VERSION } from "@meltiply/contracts";
 import type { components } from "@meltiply/contracts/schema";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ResolvedActor } from "../src/actor-resolution";
+import { registerNativeTracing, resetNativeTracingForTests } from "@meltiply/observability";
 import { createApiApp, responseErrorCode } from "../src/app";
 import { CoreApiError } from "../src/api-errors";
 import type { ApiWorkerEnv, AutomationRelayStub, OAuthStateStub } from "../src/env";
 import { bindingStatuses, requiresEmailVerification, validateProductionBindings } from "../src/env";
+import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 import { logRecords } from "./log-records";
 
 afterEach(() => {
@@ -173,47 +172,20 @@ describe("API Worker foundation", () => {
     },
   );
 
-  it("does not export invitation tokens in API span attributes", async () => {
+  it("does not expose invitation tokens in native API span attributes", async () => {
     const secret = "single-use-invitation-secret-token";
-    const bodies: string[] = [];
-    let resolveReceived!: () => void;
-    const received = new Promise<void>((resolve) => {
-      resolveReceived = resolve;
-    });
-    const server: Server = createServer((request, response) => {
-      let body = "";
-      request.on("data", (chunk: Buffer) => {
-        body += chunk.toString("utf8");
-      });
-      request.on("end", () => {
-        bodies.push(body);
-        response.end("ok");
-        resolveReceived();
-      });
-    });
-    await new Promise<void>((resolve) => {
-      server.listen(0, "127.0.0.1", () => resolve());
-    });
+    const recorder = createNativeTracingRecorder();
+    registerNativeTracing(recorder.tracing);
     try {
-      const address = server.address();
-      if (!Predicate.isObject(address) || !Predicate.isNumber(address.port)) {
-        throw new Error("server port missing");
-      }
       await createApiApp().request(
         `/api/v1/workspace-invitations/${secret}`,
         {},
-        {
-          ...stagingEnv,
-          ENVIRONMENT: "test",
-          OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${address.port}/v1/traces`,
-        },
+        { ...stagingEnv, ENVIRONMENT: "test" },
       );
-      await received;
-      expect(bodies.join("\n")).not.toContain(secret);
+
+      expect(JSON.stringify(recorder.spans)).not.toContain(secret);
     } finally {
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-      });
+      resetNativeTracingForTests();
     }
   });
 

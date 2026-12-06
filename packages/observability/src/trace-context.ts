@@ -8,30 +8,6 @@ export interface TraceparentContext {
   readonly traceId: string;
 }
 
-export interface StartedTraceContext extends TraceparentContext {
-  readonly parentSpanId?: string;
-}
-
-function randomHex(bytes: number): string {
-  const values = new Uint8Array(bytes);
-  crypto.getRandomValues(values);
-  return [...values].map((value) => value.toString(16).padStart(2, "0")).join("");
-}
-
-export function createW3cTraceId(): string {
-  for (;;) {
-    const traceId = randomHex(16);
-    if (traceId !== zeroTraceId) return traceId;
-  }
-}
-
-export function createSpanId(): string {
-  for (;;) {
-    const spanId = randomHex(8);
-    if (spanId !== zeroSpanId) return spanId;
-  }
-}
-
 export function parseTraceparent(value: string | null | undefined): TraceparentContext | null {
   const match = traceparentPattern.exec(value?.trim() ?? "");
   if (!match) return null;
@@ -48,27 +24,4 @@ export function parseTraceparent(value: string | null | undefined): TraceparentC
 
 export function formatTraceparent(context: TraceparentContext): string {
   return `00-${context.traceId}-${context.spanId}-${context.traceFlags}`;
-}
-
-export function startTraceContext(traceparent?: string | null): StartedTraceContext {
-  const parent = parseTraceparent(traceparent);
-  return {
-    ...(parent ? { parentSpanId: parent.spanId } : {}),
-    spanId: createSpanId(),
-    traceFlags: parent?.traceFlags ?? "01",
-    traceId: parent?.traceId ?? createW3cTraceId(),
-  };
-}
-
-export function continueTraceContext(
-  traceparent: string | null | undefined,
-  spanId = createSpanId(),
-): StartedTraceContext {
-  const parent = parseTraceparent(traceparent);
-  return {
-    ...(parent ? { parentSpanId: parent.spanId } : {}),
-    spanId,
-    traceFlags: parent?.traceFlags ?? "01",
-    traceId: parent?.traceId ?? createW3cTraceId(),
-  };
 }

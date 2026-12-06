@@ -1,11 +1,6 @@
 import { Effect, Layer } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
-import {
-  effectLoggerLayer,
-  effectTracerLayer,
-  parseTraceparent,
-  type LogContext,
-} from "@meltiply/observability";
+import { effectLoggerLayer, effectTracerLayer, type LogContext } from "@meltiply/observability";
 import {
   createPostHogTransport,
   createReportingServiceLive,
@@ -90,7 +85,6 @@ export function jobScope(
     version: env.VERSION,
     ...(job.workflowId ? { workflow_id: job.workflowId } : {}),
   };
-  const traceparent = parseTraceparent(job.traceparent);
   const runtimeLayer = Layer.mergeAll(
     queuePublisherLive,
     createPublishQueueResolverLive((platform) => publishingQueueFor(env, platform)),
@@ -101,12 +95,7 @@ export function jobScope(
     }),
     automationReportingLayer(env, { withTransport: true }).layer,
     effectLoggerLayer(logContext),
-    effectTracerLayer(logContext, {
-      ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
-      ...(traceparent
-        ? { parentSpanId: traceparent.spanId, traceFlags: traceparent.traceFlags }
-        : {}),
-    }),
+    effectTracerLayer(),
   );
   return { env, job, logContext, runtimeLayer };
 }

@@ -160,28 +160,42 @@ test("wrangler.ui-preview.jsonc remains isolated with no backend bindings or sec
   }
 });
 
-test("publication trace carriers survive every asynchronous boundary", () => {
-  const relay = readFileSync(join(repositoryRoot, "workers/automation/src/outbox.ts"), "utf8");
-  const consumer = readFileSync(join(repositoryRoot, "workers/automation/src/index.ts"), "utf8");
-  const providerHttp = readFileSync(join(repositoryRoot, "packages/providers/src/http.ts"), "utf8");
-  const traceHelpers = readFileSync(
-    join(repositoryRoot, "workers/automation/src/trace.ts"),
+test("native tracing is the only span pipeline across asynchronous boundaries", () => {
+  const observabilityIndex = readFileSync(
+    join(repositoryRoot, "packages/observability/src/index.ts"),
     "utf8",
   );
+  const effectTracer = readFileSync(
+    join(repositoryRoot, "packages/observability/src/effect-tracer.ts"),
+    "utf8",
+  );
+  const relay = readFileSync(join(repositoryRoot, "workers/automation/src/outbox.ts"), "utf8");
+  const api = readFileSync(join(repositoryRoot, "workers/api/src/index.ts"), "utf8");
+  const automation = readFileSync(join(repositoryRoot, "workers/automation/src/index.ts"), "utf8");
+  const providerHttp = readFileSync(join(repositoryRoot, "packages/providers/src/http.ts"), "utf8");
   const replyWorkflow = readFileSync(
     join(repositoryRoot, "workers/automation/src/messages.ts"),
     "utf8",
   );
-  const selfhostCompose = readFileSync(join(repositoryRoot, "compose.selfhost.yml"), "utf8");
+  for (const [name, source] of [
+    ["observability index", observabilityIndex],
+    ["Effect tracer", effectTracer],
+    ["outbox relay", relay],
+    ["API entrypoint", api],
+    ["automation entrypoint", automation],
+    ["provider HTTP", providerHttp],
+  ]) {
+    assert.doesNotMatch(source, /exportOtlpSpan|OTLP_TRACES_ENDPOINT|otlp-payload/, `${name} must not reintroduce the hand-written OTLP exporter`);
+  }
   for (const [name, source, pattern] of [
-    ["outbox relay", relay, /continueTraceContext/],
-    ["outbox relay", relay, /traceparent/],
-    ["queue consumer", consumer, /rotateQueueTrace/],
-    ["queue trace helper", traceHelpers, /continueTraceContext/],
+    ["API entrypoint", api, /registerNativeTracing\(tracing\)/],
+    ["automation entrypoint", automation, /registerNativeTracing\(tracing\)/],
+    ["Effect tracer", effectTracer, /tracing\.startSpan\(options\.name\)/],
+    ["Effect tracer", effectTracer, /tracing\.withActiveSpan/],
+    ["outbox relay", relay, /activeNativeTraceContext/],
     ["provider HTTP", providerHttp, /headers\.set\("traceparent"/],
     ["reply workflow carrier", replyWorkflow, /traceparent: message\.traceparent/],
-    ["self-host Tempo profile", selfhostCompose, /^  tempo:$/m],
   ]) {
-    assert.match(source, pattern, `${name} must preserve or propagate the W3C trace carrier`);
+    assert.match(source, pattern, `${name} must use native spans or propagate the W3C trace carrier`);
   }
 });

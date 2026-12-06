@@ -169,7 +169,7 @@ describe("ProviderHttpClient", () => {
       ]);
     });
 
-    it("injects a valid W3C traceparent into the provider request", async () => {
+    it("preserves the upstream W3C traceparent when native tracing is unavailable", async () => {
       const { client, requests } = setup();
       const traceparent = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
 
@@ -180,10 +180,10 @@ describe("ProviderHttpClient", () => {
       expect(propagated?.startsWith(`00-${"a".repeat(32)}-`)).toBe(true);
       expect(propagated?.endsWith("-01")).toBe(true);
       expect(propagated).toHaveLength(55);
-      expect(propagated).not.toEqual(traceparent);
+      expect(propagated).toEqual(traceparent);
     });
 
-    it("does not wait for a hung OTLP collector before returning a provider response", async () => {
+    it("returns a provider response without waiting on tracing infrastructure", async () => {
       const sockets = new Set<Socket>();
       const server: Server = createServer((_request, _response: ServerResponse) => {});
       server.on("connection", (socket) => {
@@ -205,7 +205,6 @@ describe("ProviderHttpClient", () => {
             .request(
               newContext({
                 environment: "test",
-                otlpTracesEndpoint: `http://127.0.0.1:${address.port}/v1/traces`,
                 traceparent,
               }),
               get(),

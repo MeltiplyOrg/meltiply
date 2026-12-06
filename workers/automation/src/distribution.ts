@@ -1512,7 +1512,6 @@ export function processDistributionMessage(
         {
           environment: env.ENVIRONMENT,
           operationId: idempotencyKey(message),
-          ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
           requestId: message.request_id ?? message.event_id,
           ...(message.traceparent ? { traceparent: message.traceparent } : {}),
         },
@@ -1557,7 +1556,6 @@ export function processDistributionMessage(
         {
           environment: env.ENVIRONMENT,
           operationId: idempotencyKey(message),
-          ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
           requestId: message.request_id ?? message.event_id,
           ...(message.traceparent ? { traceparent: message.traceparent } : {}),
         },
@@ -1584,7 +1582,6 @@ export function processDistributionMessage(
       {
         environment: env.ENVIRONMENT,
         operationId: idempotencyKey(message),
-        ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
         requestId: message.request_id ?? message.event_id,
         ...(message.traceparent ? { traceparent: message.traceparent } : {}),
       },

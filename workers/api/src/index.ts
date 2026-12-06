@@ -1,14 +1,18 @@
+import { tracing } from "cloudflare:workers";
 import { isDevelopmentEnvironment } from "@meltiply/domain";
 import {
   configureLogSampling,
   createRequestId,
   errorDiagnostic,
   log,
-  startTraceContext,
+  createTraceId,
+  registerNativeTracing,
 } from "@meltiply/observability";
 import { createApiApp } from "./app";
 import type { ApiWorkerEnv } from "./env";
 import { bindingStatuses, validateProductionBindings } from "./env";
+
+registerNativeTracing(tracing);
 
 const app = createApiApp();
 
@@ -27,7 +31,7 @@ export default {
       validateDeployedBindingsOnce(env);
     } catch (cause) {
       const requestId = createRequestId(request.headers.get("X-Request-ID"));
-      const traceId = startTraceContext(request.headers.get("traceparent")).traceId;
+      const traceId = createTraceId(request.headers.get("traceparent"), requestId);
       log(
         "error",
         {

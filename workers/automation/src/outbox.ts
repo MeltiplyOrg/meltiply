@@ -1,11 +1,10 @@
 import { Cause, Effect, Exit, Predicate } from "effect";
 import { maximumDelayedDeliverySeconds } from "@meltiply/domain";
 import {
-  continueTraceContext,
+  activeNativeTraceContext,
   errorDiagnostic,
-  exportOtlpSpan,
-  formatTraceparent,
   log,
+  traceparentFromNativeContext,
 } from "@meltiply/observability";
 
 import {
@@ -27,11 +26,7 @@ import { nextDelaySeconds, QUEUE_RETRY_POLICY } from "./retry-policy";
 interface PendingOutboxMessage {
   delaySeconds: number | null;
   message: OutboxMessage;
-  parentSpanId?: string;
   row: OutboxRow;
-  spanId: string;
-  traceFlags: string;
-  traceId: string;
 }
 
 interface FailedOutboxMessage {
@@ -144,7 +139,12 @@ function queueFor(
   });
 }
 
-function messageFor(row: OutboxRow, traceparent: string): OutboxMessage {
+function traceparentCarrier(inherited: string | null): string | null {
+  const active = activeNativeTraceContext();
+  return active ? traceparentFromNativeContext(active) : inherited;
+}
+
+function messageFor(row: OutboxRow, traceparent: string | null): OutboxMessage {
   return {
     aggregate_id: row.aggregate_id,
     attempt: row.attempt_count,
@@ -184,13 +184,11 @@ interface DispatchOutcome {
 }
 
 function publishQueueMessages(
-  env: AutomationEnv,
   queue: Queue<unknown>,
   messages: readonly PendingOutboxMessage[],
 ): Effect.Effect<DispatchOutcome, AutomationError, QueuePublisher> {
   return Effect.gen(function* () {
     const publisher = yield* QueuePublisher;
-    const startedAt = Date.now();
     yield* publisher.sendBatch(
       queue,
       messages.map(({ delaySeconds, message }) => ({
@@ -198,31 +196,17 @@ function publishQueueMessages(
         ...(delaySeconds === null ? {} : { delaySeconds }),
       })),
     );
-    const finishedAt = Date.now();
-    yield* Effect.sync(() => {
-      for (const { message, parentSpanId, spanId, traceFlags, traceId } of messages) {
-        void exportOtlpSpan(env, {
-          attributes: {
-            "messaging.destination.name": message.topic,
-            "messaging.message.id": message.event_id,
-            "messaging.operation": "publish",
-            "messaging.system": "cloudflare_queues",
-          },
-          endTimeMs: finishedAt,
-          kind: 4,
-          name: `outbox.publish ${message.topic}`,
-          ...(parentSpanId ? { parentSpanId } : {}),
-          service: "automation",
-          spanId,
-          startTimeMs: startedAt,
-          status: "ok",
-          traceFlags,
-          traceId,
-        });
-      }
-    });
     return { failed: [], published: [...messages] };
-  });
+  }).pipe(
+    Effect.withSpan("outbox.publish", {
+      attributes: {
+        "messaging.destination.name": messages[0]?.message.topic ?? "unknown",
+        "messaging.operation": "publish",
+        "messaging.system": "cloudflare_queues",
+      },
+      kind: "producer",
+    }),
+  );
 }
 
 export function relayOutbox(
@@ -266,14 +250,9 @@ export function relayOutbox(
             const inherited = Predicate.isString(row.payload.traceparent)
               ? row.payload.traceparent
               : null;
-            const context = continueTraceContext(inherited);
             return {
               delaySeconds: publishDelaySeconds(row, nowMs),
-              message: messageFor(row, formatTraceparent(context)),
-              parentSpanId: context.parentSpanId,
-              spanId: context.spanId,
-              traceFlags: context.traceFlags,
-              traceId: context.traceId,
+              message: messageFor(row, traceparentCarrier(inherited)),
             };
           },
         }),
@@ -285,11 +264,7 @@ export function relayOutbox(
       const queue = routed.value;
       const pending = {
         message: prepared.value.message,
-        ...(prepared.value.parentSpanId ? { parentSpanId: prepared.value.parentSpanId } : {}),
         row,
-        spanId: prepared.value.spanId,
-        traceFlags: prepared.value.traceFlags,
-        traceId: prepared.value.traceId,
       };
       const delaySeconds = prepared.value.delaySeconds;
       if (delaySeconds !== null && delaySeconds > maximumDelayedDeliverySeconds) {
@@ -305,7 +280,7 @@ export function relayOutbox(
     const dispatched = yield* Effect.all(
       [...queueGroups.entries()].map(([queue, messages]) =>
         Effect.catch(
-          publishQueueMessages(env, queue, messages),
+          publishQueueMessages(queue, messages),
           (cause): Effect.Effect<DispatchOutcome> =>
             Effect.succeed({
               failed: messages.map(({ row }) => ({ cause, row })),

@@ -49,7 +49,6 @@ services:
     environment:
       SELFHOST_DATA: /data
       APP_URL: ${APP_URL:?Configure APP_URL in .env.selfhost}
-      OTLP_TRACES_ENDPOINT: ${OTLP_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
     depends_on:
       migrate:
         condition: service_completed_successfully

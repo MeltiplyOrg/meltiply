@@ -692,7 +692,6 @@ export function processReplyMessage(
     const requestContext = {
       environment: env.ENVIRONMENT,
       operationId: idempotencyKey(prepared.row.comment_id),
-      ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
       requestId: message.request_id ?? message.event_id,
       ...(message.traceparent ? { traceparent: message.traceparent } : {}),
     };

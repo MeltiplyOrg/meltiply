@@ -5,12 +5,11 @@ import { isoDateTime, isoDateTimeOrNull } from "@meltiply/domain";
 import type { Context, Hono } from "hono";
 import {
   createFlowLedgerRecorder,
-  exportOtlpSpan,
   flowDatabaseAvailable,
   flowExplorerEnabled,
 } from "@meltiply/observability";
 
-export { exportOtlpSpan, flowDatabaseAvailable, flowExplorerEnabled };
+export { flowDatabaseAvailable, flowExplorerEnabled };
 
 import { CoreApiError } from "./api-errors";
 import * as flows from "./contract/flows";
@@ -210,66 +209,6 @@ interface FlowRecorder {
 
 const recorderCache = new WeakMap<object, FlowRecorder>();
 
-interface PendingSpan {
-  attributes: Record<string, unknown>;
-  expiresAt: number;
-  name: string;
-  parentSpanId?: string;
-  service: string;
-  startTimeMs: number;
-  traceId: string;
-}
-
-export const pendingSpans = new Map<string, PendingSpan>();
-
-const pendingSpanTimeToLiveMilliseconds = 10 * 60 * 1_000;
-const pendingSpanMaximumEntries = 256;
-
-function prunePendingSpans(now: number): void {
-  for (const [key, span] of pendingSpans) {
-    if (span.expiresAt <= now) pendingSpans.delete(key);
-  }
-  while (pendingSpans.size >= pendingSpanMaximumEntries) {
-    const oldest = pendingSpans.keys().next();
-    if (oldest.done) break;
-    pendingSpans.delete(oldest.value);
-  }
-}
-
-export function trackPendingSpan(id: string, span: Omit<PendingSpan, "expiresAt">): void {
-  const now = Date.now();
-  prunePendingSpans(now);
-  pendingSpans.set(id, {
-    ...span,
-    expiresAt: now + pendingSpanTimeToLiveMilliseconds,
-  });
-}
-
-async function flushPendingSpan(
-  env: ApiWorkerEnv,
-  id: string,
-  outcome: { errorCode?: string; status: string },
-  includeParentSpan: boolean,
-): Promise<void> {
-  const pending = pendingSpans.get(id);
-  if (!pending) return;
-  pendingSpans.delete(id);
-  await exportOtlpSpan(env, {
-    attributes: {
-      ...pending.attributes,
-      error_code: outcome.errorCode ?? "",
-    },
-    endTimeMs: Date.now(),
-    name: pending.name,
-    ...(includeParentSpan ? { parentSpanId: pending.parentSpanId } : {}),
-    service: pending.service,
-    spanId: id,
-    startTimeMs: pending.startTimeMs,
-    status: outcome.status === "succeeded" ? "ok" : "error",
-    traceId: pending.traceId,
-  });
-}
-
 export function flowRecorderFor(env: ApiWorkerEnv): FlowRecorder {
   const cacheKey: object = env.DB_SYSTEM ?? env;
   const cached = recorderCache.get(cacheKey);
@@ -281,53 +220,19 @@ export function flowRecorderFor(env: ApiWorkerEnv): FlowRecorder {
   });
   const recorder: FlowRecorder = {
     async finishRun(runId, outcome) {
-      await flushPendingSpan(env, runId, outcome, false);
       await ledger.finishRun(runId, outcome);
     },
     async finishStep(stepId, outcome) {
-      await flushPendingSpan(env, stepId, outcome, true);
       await ledger.finishStep(stepId, outcome);
     },
     async recordStep(input) {
-      const id = await ledger.recordStep(input);
-      if (id) {
-        trackPendingSpan(id, {
-          attributes: {
-            job_id: input.jobId ?? "",
-            node_key: input.nodeKey,
-            operation: input.operation,
-            provider: input.provider ?? "",
-            queue_name: input.queueName ?? "",
-            request_id: input.requestId ?? "",
-            workflow_id: input.workflowId ?? "",
-          },
-          name: `${input.nodeKey}.${input.operation}`,
-          parentSpanId: input.parentStepId ?? input.runId,
-          service: input.service,
-          startTimeMs: Date.now(),
-          traceId: input.traceId,
-        });
-      }
-      return id;
+      return ledger.recordStep(input);
     },
     async startRun(input) {
-      const id = await ledger.startRunForRequest({
+      return ledger.startRunForRequest({
         ...input,
         metadata: input.metadata ?? {},
       });
-      if (id) {
-        trackPendingSpan(id, {
-          attributes: {
-            entrypoint: input.entrypoint,
-            request_id: input.requestId,
-          },
-          name: input.entrypoint,
-          service: "api",
-          startTimeMs: Date.now(),
-          traceId: input.traceId,
-        });
-      }
-      return id;
     },
   };
   recorderCache.set(cacheKey, recorder);

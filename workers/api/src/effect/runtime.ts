@@ -6,7 +6,6 @@ import {
   effectLoggerLayer,
   effectTracerLayer,
   log,
-  parseTraceparent,
   type LogContext,
 } from "@meltiply/observability";
 import { ProviderAdapterError } from "@meltiply/providers";
@@ -118,7 +117,6 @@ interface RequestScope {
   readonly requestId: string;
   readonly runtimeLayer: Layer.Layer<RequestContext>;
   readonly signal: AbortSignal | undefined;
-  readonly spanPromises: Promise<void>[];
 }
 
 function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
@@ -138,9 +136,7 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
     traceId,
   };
 
-  const workerEnv = c.env as
-    | { ENVIRONMENT?: string; OTLP_TRACES_ENDPOINT?: string; VERSION?: string }
-    | undefined;
+  const workerEnv = c.env as { ENVIRONMENT?: string; VERSION?: string } | undefined;
   const logContext: LogContext = {
     environment: workerEnv?.ENVIRONMENT ?? "local",
     request_id: requestId,
@@ -150,31 +146,12 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
     version: workerEnv?.VERSION ?? "1.0.0",
   };
 
-  const traceparent = parseTraceparent(c.get?.("traceparent") as string | undefined);
   const executionCtx = getExecutionCtx(c);
   const signal = c.req?.raw?.signal;
-  const spanPromises: Promise<void>[] = [];
-  const onExportPromise = (promise: Promise<void>) => {
-    spanPromises.push(promise);
-    try {
-      executionCtx?.waitUntil?.(promise);
-    } catch {
-      return;
-    }
-  };
-
   const runtimeLayer = Layer.mergeAll(
     Layer.succeed(RequestContext, requestContextData),
     effectLoggerLayer(logContext),
-    effectTracerLayer(logContext, {
-      onExportPromise,
-      ...(workerEnv?.OTLP_TRACES_ENDPOINT
-        ? { otlpTracesEndpoint: workerEnv.OTLP_TRACES_ENDPOINT }
-        : {}),
-      ...(traceparent
-        ? { parentSpanId: traceparent.spanId, traceFlags: traceparent.traceFlags }
-        : {}),
-    }),
+    effectTracerLayer(),
   );
 
   return {
@@ -183,7 +160,6 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
     requestId,
     runtimeLayer,
     signal,
-    spanPromises,
   };
 }
 
@@ -204,9 +180,6 @@ async function runRequestExit<A, E, R>(
       signal: scope.signal,
     },
   );
-  if (!scope.executionCtx?.waitUntil && scope.spanPromises.length > 0) {
-    await Promise.allSettled(scope.spanPromises);
-  }
   return exit;
 }
 

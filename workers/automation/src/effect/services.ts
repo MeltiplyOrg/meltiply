@@ -1,8 +1,14 @@
 import { Context, Effect, Layer } from "effect";
+import { activeNativeTraceContext, traceparentFromNativeContext } from "@meltiply/observability";
 import type { Platform } from "@meltiply/domain";
 import type { AutomationEnv } from "../env";
 import { AutomationError, automationError } from "../errors";
 import { replyWorkflowPayload, type OutboxMessage, type ProviderSyncMessage } from "../messages";
+
+function workflowTraceparent(message: OutboxMessage) {
+  const active = activeNativeTraceContext();
+  return active ? traceparentFromNativeContext(active) : message.traceparent;
+}
 
 interface QueuePublisherShape {
   readonly send: (
@@ -101,7 +107,10 @@ export function createReplyWorkflowDispatcherLive(
             workflow.createBatch([
               {
                 id: `reply-${message.event_id}`,
-                params: replyWorkflowPayload(message),
+                params: {
+                  ...replyWorkflowPayload(message),
+                  traceparent: workflowTraceparent(message),
+                },
                 retention: {
                   errorRetention: "7 days",
                   successRetention: "1 day",

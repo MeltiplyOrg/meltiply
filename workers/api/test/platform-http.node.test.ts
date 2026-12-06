@@ -242,7 +242,7 @@ describe("Platform and Channel HTTP contract", () => {
         privacy_levels: ["SELF_ONLY"],
         stitch_allowed: true,
       });
-      expect(waitUntil.calls).toHaveLength(2);
+      expect(waitUntil.calls).toHaveLength(1);
       expect(publicationRequirements.calls).toEqual([
         [env, claims, accountId, "request-1", expect.any(ProviderRegistry)],
       ]);

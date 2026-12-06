@@ -226,7 +226,7 @@ describe("Automation Worker foundation", () => {
           event_id: "00000000-0000-4000-8000-000000000102",
           organization_id: "00000000-0000-4000-8000-000000000201",
           request_id: "request-reply-1",
-          traceparent: expect.stringMatching(/^00-a{32}-(?!b{16})[\da-f]{16}-01$/),
+          traceparent: "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
           type: "reply.workflow",
           version: 1,
         },

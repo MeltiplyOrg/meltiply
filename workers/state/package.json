@@ -14,7 +14,7 @@
   "dependencies": {
     "@meltiply/contracts": "workspace:*",
     "@meltiply/domain": "workspace:*",
-    "effect": "4.1.7"
+    "effect": "4.2.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",

@@ -416,6 +416,10 @@ ruleTester.run("meltiply/no-worker-effect-run", rule("no-worker-effect-run"), {
       filename: `${repositoryRoot}workers/state/src/index.ts`,
     },
     {
+      code: "Effect.runPromiseExit(program);",
+      filename: `${repositoryRoot}workers/api/src/effect/runtime.ts`,
+    },
+    {
       code: "Effect.runPromise(program);",
       filename: `${repositoryRoot}workers/automation/test/worker.test.ts`,
     },
@@ -424,6 +428,67 @@ ruleTester.run("meltiply/no-worker-effect-run", rule("no-worker-effect-run"), {
     {
       code: "Effect.runPromise(program);",
       filename: `${repositoryRoot}workers/automation/src/distribution.ts`,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "Effect.runPromise(program);",
+      filename: `${repositoryRoot}workers/api/src/post-service.ts`,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "Effect.runSync(program);",
+      filename: `${repositoryRoot}packages/domain/src/helper.ts`,
+      errors: [{ messageId: "restricted" }],
+    },
+  ],
+});
+
+ruleTester.run("meltiply/require-effect-try-catch", rule("require-effect-try-catch"), {
+  valid: [
+    {
+      code: "Effect.try({ try: () => JSON.parse(raw), catch: () => new InvalidRequestError() });",
+      filename: workerFile,
+    },
+    {
+      code: "Effect.tryPromise({ try: () => fetchItem(), catch: () => new StorageUnavailableError() });",
+      filename: workerFile,
+    },
+  ],
+  invalid: [
+    {
+      code: "Effect.try(() => JSON.parse(raw));",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "Effect.tryPromise(() => fetchItem());",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "Effect.tryPromise({ try: () => fetchItem() });",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+  ],
+});
+
+ruleTester.run("meltiply/no-motion-mode-branch", rule("no-motion-mode-branch"), {
+  valid: [
+    {
+      code: "const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
+      filename: `${repositoryRoot}frontend/app/src/components/example.tsx`,
+    },
+  ],
+  invalid: [
+    {
+      code: "const motionMode = 'reduced';",
+      filename: `${repositoryRoot}frontend/app/src/components/example.tsx`,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "export function MotionModeProvider() { return null; }",
+      filename: `${repositoryRoot}frontend/shared/src/motion.tsx`,
       errors: [{ messageId: "restricted" }],
     },
   ],

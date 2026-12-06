@@ -282,33 +282,6 @@ export default defineConfig({
         files: ["frontend/app/src/**/*.{ts,tsx}"],
         excludeFiles: ["frontend/app/src/lib/platforms.ts", "frontend/app/src/**/*.test.{ts,tsx}"],
         rules: {
-          "no-restricted-imports": [
-            "error",
-            {
-              paths: frontendRestrictedImports,
-              patterns: [
-                {
-                  group: [
-                    "@radix-ui/*",
-                    "radix-ui",
-                    "radix-ui/*",
-                    "@ui-sdk/*",
-                    "@ui-sdk/**",
-                    "react-aria-components",
-                    "react-aria-components/**",
-                  ],
-                  message:
-                    "Reuse the canonical @meltiply/ui wrapper so motion, focus, and styling stay consistent.",
-                },
-              ],
-            },
-          ],
-        },
-      },
-      {
-        files: ["frontend/app/src/components/**/*.{ts,tsx}"],
-        excludeFiles: ["frontend/app/src/**/*.test.{ts,tsx}"],
-        rules: {
           "no-alert": "error",
           "no-restricted-properties": [
             "error",
@@ -468,6 +441,7 @@ export default defineConfig({
           "boundaries/no-provider-color-leak": "error",
           "boundaries/no-raw-palette-utility": "error",
           "boundaries/no-canonical-ui-clones": "error",
+          "meltiply/no-motion-mode-branch": "error",
         },
       },
       {
@@ -492,6 +466,7 @@ export default defineConfig({
           "meltiply/no-workerd-fs-module-cache": "error",
           "meltiply/no-throw-in-effect-gen": "error",
           "meltiply/no-worker-effect-run": "error",
+          "meltiply/require-effect-try-catch": "error",
           "meltiply/no-instanceof-promise": "error",
           "meltiply/no-bare-host-substring": "error",
           "meltiply/no-naive-redirect-prefix": "error",

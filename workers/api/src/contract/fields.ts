@@ -11,7 +11,7 @@ export const unknownField = "The request contains an unknown field.";
 
 const requestJson = z.json();
 
-/** A plain JSON object as sent: its own keys, which a parsed copy would drop (`__proto__`). */
+// A plain JSON object as sent: its own keys, which a parsed copy would drop (`__proto__`).
 export interface RawObject {
   readonly keys: readonly string[];
   readonly at: (name: string) => RawObject | undefined;

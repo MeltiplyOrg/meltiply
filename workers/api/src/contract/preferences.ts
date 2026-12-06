@@ -54,7 +54,7 @@ const EmailNotificationChannel = closedObject(
     "Email delivery for enabled notification events. recipients is the\nexplicit list of addresses that receive each alert; it is not derived\nfrom the Installation Owner. A disabled channel may retain recipients\nso they survive a temporary pause.\n",
 });
 
-/** The legacy phase order: entries, exact keys, email object, email keys, then scalars. */
+// The legacy phase order: entries, exact keys, email object, email keys, then scalars.
 function notificationStructure(raw: RawObject, report: (message: string) => void): void {
   const events = raw.at("events");
   const channels = raw.at("channels");

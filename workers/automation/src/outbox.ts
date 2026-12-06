@@ -1,10 +1,11 @@
 import { Cause, Effect, Exit, Predicate } from "effect";
 import { maximumDelayedDeliverySeconds } from "@meltiply/domain";
 import {
-  activeNativeTraceContext,
+  addNativeFollowsFromLink,
   errorDiagnostic,
   log,
-  traceparentFromNativeContext,
+  nativeTraceparent,
+  withNativeSpan,
 } from "@meltiply/observability";
 
 import {
@@ -139,11 +140,6 @@ function queueFor(
   });
 }
 
-function traceparentCarrier(inherited: string | null): string | null {
-  const active = activeNativeTraceContext();
-  return active ? traceparentFromNativeContext(active) : inherited;
-}
-
 function messageFor(row: OutboxRow, traceparent: string | null): OutboxMessage {
   return {
     aggregate_id: row.aggregate_id,
@@ -250,10 +246,22 @@ export function relayOutbox(
             const inherited = Predicate.isString(row.payload.traceparent)
               ? row.payload.traceparent
               : null;
-            return {
-              delaySeconds: publishDelaySeconds(row, nowMs),
-              message: messageFor(row, traceparentCarrier(inherited)),
-            };
+            return withNativeSpan(
+              "outbox.relay",
+              {
+                "messaging.destination.name": row.topic,
+                "messaging.message_id": row.id,
+                "messaging.operation": "publish",
+                "messaging.system": "cloudflare_queues",
+              },
+              (span) => {
+                addNativeFollowsFromLink(span, inherited);
+                return {
+                  delaySeconds: publishDelaySeconds(row, nowMs),
+                  message: messageFor(row, span.isTraced ? nativeTraceparent(span) : inherited),
+                };
+              },
+            );
           },
         }),
       );

@@ -1,5 +1,7 @@
 import { Data, Effect, Layer, Predicate } from "effect";
 
+import { relayTraceparentForVerification } from "../../workers/automation/test-support/trace-relay";
+
 import {
   addNativeFollowsFromLink,
   effectLoggerLayer,
@@ -139,10 +141,11 @@ try {
   });
 
   harness.setInvocationTraceId(invocationTraceIds.relay);
-  withNativeSpan("outbox.relay", {}, (span) => {
-    addNativeFollowsFromLink(span, carriers.api);
-    carriers.queue = nativeTraceparent(span);
-  });
+  const apiCarrier = carriers.api;
+  if (!apiCarrier) throw new Error("API carrier was not recorded");
+  const relayCarrier = await relayTraceparentForVerification(apiCarrier);
+  if (!relayCarrier) throw new Error("production relay did not propagate a traceparent");
+  carriers.queue = relayCarrier;
 
   harness.setInvocationTraceId(invocationTraceIds.queue);
   withNativeSpan("queue.distribution", {}, (span) => {

@@ -185,17 +185,26 @@ test("native tracing is the only span pipeline across asynchronous boundaries", 
     ["automation entrypoint", automation],
     ["provider HTTP", providerHttp],
   ]) {
-    assert.doesNotMatch(source, /exportOtlpSpan|OTLP_TRACES_ENDPOINT|otlp-payload/, `${name} must not reintroduce the hand-written OTLP exporter`);
+    assert.doesNotMatch(
+      source,
+      /exportOtlpSpan|OTLP_TRACES_ENDPOINT|otlp-payload/,
+      `${name} must not reintroduce the hand-written OTLP exporter`,
+    );
   }
   for (const [name, source, pattern] of [
     ["API entrypoint", api, /registerNativeTracing\(tracing\)/],
     ["automation entrypoint", automation, /registerNativeTracing\(tracing\)/],
     ["Effect tracer", effectTracer, /tracing\.startSpan\(options\.name\)/],
     ["Effect tracer", effectTracer, /tracing\.withActiveSpan/],
-    ["outbox relay", relay, /activeNativeTraceContext/],
+    ["outbox relay", relay, /withNativeSpan\(\s*"outbox\.relay"/],
+    ["outbox relay upstream link", relay, /addNativeFollowsFromLink\(span, inherited\)/],
     ["provider HTTP", providerHttp, /headers\.set\("traceparent"/],
     ["reply workflow carrier", replyWorkflow, /traceparent: message\.traceparent/],
   ]) {
-    assert.match(source, pattern, `${name} must use native spans or propagate the W3C trace carrier`);
+    assert.match(
+      source,
+      pattern,
+      `${name} must use native spans or propagate the W3C trace carrier`,
+    );
   }
 });

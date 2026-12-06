@@ -9,6 +9,7 @@ interface RecordedNativeSpan {
     attributes?: Record<string, boolean | number | string | undefined>;
     context: { spanId: string; traceFlags: number; traceId: string };
   }>;
+  readonly context: { spanId: string; traceFlags: number; traceId: string };
   readonly name: string;
   status?: { code: "unset" | "ok" | "error"; message?: string };
 }
@@ -28,9 +29,10 @@ export function createNativeTracingRecorder() {
     startSpan(name) {
       sequence += 1;
       const attributes: Record<string, NativeTraceAttributeValue> = {};
-      const recorded: RecordedNativeSpan = { attributes, exceptions: [], links: [], name };
       const suffix = sequence.toString(16).padStart(16, "0").slice(-16);
       const traceId = `f${sequence.toString(16)}`.padStart(32, "0").slice(-32);
+      const context = { spanId: suffix, traceFlags: 1, traceId };
+      const recorded: RecordedNativeSpan = { attributes, context, exceptions: [], links: [], name };
       const span: NativeSpan = {
         isTraced: true,
         addLink: (link) => {
@@ -52,7 +54,7 @@ export function createNativeTracingRecorder() {
           recorded.status = status;
           return span;
         },
-        spanContext: () => ({ spanId: suffix, traceFlags: 1, traceId }),
+        spanContext: () => context,
         updateName: () => span,
       };
       spans.push(recorded);

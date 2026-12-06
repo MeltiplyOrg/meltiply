@@ -1,4 +1,5 @@
 import { DatabaseError } from "@meltiply/domain";
+import { registerNativeTracing, resetNativeTracingForTests } from "@meltiply/observability";
 import { Effect, Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -12,6 +13,7 @@ import {
   FakeOutboxStore,
   type FakeOutboxEvent,
 } from "../src/repositories/outbox-repository";
+import { createNativeTracingRecorder } from "../../api/test-support/native-tracing-recorder";
 import { fakeQueue } from "./test-doubles";
 
 const NOW_MS = new Date("2026-06-01T12:00:00.000Z").getTime();
@@ -131,6 +133,51 @@ describe("relayOutbox", () => {
     expect(propagated?.endsWith("-01")).toBe(true);
     expect(propagated).toHaveLength(55);
     expect(propagated).toEqual(inherited);
+  });
+
+  it("links each relayed row to its upstream trace and propagates that row span", async () => {
+    const store = new FakeOutboxStore();
+    const upstreamOne = `00-${"a".repeat(32)}-${"1".repeat(16)}-01`;
+    const upstreamTwo = `00-${"b".repeat(32)}-${"2".repeat(16)}-01`;
+    store.events.push(
+      eventRow(eventId(21), "distribution.publish.requested", {
+        payload: { request_id: "request-outbox-test", traceparent: upstreamOne },
+        platform: "facebook",
+      }),
+      eventRow(eventId(22), "distribution.publish.requested", {
+        payload: { request_id: "request-outbox-test", traceparent: upstreamTwo },
+        platform: "facebook",
+      }),
+    );
+    const { batches, queue } = recordedQueue();
+    const recorder = createNativeTracingRecorder();
+    registerNativeTracing(recorder.tracing);
+    try {
+      const invocationRoot = recorder.tracing.startSpan("outbox invocation");
+      await recorder.tracing.withActiveSpan(invocationRoot, () =>
+        runRelay(publishEnv(queue), store, 2),
+      );
+    } finally {
+      resetNativeTracingForTests();
+    }
+
+    const relaySpans = recorder.spans.filter((span) => span.name === "outbox.relay");
+    expect(relaySpans).toHaveLength(2);
+    expect(relaySpans.map((span) => span.links[0]?.context)).toEqual([
+      { spanId: "1".repeat(16), traceFlags: 1, traceId: "a".repeat(32) },
+      { spanId: "2".repeat(16), traceFlags: 1, traceId: "b".repeat(32) },
+    ]);
+    expect(
+      relaySpans.every((span) => span.links[0]?.attributes?.["link.type"] === "follows-from"),
+    ).toBe(true);
+    expect(batches[0]?.map((message) => message.body.traceparent)).toEqual(
+      relaySpans.map(
+        (span) =>
+          `00-${span.context.traceId}-${span.context.spanId}-${span.context.traceFlags
+            .toString(16)
+            .padStart(2, "0")}`,
+      ),
+    );
   });
 
   it("does not publish or acknowledge retired topics", async () => {

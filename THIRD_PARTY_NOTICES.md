@@ -8,9 +8,9 @@ Keep this index and the relevant files in [`LICENSES`](LICENSES) with redistribu
 
 Paths below are relative to `.agents/skills/`. Attribution covers the named directory and its copied references, scripts, and assets; local adaptations do not change the underlying license.
 
-| Local directories                                               | Upstream                                                        | Terms                                    |
-| --------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------- |
-| `handoff`, `pr`, `simplify`, `to-tickets`, `writing-for-agents` | [Essential Kit skills](https://github.com/Essential-kit/skills) | [MIT](LICENSES/essential-kit-skills.txt) |
+| Local directories                                                           | Upstream                                                        | Terms                                    |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------- |
+| `handoff`, `optimize`, `pr`, `simplify`, `to-tickets`, `writing-for-agents` | [Essential Kit skills](https://github.com/Essential-kit/skills) | [MIT](LICENSES/essential-kit-skills.txt) |
 
 ## Copied interface code
 

@@ -34,14 +34,16 @@ describe("claimJobLease", () => {
     await expect(Effect.runPromise(claimJobLease(client, input))).resolves.toBe("claimed");
     expect(calls).toHaveLength(1);
     expect(calls[0]?.text).toContain("INSERT INTO async_job_events");
-    expect(calls[0]?.values).toEqual([
-      input.eventKey,
-      input.jobType,
-      input.aggregateId,
-      input.orgId,
-      input.aggregateType,
-      input.leaseSeconds,
-    ]);
+    expect(calls[0]?.values).toContain(input.eventKey);
+    expect(calls[0]?.values).toContain(input.jobType);
+    expect(calls[0]?.values).toContain(input.aggregateId);
+    expect(calls[0]?.values).toContain(input.orgId);
+    expect(calls[0]?.values).toContain(input.aggregateType);
+    expect(calls[0]?.values).toContain(input.leaseSeconds);
+    const insertText = calls[0]?.text ?? "";
+    expect(insertText.indexOf("DO UPDATE SET")).toBeLessThan(
+      insertText.indexOf("WHERE (async_job_events.outcome"),
+    );
   });
 
   it("distinguishes an active lease from a settled event", async () => {

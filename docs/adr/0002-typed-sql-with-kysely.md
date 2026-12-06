@@ -24,6 +24,11 @@ Measured against Kysely 0.29.5 and `@effect/sql-pg` 4.1.7.
 
 [drivers]: https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/
 
+## Migration inventory
+
+The batch migration pattern and remaining handwritten SQL inventory are maintained in
+[docs/typed-sql-migration.md](../typed-sql-migration.md).
+
 ## Consequences
 
 - A schema change needs a migration and regenerated types in the same change.

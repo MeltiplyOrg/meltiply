@@ -25,3 +25,16 @@ HTTP spans use OpenTelemetry semantic attribute names such as `http.request.meth
 ## Verification
 
 `bun run verify:trace` executes the production Effect tracer and structured logger against a native-tracing test adapter, verifies parent/child hierarchy, real active trace/span log correlation, and asserts that secrets and personal content are redacted.
+
+## Amendment: #161 native tracing cutover
+
+Cloudflare's native tracing API creates invocation-local traces and currently does not accept an arbitrary serialized remote parent when a Worker, Queue consumer, or Workflow invocation starts. The #161 cutover therefore does **not** claim that one W3C trace ID is reused unchanged across asynchronous invocations.
+
+The honest topology is:
+
+- Within one invocation, application spans and Effect spans use native parent-child nesting.
+- At API ingress, a valid inbound `traceparent` is never discarded: the native API server span records an OpenTelemetry `follows-from` span link to that upstream context, plus upstream trace metadata when it differs from the native invocation trace. The API propagates the exact active native API span `traceparent` into outbox payloads; `X-Trace-ID` remains the real native trace ID.
+- At each asynchronous boundary (outbox relay, Queue consumer, provider HTTP, and Reply Workflow), the serialized W3C `traceparent` identifies the exact upstream native span. Consumers attach it as an OpenTelemetry `follows-from` span link on their invocation-local native span and propagate their own active native span downstream when work is re-armed or sent onward.
+- Logs remain joinable across the chain through the emitted native `trace_id` and `span_id` fields and through the upstream trace metadata carried at ingress.
+
+This is a deliberate cross-invocation semantic change from the retired synthetic OTLP bridge: distinct native traces are connected by specification-compliant span links rather than falsely claiming remote parent-child nesting that Cloudflare cannot currently construct.

@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import type { DatabaseError } from "@meltiply/domain";
+import { activeNativeTraceContext, traceparentFromNativeContext } from "@meltiply/observability";
 
 type OutboxCommandTopic =
   | "comment.reply.requested"
@@ -79,10 +80,16 @@ export interface OutboxCommandInput {
   readonly traceparent?: string | null;
 }
 
+function propagatedTraceparent(inherited: string | null | undefined): string | null {
+  const active = activeNativeTraceContext();
+  return active ? traceparentFromNativeContext(active) : (inherited ?? null);
+}
+
 export function armOutboxCommand(
   client: EffectTransactionClient,
   command: OutboxCommandInput,
 ): Effect.Effect<number, DatabaseError> {
+  const traceparent = propagatedTraceparent(command.traceparent);
   return Effect.map(
     client.query(
       `INSERT INTO outbox_events
@@ -97,7 +104,7 @@ export function armOutboxCommand(
         command.dedupeKey,
         JSON.stringify({
           ...command.payload,
-          ...(command.traceparent ? { traceparent: command.traceparent } : {}),
+          ...(traceparent ? { traceparent } : {}),
         }),
       ],
     ),

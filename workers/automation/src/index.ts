@@ -13,9 +13,8 @@ import {
   log,
   parseTraceparent,
   registerNativeTracing,
-  parseTraceparentContext,
+  addNativeFollowsFromLink,
   withNativeSpan,
-  type NativeSpan,
 } from "@meltiply/observability";
 
 import { Cause, Effect, Exit, Predicate } from "effect";
@@ -127,18 +126,6 @@ function replyWorkflowFailure(exit: Exit.Exit<unknown, unknown>): Error {
     : toError(Cause.squash(exit.cause));
 }
 
-function addFollowsFromLink(
-  span: Pick<NativeSpan, "addLink">,
-  traceparent: string | null | undefined,
-): void {
-  const upstream = parseTraceparentContext(traceparent);
-  if (!upstream) return;
-  span.addLink({
-    attributes: { "link.type": "follows-from" },
-    context: upstream,
-  });
-}
-
 async function runNativeReplyWorkflowProgram(
   event: Readonly<WorkflowEvent<ReplyWorkflowPayload>>,
   program: Effect.Effect<string, AutomationJobError, ProviderService>,
@@ -152,7 +139,7 @@ async function runNativeReplyWorkflowProgram(
       "meltiply.workflow.instance_id": event.instanceId,
     },
     (span) => {
-      addFollowsFromLink(span, event.payload.traceparent);
+      addNativeFollowsFromLink(span, event.payload.traceparent);
       return runJobProgram(program, scope.runtimeLayer);
     },
   );
@@ -804,7 +791,7 @@ export function createAutomationHandler(
             "messaging.system": "cloudflare_queues",
           },
           (span) => {
-            addFollowsFromLink(span, isOutboxMessage(body) ? body.traceparent : undefined);
+            addNativeFollowsFromLink(span, isOutboxMessage(body) ? body.traceparent : undefined);
             return runJobProgram(program, scope.runtimeLayer);
           },
         );

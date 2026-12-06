@@ -11,15 +11,10 @@ export {
 } from "./flow-ledger";
 export { createRequestId, createTraceId, elapsedMilliseconds } from "./correlation";
 export { formatTraceparent, parseTraceparent, type TraceparentContext } from "./trace-context";
-export {
-  configureLogSampling,
-  isOtlpExportEnvironment,
-  log,
-  type LogContext,
-  type RetryClass,
-} from "./log";
+export { configureLogSampling, log, type LogContext, type RetryClass } from "./log";
 export {
   activeNativeTraceContext,
+  addNativeFollowsFromLink,
   nativeTraceparent,
   nativeTracing,
   parseTraceparentContext,

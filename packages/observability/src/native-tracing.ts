@@ -114,6 +114,18 @@ export function parseTraceparentContext(
   return isRealContext(context) ? context : undefined;
 }
 
+export function addNativeFollowsFromLink(
+  span: Pick<NativeSpan, "addLink">,
+  traceparent: string | null | undefined,
+): void {
+  const upstream = parseTraceparentContext(traceparent);
+  if (!upstream) return;
+  span.addLink({
+    attributes: { "link.type": "follows-from" },
+    context: upstream,
+  });
+}
+
 function nativeAttributeValue(value: NativeTraceAttributeValue): NativeTraceAttributeValue {
   if (Predicate.isString(value)) return sanitizeErrorText(value, 2_048);
   if (Predicate.isBoolean(value) || Predicate.isNumber(value)) return value;
@@ -132,14 +144,17 @@ function setNativeSpanAttributes(span: NativeSpan, attributes: NativeSpanAttribu
 }
 
 function applyNativeError(span: NativeSpan, cause: unknown): void {
-  span.setStatus({
-    code: "error",
-    message: cause instanceof Error ? cause.message.slice(0, 256) : "operation failed",
-  });
+  const message =
+    cause instanceof Error ? sanitizeErrorText(cause.message, 256) : "operation failed";
+  span.setStatus({ code: "error", message });
   span.recordException(
     cause instanceof Error
-      ? { name: cause.name, message: cause.message, stack: cause.stack }
-      : String(cause),
+      ? {
+          name: sanitizeErrorText(cause.name, 128),
+          message: sanitizeErrorText(cause.message, 512),
+          ...(cause.stack ? { stack: sanitizeErrorText(cause.stack, 4_096) } : {}),
+        }
+      : sanitizeErrorText(String(cause), 512),
   );
 }
 

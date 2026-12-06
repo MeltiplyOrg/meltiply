@@ -50,10 +50,6 @@ export function isLocalOrTestEnvironment(environment: string | undefined): boole
   return environment === "local" || environment === "test";
 }
 
-export function isOtlpExportEnvironment(environment: string | undefined): boolean {
-  return environment === "local" || environment === "selfhost" || environment === "test";
-}
-
 function deriveMessage(fields: LogFields): string {
   const explicit = fields.message;
   if (typeof explicit === "string" && explicit !== "") {

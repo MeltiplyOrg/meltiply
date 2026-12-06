@@ -3,7 +3,7 @@ import type { Context, Option } from "effect";
 
 import type { NativeSpan, NativeTracing } from "./native-tracing";
 import { nativeTracing } from "./native-tracing";
-import { isSensitiveDiagnosticKey } from "./sanitize";
+import { isSensitiveDiagnosticKey, sanitizeErrorText } from "./sanitize";
 
 const evaluateEffect = "~effect/Effect/evaluate" as const;
 
@@ -84,12 +84,15 @@ class NativeBackedEffectSpan implements Tracer.Span {
     if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) {
       const errors = Cause.prettyErrors(exit.cause, { includeCauseInStack: true });
       const first = errors[0];
-      this.native.setStatus({ code: "error", message: first?.message.slice(0, 256) });
+      this.native.setStatus({
+        code: "error",
+        ...(first ? { message: sanitizeErrorText(first.message, 256) } : {}),
+      });
       if (first) {
         this.native.recordException({
-          name: first.name,
-          message: first.message,
-          stack: first.stack,
+          name: sanitizeErrorText(first.name, 128),
+          message: sanitizeErrorText(first.message, 512),
+          ...(first.stack ? { stack: sanitizeErrorText(first.stack, 4_096) } : {}),
         });
       }
     } else {

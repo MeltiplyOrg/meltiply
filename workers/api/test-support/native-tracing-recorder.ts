@@ -1,7 +1,14 @@
 import type { NativeSpan, NativeTraceAttributeValue, NativeTracing } from "@meltiply/observability";
 
+type RecordedNativeException = Parameters<NativeSpan["recordException"]>[0];
+
 interface RecordedNativeSpan {
   readonly attributes: Record<string, NativeTraceAttributeValue>;
+  readonly exceptions: RecordedNativeException[];
+  readonly links: Array<{
+    attributes?: Record<string, boolean | number | string | undefined>;
+    context: { spanId: string; traceFlags: number; traceId: string };
+  }>;
   readonly name: string;
   status?: { code: "unset" | "ok" | "error"; message?: string };
 }
@@ -21,14 +28,18 @@ export function createNativeTracingRecorder() {
     startSpan(name) {
       sequence += 1;
       const attributes: Record<string, NativeTraceAttributeValue> = {};
-      const recorded: RecordedNativeSpan = { attributes, name };
+      const recorded: RecordedNativeSpan = { attributes, exceptions: [], links: [], name };
       const suffix = sequence.toString(16).padStart(16, "0").slice(-16);
       const traceId = `f${sequence.toString(16)}`.padStart(32, "0").slice(-32);
       const span: NativeSpan = {
         isTraced: true,
-        addLink: () => span,
+        addLink: (link) => {
+          recorded.links.push(link);
+        },
         end: () => undefined,
-        recordException: () => undefined,
+        recordException: (exception) => {
+          recorded.exceptions.push(exception);
+        },
         setAttribute: (key, value) => {
           attributes[key] = value;
           return span;

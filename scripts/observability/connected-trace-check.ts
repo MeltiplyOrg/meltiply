@@ -118,7 +118,7 @@ function traceContexts(): TraceContexts {
     queueConsumer,
     queueProducer,
     upstream,
-    workflow: continueTraceContext(formatTraceparent(queueProducer)),
+    workflow: continueTraceContext(formatTraceparent(process)),
   };
 }
 
@@ -224,7 +224,7 @@ function processingTemplates(contexts: TraceContexts): [StartedTraceContext, Spa
       automationTemplate(
         { "meltiply.workflow": "reply", "meltiply.outbox.topic": "comment.reply.requested" },
         "reply.workflow",
-        contexts.queueProducer.spanId,
+        contexts.process.spanId,
       ),
     ],
   ];
@@ -253,6 +253,27 @@ async function emitConnectedTrace(endpoint: string): Promise<string> {
   return contexts.api.traceId;
 }
 
+function traceTopologyFailures(spans: readonly CollectedSpan[]): string[] {
+  const byName = new Map(spans.map((span) => [span.name, span]));
+  return [
+    ["POST /api/v1/posts/:postId/schedule", "upstream client"],
+    ["outbox.publish distribution.publish.requested", "POST /api/v1/posts/:postId/schedule"],
+    ["queue.consume meltiply-publish-facebook", "outbox.publish distribution.publish.requested"],
+    [
+      "distribution.process distribution.publish.requested",
+      "queue.consume meltiply-publish-facebook",
+    ],
+    ["provider.http POST", "distribution.process distribution.publish.requested"],
+    ["distribution.outcome.write", "distribution.process distribution.publish.requested"],
+    ["reply.workflow", "distribution.process distribution.publish.requested"],
+  ].flatMap(([child, parent]) => {
+    const childSpan = byName.get(child);
+    const parentSpan = byName.get(parent);
+    if (!childSpan || !parentSpan) return [];
+    return childSpan.parentSpanId === parentSpan.spanId ? [] : [`${child} parent is not ${parent}`];
+  });
+}
+
 function assertConnectedTrace(
   spans: readonly CollectedSpan[],
   raw: string,
@@ -260,7 +281,7 @@ function assertConnectedTrace(
 ): string[] {
   const names = spans.map((span) => span.name);
   const ids = new Set(spans.map((span) => span.spanId));
-  const failures: string[] = [];
+  const failures: string[] = traceTopologyFailures(spans);
   if (spans.length !== 8) failures.push(`expected 8 spans, received ${spans.length}`);
   if (!spans.every((span) => span.traceId === expectedTraceId)) {
     failures.push("not every span shares the API trace ID");

@@ -12,6 +12,8 @@ State: `developing` — prefer clean cutovers; omit compatibility shims and depr
 
 ## Verification
 
+Prioritize verification (~70% of effort): prove behavior against the real artifact (failing-then-passing repros, edge cases, adversarial checks via `/poteto-mode`, `/interrogate`, and `/blast-radius`) rather than stopping at compilation.
+
 - Backend: `bun run check:fast && bun run --filter './packages/*' --filter './workers/*' test`
 - Frontend: `bun run --filter frontend-app check`
 - Lint rules: `bun run lint && node --test lint/*.test.mjs`

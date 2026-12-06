@@ -4,6 +4,14 @@ Meltiply's [GNU Affero General Public License](LICENSE.md) covers original Melti
 
 Keep this index and the relevant files in [`LICENSES`](LICENSES) with redistributed source. Preserve existing copyright headers. When adapting Apache-licensed files, mark the changed files prominently and retain any upstream NOTICE file that accompanies the copied work. This index does not replace notices required inside a distributed application or container.
 
+## Copied development skills
+
+Paths below are relative to `.agents/skills/`. Attribution covers the named directory and its copied references, scripts, and assets; local adaptations do not change the underlying license.
+
+| Local directories                                               | Upstream                                                        | Terms                                    |
+| --------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------- |
+| `handoff`, `pr`, `simplify`, `to-tickets`, `writing-for-agents` | [Essential Kit skills](https://github.com/Essential-kit/skills) | [MIT](LICENSES/essential-kit-skills.txt) |
+
 ## Copied interface code
 
 - Shared shadcn-derived controls in `frontend/shared` retain the [shadcn/ui MIT license](LICENSES/shadcn-ui.txt).

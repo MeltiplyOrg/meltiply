@@ -207,6 +207,7 @@ export function createInboxMethods(
       text: string,
       idempotencyKey: string,
       requestId?: string,
+      traceparent?: string,
     ): Effect.Effect<IdempotentResult<InboxComment>, CoreServiceError> {
       return Effect.gen(function* () {
         const requestHash = yield* hashIdempotencyRequestEffect(
@@ -346,6 +347,7 @@ export function createInboxMethods(
                         distribution_id: row.distribution_id,
                         platform: row.platform,
                         ...(requestId ? { request_id: requestId } : {}),
+                        ...(traceparent ? { traceparent } : {}),
                         text,
                         version: 1,
                       },

@@ -181,6 +181,7 @@ export function registerDistributionRoutes(
           distributionId,
           patch,
           key,
+          c.get("traceparent"),
         );
         return jsonResponse(result.value, 200, c.get("requestId"), {
           ...idempotencyHeaders(result.replayed),
@@ -204,6 +205,7 @@ export function registerDistributionRoutes(
           distributionId,
           key,
           c.get("requestId"),
+          c.get("traceparent"),
         );
         if (result.status === 204) {
           return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
@@ -230,6 +232,7 @@ export function registerDistributionRoutes(
           distributionId,
           key,
           c.get("requestId"),
+          c.get("traceparent"),
         );
         return jsonResponse(result.value, 202, c.get("requestId"), {
           ...idempotencyHeaders(result.replayed),

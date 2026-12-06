@@ -250,7 +250,7 @@ export function registerPostRoutes(
           postId,
           input,
           key,
-          c.get("requestId"),
+          { requestId: c.get("requestId"), traceparent: c.get("traceparent") },
         );
         return jsonResponse(result.value, 200, c.get("requestId"), {
           ...idempotencyHeaders(result.replayed),

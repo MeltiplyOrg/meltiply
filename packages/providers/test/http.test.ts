@@ -165,6 +165,30 @@ describe("ProviderHttpClient", () => {
       ]);
     });
 
+    it("injects a valid W3C traceparent into the provider request", async () => {
+      const { client, requests } = setup();
+      const traceparent = `00-${"a".repeat(32)}-${"b".repeat(16)}-01`;
+
+      await client.request(newContext({ environment: "production", traceparent }), get());
+
+      const headers = requests[0]?.[1]?.headers as Headers;
+      const propagated = headers.get("traceparent");
+      expect(propagated?.startsWith(`00-${"a".repeat(32)}-`)).toBe(true);
+      expect(propagated?.endsWith("-01")).toBe(true);
+      expect(propagated).toHaveLength(55);
+      expect(propagated).not.toEqual(traceparent);
+    });
+
+    it("omits traceparent without a valid carrier", async () => {
+      const { client, requests } = setup();
+
+      await client.request(newContext({ traceparent: "invalid" }), get());
+
+      const headers = requests[0]?.[1]?.headers;
+      if (!(headers instanceof Headers)) throw new Error("provider request headers missing");
+      expect(headers.get("traceparent")).toBeNull();
+    });
+
     it("a fetch that needs the global receiver", async () => {
       const bound = function (this: unknown) {
         return this === globalThis

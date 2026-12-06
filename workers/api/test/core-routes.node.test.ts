@@ -1926,6 +1926,7 @@ describe("core API routes", () => {
       "Thanks!",
       "reply-1",
       "reply-request",
+      expect.stringMatching(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/),
     );
   });
 

@@ -199,6 +199,7 @@ export function registerInboxAndPreferencesRoutes(
           text,
           key,
           c.get("requestId"),
+          c.get("traceparent"),
         );
         return jsonResponse(result.value, 202, c.get("requestId"), {
           ...idempotencyHeaders(result.replayed),

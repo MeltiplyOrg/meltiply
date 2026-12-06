@@ -4,8 +4,14 @@ import { isLocalOrTestEnvironment, type LogContext } from "./log";
 import { exportOtlpSpan, type OtlpSpanInput } from "./otlp";
 
 export interface EffectTracerOptions {
-  readonly exporter?: (env: { ENVIRONMENT: string }, span: OtlpSpanInput) => Promise<void>;
+  readonly exporter?: (
+    env: { ENVIRONMENT: string; OTLP_TRACES_ENDPOINT?: string },
+    span: OtlpSpanInput,
+  ) => Promise<void>;
   readonly onExportPromise?: (promise: Promise<void>) => void;
+  readonly otlpTracesEndpoint?: string;
+  readonly parentSpanId?: string;
+  readonly traceFlags?: string;
 }
 
 /**
@@ -28,7 +34,12 @@ export function effectTracerLayer(
         end(endTime, exit);
         if (span.sampled === false) return;
         const promise = exporter(
-          { ENVIRONMENT: context.environment },
+          {
+            ENVIRONMENT: context.environment,
+            ...(options.otlpTracesEndpoint
+              ? { OTLP_TRACES_ENDPOINT: options.otlpTracesEndpoint }
+              : {}),
+          },
           {
             attributes: Object.fromEntries(span.attributes),
             endTimeMs: Number(endTime / 1_000_000n),
@@ -40,6 +51,7 @@ export function effectTracerLayer(
             spanId: span.spanId,
             startTimeMs: Number(spanOptions.startTime / 1_000_000n),
             status: Exit.isFailure(exit) ? "error" : "ok",
+            ...(options.traceFlags ? { traceFlags: options.traceFlags } : {}),
             traceId: span.traceId,
           },
         );
@@ -49,7 +61,7 @@ export function effectTracerLayer(
     },
   });
   const parent = Tracer.externalSpan({
-    spanId: context.request_id ?? "root-span",
+    spanId: options.parentSpanId ?? context.request_id ?? "root-span",
     traceId: context.trace_id,
   });
   return Layer.mergeAll(

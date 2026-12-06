@@ -76,6 +76,7 @@ export interface OutboxCommandInput {
   readonly orgId: string;
   readonly payload: Readonly<Record<string, unknown>>;
   readonly topic: OutboxCommandTopic;
+  readonly traceparent?: string | null;
 }
 
 export function armOutboxCommand(
@@ -94,7 +95,10 @@ export function armOutboxCommand(
         command.aggregateType,
         command.aggregateId,
         command.dedupeKey,
-        JSON.stringify(command.payload),
+        JSON.stringify({
+          ...command.payload,
+          ...(command.traceparent ? { traceparent: command.traceparent } : {}),
+        }),
       ],
     ),
     (result) => result.rowCount ?? 0,
@@ -107,6 +111,7 @@ export function armDistributionReconcile(
     readonly completedAttempts: number;
     readonly distributionId: string;
     readonly orgId: string;
+    readonly traceparent?: string | null;
   },
 ): Effect.Effect<void, DatabaseError> {
   return armOutboxCommand(client, {
@@ -120,5 +125,6 @@ export function armDistributionReconcile(
     orgId: target.orgId,
     payload: { distribution_id: target.distributionId, version: 1 },
     topic: "distribution.reconcile.requested",
+    traceparent: target.traceparent,
   }).pipe(Effect.asVoid);
 }

@@ -2,9 +2,9 @@ import { isDevelopmentEnvironment } from "@meltiply/domain";
 import {
   configureLogSampling,
   createRequestId,
-  createTraceId,
   errorDiagnostic,
   log,
+  startTraceContext,
 } from "@meltiply/observability";
 import { createApiApp } from "./app";
 import type { ApiWorkerEnv } from "./env";
@@ -27,7 +27,7 @@ export default {
       validateDeployedBindingsOnce(env);
     } catch (cause) {
       const requestId = createRequestId(request.headers.get("X-Request-ID"));
-      const traceId = createTraceId(request.headers.get("traceparent"), requestId);
+      const traceId = startTraceContext(request.headers.get("traceparent")).traceId;
       log(
         "error",
         {

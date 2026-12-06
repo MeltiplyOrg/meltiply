@@ -5,7 +5,13 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 import { PLATFORM_IDS } from "@meltiply/domain";
-import { createTraceId, errorDiagnostic, elapsedMilliseconds, log } from "@meltiply/observability";
+import {
+  createTraceId,
+  errorDiagnostic,
+  elapsedMilliseconds,
+  log,
+  parseTraceparent,
+} from "@meltiply/observability";
 
 import { Cause, Effect, Exit, Predicate } from "effect";
 import type { ProviderRegistry, ProviderService } from "@meltiply/providers";
@@ -27,11 +33,11 @@ import {
 import type { DeliverySummary, ReportingService } from "@meltiply/reporting";
 import type { AssetJobProcessor } from "./assets";
 import type { AutomationEnv } from "./env";
+import { toError } from "./errors";
 import {
   isOutboxMessage,
   isProviderSyncMessage,
   isReplyWorkflowPayload,
-  replyWorkflowMessage,
   type OutboxMessage,
   type ReplyWorkflowPayload,
   type ProviderSyncMessage,
@@ -45,6 +51,13 @@ import {
 import type { OutboxRelayResult } from "./outbox";
 import type { ProviderDueResult } from "./provider-sync";
 import type { RetentionResult } from "./retention";
+import {
+  exportQueueTraceSpans,
+  exportReplyWorkflowSpan,
+  logReplyWorkflowStep,
+  rotateQueueTrace,
+  rotateReplyWorkflowTrace,
+} from "./trace";
 import type { UsageReportResult } from "./usage-reporting";
 
 const publishQueuePattern = new RegExp(`publish-(${PLATFORM_IDS.join("|")})(?:-|$)`);
@@ -106,27 +119,33 @@ function scheduleEagerOutboxRelay(
   }
 }
 
+function replyWorkflowFailure(exit: Exit.Exit<unknown, unknown>): Error {
+  return Exit.isSuccess(exit)
+    ? new Error("reply workflow step failed")
+    : toError(Cause.squash(exit.cause));
+}
+
 export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkflowPayload> {
   async run(event: Readonly<WorkflowEvent<ReplyWorkflowPayload>>, step: WorkflowStep) {
     configureJobLogging(this.env);
     if (!isReplyWorkflowPayload(event.payload)) {
       throw new TypeError("ReplyWorkflow accepts only reply.workflow payloads");
     }
-    const traceId = createTraceId(undefined, event.payload.request_id ?? event.payload.event_id);
+    const workflowTrace = rotateReplyWorkflowTrace(event.payload);
     return step.do(
       "deliver or reconcile provider reply",
-      {
-        retries: { backoff: "exponential", delay: "15 seconds", limit: 10 },
-        timeout: "5 minutes",
-      },
+      { retries: { backoff: "exponential", delay: "15 seconds", limit: 10 }, timeout: "5 minutes" },
       async () => {
         const env = { ...this.env };
         const startedAt = performance.now();
+        const wallStartedAt = Date.now();
+        const workflowMessage = workflowTrace.message;
         const scope = jobScope(env, {
           jobId: event.payload.event_id,
           ...(event.payload.request_id ? { requestId: event.payload.request_id } : {}),
           source: "workflow",
-          traceId,
+          traceId: workflowTrace.traceId,
+          traceparent: workflowTrace.carrier,
           workflowId: event.instanceId,
         });
         const program = Effect.flatMap(
@@ -134,47 +153,50 @@ export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkfl
             catch: (cause) => classifyJobError(cause),
             try: () => import("./replies"),
           }),
-          (module) => module.processReplyMessage(env, replyWorkflowMessage(event.payload)),
+          (module) => module.processReplyMessage(env, workflowMessage),
         );
         const exit = await runJobProgram(program, scope.runtimeLayer);
+        const finishedAt = Date.now();
+        if (workflowTrace.exportable) {
+          await exportReplyWorkflowSpan(env, {
+            context: workflowTrace.context,
+            endTimeMs: finishedAt,
+            eventId: event.payload.event_id,
+            instanceId: event.instanceId,
+            startTimeMs: wallStartedAt,
+            succeeded: Exit.isSuccess(exit),
+          });
+        }
         const mapped = exitToJobOutcome(exit);
         if (mapped.outcome === "processed") {
           const outcome =
             Exit.isSuccess(exit) && typeof exit.value === "string" ? exit.value : "processed";
-          log("info", scope.logContext, {
-            event: "reply_workflow_step",
-            job: "reply_delivery",
-            latency_ms: elapsedMilliseconds(startedAt),
+          logReplyWorkflowStep("info", scope.logContext, {
+            latencyMs: elapsedMilliseconds(startedAt),
             outcome,
-            retry_class: "none",
+            retryClass: "none",
           });
           scheduleEagerOutboxRelay(this.ctx, env);
           return { outcome };
         }
         if (mapped.outcome === "ambiguous") {
-          log("warn", scope.logContext, {
-            ...(mapped.diagnostic ?? {}),
-            error_code: "reply_workflow_step_ambiguous",
-            event: "reply_workflow_step",
-            job: "reply_delivery",
-            latency_ms: elapsedMilliseconds(startedAt),
+          logReplyWorkflowStep("warn", scope.logContext, {
+            diagnostic: mapped.diagnostic,
+            errorCode: "reply_workflow_step_ambiguous",
+            latencyMs: elapsedMilliseconds(startedAt),
             outcome: "ambiguous",
-            retry_class: "reconciliation",
+            retryClass: "reconciliation",
           });
           return { outcome: "ambiguous" as const };
         }
-        const cause = Exit.isSuccess(exit)
-          ? new Error("reply workflow step failed")
-          : Cause.squash(exit.cause);
+        const cause = replyWorkflowFailure(exit);
         if (mapped.outcome === "rejected") {
-          log("warn", scope.logContext, {
-            ...(mapped.diagnostic ?? {}),
-            error_code: "reply_workflow_step_rejected",
-            event: "reply_workflow_step",
-            job: "reply_delivery",
-            latency_ms: elapsedMilliseconds(startedAt),
+          logReplyWorkflowStep("warn", scope.logContext, {
+            diagnostic: mapped.diagnostic,
+            errorCode: "reply_workflow_step_rejected",
+            latencyMs: elapsedMilliseconds(startedAt),
             outcome: "rejected",
-            retry_class: "none",
+            retryClass: "none",
           });
           return { outcome: "rejected" as const };
         }
@@ -184,14 +206,12 @@ export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkfl
           queueDiagnosticReport(cause, { outcome: "retry", topic: "comment.reply.requested" }),
           scope.logContext,
         );
-        log("error", scope.logContext, {
-          error_code: "reply_workflow_step_failed",
-          event: "reply_workflow_step",
-          job: "reply_delivery",
-          latency_ms: elapsedMilliseconds(startedAt),
+        logReplyWorkflowStep("error", scope.logContext, {
+          diagnostic: errorDiagnostic(cause),
+          errorCode: "reply_workflow_step_failed",
+          latencyMs: elapsedMilliseconds(startedAt),
           outcome: "retry",
-          ...errorDiagnostic(cause),
-          retry_class: "workflow_backoff",
+          retryClass: "workflow_backoff",
         });
         throw cause;
       },
@@ -291,10 +311,11 @@ function queueCorrelation(body: unknown, messageId: string) {
     : isOutboxMessage(body)
       ? (body.request_id ?? undefined)
       : undefined;
+  const traceparent = isOutboxMessage(body) ? parseTraceparent(body.traceparent) : null;
   return {
     jobId,
     requestId,
-    traceId: createTraceId(undefined, requestId ?? jobId),
+    traceId: traceparent?.traceId ?? createTraceId(undefined, requestId ?? jobId),
   };
 }
 
@@ -693,9 +714,19 @@ export function createAutomationHandler(
       let eagerRelayPending = false;
       const consume = async (message: Message<unknown>) => {
         const startedAt = performance.now();
+        const wallStartedAt = Date.now();
         const correlation = queueCorrelation(message.body, message.id);
         const event = queueEvent(message.body);
         const job = queueJob(message.body);
+        const originalBody = message.body;
+        const trace = rotateQueueTrace(
+          isOutboxMessage(originalBody) ? originalBody.traceparent : null,
+        );
+        const body =
+          isOutboxMessage(originalBody) && trace.inheritedTraceparent
+            ? { ...originalBody, traceparent: trace.processCarrier }
+            : originalBody;
+        const propagatedTraceparent = trace.inheritedTraceparent ? trace.processCarrier : null;
         const scope: JobScope = jobScope(
           env,
           {
@@ -704,6 +735,7 @@ export function createAutomationHandler(
             ...(correlation.requestId ? { requestId: correlation.requestId } : {}),
             source: "queue",
             traceId: correlation.traceId,
+            ...(propagatedTraceparent ? { traceparent: propagatedTraceparent } : {}),
           },
           {
             ...(dependencies.providerRegistry
@@ -711,7 +743,6 @@ export function createAutomationHandler(
               : {}),
           },
         );
-        const body = message.body;
         const organizationId =
           Predicate.isObject(body) && hasStringOrganizationId(body)
             ? body.organization_id
@@ -733,6 +764,23 @@ export function createAutomationHandler(
           processorFor: () => (assetProcessor ??= Promise.resolve(processorFor(env))),
         });
         const exit = await runJobProgram(program, scope.runtimeLayer);
+        const processFinishedAt = Date.now();
+        if (isOutboxMessage(originalBody) && trace.inheritedTraceparent) {
+          const topic = isOutboxMessage(body) ? body.topic : "unknown";
+          const eventId = isOutboxMessage(body) ? body.event_id : message.id;
+          await exportQueueTraceSpans(env, {
+            attempts: message.attempts,
+            consumerContext: trace.consumerContext,
+            endTimeMs: processFinishedAt,
+            eventId,
+            failed: !Exit.isSuccess(exit),
+            messageId: message.id,
+            processContext: trace.processContext,
+            queue: batch.queue,
+            startTimeMs: wallStartedAt,
+            topic,
+          });
+        }
         const { diagnostic, failure, outcome } = exitToJobOutcome(exit);
         const latencyMs = elapsedMilliseconds(startedAt);
         if (outcome === "processed") {

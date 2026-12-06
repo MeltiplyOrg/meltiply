@@ -140,7 +140,7 @@ describe("API Worker runtime entrypoint", () => {
           retry_class: "none",
         }),
         request_id: "request-origin-1",
-        trace_id: "request-origin-1",
+        trace_id: expect.stringMatching(/^[0-9a-f]{32}$/),
       }),
     );
   });

@@ -1,4 +1,5 @@
 import type { Platform } from "@meltiply/domain";
+import { formatTraceparent } from "@meltiply/observability";
 
 import {
   classifyProviderFailure,
@@ -8,6 +9,7 @@ import {
   type ProviderRequestDiagnostic,
 } from "./failures";
 import { extractRateLimitBudget } from "./rate-limit";
+import { exportProviderHttpSpan, providerHttpTrace } from "./trace";
 import type { ProviderRequestContext } from "./types";
 
 export type ProviderHttpMethod = "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
@@ -263,9 +265,23 @@ export class ProviderHttpClient {
     };
 
     let response: Response;
+    const httpTrace = providerHttpTrace(context);
+    const httpSpanStartedAt = Date.now();
+    const exportHttpSpan = (statusCode: number | undefined, failed: boolean) =>
+      exportProviderHttpSpan({
+        context,
+        failed,
+        method: request.method,
+        ...(this.#platform ? { platform: this.#platform } : {}),
+        startTimeMs: httpSpanStartedAt,
+        ...(statusCode === undefined ? {} : { statusCode }),
+        trace: httpTrace,
+        url,
+      });
     try {
       const headers = new Headers(request.headers);
       if (!headers.has("Accept")) headers.set("Accept", "application/json");
+      if (httpTrace) headers.set("traceparent", formatTraceparent(httpTrace));
       response = await this.#fetch.call(globalThis, url, {
         ...(request.body === undefined ? {} : { body: request.body }),
         cache: "no-store",
@@ -280,6 +296,7 @@ export class ProviderHttpClient {
         timedOut ||
         (cause instanceof DOMException && ["AbortError", "TimeoutError"].includes(cause.name));
       cleanup();
+      await exportHttpSpan(undefined, true);
       throw failure(
         {
           code: aborted ? "provider_http_timeout" : "provider_http_request_failed",
@@ -291,6 +308,7 @@ export class ProviderHttpClient {
       );
     }
 
+    await exportHttpSpan(response.status, false);
     try {
       const rateLimitBudget = this.#platform
         ? extractRateLimitBudget(this.#platform, response.headers)

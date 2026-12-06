@@ -9,11 +9,12 @@ import { CONTRACT_VERSION } from "@meltiply/contracts";
 import type { components } from "@meltiply/contracts/schema";
 import {
   createRequestId,
-  createTraceId,
   errorDiagnostic,
   elapsedMilliseconds,
   exportOtlpSpan,
+  formatTraceparent,
   log,
+  startTraceContext,
 } from "@meltiply/observability";
 import { PROVIDER_MEDIA_ROUTE_PREFIX } from "@meltiply/storage";
 import { Hono, type Context } from "hono";
@@ -245,9 +246,11 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
   app.use("*", async (c: Context<ApiWorkerEnvironment, "*">, next) => {
     const startedAt = performance.now();
     const requestId = createRequestId(c.req.header("X-Request-ID"));
-    const traceId = createTraceId(c.req.header("traceparent"), requestId);
+    const traceContext = startTraceContext(c.req.header("traceparent"));
+    const traceId = traceContext.traceId;
     c.set("requestId", requestId);
     c.set("traceId", traceId);
+    c.set("traceparent", formatTraceparent(traceContext));
     await next();
     c.header("X-Request-ID", requestId);
     const route = observabilityRoute(c);
@@ -274,21 +277,28 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
       },
     );
     const spanExport = exportOtlpSpan(
-      { ENVIRONMENT: c.env.ENVIRONMENT },
+      {
+        ENVIRONMENT: c.env.ENVIRONMENT,
+        ...(c.env.OTLP_TRACES_ENDPOINT ? { OTLP_TRACES_ENDPOINT: c.env.OTLP_TRACES_ENDPOINT } : {}),
+      },
       {
         attributes: {
-          "http.method": c.req.method,
+          "http.request.method": c.req.method,
+          "http.response.status_code": c.res.status,
           "http.route": route,
-          "http.status_code": c.res.status,
+          "url.path": c.req.path,
           ...(errorCode ? { error_code: errorCode } : {}),
           request_id: requestId,
         },
         endTimeMs: Date.now(),
+        kind: 2,
         name: `${c.req.method} ${route}`,
+        ...(traceContext.parentSpanId ? { parentSpanId: traceContext.parentSpanId } : {}),
         service: "api",
-        spanId: requestId,
+        spanId: traceContext.spanId,
         startTimeMs: Date.now() - Math.max(0, elapsedMilliseconds(startedAt)),
         status: c.res.status >= 500 ? "error" : "ok",
+        traceFlags: traceContext.traceFlags,
         traceId,
       },
     );

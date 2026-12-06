@@ -129,6 +129,7 @@ export interface CoreApiService {
     distributionId: string,
     patch: DistributionPatch,
     idempotencyKey: string,
+    traceparent?: string,
   ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError>;
   cancelDistribution(
     env: ApiWorkerEnv,
@@ -136,6 +137,7 @@ export interface CoreApiService {
     distributionId: string,
     idempotencyKey: string,
     requestId?: string,
+    traceparent?: string,
   ): Effect.Effect<IdempotentResult<unknown> & { status: 202 | 204 }, CoreServiceError>;
   retryDistribution(
     env: ApiWorkerEnv,
@@ -143,6 +145,7 @@ export interface CoreApiService {
     distributionId: string,
     idempotencyKey: string,
     requestId?: string,
+    traceparent?: string,
   ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError>;
   inbox(
     env: ApiWorkerEnv,
@@ -163,6 +166,7 @@ export interface CoreApiService {
     text: string,
     idempotencyKey: string,
     requestId?: string,
+    traceparent?: string,
   ): Effect.Effect<IdempotentResult<InboxComment>, CoreServiceError>;
   summaryAnalytics(
     env: ApiWorkerEnv,

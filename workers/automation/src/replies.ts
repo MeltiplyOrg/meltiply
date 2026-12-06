@@ -69,6 +69,7 @@ function emitDelayedReconciliation(
   client: EffectTransactionClient,
   row: Pick<ReplyRow, "comment_id" | "org_id" | "reply_reconciliation_attempt_count">,
   delaySeconds: number,
+  traceparent?: string | null,
 ): Effect.Effect<void, DatabaseError> {
   return armOutboxCommand(client, {
     aggregateId: row.comment_id,
@@ -85,6 +86,7 @@ function emitDelayedReconciliation(
       reconciliation: true,
     },
     topic: "comment.reply.requested",
+    traceparent,
   }).pipe(Effect.asVoid);
 }
 
@@ -447,7 +449,7 @@ function recordReplyAmbiguous(
           [row.comment_id, result.failure.message, result.providerOperationId ?? null],
         );
         if (canLookup) {
-          yield* emitDelayedReconciliation(client, row, delay);
+          yield* emitDelayedReconciliation(client, row, delay, message.traceparent);
         }
         yield* finishJobLease(client, eventKey(message), canLookup ? "failed" : "succeeded", {
           error: canLookup ? result.failure.message : undefined,
@@ -483,7 +485,7 @@ function recordReplyPending(
        WHERE id = $1 AND reply_status = 'in_progress'`,
         [row.comment_id, providerOperationId],
       );
-      yield* emitDelayedReconciliation(client, row, delay);
+      yield* emitDelayedReconciliation(client, row, delay, message.traceparent);
       yield* finishJobLease(client, eventKey(message), "succeeded");
     }),
   );
@@ -646,7 +648,7 @@ function recordLookupOutcome(
           [row.comment_id, error, state.providerOperationId, state.providerPostId],
         );
         if (state.state === "retry") {
-          yield* emitDelayedReconciliation(client, row, delay);
+          yield* emitDelayedReconciliation(client, row, delay, message.traceparent);
         }
         yield* markAccountReconnectRequired(client, row, state.failure);
         yield* finishJobLease(
@@ -688,8 +690,11 @@ export function processReplyMessage(
     const decryptToken = dependencies.decryptToken ?? decryptStoredToken(env);
     const now = dependencies.now?.() ?? new Date();
     const requestContext = {
+      environment: env.ENVIRONMENT,
       operationId: idempotencyKey(prepared.row.comment_id),
+      ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
       requestId: message.request_id ?? message.event_id,
+      ...(message.traceparent ? { traceparent: message.traceparent } : {}),
     };
     let retry: boolean;
     if (prepared.phase === "send") {

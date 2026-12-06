@@ -49,6 +49,7 @@ services:
     environment:
       SELFHOST_DATA: /data
       APP_URL: ${APP_URL:?Configure APP_URL in .env.selfhost}
+      OTLP_TRACES_ENDPOINT: ${OTLP_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -158,6 +159,17 @@ services:
       - certificates:/data
       - caddy-config:/config
 
+  tempo:
+    image: grafana/tempo:3.0.3
+    profiles: [observability]
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./scripts/cloudflare-local/observability/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo:/var/tempo
+    ports:
+      - "127.0.0.1:4318:4318"
+    restart: unless-stopped
+
   smtp-test:
     image: axllent/mailpit:v1.34.1
     profiles: [verification]
@@ -167,6 +179,7 @@ services:
 volumes:
   postgres:
   runtime:
+  tempo:
   certificates:
   caddy-config:
 

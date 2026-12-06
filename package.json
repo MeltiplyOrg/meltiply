@@ -111,7 +111,8 @@
     "local:k6": "./scripts/cloudflare-local/k6-run.sh",
     "local:k6:ci": "./scripts/cloudflare-local/k6-run.sh --ci",
     "test:k6-runner": "./scripts/cloudflare-local/k6-run.test.sh",
-    "local:teardown": "./scripts/cloudflare-local/teardown.sh"
+    "local:teardown": "./scripts/cloudflare-local/teardown.sh",
+    "verify:trace": "bun scripts/observability/connected-trace-check.ts"
   },
   "dependencies": {
     "pg": "catalog:"

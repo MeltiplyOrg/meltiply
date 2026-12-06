@@ -14,8 +14,11 @@ export interface ProviderOperationMetadata {
 }
 
 export interface ProviderRequestContext {
+  environment?: string;
   operationId: string;
+  otlpTracesEndpoint?: string;
   requestId: string;
+  traceparent?: string;
   metadata?: ProviderOperationMetadata;
   signal?: AbortSignal;
 }

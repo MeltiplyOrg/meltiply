@@ -159,3 +159,26 @@ test("wrangler.ui-preview.jsonc remains isolated with no backend bindings or sec
     );
   }
 });
+
+test("publication trace carriers survive every asynchronous boundary", () => {
+  const relay = readFileSync(join(repositoryRoot, "workers/automation/src/outbox.ts"), "utf8");
+  const consumer = readFileSync(join(repositoryRoot, "workers/automation/src/index.ts"), "utf8");
+  const providerHttp = readFileSync(join(repositoryRoot, "packages/providers/src/http.ts"), "utf8");
+  const traceHelpers = readFileSync(join(repositoryRoot, "workers/automation/src/trace.ts"), "utf8");
+  const replyWorkflow = readFileSync(
+    join(repositoryRoot, "workers/automation/src/messages.ts"),
+    "utf8",
+  );
+  const selfhostCompose = readFileSync(join(repositoryRoot, "compose.selfhost.yml"), "utf8");
+  for (const [name, source, pattern] of [
+    ["outbox relay", relay, /continueTraceContext/],
+    ["outbox relay", relay, /traceparent/],
+    ["queue consumer", consumer, /rotateQueueTrace/],
+    ["queue trace helper", traceHelpers, /continueTraceContext/],
+    ["provider HTTP", providerHttp, /headers\.set\("traceparent"/],
+    ["reply workflow carrier", replyWorkflow, /traceparent: message\.traceparent/],
+    ["self-host Tempo profile", selfhostCompose, /^  tempo:$/m],
+  ]) {
+    assert.match(source, pattern, `${name} must preserve or propagate the W3C trace carrier`);
+  }
+});

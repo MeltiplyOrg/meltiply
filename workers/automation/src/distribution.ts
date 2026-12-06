@@ -24,6 +24,7 @@ import {
 } from "@meltiply/reporting";
 
 import { withSystemTransactionEffect } from "./database";
+import { withDistributionOutcomeSpan } from "./trace";
 import {
   claimDueOutboxWork,
   distributionProcessingGraceSeconds,
@@ -514,6 +515,7 @@ function prepare(
           orgId: distribution.org_id,
           payload: { distribution_id: distribution.id, version: 1 },
           topic: "distribution.publish.requested",
+          traceparent: message.traceparent,
         });
         yield* finishJobLease(client, eventKey(message), "skipped");
         return { outcome: "skipped" };
@@ -645,6 +647,7 @@ function prepare(
           completedAttempts: distribution.reconciliation_attempt_count,
           distributionId: distribution.id,
           orgId: distribution.org_id,
+          traceparent: message.traceparent,
         });
         yield* finishJobLease(client, eventKey(message), "succeeded");
         return { outcome: "skipped" };
@@ -840,6 +843,7 @@ function settleUpdatedDistributionEffects(
       | undefined;
     eventKey: string;
     nextAttemptDelay: number | null;
+    traceparent?: string | null;
   },
 ): Effect.Effect<void, DatabaseError> {
   return Effect.gen(function* () {
@@ -866,6 +870,7 @@ function settleUpdatedDistributionEffects(
         completedAttempts: updatedRow.reconciliation_attempt_count,
         distributionId: row.id,
         orgId: row.org_id,
+        traceparent: options.traceparent,
       });
     }
     yield* finishJobLease(client, options.eventKey, "succeeded");
@@ -1090,6 +1095,7 @@ function markCancelNeedsReconciliation(
         completedAttempts: row.reconciliation_attempt_count,
         distributionId: row.id,
         orgId: row.org_id,
+        traceparent: message.traceparent,
       });
       yield* finishJobLease(client, eventKey(message), "succeeded");
     }),
@@ -1490,12 +1496,25 @@ export function processDistributionMessage(
     if (prepared.outcome === "skipped") return "skipped" as const;
     const { row, snapshot } = prepared;
     const providers = registry();
+    const writeOutcome = (
+      outcome: Effect.Effect<void, DatabaseError, QueuePublisher>,
+      operation: "publish" | "reconcile",
+    ) =>
+      withDistributionOutcomeSpan(
+        outcome.pipe(Effect.mapError(classifyJobError)),
+        operation,
+        message,
+        row.platform,
+      );
     if (operationType === "reconcile") {
       const execution = yield* executeProviderLookupEffect(
         providers,
         {
+          environment: env.ENVIRONMENT,
           operationId: idempotencyKey(message),
+          ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
           requestId: message.request_id ?? message.event_id,
+          ...(message.traceparent ? { traceparent: message.traceparent } : {}),
         },
         {
           connectionStatus: row.connection_status ?? "unavailable",
@@ -1513,14 +1532,17 @@ export function processDistributionMessage(
         },
         dependencies.now?.() ?? new Date(),
       );
-      yield* recordReconciliationOutcome(
-        env,
-        message,
-        row,
-        execution,
-        dependencies.random ?? Math.random,
-        transaction,
-      ).pipe(Effect.mapError(classifyJobError));
+      yield* writeOutcome(
+        recordReconciliationOutcome(
+          env,
+          message,
+          row,
+          execution,
+          dependencies.random ?? Math.random,
+          transaction,
+        ),
+        "reconcile",
+      );
       return "processed" as const;
     }
     if (operationType === "cancel") {
@@ -1533,8 +1555,11 @@ export function processDistributionMessage(
       const execution = yield* executeProviderCancelEffect(
         providers,
         {
+          environment: env.ENVIRONMENT,
           operationId: idempotencyKey(message),
+          ...(env.OTLP_TRACES_ENDPOINT ? { otlpTracesEndpoint: env.OTLP_TRACES_ENDPOINT } : {}),
           requestId: message.request_id ?? message.event_id,
+          ...(message.traceparent ? { traceparent: message.traceparent } : {}),
         },
         {
           connectionStatus: row.connection_status ?? "unavailable",
@@ -1589,14 +1614,17 @@ export function processDistributionMessage(
       },
       now,
     );
-    yield* recordPublishOutcome(
-      env,
-      message,
-      row,
-      execution,
-      dependencies.random ?? Math.random,
-      transaction,
-    ).pipe(Effect.mapError(classifyJobError));
+    yield* writeOutcome(
+      recordPublishOutcome(
+        env,
+        message,
+        row,
+        execution,
+        dependencies.random ?? Math.random,
+        transaction,
+      ),
+      "publish",
+    );
     yield* reportCommittedProviderFailure(row, execution);
     return "processed" as const;
   });

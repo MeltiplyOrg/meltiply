@@ -45,7 +45,7 @@ export interface LogFields extends Record<string, unknown> {
 }
 
 export function isLocalOrTestEnvironment(environment: string | undefined): boolean {
-  return environment === "local" || environment === "test";
+  return environment === "local" || environment === "selfhost" || environment === "test";
 }
 
 function deriveMessage(fields: LogFields): string {

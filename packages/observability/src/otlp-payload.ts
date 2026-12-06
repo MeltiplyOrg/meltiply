@@ -3,16 +3,20 @@ import { sanitizeRecord } from "./sanitize";
 const traceIdPattern = /^[0-9a-f]{32}$/;
 const nonHexPattern = /[^0-9a-f]/g;
 const spanIdPattern = /^[0-9a-f]{16}$/i;
+const personalContentKey =
+  /^(author|body|caption|comment|content|description|text|title|username|user_name)(\.|$)/i;
 
 export interface OtlpSpanInput {
   attributes?: Record<string, unknown>;
   endTimeMs: number;
+  kind?: 1 | 2 | 3 | 4 | 5;
   name: string;
   parentSpanId?: string;
   service: string;
   spanId?: string;
   startTimeMs: number;
   status: "error" | "ok";
+  traceFlags?: string;
   traceId: string;
 }
 
@@ -49,7 +53,10 @@ function unixNanoseconds(milliseconds: number): string {
 }
 
 export function otlpTracePayload(environment: string, span: OtlpSpanInput) {
-  const attributes = Object.entries(sanitizeRecord(span.attributes ?? {})).map(([key, value]) => ({
+  const safeInput = Object.fromEntries(
+    Object.entries(span.attributes ?? {}).filter(([key]) => !personalContentKey.test(key)),
+  );
+  const attributes = Object.entries(sanitizeRecord(safeInput)).map(([key, value]) => ({
     key,
     value: otlpValue(value),
   }));
@@ -69,13 +76,14 @@ export function otlpTracePayload(environment: string, span: OtlpSpanInput) {
               {
                 attributes,
                 endTimeUnixNano: unixNanoseconds(span.endTimeMs),
-                kind: 1,
+                kind: span.kind ?? 1,
                 name: span.name,
                 parentSpanId: span.parentSpanId ? toSpanIdHex(span.parentSpanId) : undefined,
                 spanId: toSpanIdHex(span.spanId ?? `${span.name}-${span.startTimeMs}`),
                 startTimeUnixNano: unixNanoseconds(span.startTimeMs),
                 status: { code: span.status === "ok" ? 1 : 2 },
                 traceId: toTraceIdHex(span.traceId),
+                ...(span.traceFlags ? { flags: Number.parseInt(span.traceFlags, 16) } : {}),
               },
             ],
           },

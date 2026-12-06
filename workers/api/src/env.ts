@@ -56,6 +56,7 @@ export interface ApiWorkerEnv extends Partial<Record<ProviderOriginSetting, stri
   OAUTH_STATE?: DurableObjectNamespace<OAuthStateStub>;
   OBJECT_STORAGE_PROVIDER?: string;
   OPERATOR_HOSTNAME?: string;
+  OTLP_TRACES_ENDPOINT?: string;
   R2_ACCESS_KEY_ID?: string;
   R2_ACCOUNT_ID?: string;
   R2_BUCKET_NAME?: string;
@@ -253,5 +254,6 @@ export type ApiWorkerEnvironment = {
     operator: AccessClaims;
     requestId: string;
     traceId: string;
+    traceparent: string;
   };
 };

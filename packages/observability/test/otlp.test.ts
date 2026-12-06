@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 describe("exportOtlpSpan", () => {
-  it.each(["local", "test"])("a span in the %s environment", async (ENVIRONMENT) => {
+  it.each(["local", "selfhost", "test"])("a span in the %s environment", async (ENVIRONMENT) => {
     const requests = collector();
 
     await exportOtlpSpan({ ENVIRONMENT }, span);
@@ -46,6 +46,15 @@ describe("exportOtlpSpan", () => {
         },
       ],
     ]);
+  });
+
+  it("a configured collector endpoint", async () => {
+    const requests = collector();
+    const endpoint = "http://tempo:4318/v1/traces";
+
+    await exportOtlpSpan({ ENVIRONMENT: "test", OTLP_TRACES_ENDPOINT: endpoint }, span);
+
+    expect((requests[0] as [string, RequestInit])[0]).toEqual(endpoint);
   });
 
   it("a span in production", async () => {

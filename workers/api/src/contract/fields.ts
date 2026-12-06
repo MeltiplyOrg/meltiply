@@ -2,7 +2,6 @@ import { codePointLength, isUuid } from "@meltiply/domain";
 import { Predicate } from "effect";
 import { z } from "zod";
 
-
 export type IssueCode = "invalid_range" | "invalid_request" | "operator_confirmation_required";
 
 const integerPattern = /^\d+$/;

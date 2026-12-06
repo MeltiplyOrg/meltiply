@@ -218,8 +218,8 @@ describe("route schemas and openapi.yaml", () => {
     ).toEqual(["GET /api/v1/undocumented", "POST /api/v1/posts/:postId/undocumented"]);
 
     const withoutCurrentUser = specification.replace(
-      "  /users/me:\n    parameters:\n      - $ref: \"#/components/parameters/XWorkspaceId\"\n    get:\n",
-      "  /users/me:\n    parameters:\n      - $ref: \"#/components/parameters/XWorkspaceId\"\n    head:\n",
+      '  /users/me:\n    parameters:\n      - $ref: "#/components/parameters/XWorkspaceId"\n    get:\n',
+      '  /users/me:\n    parameters:\n      - $ref: "#/components/parameters/XWorkspaceId"\n    head:\n',
     );
     expect(missingOpenApiOperations(withoutCurrentUser, app.routes)).toEqual([
       "GET /api/v1/users/me",

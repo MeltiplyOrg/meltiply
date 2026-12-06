@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
-import {
-  integerQuery,
-  postText,
-  rfc3339,
-  textQuery,
-  workspaceName,
-} from "../src/contract/fields";
+import { integerQuery, postText, rfc3339, textQuery, workspaceName } from "../src/contract/fields";
 import { rejectUnknownKeys, sharedIdempotencyKey } from "../src/contract/request";
 import { z } from "zod";
 
-const limitSchema = integerQuery("limit", { minimum: 1, maximum: 50 }, z.int().min(1).max(50).default(10));
+const limitSchema = integerQuery(
+  "limit",
+  { minimum: 1, maximum: 50 },
+  z.int().min(1).max(50).default(10),
+);
 
 describe("contract field primitives", () => {
   it.each([

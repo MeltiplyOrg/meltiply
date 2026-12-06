@@ -35,9 +35,7 @@ describe("internal operations", () => {
   });
 
   it("leave no handwritten validation module or legacy imports in workers/api/src", () => {
-    expect(existsSync(fileURLToPath(new URL("../src/validation.ts", import.meta.url)))).toBe(
-      false,
-    );
+    expect(existsSync(fileURLToPath(new URL("../src/validation.ts", import.meta.url)))).toBe(false);
     const srcRoot = fileURLToPath(new URL("../src", import.meta.url));
     const sourceFiles: string[] = [];
     const stack = [srcRoot];

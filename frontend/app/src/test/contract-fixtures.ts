@@ -23,7 +23,7 @@ const catalog = YAML.parse(readFileSync(catalogPath, "utf8"), {
   merge: true,
 }) as ContractExampleCatalog;
 
-export function contractOperation(operationId: string): ContractOperationExample {
+function contractOperation(operationId: string): ContractOperationExample {
   const operation = catalog.operations[operationId];
   if (!operation) {
     throw new Error(`Unknown contract fixture: ${operationId}`);

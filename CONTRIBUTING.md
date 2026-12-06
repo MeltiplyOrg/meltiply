@@ -1,9 +1,8 @@
 # Contributing to Meltiply
 
-[AGENTS.md](AGENTS.md) owns implementation standards and change-scoped verification
-for humans and coding agents. Read [STATE.md](docs/STATE.md) before refactors, schema
-changes, or data resets; use [CONTEXT.md](docs/CONTEXT.md) for domain vocabulary and the
-[MVP release checklist](docs/release-acceptance.md) for release acceptance.
+[AGENTS.md](AGENTS.md) owns repository invariants and verification commands for
+humans and coding agents. See the [MVP release checklist](docs/release-acceptance.md)
+for release acceptance.
 
 ## Licensing
 
@@ -109,21 +108,11 @@ Provider-controlled publication journeys require the acceptance backend and
 `MELTIPLY_E2E_ACCEPTANCE=1`; see the [app guide](frontend/app/README.md). Use
 `make frontend-lighthouse` for production-build performance budgets.
 
-## Agent skills
-
-Agent skills live in `.agents/skills` and are shared through the `.claude` and `.kiro`
-symlinks. Pack-managed skills come from
-[`Essential-kit/skills`](https://github.com/Essential-kit/skills); update them with
-`bun run skills:sync` and verify with `bun run skills:check`. Read
-[agent skills](docs/agents/skills.md) before editing the managed set.
-
 ## UI and public-guide changes
 
-Treat the current Gr8r-adapted implementation as visual truth. Read [shared UI
-ownership](docs/frontend-ui.md), [layout/scroll boundaries](docs/frontend-layout.md),
-and the [capability inventory](docs/frontend-capabilities.md). Extend exported
-`@meltiply/ui` controls and existing feature compositions instead of copying
-components or building a page-specific CSS system.
+Treat the current Gr8r-adapted implementation in `frontend/shared/` as visual truth.
+Extend exported `@meltiply/ui` controls and existing feature compositions instead of
+copying components or building a page-specific CSS system.
 
 Keep feature data, authorization, selection, and async actions with their owners.
 Preserve the existing animation path; new animation work extends shared recipes
@@ -139,7 +128,7 @@ Start a focused branch from the remote default. Use Conventional Commits with an
 imperative subject under 72 characters and no trailing period. Keep unrelated work out
 of the commit; never push directly to `master`/`main`.
 
-Run the [scoped completion gate](AGENTS.md#completion-gate) and record actual
+Run the [verification commands](AGENTS.md#verification) and record actual
 commands and results. A blocked required check is a blocker, not a pass; reuse results
 for unchanged code rather than rerunning a full gate just to open a PR.
 
@@ -160,5 +149,4 @@ Projects-classic deprecation warning even after it writes, so it cannot gate CI:
 gh api -X PATCH repos/<owner>/<repo>/pulls/<number> -F body=@/tmp/pr.md
 ```
 
-Agents use the [pr skill](.agents/skills/pr/SKILL.md). Address review feedback and
-request maintainer approval; do not merge your own PR.
+Address review feedback and request maintainer approval; do not merge your own PR.

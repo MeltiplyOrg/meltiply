@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { ownerBrowserSession } from "../../frontend/app/e2e/selfhost-auth-smoke.mjs";
 import { cacheSmoke } from "../lib/cache-smoke.mjs";
+import { parseJsonc } from "../lib/jsonc.mjs";
+import { crash } from "./crash.mjs";
 
 const hexPattern = /^[0-9a-f]+$/u;
 
@@ -79,6 +81,29 @@ assert.equal(
 );
 console.log("Production app, readiness, private routing, and operator authentication passed");
 
+const schedules = ["schedule-hourly", "schedule-daily"];
+const recentDelivery = (delivery) => Date.now() - delivery?.delivered < 15 * 60 * 1000;
+let deliveries;
+for (let attempt = 0; attempt < 90; attempt++) {
+  deliveries = Object.fromEntries((admin("status").schedules ?? []).map((row) => [row.name, row]));
+  if (
+    schedules.every(
+      (name) => deliveries[name]?.outcome === "ok" && recentDelivery(deliveries[name]),
+    )
+  )
+    break;
+  await delay(1000);
+}
+for (const name of schedules) {
+  assert.equal(
+    deliveries[name]?.outcome,
+    "ok",
+    `Cron trigger ${name} must reach the automation Worker: ${JSON.stringify(deliveries[name])}`,
+  );
+  assert.ok(recentDelivery(deliveries[name]), `Cron trigger ${name} delivery must be recent`);
+}
+console.log("Hourly and daily cron triggers reached the automation Worker");
+
 const email = `selfhost-${randomUUID()}@example.com`;
 const password = `Selfhost-${randomUUID()}!`;
 const setupSecret = parseEnv(await readFile(".env.selfhost", "utf8")).AUTH_SETUP_SECRET;
@@ -99,6 +124,8 @@ assert.equal(
 const onboarding = await api("/api/v1/onboarding");
 assert.equal(onboarding.status, "completed");
 assert.equal(onboarding.workspace_named, true);
+const dlqProbeId = randomUUID();
+assert.equal(admin("dlq-probe", dlqProbeId, identity.active_organization.id).prepared, true);
 const reporting = await api("/api/v1/installation/reporting");
 assert.equal(reporting.categories.usage.requested, false);
 assert.equal(reporting.categories.diagnostics.requested, false);
@@ -163,9 +190,15 @@ execFileSync(
     maxBuffer: 1024 * 1024,
   },
 );
+const requirementsCompatibilityDate = parseJsonc(
+  await readFile("workers/api/wrangler.test.jsonc", "utf8"),
+  "workers/api/wrangler.test.jsonc",
+).compatibility_date;
 compose(
   "exec",
   "-T",
+  "-e",
+  `MELTIPLY_WORKER_COMPATIBILITY_DATE=${requirementsCompatibilityDate}`,
   "-e",
   "REQUIREMENTS_SMOKE_BUNDLE=/tmp/cache-proof/worker.js",
   "-e",
@@ -267,9 +300,80 @@ console.log(
   "SMTP verification, production authentication, RLS database, signed storage, durable queue, and native media processing passed",
 );
 
+async function assertDlqProbe() {
+  const publishQueue = "meltiply-publish-facebook-selfhost";
+  const publishDlq = `${publishQueue}-dlq`;
+  let queueCounts;
+  const exhaustionDeadline = Date.now() + 150000;
+  for (;;) {
+    queueCounts = Object.fromEntries(
+      (admin("status").queues ?? []).map((row) => [row.queue, row.count]),
+    );
+    if ((queueCounts[publishDlq] ?? 0) >= 1) break;
+    assert.ok(
+      Date.now() < exhaustionDeadline,
+      `Retries never dead-lettered: ${JSON.stringify(queueCounts)}`,
+    );
+    await delay(2000);
+  }
+  assert.ok(
+    (queueCounts[publishQueue] ?? 0) === 0,
+    "The poisoned message must leave the source queue",
+  );
+  console.log("A poisoned publish message exhausted its retries and dead-lettered");
+  assert.equal(admin("dlq-release", dlqProbeId).released, 1);
+  assert.equal(admin("replay", publishDlq, "1").replayed, 1);
+  const redeliveryDeadline = Date.now() + 60000;
+  for (;;) {
+    queueCounts = Object.fromEntries(
+      (admin("status").queues ?? []).map((row) => [row.queue, row.count]),
+    );
+    if ((queueCounts[publishQueue] ?? 0) === 0 && (queueCounts[publishDlq] ?? 0) === 0) break;
+    assert.ok(
+      Date.now() < redeliveryDeadline,
+      `Replayed message was never redelivered: ${JSON.stringify(queueCounts)}`,
+    );
+    await delay(2000);
+  }
+  console.log("Dead-letter replay redelivered the message once its lease released");
+}
+
+function workflowProbe(organizationId) {
+  const probeId = randomUUID();
+  const { prepared, retry } = admin("workflow-probe-write", probeId, organizationId);
+  assert.equal(prepared, true);
+  assert.equal(retry.instanceId, `reply-${probeId}`);
+  assert.equal(retry.type, "attempt_errored");
+  assert.match(retry.error.message, /(?:^|: )reply event lease is still active$/);
+  assert.ok(retry.retryDelayMs > 0, "The workflow engine must have recorded a retry delay");
+  assert.ok(
+    Date.now() < retry.timestamp + retry.retryDelayMs,
+    "The workflow must still be in backoff",
+  );
+  console.log("Workflow engine recorded a lease-blocked retry before shutdown");
+  return probeId;
+}
+async function assertWorkflowProbeComplete(probeId, timeoutSeconds = 240) {
+  const deadline = Date.now() + timeoutSeconds * 1000;
+  let status;
+  do {
+    status = admin("workflow-probe-read", probeId).status;
+    if (status === "complete") return;
+    assert.ok(!["errored", "terminated"].includes(status), `Probe instance failed: ${status}`);
+    await delay(1000);
+  } while (Date.now() < deadline);
+  assert.equal(
+    status,
+    "complete",
+    "Startup recovery must re-arm a workflow instance that was sleeping when the runtime stopped",
+  );
+}
+
 const probeId = randomUUID();
 assert.equal(admin("probe-write", probeId, identity.active_organization.id).prepared, true);
-compose("kill", "-s", "SIGKILL", "runtime", "processor");
+await assertDlqProbe();
+const sleeping = workflowProbe(identity.active_organization.id);
+await crash(compose, ["runtime", "processor"]);
 compose("up", "-d", "--no-build", "--wait", "--wait-timeout", "120", "runtime", "processor");
 assert.deepEqual(admin("probe-read", probeId, identity.active_organization.id), {
   storage: "recovered",
@@ -277,6 +381,8 @@ assert.deepEqual(admin("probe-read", probeId, identity.active_organization.id), 
   queue: "recovered",
   workflow: "complete",
 });
+await assertWorkflowProbeComplete(sleeping);
+console.log("Sleeping workflow instances resume after a crash through startup recovery");
 await api("/api/v1/users/me");
 assert.equal((await api(`/api/v1/assets/${upload.asset.id}`)).status, "ready");
 console.log(
@@ -301,6 +407,7 @@ async function verifyFullRestore() {
   const recover = (...command) => execFileSync("docker", [...args, ...command], options);
   const probe = randomUUID();
   assert.equal(admin("probe-write", probe, identity.active_organization.id).prepared, true);
+  const sleeping = workflowProbe(identity.active_organization.id);
   try {
     const backupStarted = performance.now();
     compose("stop", "runtime", "processor", "smtp-test");
@@ -401,6 +508,35 @@ async function verifyFullRestore() {
       queue: "recovered",
       workflow: "complete",
     });
+    const recoveredProbe = (action) =>
+      JSON.parse(
+        recover(
+          "exec",
+          "-T",
+          "runtime",
+          "node",
+          "scripts/selfhost/admin.mjs",
+          action,
+          sleeping,
+          identity.active_organization.id,
+        ).toString(),
+      );
+    const deadline = Date.now() + 240000;
+    let sleepingStatus;
+    do {
+      sleepingStatus = recoveredProbe("workflow-probe-read").status;
+      if (sleepingStatus === "complete") break;
+      assert.ok(
+        !["errored", "terminated"].includes(sleepingStatus),
+        `Restored probe instance failed: ${sleepingStatus}`,
+      );
+      await delay(1000);
+    } while (Date.now() < deadline);
+    assert.equal(
+      sleepingStatus,
+      "complete",
+      "A workflow instance sleeping at backup must resume after restore through startup recovery",
+    );
     assert.equal(
       (await api("/api/v1/users/me")).active_organization.id,
       identity.active_organization.id,

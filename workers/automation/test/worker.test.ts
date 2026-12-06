@@ -295,7 +295,6 @@ describe("Automation Worker foundation", () => {
     });
     const body = {
       event_id: "00000000-0000-4000-8000-000000000301",
-      request_id: "00000000-0000-4000-8000-000000000301",
       target_id: "00000000-0000-4000-8000-000000000302",
       type: "provider.sync" as const,
       version: 1 as const,

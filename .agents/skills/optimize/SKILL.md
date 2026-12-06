@@ -2,6 +2,7 @@
 name: optimize
 description: Use when improving performance, scalability, tail latency (p99), throughput, memory usage, or efficiency—or fixing scaling bottlenecks such as N+1 queries, chatty I/O, missing indexes or caching, unbounded fan-out/concurrency, or overload risks. Start by defining target metrics, measuring comprehensively, attributing bottlenecks across the call path, and macro-optimizing before micro-optimizing.
 allowed-tools: bash, read, write, grep, agentgrep, batch, todo
+disable-model-invocation: true
 ---
 
 # Optimize

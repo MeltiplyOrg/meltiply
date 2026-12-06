@@ -24,6 +24,8 @@ concurrency:
 jobs:
   images:
     uses: ./.github/workflows/selfhost-ci.yml
+    with:
+      fail-on-vulnerabilities: ${{ github.event_name == 'release' || inputs.publish == true }}
 
   cloudflare:
     runs-on: ubuntu-24.04
@@ -32,7 +34,7 @@ jobs:
       CI: "true"
       WRANGLER_SEND_METRICS: "false"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
@@ -40,12 +42,41 @@ jobs:
         run: |
           bun run setup --skip-dependencies --skip-image-pull
           bun run cloudflare:check
-          bun run docs:links
           bunx --no-install vp fmt scripts/selfhost compose.selfhost.yml .github/workflows/selfhost.yml .github/workflows/selfhost-ci.yml lint/knip.json README.md docs/self-hosting.md docs/public-ci.md --check
+
+  lockfiles:
+    name: Scan release lockfiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.18.0"
+      - name: Scan lockfiles for release-blocking vulnerabilities
+        env:
+          RELEASE_PUBLICATION: ${{ github.event_name == 'release' || inputs.publish == true }}
+        run: |
+          ./scripts/ci/install-quality-tool.sh osv-scanner
+          export PATH="$HOME/.local/bin:$PATH"
+          if [ "$RELEASE_PUBLICATION" = true ]; then
+            node scripts/ci/vulnerability-scan.mjs --gate
+          else
+            node scripts/ci/vulnerability-scan.mjs
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: release-lockfile-scan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/vulnerability-scan/
+          retention-days: 7
+          if-no-files-found: error
 
   publish:
     name: Publish verified image layers (${{ matrix.platform.arch }})
-    needs: [images, cloudflare]
+    needs: [images, cloudflare, lockfiles]
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 15
@@ -59,11 +90,12 @@ jobs:
           - { arch: amd64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: selfhost-image-*-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/selfhost-images
           merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Push exact verified images under architecture-specific commit tags
         env:
           IMAGE_DIRECTORY: ${{ runner.temp }}/selfhost-images
@@ -77,37 +109,363 @@ jobs:
           fi
           prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          mkdir -p "${{ runner.temp }}/published-images"
           for component in runtime database processor; do
             zstd --decompress --stdout "$IMAGE_DIRECTORY/selfhost-$component-$IMAGE_ARCH.tar.zst" | docker load
             image="$prefix-$component"
             docker tag "$image:ci" "$image:sha-$GITHUB_SHA-$IMAGE_ARCH"
             docker push "$image:sha-$GITHUB_SHA-$IMAGE_ARCH"
+            digest=$(docker buildx imagetools inspect "$image:sha-$GITHUB_SHA-$IMAGE_ARCH" | awk '/^Digest:/ { print $2; exit }')
+            [[ "$digest" == sha256:* ]] || { echo "Missing digest for $image" >&2; exit 1; }
+            jq -n --arg image "$image" --arg digest "$digest" --arg architecture "$IMAGE_ARCH" \
+              '{image:$image,digest:$digest,architecture:$architecture}' \
+              > "${{ runner.temp }}/published-images/$component-$IMAGE_ARCH.json"
           done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published-images-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/published-images/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
 
-  manifests:
-    name: Publish multi-architecture release tags
+  attest-image:
+    name: Sign and attest image (${{ matrix.image.component }}, ${{ matrix.platform.arch }})
     needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { arch: amd64 }
+          - { arch: arm64 }
+        image:
+          - { component: runtime }
+          - { component: database }
+          - { component: processor }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published-images-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/published-images
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selfhost-scan-${{ matrix.image.component }}-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/scan
+      - name: Read pushed image metadata
+        id: image
+        run: |
+          metadata="${{ runner.temp }}/published-images/${{ matrix.image.component }}-${{ matrix.platform.arch }}.json"
+          image=$(jq -r .image "$metadata")
+          digest=$(jq -r .digest "$metadata")
+          {
+            echo "image=$image"
+            echo "digest=$digest"
+          } >> "$GITHUB_OUTPUT"
+      - name: Sign the immutable platform image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./scripts/ci/install-quality-tool.sh cosign
+          export PATH="$HOME/.local/bin:$PATH"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cosign sign --yes "${{ steps.image.outputs.image }}@${{ steps.image.outputs.digest }}"
+      - name: Attest platform image provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.image }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest platform image SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.image }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+          sbom-path: ${{ runner.temp }}/scan/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.cdx.json
+
+  preflight-image:
+    name: Verify image evidence (${{ matrix.image.component }}, ${{ matrix.platform.arch }})
+    needs: attest-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: read
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { arch: amd64 }
+          - { arch: arm64 }
+        image:
+          - { component: runtime }
+          - { component: database }
+          - { component: processor }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published-images-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/published-images
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selfhost-scan-${{ matrix.image.component }}-${{ matrix.platform.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/scan
+      - name: Verify signature, provenance, and SBOM before release tags exist
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./scripts/ci/install-quality-tool.sh cosign
+          export PATH="$HOME/.local/bin:$PATH"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          scripts/ci/verify-image-evidence.sh \
+            "${{ runner.temp }}/published-images/${{ matrix.image.component }}-${{ matrix.platform.arch }}.json" \
+            "${{ runner.temp }}/scan/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.cdx.json" \
+            "${{ runner.temp }}/evidence"
+
+  indexes:
+    name: Create verified multi-architecture indexes
+    needs: preflight-image
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: docker/setup-buildx-action@v4.4.1
-      - name: Publish amd64 and ARM64 manifests without rebuilding
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: published-images-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/published-images
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Publish commit-indexes without release tags
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          mkdir -p "${{ runner.temp }}/image-indexes"
+          for component in runtime database processor; do
+            image="$prefix-$component"
+            amd64_digest=$(jq -r .digest "${{ runner.temp }}/published-images/$component-amd64.json")
+            arm64_digest=$(jq -r .digest "${{ runner.temp }}/published-images/$component-arm64.json")
+            [[ "$amd64_digest" == sha256:* && "$arm64_digest" == sha256:* ]] || {
+              echo "Missing verified platform digest for $image" >&2
+              exit 1
+            }
+            docker buildx imagetools create --tag "$image:sha-$GITHUB_SHA" \
+              "$image@$amd64_digest" "$image@$arm64_digest"
+            digest=$(docker buildx imagetools inspect "$image:sha-$GITHUB_SHA" | awk '/^Digest:/ { print $2; exit }')
+            [[ "$digest" == sha256:* ]] || { echo "Missing digest for $image index" >&2; exit 1; }
+            jq -n --arg image "$image" --arg digest "$digest" --arg component "$component" \
+              '{image:$image,digest:$digest,component:$component}' \
+              > "${{ runner.temp }}/image-indexes/$component.json"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-indexes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-indexes/
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  attest-index:
+    name: Sign and attest image index (${{ matrix.component }})
+    needs: indexes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [runtime, database, processor]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.18.0"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-indexes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-indexes
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: selfhost-scan-${{ matrix.component }}-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/scan
+          merge-multiple: true
+      - name: Combine platform SBOMs for the image index
+        id: index
+        run: |
+          metadata="${{ runner.temp }}/image-indexes/${{ matrix.component }}.json"
+          image=$(jq -r .image "$metadata")
+          digest=$(jq -r .digest "$metadata")
+          {
+            echo "image=$image"
+            echo "digest=$digest"
+            echo "sbom=${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.cdx.json"
+          } >> "$GITHUB_OUTPUT"
+          node scripts/ci/combine-cyclonedx.mjs \
+            --image "$image" \
+            --version "sha-$GITHUB_SHA" \
+            --output "${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.cdx.json" \
+            "amd64=${{ runner.temp }}/scan/selfhost-${{ matrix.component }}-amd64.cdx.json" \
+            "arm64=${{ runner.temp }}/scan/selfhost-${{ matrix.component }}-arm64.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: combined-sbom-${{ matrix.component }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-${{ github.sha }}.cdx.json
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Sign the immutable multi-architecture image index
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./scripts/ci/install-quality-tool.sh cosign
+          export PATH="$HOME/.local/bin:$PATH"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cosign sign --yes "${{ steps.index.outputs.image }}@${{ steps.index.outputs.digest }}"
+      - name: Attest multi-architecture image provenance
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.index.outputs.image }}
+          subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Preserve the provenance bundle for the release
+        run: cp "${{ steps.provenance.outputs.bundle-path }}" "${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.provenance.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: provenance-${{ matrix.component }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/meltiply-${{ matrix.component }}-sha-${{ github.sha }}.provenance.sigstore.json
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Attest multi-architecture image SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.index.outputs.image }}
+          subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+          sbom-path: ${{ steps.index.outputs.sbom }}
+
+  preflight-index:
+    name: Verify release evidence (${{ matrix.component }})
+    needs: attest-index
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: read
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [runtime, database, processor]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-indexes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-indexes
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: combined-sbom-${{ matrix.component }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sbom
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: provenance-${{ matrix.component }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/provenance
+      - name: Verify index signature, provenance, and SBOM before publication
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./scripts/ci/install-quality-tool.sh cosign
+          export PATH="$HOME/.local/bin:$PATH"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          scripts/ci/verify-image-evidence.sh \
+            "${{ runner.temp }}/image-indexes/${{ matrix.component }}.json" \
+            "${{ runner.temp }}/sbom/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.cdx.json" \
+            "${{ runner.temp }}/evidence" \
+            "${{ runner.temp }}/provenance/meltiply-${{ matrix.component }}-sha-$GITHUB_SHA.provenance.sigstore.json"
+
+  release-tags:
+    name: Publish release tags and SBOM assets
+    needs: preflight-index
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-indexes-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/image-indexes
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: combined-sbom-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/release-sboms
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: provenance-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/release-provenance
+          merge-multiple: true
+      - name: Attach SBOMs and provenance to the GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$RELEASE_TAG" artifacts/release-sboms/*.cdx.json artifacts/release-provenance/*.sigstore.json --clobber
+      - name: Publish release tags only after evidence verification
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
-          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for component in runtime database processor; do
-            image="$prefix-$component"
+            metadata="${{ runner.temp }}/image-indexes/$component.json"
+            image=$(jq -r .image "$metadata")
+            signed_digest=$(jq -r .digest "$metadata")
             tags=(--tag "$image:$RELEASE_TAG" --tag "$image:sha-$GITHUB_SHA")
             if [ "$GITHUB_EVENT_NAME" = release ] && [ "$PRERELEASE" = false ]; then
               tags+=(--tag "$image:latest")
             fi
-            docker buildx imagetools create "${tags[@]}" \
-              "$image:sha-$GITHUB_SHA-amd64" "$image:sha-$GITHUB_SHA-arm64"
+            docker buildx imagetools create "${tags[@]}" "$image@$signed_digest"
+            published_digest=$(docker buildx imagetools inspect "$image:$RELEASE_TAG" | awk '/^Digest:/ { print $2; exit }')
+            if [ "$published_digest" != "$signed_digest" ]; then
+              echo "Release tag digest $published_digest does not match verified digest $signed_digest" >&2
+              exit 1
+            fi
           done

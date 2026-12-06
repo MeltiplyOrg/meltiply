@@ -138,7 +138,6 @@ const legacyMessage: ProviderSyncMessage = {
   version: 1,
   event_id: legacyEventId,
   target_id: distributionId,
-  request_id: legacyEventId,
   workload: "comments",
 };
 

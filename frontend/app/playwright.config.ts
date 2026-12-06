@@ -40,6 +40,7 @@ const performanceProjects =
     : [];
 
 const localProjects = [
+  ...performanceProjects,
   {
     name: "chromium",
     testIgnore: [
@@ -53,7 +54,6 @@ const localProjects = [
     grepInvert: controlledComposerPatterns,
     use: { ...devices["Desktop Chrome"] },
   },
-  ...performanceProjects,
 ];
 const acceptanceProjects = [
   {

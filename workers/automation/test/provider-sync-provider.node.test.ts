@@ -364,7 +364,6 @@ const refreshEventId = "00000000-0000-4000-8000-000000000301";
 function refreshMessage() {
   return {
     event_id: refreshEventId,
-    request_id: "request-redelivery",
     target_id: refreshAccountId,
     type: "provider.sync",
     version: 1,

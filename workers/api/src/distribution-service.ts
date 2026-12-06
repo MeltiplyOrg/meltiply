@@ -72,15 +72,7 @@ export function isPendingDistribution(status: DistributionStatus): boolean {
   return distributionPhase[status] === "pending";
 }
 
-export function providerOwnedDistributionSql(alias: string, includeLeasedOutbox = false): string {
-  const leasedCheck = includeLeasedOutbox
-    ? ` OR EXISTS (
-        SELECT 1 FROM outbox_events e
-         WHERE e.aggregate_id = ${alias}.id
-           AND e.topic = 'distribution.publish.requested'
-           AND e.state = 'leased'
-      )`
-    : "";
+export function providerOwnedDistributionSql(alias: string): string {
   return `(${alias}.attempt_count > 0
     OR ${alias}.last_attempt_at IS NOT NULL
     OR ${alias}.provider_operation_id IS NOT NULL
@@ -90,7 +82,7 @@ export function providerOwnedDistributionSql(alias: string, includeLeasedOutbox 
     OR EXISTS (
       SELECT 1 FROM provider_operations AS operation
        WHERE operation.distribution_id = ${alias}.id
-    )${leasedCheck})`;
+    ))`;
 }
 
 export function deletePendingDistributionOutboxEffect(

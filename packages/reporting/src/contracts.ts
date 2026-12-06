@@ -5,8 +5,6 @@ import {
   type ProviderFailureClass,
 } from "@meltiply/domain";
 
-export type { ProviderFailureClass };
-
 export type ReportingCategory = "usage" | "diagnostics";
 
 export type PendingReportCategory = ReportingCategory | "feedback";

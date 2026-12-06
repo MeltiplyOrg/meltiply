@@ -373,77 +373,70 @@ test("version smoke fails closed on evidence, binding, and health drift", async 
   assert.equal(hits, 1);
 });
 
-for (const legacy of [false, true]) {
-  test(`update live smoke accepts the previous ${legacy ? "legacy" : "versioned"} health response`, async (context) => {
-    const outDir = await mkdtemp(path.join(tmpdir(), "meltiply-smoke-"));
-    context.after(() => rm(outDir, { force: true, recursive: true }));
-    const spec = validateReleaseSpec(releaseInput({ deployment_mode: "update" }));
-    await seedCandidate(outDir, spec);
-    const base = {
-      git_sha: spec.git_sha,
-      release_id: spec.release_id,
-      schema_version: 1,
-    };
-    const traffic = [
-      { percentage: 5, version_id: secretsVersionId },
-      { percentage: 95, version_id: previousVersionId },
-    ].sort((left, right) => left.version_id.localeCompare(right.version_id));
-    await writeFile(
-      path.join(outDir, "api-rollout-5.json"),
-      JSON.stringify({
-        ...base,
-        percentage: 5,
-        traffic,
-        version_id: secretsVersionId,
-        worker: "api",
-      }),
-      { mode: 0o600 },
-    );
-
-    const origin = await withServer(context, (_request, response) => {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(
-        JSON.stringify({
-          contract_version: legacy ? undefined : contractVersion,
-          environment: "staging",
-          status: "ok",
-          version: previousSha,
-        }),
-      );
-    });
-    const evidence = await smokeLiveApi({
-      environment: {},
-      fetchImpl: healthFetch(origin),
-      outDir,
+test("update live smoke accepts versioned health from the previous Worker", async (context) => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "meltiply-smoke-"));
+  context.after(() => rm(outDir, { force: true, recursive: true }));
+  const spec = validateReleaseSpec(releaseInput({ deployment_mode: "update" }));
+  await seedCandidate(outDir, spec);
+  const base = {
+    git_sha: spec.git_sha,
+    release_id: spec.release_id,
+    schema_version: 1,
+  };
+  const traffic = [
+    { percentage: 5, version_id: secretsVersionId },
+    { percentage: 95, version_id: previousVersionId },
+  ].sort((left, right) => left.version_id.localeCompare(right.version_id));
+  await writeFile(
+    path.join(outDir, "api-rollout-5.json"),
+    JSON.stringify({
+      ...base,
       percentage: 5,
-      runCommand: controlPlane({
-        bindings: { [previousVersionId]: previousSha },
-        traffic,
+      traffic,
+      version_id: secretsVersionId,
+      worker: "api",
+    }),
+    { mode: 0o600 },
+  );
+
+  const origin = await withServer(context, (_request, response) => {
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({
+        contract_version: contractVersion,
+        environment: "staging",
+        status: "ok",
+        version: previousSha,
       }),
-      spec,
-    });
-    assert.equal(evidence.percentage, 5);
-    const written = JSON.parse(await readFile(path.join(outDir, "smoke-live-5.json"), "utf8"));
-    assert.equal(written.health.version, previousSha);
-    assert.equal(written.health.contract_version, legacy ? null : contractVersion);
-    assert.deepEqual(
-      written.previous_version,
-      legacy ? { version_id: previousVersionId, git_sha: previousSha } : undefined,
     );
   });
-}
+  const evidence = await smokeLiveApi({
+    environment: {},
+    fetchImpl: healthFetch(origin),
+    outDir,
+    percentage: 5,
+    runCommand: controlPlane({
+      bindings: { [previousVersionId]: previousSha },
+      traffic,
+    }),
+    spec,
+  });
+  assert.equal(evidence.percentage, 5);
+  const written = JSON.parse(await readFile(path.join(outDir, "smoke-live-5.json"), "utf8"));
+  assert.equal(written.health.version, previousSha);
+  assert.equal(written.health.contract_version, contractVersion);
+});
 
-test("legacy health remains rejected outside the previous partial-rollout version", async (context) => {
+test("every rollout phase rejects health outside the current contract", async (context) => {
   for (const scenario of [
     { name: "candidate", candidate: true, version: gitSha },
     { name: "bootstrap", bootstrap: true, version: gitSha },
     { name: "partial candidate", version: gitSha },
+    { name: "partial previous Worker", version: previousSha },
     { name: "full rollout", percentage: 100, version: gitSha },
-    { name: "foreign SHA", version: "c".repeat(40) },
-    { name: "same-SHA previous version", version: gitSha, previous: gitSha },
     { name: "explicit null", version: previousSha, contract: null },
     { name: "empty contract version", version: previousSha, contract: "" },
-    { name: "extra key", version: previousSha, extra: true },
+    { name: "extra key", version: previousSha, contract: contractVersion, extra: true },
   ]) {
     const outDir = await mkdtemp(path.join(tmpdir(), "meltiply-smoke-"));
     context.after(() => rm(outDir, { force: true, recursive: true }));
@@ -495,7 +488,7 @@ test("legacy health remains rejected outside the previous partial-rollout versio
       outDir,
       spec,
       runCommand: controlPlane({
-        bindings: { [previousVersionId]: scenario.previous ?? previousSha },
+        bindings: { [previousVersionId]: previousSha },
         traffic,
       }),
     };

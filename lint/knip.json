@@ -10,6 +10,7 @@
         "lint/boundaries-plugin.d.mts",
         "lint/codebase-plugin.d.mts",
         "lint/astro-ui-contract.d.mts",
+        "scripts/lib/jsonc.d.mts",
         "scripts/cloudflare-local/worker-types.mjs",
         "scripts/ci/lighthouse-preview.mjs",
         "oxlint.audit.config.ts",
@@ -81,5 +82,5 @@
     "@oxlint/plugins",
     "oxlint-plugin-effect"
   ],
-  "ignoreBinaries": ["tofu"]
+  "ignoreBinaries": ["tofu", "osv-scanner"]
 }

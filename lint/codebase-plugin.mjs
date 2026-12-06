@@ -18,8 +18,17 @@ const sessionAdvisoryLockPattern = /\bpg_(?:try_)?advisory_lock\s*\(/i;
 const workerEffectRunAllowed = [
   "/workers/automation/src/effect/boundary.ts",
   "/workers/state/src/index.ts",
+  "/workers/api/src/effect/runtime.ts",
+  "/workers/api/src/current-user.ts",
+  "/workers/api/src/reporting-routes.ts",
+  "/workers/api/src/diagnostic-reporting.ts",
+  "/workers/api/src/flow-observability.ts",
+  "/workers/api/src/actor-resolution.ts",
+  "/workers/api/src/auth-policy.ts",
 ];
-const workerEffectRunScoped = /\/workers\/(?:automation|state)\/src\//;
+const workerEffectRunScoped = /\/(?:workers\/(?:api|automation|state)|packages\/[^/]+)\/src\//;
+const motionModePattern = /motion[-_]?mode/i;
+const errorTypeNamePattern = /Error$/;
 
 function readsErrorMessage(node) {
   if (node?.type === "CallExpression" && node.callee.type === "MemberExpression") {
@@ -423,7 +432,7 @@ const codebasePlugin = {
     ),
 
     "no-worker-effect-run": rule(
-      "Effect.run* in automation/state workers is restricted to approved boundary adapters (effect/boundary.ts or workers/state/src/index.ts).",
+      "Effect.run* in workers and packages is restricted to approved boundary adapters (effect/runtime.ts, effect/boundary.ts, or workers/state/src/index.ts).",
       (context, report) => {
         const filename = filenameOf(context);
         if (
@@ -446,6 +455,59 @@ const codebasePlugin = {
           },
         };
       },
+    ),
+
+    "require-effect-try-catch": rule(
+      "Effect.try and Effect.tryPromise must pass `{ try, catch }` mapping failures to a typed domain error instead of UnknownError.",
+      (_context, report) => ({
+        CallExpression(node) {
+          if (!isMemberCall(node, "Effect", "try") && !isMemberCall(node, "Effect", "tryPromise")) {
+            return;
+          }
+          const argument = node.arguments[0];
+          if (argument?.type !== "ObjectExpression") {
+            report(node);
+            return;
+          }
+          const hasCatch = argument.properties.some(
+            (property) =>
+              property.type === "SpreadElement" ||
+              (property.type === "Property" &&
+                !property.computed &&
+                ((property.key?.type === "Identifier" && property.key.name === "catch") ||
+                  (property.key?.type === "Literal" && property.key.value === "catch"))),
+          );
+          if (!hasCatch) report(node);
+        },
+      }),
+    ),
+
+    "no-motion-mode-branch": rule(
+      "Meltiply keeps one animation implementation without a motion-mode state, provider, or mode-specific branch. Use native prefers-reduced-motion.",
+      (_context, report) => ({
+        Identifier(node) {
+          if (motionModePattern.test(node.name)) report(node);
+        },
+        JSXIdentifier(node) {
+          if (motionModePattern.test(node.name)) report(node);
+        },
+      }),
+    ),
+
+    "no-error-type-assertion": rule(
+      "Do not assert error types with `as *Error`. Narrow with `instanceof` or a typed helper instead.",
+      (_context, report) => ({
+        TSAsExpression(node) {
+          const annotation = node.typeAnnotation;
+          if (
+            annotation?.type === "TSTypeReference" &&
+            annotation.typeName?.type === "Identifier" &&
+            errorTypeNamePattern.test(annotation.typeName.name)
+          ) {
+            report(node);
+          }
+        },
+      }),
     ),
 
     "no-instanceof-promise": rule(

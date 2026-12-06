@@ -2,25 +2,13 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 import { readBoundedJsonResponse } from "../release/release-http.mjs";
+import { queueBindings } from "../release/release-lib.mjs";
 
 const queueNamePattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 const MAXIMUM_API_RESPONSE_BYTES = 1024 * 1024;
 
-export const KNOWN_QUEUE_WORKLOADS = Object.freeze([
-  "analytics",
-  "asset-processing",
-  "channel-revocation",
-  "comments",
-  "notifications",
-  "publish-facebook",
-  "publish-instagram",
-  "publish-threads",
-  "publish-tiktok",
-  "publish-youtube",
-  "replies",
-  "token-refresh",
-]);
+export const KNOWN_QUEUE_WORKLOADS = Object.freeze(Object.keys(queueBindings));
 const workloads = new Set(KNOWN_QUEUE_WORKLOADS);
 
 function requiredEnvironment(name, environment) {

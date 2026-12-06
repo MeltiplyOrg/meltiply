@@ -174,6 +174,9 @@ complete third-party review:
   endpoint, an administrator able to provision the required role attributes,
   and a Neon API key permitted to create/read branch snapshots. Confirm snapshot
   retention and budget support the required 7–30-day restore-point lifetime.
+  Use PostgreSQL 18:
+  [Hyperdrive's supported versions](https://developers.cloudflare.com/hyperdrive/reference/supported-databases-and-features/)
+  end there.
 - An R2 S3 API access key pair scoped to the selected environment's asset bucket
   (or the [explicit S3 alternative](#object-storage-selection)). Arrange credentials
   for the bucket planned by IaC and finish bucket scoping after foundation apply.
@@ -691,7 +694,8 @@ foundation or `paused-consumers` against an attached stack:
 5. Run version smoke; plan/review `domain` and create its `traffic` receipt as
    above even when domain attachments are unchanged. Apply the reviewed domain
    plan. Frontend evidence is mandatory for updates too.
-6. Run each API stage in order, stopping on any failed smoke:
+6. Run each API stage in order. Both the previous and candidate API Workers must
+   return `contract_version` in their health responses. Stop on any failed smoke:
 
    ```bash
    for percentage in 5 25 50 100; do

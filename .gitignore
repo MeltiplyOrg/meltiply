@@ -81,6 +81,7 @@ docker-compose.override.yml
 
 # Worktrees
 .worktrees/
+.claude/worktrees/
 
 # Antigravitycli
 .antigravitycli/

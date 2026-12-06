@@ -1,5 +1,7 @@
+import type { ProviderFailureClass } from "@meltiply/domain";
+
 import { ProviderAdapterError } from "../src/failures";
-import type { ProviderFailure, ProviderFailureClass } from "../src/types";
+import type { ProviderFailure } from "../src/types";
 
 const messages: Record<ProviderFailureClass, string> = {
   ambiguous: "The provider outcome could not be confirmed.",

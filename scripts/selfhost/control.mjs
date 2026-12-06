@@ -19,9 +19,15 @@ const commandSchema = z.discriminatedUnion("action", [
     .strict(),
   z.object({ action: z.literal("probe-write"), id: z.uuid(), organizationId: z.uuid() }).strict(),
   z.object({ action: z.literal("probe-read"), id: z.uuid(), organizationId: z.uuid() }).strict(),
+  z
+    .object({ action: z.literal("workflow-probe-write"), id: z.uuid(), organizationId: z.uuid() })
+    .strict(),
+  z.object({ action: z.literal("workflow-probe-read"), id: z.uuid() }).strict(),
+  z.object({ action: z.literal("dlq-probe"), id: z.uuid(), organizationId: z.uuid() }).strict(),
+  z.object({ action: z.literal("dlq-release"), id: z.uuid() }).strict(),
 ]);
 
-export async function startControl(runtime, jobs, queuePolicies, secret, systemDatabaseUrl) {
+export async function startControl(diagnostics, jobs, queuePolicies, secret, systemDatabaseUrl) {
   const socket = "/tmp/meltiply-admin.sock";
   await rm(socket, { force: true });
   const handleCommand = async (request, response) => {
@@ -33,7 +39,8 @@ export async function startControl(runtime, jobs, queuePolicies, secret, systemD
       }
       const command = commandSchema.parse(JSON.parse(text));
       let result;
-      if (command.action === "status") result = { queues: jobs.counts() };
+      if (command.action === "status")
+        result = { queues: jobs.counts(), schedules: jobs.scheduleDeliveries() };
       else if (command.action === "token") {
         const now = Math.floor(Date.now() / 1000);
         const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
@@ -151,8 +158,89 @@ export async function startControl(runtime, jobs, queuePolicies, secret, systemD
         }
       } else if (command.action === "replay")
         result = { replayed: jobs.replay(command.queue, command.limit) };
-      else {
-        const diagnostics = await runtime.getWorker("diagnostics");
+      else if (command.action === "workflow-probe-write") {
+        const client = new pg.Client({ connectionString: systemDatabaseUrl });
+        await client.connect();
+        try {
+          await client.query("BEGIN");
+          await client.query(
+            `INSERT INTO outbox_events
+               (id, org_id, topic, aggregate_type, aggregate_id, dedupe_key, payload, state, published_at)
+             VALUES ($1, $2, 'comment.reply.requested', 'comment', $1, $3, '{}'::jsonb, 'published', now())`,
+            [command.id, command.organizationId, `selfhost-probe:${command.id}`],
+          );
+          await client.query(
+            `INSERT INTO async_job_events
+               (event_key, job_type, aggregate_id, org_id, aggregate_type, lease_expires_at)
+             VALUES ($1, 'comment.reply.requested', $2, $3, 'comment', now() + INTERVAL '150 seconds')`,
+            [`outbox:${command.id}`, command.id, command.organizationId],
+          );
+          await client.query("COMMIT");
+        } catch (error) {
+          await client.query("ROLLBACK").catch(() => undefined);
+          throw error;
+        } finally {
+          await client.end();
+        }
+        const response = await diagnostics.fetch("http://diagnostics/internal", {
+          method: "POST",
+          body: JSON.stringify(command),
+        });
+        if (!response.ok) throw new Error("Workflow probe preparation failed");
+        result = await response.json();
+      } else if (command.action === "workflow-probe-read") {
+        const response = await diagnostics.fetch("http://diagnostics/internal", {
+          method: "POST",
+          body: JSON.stringify(command),
+        });
+        if (!response.ok) throw new Error("Workflow probe read failed");
+        result = await response.json();
+      } else if (command.action === "dlq-probe") {
+        const client = new pg.Client({ connectionString: systemDatabaseUrl });
+        await client.connect();
+        try {
+          await client.query(
+            `INSERT INTO async_job_events
+               (event_key, job_type, aggregate_id, org_id, aggregate_type, lease_expires_at)
+             VALUES ($1, 'distribution.publish.requested', $2, $3, 'distribution',
+                     now() + INTERVAL '10 minutes')`,
+            [`outbox:${command.id}`, command.id, command.organizationId],
+          );
+        } finally {
+          await client.end();
+        }
+        const queue = "meltiply-publish-facebook-selfhost";
+        jobs.enqueue(queue, [
+          {
+            body: {
+              type: "outbox.event",
+              version: 1,
+              event_id: command.id,
+              aggregate_id: command.id,
+              organization_id: command.organizationId,
+              topic: "distribution.publish.requested",
+              payload: { distribution_id: command.id, version: 1 },
+            },
+          },
+        ]);
+        jobs.db
+          .prepare(
+            "UPDATE jobs SET attempts = ? WHERE queue = ? AND json_extract(body, '$.event_id') = ?",
+          )
+          .run(queuePolicies[queue].maxRetries, queue, command.id);
+        result = { prepared: true };
+      } else if (command.action === "dlq-release") {
+        const client = new pg.Client({ connectionString: systemDatabaseUrl });
+        await client.connect();
+        try {
+          const released = await client.query("DELETE FROM async_job_events WHERE event_key = $1", [
+            `outbox:${command.id}`,
+          ]);
+          result = { released: released.rowCount };
+        } finally {
+          await client.end();
+        }
+      } else {
         const queue = Object.keys(queuePolicies)[0];
         const payload = {
           type: "outbox.event",

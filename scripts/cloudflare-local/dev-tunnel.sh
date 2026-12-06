@@ -3,37 +3,14 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-# Resolves cloudflared from the explicit override first, then PATH. Both
-# MELTIPLY_CLOUDFLARED_BIN (repository convention) and CLOUDFLARED_BIN (the
-# upstream variable) are honored. An override that names a path but is not
-# executable is authoritative: the function fails rather than silently falling
-# through to a PATH binary the operator did not choose. A bare-name override
-# resolves through PATH like the default lookup.
-#
-# @return 0 and print the executable path; return 1 when cloudflared is absent
-#   or a configured path override cannot be executed.
 resolve_cloudflared() {
-  local candidate resolved
-  for candidate in "${MELTIPLY_CLOUDFLARED_BIN:-}" "${CLOUDFLARED_BIN:-}"; do
-    [[ -n "$candidate" ]] || continue
-    if [[ "$candidate" != */* ]]; then
-      if resolved="$(command -v "$candidate" 2>/dev/null)"; then
-        printf '%s\n' "$resolved"
-        return 0
-      fi
-      continue
-    fi
-    if [[ -x "$candidate" ]]; then
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-    return 1
-  done
-  if resolved="$(command -v cloudflared 2>/dev/null)"; then
-    printf '%s\n' "$resolved"
-    return 0
+  local candidate="${MELTIPLY_CLOUDFLARED_BIN:-cloudflared}"
+  if [[ "$candidate" == */* ]]; then
+    [[ -x "$candidate" ]] || return 1
+    printf '%s\n' "$candidate"
+    return
   fi
-  return 1
+  command -v "$candidate" 2>/dev/null || command -v cloudflared 2>/dev/null
 }
 
 print_binary() {
@@ -84,14 +61,6 @@ run_named_tunnel() {
   fi
   exec "$cloudflared" --config "$config" --no-autoupdate tunnel run "$name"
 }
-tunnel_name() {
-  if [[ "${MELTIPLY_TUNNEL_SHARED:-0}" == "1" ]]; then
-    printf '%s\n' "${MELTIPLY_TUNNEL_NAME:-meltiply-dev}"
-    return 0
-  fi
-  node "$repo_root/scripts/cloudflare-local/tunnel-hostname.mjs" --tunnel-name
-}
-
 # Reports whether a named tunnel can be created and run for this branch. The
 # connector and the account authorization are both required; the tunnel itself
 # need not exist yet, because `make dev` provisions it on demand.
@@ -264,8 +233,7 @@ api_call() {
 
 # @return 0 when a tunnel with the configured name is visible to this account.
 cloudflared_tunnel_exists() {
-  local cloudflared=$1 name
-  name="$(tunnel_name)"
+  local cloudflared=$1 name=$2
   "$cloudflared" tunnel list --output json 2>/dev/null |
     node -e '
       let raw = "";
@@ -292,7 +260,7 @@ setup_named_tunnel() {
     print_binary >&2
     return 1
   fi
-  name="$(tunnel_name)"
+  name="$(node "$repo_root/scripts/cloudflare-local/tunnel-hostname.mjs" --tunnel-name)" || return 1
   load_tunnel_api_credentials
   local app_hostname
   app_hostname="$("$repo_root/scripts/cloudflare-local/tunnel-config.sh" coverage app)"
@@ -308,7 +276,7 @@ LOGIN
   fi
 
   tunnel_exists=0
-  if cloudflared_tunnel_exists "$cloudflared"; then
+  if cloudflared_tunnel_exists "$cloudflared" "$name"; then
     tunnel_id="$(tunnel_uuid "$cloudflared" "$name")"
     creds_file="$HOME/.cloudflared/${tunnel_id}.json"
     if [[ -z "$tunnel_id" || -s "$creds_file" ]]; then

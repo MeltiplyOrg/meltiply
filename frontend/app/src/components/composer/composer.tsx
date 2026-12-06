@@ -59,11 +59,11 @@ import {
   Plus,
 } from "lucide-react";
 import { ComposerSection } from "./composer-section";
-import type { ChannelIntegration } from "@/api/types";
 import type {
   Asset,
   CreatePostInput,
   Distribution,
+  PlatformAccount,
   PlatformCapability,
   Post,
   TikTokPublishingRequirements,
@@ -90,6 +90,7 @@ import {
   wallClockToInstant,
 } from "@/lib/publishing-preferences";
 import { platformDisplayName } from "@/lib/platforms";
+import { platformAccountName } from "@/lib/platform-accounts";
 import { resolvePublicationStatus } from "@/lib/publication-status";
 import { Trans, useI18n } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
@@ -361,6 +362,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
     integrations,
     selectedChannelIds,
     selectedBrandProfileId: collectionProfileId,
+    toggleChannelSelection,
     setSelectedChannelIds,
     refreshWorkspace,
   } = useWorkspace();
@@ -491,7 +493,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
   );
   const platformByAccountId = useMemo<Record<string, string | undefined>>(() => {
     const byAccount: Record<string, string | undefined> = {};
-    for (const channel of integrations) byAccount[channel.id] = channel.providerIdentifier;
+    for (const channel of integrations) byAccount[channel.id] = channel.platform;
     return byAccount;
   }, [integrations]);
 
@@ -866,34 +868,34 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
     const selectedIds = new Set(selectedChannelIds);
     const profileIds = new Set(selectedProfileIds);
     return integrations.filter(
-      (channel: ChannelIntegration) =>
-        channel.brandProfileId !== null &&
-        profileIds.has(channel.brandProfileId) &&
-        selectedIds.has(channel.id),
+      (channel: PlatformAccount) =>
+        profileIds.has(channel.brand_profile_id) && selectedIds.has(channel.id),
     );
   }, [integrations, selectedProfileIds, selectedChannelIds]);
 
   const targetLabels = useMemo(() => {
     const perProvider = new Map<string, number>();
     for (const channel of selectedChannels) {
-      const provider = channel.providerIdentifier.toLowerCase();
+      const provider = channel.platform.toLowerCase();
       perProvider.set(provider, (perProvider.get(provider) ?? 0) + 1);
     }
     const labels = new Map<string, string>();
     for (const channel of selectedChannels) {
-      const provider = channel.providerIdentifier.toLowerCase();
-      const platformName = platformDisplayName(channel.providerIdentifier);
+      const provider = channel.platform.toLowerCase();
+      const platformName = platformDisplayName(channel.platform);
       labels.set(
         channel.id,
-        (perProvider.get(provider) ?? 0) > 1 ? `${platformName} · ${channel.name}` : platformName,
+        (perProvider.get(provider) ?? 0) > 1
+          ? `${platformName} · ${platformAccountName(channel)}`
+          : platformName,
       );
     }
     return labels;
   }, [selectedChannels]);
 
   const targetLabelFor = useCallback(
-    (channel: ChannelIntegration): string =>
-      targetLabels.get(channel.id) ?? platformDisplayName(channel.providerIdentifier),
+    (channel: PlatformAccount): string =>
+      targetLabels.get(channel.id) ?? platformDisplayName(channel.platform),
     [targetLabels],
   );
 
@@ -907,9 +909,8 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
   }, [capabilitiesQuery.data]);
 
   const captionLimitFor = useCallback(
-    (channel: ChannelIntegration): number | null =>
-      capabilityByPlatform.get(channel.providerIdentifier.toLowerCase())?.max_caption_length ??
-      null,
+    (channel: PlatformAccount): number | null =>
+      capabilityByPlatform.get(channel.platform.toLowerCase())?.max_caption_length ?? null,
     [capabilityByPlatform],
   );
 
@@ -960,14 +961,14 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
   }, [publishingTimeZone, scheduleDate]);
 
   const signatureFor = useCallback(
-    (channel: ChannelIntegration): string | null => {
+    (channel: PlatformAccount): string | null => {
       const saved = channelOverrides[channel.id];
       if (saved && Object.hasOwn(saved, "signature")) return saved.signature ?? null;
       if (!defaultSignature) return null;
       return resolveSignature(defaultSignature.body, {
-        brandProfileName: profileNames.get(channel.brandProfileId) ?? "",
-        channelName: channel.name,
-        platform: channel.providerIdentifier,
+        brandProfileName: profileNames.get(channel.brand_profile_id) ?? "",
+        channelName: platformAccountName(channel),
+        platform: channel.platform,
       });
     },
     [channelOverrides, defaultSignature, profileNames],
@@ -1011,7 +1012,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
         const override = channelOverrides[channel.id];
         const target: PostTargetDraft = { platform_account_id: channel.id };
         const channelAttachments = attachmentsForChannel(channel.id);
-        providerDescriptorFor(channel.providerIdentifier)?.applyTarget?.(
+        providerDescriptorFor(channel.platform)?.applyTarget?.(
           target,
           settingsForAttachmentOrder(
             override?.settings ?? {},
@@ -1359,10 +1360,10 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
     () =>
       selectedChannels.flatMap(
         (channel) =>
-          providerDescriptorFor(channel.providerIdentifier)?.validate?.({
-            channelName: channel.name,
+          providerDescriptorFor(channel.platform)?.validate?.({
+            channelName: platformAccountName(channel),
             settings: channelOverrides[channel.id]?.settings ?? {},
-            capability: capabilityByPlatform.get(channel.providerIdentifier.toLowerCase()),
+            capability: capabilityByPlatform.get(channel.platform.toLowerCase()),
             requirements: tiktokRequirements[channel.id] ?? null,
             mediaKinds: attachmentsForChannel(channel.id).flatMap((attachment) =>
               attachment.assetType ? [attachment.assetType] : [],
@@ -1392,7 +1393,9 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
         errors.push(t("Please select at least one destination channel."));
       }
       if (type !== "draft") {
-        const targetedProfiles = new Set(selectedChannels.map((channel) => channel.brandProfileId));
+        const targetedProfiles = new Set(
+          selectedChannels.map((channel) => channel.brand_profile_id),
+        );
         for (const profileId of selectedProfileIds) {
           if (!targetedProfiles.has(profileId)) {
             errors.push(
@@ -1406,7 +1409,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
       const hostedContentChannels = new Set(
         selectedChannels
           .filter((channel) => {
-            const platform = channel.providerIdentifier.toLowerCase();
+            const platform = channel.platform.toLowerCase();
             const settings = channelOverrides[channel.id]?.settings;
             return (
               (platform === "facebook" &&
@@ -1464,8 +1467,8 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
       errors.push(...providerValidationErrors);
 
       for (const channel of selectedChannels) {
-        const name = channel.name;
-        const platform = channel.providerIdentifier.toLowerCase();
+        const name = platformAccountName(channel);
+        const platform = channel.platform.toLowerCase();
         const content = resolvedContentFor(channel.id);
         const capability = capabilityByPlatform.get(platform);
         const channelAttachments = attachmentsForChannel(channel.id);
@@ -1662,7 +1665,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
           ] as const) {
             if (type === "draft" && purpose === "publication") continue;
             for (const target of buildTargets(purpose)) {
-              const profileId = channelsById.get(target.platform_account_id)?.brandProfileId;
+              const profileId = channelsById.get(target.platform_account_id)?.brand_profile_id;
               if (!profileId) continue;
               const targets = grouped.get(profileId);
               if (targets) targets.push(target);
@@ -2306,7 +2309,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
             </div>
           </ComposerSection>
 
-          {selectedChannels.map((channel: ChannelIntegration) => {
+          {selectedChannels.map((channel: PlatformAccount) => {
             const override = channelOverrides[channel.id] ?? {
               content: sharedContent,
               hasOverride: false,
@@ -2327,14 +2330,11 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
             return (
               <section
                 key={channel.id}
-                aria-label={channel.name}
+                aria-label={platformAccountName(channel)}
                 className="shrink-0 border-t border-line pt-6"
               >
                 <div className="flex flex-col gap-6">
-                  <ComposerSection
-                    provider={channel.providerIdentifier}
-                    title={targetLabelFor(channel)}
-                  >
+                  <ComposerSection provider={channel.platform} title={targetLabelFor(channel)}>
                     {distribution && (
                       <p className="text-(length:--font-size-micro) text-ink-3">
                         {tStatus(resolvePublicationStatus(distribution.status))}
@@ -2345,7 +2345,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
                         htmlFor={`channel-override-text-${channel.id}`}
                         className="text-xs font-medium text-ink-3"
                       >
-                        {t("Custom Text for {name}", { name: channel.name })}
+                        {t("Custom Text for {name}", { name: platformAccountName(channel) })}
                       </label>
                       <Textarea
                         id={`channel-override-text-${channel.id}`}
@@ -2388,9 +2388,9 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
                                   enabled && defaultSignature
                                     ? resolveSignature(defaultSignature.body, {
                                         brandProfileName:
-                                          profileNames.get(channel.brandProfileId) ?? "",
-                                        channelName: channel.name,
-                                        platform: channel.providerIdentifier,
+                                          profileNames.get(channel.brand_profile_id) ?? "",
+                                        channelName: platformAccountName(channel),
+                                        platform: channel.platform,
                                       })
                                     : null,
                               })
@@ -2429,7 +2429,7 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
 
                   <ComposerSection
                     icon={ImageIcon}
-                    title={t("Attachments for {name}", { name: channel.name })}
+                    title={t("Attachments for {name}", { name: platformAccountName(channel) })}
                   >
                     <label
                       htmlFor={`channel-media-${channel.id}`}
@@ -2495,10 +2495,10 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
                   </ComposerSection>
 
                   <PlatformSettings
-                    provider={channel.providerIdentifier}
-                    channelName={channel.name}
+                    provider={channel.platform}
+                    channelName={platformAccountName(channel)}
                     channelId={channel.id}
-                    capability={capabilityByPlatform.get(channel.providerIdentifier.toLowerCase())}
+                    capability={capabilityByPlatform.get(channel.platform.toLowerCase())}
                     settings={settingsForAttachmentOrder(
                       override.settings,
                       channelAttachments.map((attachment) => attachment.assetId ?? attachment.key),
@@ -2519,6 +2519,10 @@ export function Composer({ initialPostId, initialDate, onPostSuccess, onNavigate
 
         <div className="flex min-w-0 flex-col gap-6 @4xl:-my-1 @4xl:min-h-0 @4xl:w-85 @4xl:shrink-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-line @4xl:py-1 @4xl:pr-1 @4xl:pl-6">
           <DestinationSelector
+            brandProfiles={brandProfiles}
+            accounts={integrations}
+            selectedChannelIds={selectedChannelIds}
+            onChannelToggle={toggleChannelSelection}
             onNavigate={requestNavigate}
             selectedProfileIds={selectedProfileIds}
             onProfilesChange={(ids) => {

@@ -36,7 +36,7 @@ build: ## Build Workers, app, and public site sequentially
 
 frontend-boot: ## Start the app using the root environment and strict local port
 	@set -a; [ ! -f .env ] || . ./.env; set +a; \
-		frontend_port="$${MELTIPLY_FRONTEND_PORT:-$${FRONTEND_DEV_PORT:-3000}}"; \
+		frontend_port="$${MELTIPLY_FRONTEND_PORT:-3000}"; \
 		dev_host="$$(node ./$(CLOUDFLARE_LOCAL_DIR)/development-host.mjs)"; \
 		bind_host="127.0.0.1"; [ "$$dev_host" = "127.0.0.1" ] || [ "$$dev_host" = "localhost" ] || bind_host="0.0.0.0"; \
 		export FRONTEND_DEV_HOST="$${FRONTEND_DEV_HOST:-$$bind_host}"; \
@@ -69,7 +69,7 @@ frontend-preview: ## Preview the built app in the local Workers runtime
 frontend-test-e2e: ## Run browser journeys with the configured local API and app ports
 	@set -a; [ ! -f .env ] || . ./.env; set +a; \
 		api_port="$${WRANGLER_DEV_PORT:-8787}"; \
-		frontend_port="$${MELTIPLY_FRONTEND_PORT:-$${FRONTEND_DEV_PORT:-3000}}"; \
+		frontend_port="$${MELTIPLY_FRONTEND_PORT:-3000}"; \
 		export WRANGLER_DEV_PORT="$$api_port"; \
 		export MELTIPLY_E2E_API_BASE_URL="http://127.0.0.1:$$api_port"; \
 		export MELTIPLY_FRONTEND_PORT="$$frontend_port"; \

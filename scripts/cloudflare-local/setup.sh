@@ -23,6 +23,21 @@ while (($# > 0)); do
   shift
 done
 
+enable_git_hooks() {
+  git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  local configured existing
+  configured=$(git config core.hooksPath || true)
+  if [[ "$configured" == scripts/githooks ]]; then
+    return 0
+  fi
+  existing=$(find "$(git rev-parse --git-path hooks)" -type f ! -name '*.sample' 2>/dev/null || true)
+  if [[ -n "$configured" || -n "$existing" ]]; then
+    echo "kept your Git hooks; call scripts/githooks/pre-push from your pre-push hook to run check:fast"
+    return 0
+  fi
+  git config core.hooksPath scripts/githooks
+}
+
 copy_example() {
   local example=$1
   local target=${example%.example}
@@ -55,6 +70,8 @@ if [[ "$skip_dependencies" == false ]]; then
   fi
 
   bun install --frozen-lockfile
+  npm ci --prefix scripts/selfhost --ignore-scripts
+  enable_git_hooks
   ./scripts/infra/install-opentofu.sh
 else
   echo "skipped dependency installation"

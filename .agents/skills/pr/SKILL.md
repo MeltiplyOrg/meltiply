@@ -21,16 +21,18 @@ metadata:
    Keep unrelated working-tree edits out of the PR. Commit and push only when authorized. Describe what the branch ships, not pending plans.
 
 2. **Evidence:** Follow the repository's completion gate when it defines one (the documented definition of done and required checks). Otherwise, run the checks the change can affect and record the exact command and observed result for each. Reuse passing checks for unchanged code, but re-run anything the final diff could invalidate. Report failures, skipped checks, and unavailable environments as blockers, never as passes. Add manual QA with expected outcomes only when useful.
+   - **Visual and interactive evidence (never commit media to the repo):** For UI, visual, or user-facing behavior changes, capture before/after screenshots (`.png`/`.webp`/`.gif`) or recordings (`.mp4`/`.webm`) to `/tmp/` (outside the repository), reference those local paths in `/tmp/pr.md` (e.g., side-by-side Before/After table or `![Demo](/tmp/demo.mp4)`), and upload them directly to GitHub `user-attachments` using repeatable `--attach <path>` flags on `gh pr create`, `gh pr edit`, or `gh pr comment`. `gh` rewrites local paths to permanent GitHub URLs with native inline image and video playback while keeping zero media files in git.
 
 3. **Body:** Follow the repository's PR template when one exists, keeping its required sections and adding any of the sections below that it lacks; otherwise use the template below as written. Explain the change, verification, and relevant risks and rollback. Use the user's domain language from `CONTEXT.md` (or the per-context glossary that `CONTEXT-MAP.md` points at). When the repository asks for agent attribution, record the actual tool and exact model identifier from the active session, one pair per contributor, and mark unavailable identities explicitly rather than guessing or using a generic AI-assistance footer.
 
 4. **Submit only when asked:** Require passing checks and an authorized pushed branch. Write the finished body to a file outside the repository, such as `/tmp/pr.md`. Check `gh pr list --head <branch>` first. For a new PR:
 
    ```bash
-   gh pr create --base <base> --head <branch> --title '<title>' --body-file /tmp/pr.md
+   gh pr create --base <base> --head <branch> --title '<title>' --body-file /tmp/pr.md \
+     --attach /tmp/before.png --attach /tmp/after.png # repeat --attach for media evidence in /tmp/
    ```
 
-   Match the repository's title convention, often `<type>(<scope>): <change>`. For an existing PR, use `gh pr edit <number> --body-file /tmp/pr.md`; add `--title` when the title needs updating. Never create a duplicate, push directly to `master`/`main`, or merge the PR yourself.
+   Match the repository's title convention, often `<type>(<scope>): <change>`. For an existing PR, use `gh pr edit <number> --body-file /tmp/pr.md` (with `--attach` for new media); add `--title` when the title needs updating. Never create a duplicate, push directly to `master`/`main`, or merge the PR yourself.
 
 5. **Babysit CI until green:** Whenever a PR is created, updated, or targeted for monitoring, watch its checks until all CI passes (do not stop while checks are pending or failing):
 

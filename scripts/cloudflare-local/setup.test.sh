@@ -26,6 +26,12 @@ set -euo pipefail
 printf 'docker %s\n' "$*" >>"$COMMAND_LOG"
 EOF
 
+cat >"$fixture/bin/npm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'npm %s\n' "$*" >>"$COMMAND_LOG"
+EOF
+
 cat >"$fixture/scripts/infra/install-opentofu.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -46,6 +52,7 @@ EOF
 chmod +x \
   "$fixture/bin/bun" \
   "$fixture/bin/docker" \
+  "$fixture/bin/npm" \
   "$fixture/scripts/infra/install-opentofu.sh" \
   "$fixture/scripts/cloudflare-local/compose.sh" \
   "$fixture/scripts/cloudflare-local/database.sh"
@@ -78,11 +85,14 @@ export COMMAND_LOG="$fixture/commands.log"
 export PATH="$fixture/bin:$PATH"
 
 : >"$COMMAND_LOG"
+git init --quiet "$fixture"
 (
   cd "$fixture"
   "$repo_root/scripts/cloudflare-local/setup.sh"
 )
 assert_logged "bun install --frozen-lockfile"
+assert_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
+[[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 assert_logged "install-opentofu"
 grep -Fq 'pull postgres' "$COMMAND_LOG" ||
   { echo "expected a postgres image pull" >&2; cat "$COMMAND_LOG" >&2; exit 1; }
@@ -97,7 +107,9 @@ cp "$fixture/.env" "$fixture/first-setup.env"
     --skip-image-pull
 )
 assert_not_logged "bun install --frozen-lockfile"
+assert_not_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
 assert_not_logged "install-opentofu"
+[[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 if grep -Fq 'pull postgres' "$COMMAND_LOG"; then
   echo "--skip-image-pull still pulled postgres" >&2
   cat "$COMMAND_LOG" >&2
@@ -105,6 +117,34 @@ if grep -Fq 'pull postgres' "$COMMAND_LOG"; then
 fi
 assert_logged "database seed"
 cmp "$fixture/first-setup.env" "$fixture/.env"
+
+git -C "$fixture" config --unset core.hooksPath
+(
+  cd "$fixture"
+  "$repo_root/scripts/cloudflare-local/setup.sh" --skip-dependencies --skip-image-pull
+)
+if git -C "$fixture" config core.hooksPath; then
+  echo "--skip-dependencies enabled a hook whose dependencies may be missing" >&2
+  exit 1
+fi
+
+git -C "$fixture" config core.hooksPath custom-hooks
+(
+  cd "$fixture"
+  "$repo_root/scripts/cloudflare-local/setup.sh" --skip-image-pull
+)
+[[ "$(git -C "$fixture" config core.hooksPath)" == "custom-hooks" ]]
+
+git -C "$fixture" config --unset core.hooksPath
+touch "$fixture/.git/hooks/pre-commit"
+(
+  cd "$fixture"
+  "$repo_root/scripts/cloudflare-local/setup.sh" --skip-image-pull
+)
+if git -C "$fixture" config core.hooksPath; then
+  echo "setup replaced the developer's own Git hooks" >&2
+  exit 1
+fi
 
 : >"$COMMAND_LOG"
 if (
@@ -128,6 +168,9 @@ case " $* " in
   *" up -d postgres "*)
     exit 0
     ;;
+  *" down --volumes postgres "*)
+    exit 0
+    ;;
   *" exec -T postgres pg_isready "*)
     count="$(cat "$PG_READY_COUNT")"
     count=$((count + 1))
@@ -136,6 +179,9 @@ case " $* " in
     ;;
   *" exec -T postgres sh -c test -f "*)
     printf 'marker-checked\n' >>"$INIT_CHECKS"
+    [[ "${INIT_MARKER_PRESENT:-1}" == 1 ]]
+    ;;
+  *" logs postgres "*)
     exit 0
     ;;
   *" exec -T postgres /local/migrate.sh "*)
@@ -162,5 +208,30 @@ printf '0\n' >"$PG_READY_COUNT"
 [[ "$(cat "$PG_READY_COUNT")" == "5" ]]
 [[ -f "$MIGRATION_RAN" ]]
 [[ -s "$INIT_CHECKS" ]]
+
+: >"$COMMAND_LOG"
+if INIT_MARKER_PRESENT=0 "$repo_root/scripts/cloudflare-local/database.sh" start \
+  >"$fixture/init.stdout" 2>"$fixture/init.stderr"; then
+  echo "database startup accepted a missing initialization marker" >&2
+  exit 1
+fi
+grep -Fq 'Run ./scripts/cloudflare-local/database.sh reset' "$fixture/init.stderr"
+grep -Fq 'logs postgres' "$COMMAND_LOG"
+if grep -Eq 'postgres (psql|/local/)' "$COMMAND_LOG"; then
+  echo "database startup tried to reuse an uninitialized volume" >&2
+  exit 1
+fi
+
+: >"$COMMAND_LOG"
+printf '0\n' >"$PG_READY_COUNT"
+rm -f "$MIGRATION_RAN"
+"$repo_root/scripts/cloudflare-local/database.sh" reset
+assert_logged "docker compose --project-directory $repo_root -f $repo_root/scripts/cloudflare-local/compose.yml down --volumes postgres"
+[[ "$(cat "$PG_READY_COUNT")" == "5" ]]
+[[ -f "$MIGRATION_RAN" ]]
+if grep -Fq 'seed.sh' "$COMMAND_LOG"; then
+  echo "database reset re-seeded a freshly initialized volume" >&2
+  exit 1
+fi
 
 printf 'cloudflare local setup tests passed\n'

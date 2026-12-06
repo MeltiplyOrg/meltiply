@@ -39,19 +39,19 @@ describe("internal operations", () => {
       false,
     );
     const srcRoot = fileURLToPath(new URL("../src", import.meta.url));
+    const sourceFiles: string[] = [];
     const stack = [srcRoot];
     while (stack.length > 0) {
       const directory = stack.pop();
       if (!directory) continue;
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const fullPath = join(directory, entry.name);
-        if (entry.isDirectory()) {
-          stack.push(fullPath);
-        } else if (entry.name.endsWith(".ts")) {
-          const source = readFileSync(fullPath, "utf8");
-          expect(source, fullPath).not.toMatch(/from "\.\.?\/validation"/);
-        }
+        if (entry.isDirectory()) stack.push(fullPath);
+        else if (entry.name.endsWith(".ts")) sourceFiles.push(fullPath);
       }
+    }
+    for (const fullPath of sourceFiles) {
+      expect(readFileSync(fullPath, "utf8"), fullPath).not.toMatch(/from "\.\.?\/validation"/);
     }
     for (const file of ["reporting-routes", "operator-routes", "flow-observability"]) {
       const source = read(`../src/${file}.ts`);

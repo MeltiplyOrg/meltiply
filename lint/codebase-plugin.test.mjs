@@ -612,8 +612,12 @@ ruleTester.run("meltiply/require-schema-routes", rule("require-schema-routes"), 
       filename: `${repositoryRoot}workers/api/src/contract/register.ts`,
     },
     {
-      code: "app.get('/api/v1/health', (c) => c.json({ status: 'ok' })); app.all('/api/auth/*', (c) => auth.handler(c.req.raw));",
+      code: "app.get('/api/v1/health', (c) => c.json({ status: 'ok' })); app.all('/api/auth/*', (c) => auth.handler(c.req.raw)); app.use('/api/v1/*', middleware);",
       filename: `${repositoryRoot}workers/api/src/app.ts`,
+    },
+    {
+      code: "app.use('/api/v1/*', async (_c, next) => { await next(); });",
+      filename: `${repositoryRoot}workers/api/src/core-routes.ts`,
     },
     {
       code: "app.get(`${PROVIDER_MEDIA_ROUTE_PREFIX}*`, (c) => c.req.query('expires'));",
@@ -658,6 +662,36 @@ ruleTester.run("meltiply/require-schema-routes", rule("require-schema-routes"), 
     },
     {
       code: "app.get('/api/v1/health', (c) => c.json({ ok: true }));",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const req = c.req; const body = await req.json();",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const raw = c.req.raw; const body = await raw.text();",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const body = await c.req['json']();",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "app.use('/api/v1/manual', async (c) => c.json({ ok: true }));",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "app.route('/api/v1/manual', subApp);",
+      filename: workerFile,
+      errors: [{ messageId: "restricted" }],
+    },
+    {
+      code: "const path = '/api/v1/manual'; app.post(path, async (c) => c.json({ ok: true }));",
       filename: workerFile,
       errors: [{ messageId: "restricted" }],
     },

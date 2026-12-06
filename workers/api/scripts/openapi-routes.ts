@@ -5,8 +5,8 @@ import { isDeepStrictEqual } from "node:util";
 import YAML from "yaml";
 import { z } from "zod";
 
-import { createApiApp } from "../src/app";
 import { routeFamilies } from "../src/contract/families";
+import { missingOpenApiOperations } from "./openapi-completeness";
 import {
   ErrorEnvelope,
   objectShape,
@@ -342,60 +342,7 @@ export function applyDrift(specification: string, drift: readonly ContractNode[]
   return drift.reduce(replaceNode, specification);
 }
 
-const httpMethods = ["get", "put", "post", "delete", "patch"] as const;
-const openApiParameterPattern = /\{[^}]+\}/g;
-const honoParameterPattern = /:[^/]+/g;
-
-function normalizeContractPath(path: string): string {
-  return path.replace(openApiParameterPattern, "{}").replace(honoParameterPattern, "{}");
-}
-
-function isDocumentedExceptionRoute(method: string, path: string): boolean {
-  if (method === "ALL" && (path === "/*" || path.endsWith("/*"))) return true;
-  if (path === "/api/v1/provider-media/*") return true;
-  if (path.startsWith("/operator/v1/")) return true;
-  if (path === "/api/v1/flows" || path.startsWith("/api/v1/flows/")) return true;
-  return false;
-}
-
-export function missingOpenApiOperations(
-  specification: string,
-  routes: readonly { readonly method: string; readonly path: string }[] = createApiApp().routes,
-): string[] {
-  const { paths } = committedDocument.parse(YAML.parse(specification));
-  const documented = new Set<string>();
-  for (const [path, item] of Object.entries(paths)) {
-    if (!PredicatePathItem(item)) continue;
-    for (const method of httpMethods) {
-      if (item[method] !== undefined) {
-        documented.add(`${method} ${normalizeContractPath(path)}`);
-      }
-    }
-  }
-  const missing: string[] = [];
-  const seen = new Set<string>();
-  if (!documented.has("get /api/auth/setup-status")) {
-    missing.push("GET /api/auth/setup-status");
-  }
-  for (const route of routes) {
-    const method = route.method.toUpperCase();
-    const key = `${method} ${route.path}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    if (isDocumentedExceptionRoute(method, route.path)) continue;
-    const apiPath = route.path.startsWith("/api/v1/")
-      ? route.path.slice("/api/v1".length)
-      : route.path;
-    if (!documented.has(`${method.toLowerCase()} ${normalizeContractPath(apiPath)}`)) {
-      missing.push(key);
-    }
-  }
-  return missing;
-}
-
-function PredicatePathItem(value: Json): value is Record<string, Json> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export { missingOpenApiOperations };
 
 function main(command: string | undefined): void {
   const path = fileURLToPath(new URL("../../../packages/contracts/openapi.yaml", import.meta.url));

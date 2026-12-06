@@ -29,7 +29,17 @@ const workerEffectRunAllowed = [
 const workerEffectRunScoped = /\/(?:workers\/(?:api|automation|state)|packages\/[^/]+)\/src\//;
 const motionModePattern = /motion[-_]?mode/i;
 const errorTypeNamePattern = /Error$/;
-const apiRouteMethods = new Set(["get", "post", "put", "patch", "delete", "on", "all"]);
+const apiRouteMethods = new Set([
+  "get",
+  "post",
+  "put",
+  "patch",
+  "delete",
+  "on",
+  "all",
+  "use",
+  "route",
+]);
 const requestParseMethods = new Set([
   "json",
   "query",
@@ -48,16 +58,44 @@ const appRouteAllowlist = new Set([
   "get:/api/v1/ready",
   "get:/api/v1/users/me",
 ]);
+const appMiddlewareAllowlist = new Set([
+  "*",
+  "/api/v1/*",
+  "/api/auth/*",
+  "/operator/v1/*",
+  "/api/v1/workspace-invitations/*",
+]);
 const contractSeamFiles = [
   "/workers/api/src/contract/register.ts",
   "/workers/api/src/contract/request.ts",
 ];
 
-function staticRoutePath(node) {
-  if (node?.type === "Literal" && node.value === String(node.value)) return node.value;
-  if (node?.type === "TemplateLiteral" && node.expressions.length === 0) {
-    return node.quasis[0]?.value.cooked ?? null;
+function unwrapExpression(node) {
+  let current = node;
+  while (
+    current?.type === "ChainExpression" ||
+    current?.type === "TSAsExpression" ||
+    current?.type === "TSTypeAssertion" ||
+    current?.type === "TSNonNullExpression" ||
+    current?.type === "ParenthesizedExpression"
+  ) {
+    current = current.expression;
   }
+  return current;
+}
+
+function staticString(node) {
+  const target = unwrapExpression(node);
+  if (target?.type === "Literal" && target.value === String(target.value)) return target.value;
+  if (target?.type === "TemplateLiteral" && target.expressions.length === 0) {
+    return target.quasis[0]?.value.cooked ?? null;
+  }
+  return null;
+}
+
+function memberName(member) {
+  if (!member.computed && member.property?.type === "Identifier") return member.property.name;
+  if (member.computed) return staticString(member.property);
   return null;
 }
 
@@ -78,10 +116,9 @@ function isExemptProviderMediaCall(node, filename) {
   return (
     node?.type === "CallExpression" &&
     callee?.type === "MemberExpression" &&
-    !callee.computed &&
-    callee.object?.type === "Identifier" &&
-    callee.object.name === "app" &&
-    callee.property?.name === "get" &&
+    memberName(callee) === "get" &&
+    unwrapExpression(callee.object)?.type === "Identifier" &&
+    unwrapExpression(callee.object).name === "app" &&
     isProviderMediaTemplate(node.arguments[0])
   );
 }
@@ -95,46 +132,95 @@ function isInsideExemptProviderMediaRoute(node, filename) {
   return false;
 }
 
-function isRequestParseViolation(node, callee, propertyName, filename) {
-  if (!requestParseMethods.has(propertyName) || !isHonoRequestTarget(callee.object)) return false;
+function isReqExpression(node, reqAliases) {
+  const target = unwrapExpression(node);
+  if (target?.type === "Identifier") return reqAliases.has(target.name);
+  return target?.type === "MemberExpression" && memberName(target) === "req";
+}
+
+function isRawExpression(node, reqAliases, rawAliases) {
+  const target = unwrapExpression(node);
+  if (target?.type === "Identifier") return rawAliases.has(target.name);
+  return (
+    target?.type === "MemberExpression" &&
+    memberName(target) === "raw" &&
+    isReqExpression(target.object, reqAliases)
+  );
+}
+
+function isHonoAppExpression(node, honoAliases) {
+  const target = unwrapExpression(node);
+  if (target?.type === "Identifier") return honoAliases.has(target.name);
+  return (
+    target?.type === "NewExpression" &&
+    target.callee?.type === "Identifier" &&
+    target.callee.name === "Hono"
+  );
+}
+
+function recordRequestAlias(target, init, reqAliases, rawAliases, honoAliases) {
+  if (!target || !init) return;
+  if (target.type === "Identifier") {
+    if (isReqExpression(init, reqAliases)) reqAliases.add(target.name);
+    else if (isRawExpression(init, reqAliases, rawAliases)) rawAliases.add(target.name);
+    else if (isHonoAppExpression(init, honoAliases)) honoAliases.add(target.name);
+    return;
+  }
+  if (target.type !== "ObjectPattern") return;
+  for (const property of target.properties) {
+    if (property.type !== "Property" || property.value?.type !== "Identifier") continue;
+    const key = property.computed
+      ? staticString(property.key)
+      : property.key?.type === "Identifier"
+        ? property.key.name
+        : null;
+    if (key === "req") reqAliases.add(property.value.name);
+    else if (key === "raw" && isReqExpression(init, reqAliases)) {
+      rawAliases.add(property.value.name);
+    }
+  }
+}
+
+function isRequestParseViolation(node, callee, filename, reqAliases, rawAliases) {
+  const target = callee.object;
+  if (!isReqExpression(target, reqAliases) && !isRawExpression(target, reqAliases, rawAliases)) {
+    return false;
+  }
+  const propertyName = memberName(callee);
+  if (callee.computed && propertyName === null) return true;
+  if (!propertyName || !requestParseMethods.has(propertyName)) return false;
   return !(propertyName === "query" && isInsideExemptProviderMediaRoute(node, filename));
 }
 
-function isDisallowedRouteCall(node, callee, propertyName, filename) {
-  if (!apiRouteMethods.has(propertyName)) return false;
-  const minimumArgs = propertyName === "on" ? 3 : 2;
+function isAllowedMiddleware(filename, routePath, argumentCount) {
+  if (argumentCount < 2 || routePath === null) return false;
+  if (filename.endsWith("/workers/api/src/app.ts")) return appMiddlewareAllowlist.has(routePath);
+  return filename.endsWith("/workers/api/src/core-routes.ts") && routePath === "/api/v1/*";
+}
+
+function isDisallowedRouteCall(node, callee, filename, honoAliases) {
+  const method = memberName(callee);
+  if (!method || !apiRouteMethods.has(method)) return false;
+  const minimumArgs = method === "on" ? 3 : method === "use" || method === "route" ? 1 : 2;
   if (node.arguments.length < minimumArgs) return false;
-  const pathArgument = propertyName === "on" ? node.arguments[1] : node.arguments[0];
-  const routePath = staticRoutePath(pathArgument);
+  const pathArgument = method === "on" ? node.arguments[1] : node.arguments[0];
+  const routePath = staticString(pathArgument);
   const isApiPath =
     routePath !== null &&
     (routePath.startsWith("/api/v1") ||
       routePath.startsWith("/operator/v1") ||
       routePath.startsWith("/api/auth"));
-  const isAppCall = callee.object?.type === "Identifier" && callee.object.name === "app";
-  const hasRouteArg = routePath !== null || isProviderMediaTemplate(pathArgument);
-  if (!isApiPath && !(isAppCall && hasRouteArg)) return false;
+  if (!isApiPath && !isHonoAppExpression(callee.object, honoAliases)) return false;
+  if (method === "use") return !isAllowedMiddleware(filename, routePath, node.arguments.length);
+  if (method === "route") return true;
   if (
     filename.endsWith("/workers/api/src/app.ts") &&
     routePath !== null &&
-    appRouteAllowlist.has(`${propertyName}:${routePath}`)
+    appRouteAllowlist.has(`${method}:${routePath}`)
   ) {
     return false;
   }
   return !isExemptProviderMediaCall(node, filename);
-}
-
-function isHonoRequestTarget(node) {
-  if (node?.type !== "MemberExpression" || node.computed) return false;
-  if (node.property?.type === "Identifier" && node.property.name === "req") return true;
-  return (
-    node.property?.type === "Identifier" &&
-    node.property.name === "raw" &&
-    node.object?.type === "MemberExpression" &&
-    !node.object.computed &&
-    node.object.property?.type === "Identifier" &&
-    node.object.property.name === "req"
-  );
 }
 
 function readsErrorMessage(node) {
@@ -725,16 +811,23 @@ const codebasePlugin = {
         ) {
           return {};
         }
+        const reqAliases = new Set();
+        const rawAliases = new Set();
+        const honoAliases = new Set(["app"]);
         return {
+          VariableDeclarator(node) {
+            recordRequestAlias(node.id, node.init, reqAliases, rawAliases, honoAliases);
+          },
+          AssignmentExpression(node) {
+            recordRequestAlias(node.left, node.right, reqAliases, rawAliases, honoAliases);
+          },
           CallExpression(node) {
             const callee = node.callee;
-            if (callee.type !== "MemberExpression" || callee.computed) return;
-            const propertyName = callee.property?.type === "Identifier" ? callee.property.name : "";
-            if (isRequestParseViolation(node, callee, propertyName, filename)) {
-              report(node);
-              return;
-            }
-            if (isDisallowedRouteCall(node, callee, propertyName, filename)) {
+            if (callee.type !== "MemberExpression") return;
+            if (
+              isRequestParseViolation(node, callee, filename, reqAliases, rawAliases) ||
+              isDisallowedRouteCall(node, callee, filename, honoAliases)
+            ) {
               report(node);
             }
           },

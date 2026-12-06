@@ -230,8 +230,26 @@ describe("route schemas and openapi.yaml", () => {
         { method: "GET", path: "/api/v1/provider-media/*" },
         { method: "POST", path: "/operator/v1/distributions/:id/reconciliation" },
         { method: "GET", path: "/api/v1/flows/graph" },
+        { method: "GET", path: "/api/v1/flows/runs" },
+        { method: "GET", path: "/api/v1/flows/runs/:runId" },
+        { method: "GET", path: "/api/v1/flows/runs/:runId/steps" },
         { method: "ALL", path: "/api/auth/*" },
       ]),
     ).toEqual([]);
+
+    expect(
+      missingOpenApiOperations(specification, [
+        ...app.routes,
+        { method: "ALL", path: "/api/v1/hidden/*" },
+        { method: "POST", path: "/api/v1/provider-media/extra" },
+        { method: "GET", path: "/operator/v1/extra" },
+        { method: "GET", path: "/api/v1/flows/extra" },
+      ]),
+    ).toEqual([
+      "ALL /api/v1/hidden/*",
+      "POST /api/v1/provider-media/extra",
+      "GET /operator/v1/extra",
+      "GET /api/v1/flows/extra",
+    ]);
   });
 });

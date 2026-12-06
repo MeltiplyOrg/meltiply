@@ -64,7 +64,6 @@ export default defineConfig({
       ".agents/**",
       ".claude/**",
       ".opencode/**",
-      ".kiro/**",
       ".omp/**",
     ],
     rules: {

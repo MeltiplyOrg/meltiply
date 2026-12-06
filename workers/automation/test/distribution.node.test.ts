@@ -64,7 +64,7 @@ function outcomeWriteValues(sql: string, params: readonly unknown[] | undefined)
   return {
     errorCode: params?.[reconciliation ? 7 : 9] as string | null,
     failureRetryable: params?.[reconciliation ? 8 : 11] as boolean | null,
-    platformPostId: params?.[reconciliation ? 11 : 16] as string | null,
+    platformPostId: params?.[reconciliation ? 11 : 15] as string | null,
     status: params?.[0] as string,
   };
 }

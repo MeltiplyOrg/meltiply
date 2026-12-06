@@ -72,44 +72,91 @@ function failureAssignments(
   } as const;
 }
 
-export function updatePublishDistributionOutcome(input: {
+type PublicationOutcomeStatus =
+  | "awaiting_provider"
+  | "delivered"
+  | "failed"
+  | "needs_reconciliation"
+  | "published";
+
+interface PublicationOutcomeInput {
   readonly commentsEnabled: boolean;
   readonly distributionId: string;
   readonly errorCode: string | null;
   readonly errorMessage: string | null;
   readonly failureRetryable: boolean | null;
-  readonly nextAttemptDelay: number | null;
-  readonly outcomeStatus:
-    | "awaiting_provider"
-    | "delivered"
-    | "failed"
-    | "needs_reconciliation"
-    | "published";
+  readonly outcomeStatus: PublicationOutcomeStatus;
   readonly providerOperationId: string | null;
+  readonly warningsJson: string | null;
+}
+
+interface PublicationOutcomeWriteInput extends PublicationOutcomeInput {
+  readonly nextAttemptDelay: number | null;
   readonly providerPostId: string | null;
   readonly providerUrl: string | null;
-  readonly warningsJson: string | null;
-}) {
+}
+
+interface OutcomeDeltaAssignments {
+  readonly next_attempt_at: RawBuilder<Date | null>;
+  readonly platform_post_id: RawBuilder<string | null>;
+  readonly platform_url: RawBuilder<string | null>;
+  readonly provider_poll_attempts: RawBuilder<number>;
+  readonly reconciliation_attempt_count?: RawBuilder<number>;
+  readonly status: RawBuilder<string>;
+}
+
+function providerEvidenceAssignments(
+  overwriteCondition: RawBuilder<unknown>,
+  providerPostId: string | null,
+  providerUrl: string | null,
+) {
+  return {
+    platform_post_id: sql<
+      string | null
+    >`case when ${overwriteCondition} then coalesce(${providerPostId}, platform_post_id) else platform_post_id end`,
+    platform_url: sql<
+      string | null
+    >`case when ${overwriteCondition} then coalesce(${providerUrl}, platform_url) else platform_url end`,
+  } as const;
+}
+
+function updatePublicationOutcome(
+  input: PublicationOutcomeInput,
+  overwriteCondition: RawBuilder<unknown>,
+  assignments: OutcomeDeltaAssignments,
+  allowedStatuses: readonly string[],
+) {
   return typedSql
     .updateTable("distributions")
     .set({
       ...publicationSyncAssignments(input.outcomeStatus, input.commentsEnabled),
-      ...failureAssignments(
-        input,
-        sql`${input.outcomeStatus} = 'published' or status = 'processing'`,
-      ),
-      next_attempt_at: sql`case when ${input.outcomeStatus} in ('published', 'delivered') then null when status = 'processing' and ${input.nextAttemptDelay}::integer is null then null when status = 'processing' then now() + (${input.nextAttemptDelay} * interval '1 second') else next_attempt_at end`,
-      platform_post_id: sql`case when ${input.outcomeStatus} = 'published' then coalesce(${input.providerPostId}, platform_post_id) else platform_post_id end`,
-      platform_url: sql`case when ${input.outcomeStatus} = 'published' then coalesce(${input.providerUrl}, platform_url) else platform_url end`,
+      ...failureAssignments(input, overwriteCondition),
+      ...assignments,
       ...sharedOutcomeAssignments(input),
-      provider_poll_attempts: sql`case when ${input.outcomeStatus} = 'awaiting_provider' and status = 'processing' then 0 else provider_poll_attempts end`,
-      reconciliation_attempt_count: sql`case when ${input.outcomeStatus} = 'published' or status = 'processing' then 0 else reconciliation_attempt_count end`,
-      status: sql`case when ${input.outcomeStatus} = 'published' then 'published' when ${input.outcomeStatus} = 'delivered' then 'delivered' when status = 'processing' then ${input.outcomeStatus} else status end`,
       updated_at: sqlNow,
     })
     .where("id", "=", input.distributionId)
-    .where("status", "in", ["processing", "cancel_requested", "needs_reconciliation"])
+    .where("status", "in", allowedStatuses)
     .returning(outcomeReturning);
+}
+
+export function updatePublishDistributionOutcome(input: PublicationOutcomeWriteInput) {
+  return updatePublicationOutcome(
+    input,
+    sql`${input.outcomeStatus} = 'published' or status = 'processing'`,
+    {
+      next_attempt_at: sql`case when ${input.outcomeStatus} in ('published', 'delivered') then null when status = 'processing' and ${input.nextAttemptDelay}::integer is null then null when status = 'processing' then now() + (${input.nextAttemptDelay} * interval '1 second') else next_attempt_at end`,
+      ...providerEvidenceAssignments(
+        sql`${input.outcomeStatus} = 'published'`,
+        input.providerPostId,
+        input.providerUrl,
+      ),
+      provider_poll_attempts: sql`case when ${input.outcomeStatus} = 'awaiting_provider' and status = 'processing' then 0 else provider_poll_attempts end`,
+      reconciliation_attempt_count: sql`case when ${input.outcomeStatus} = 'published' or status = 'processing' then 0 else reconciliation_attempt_count end`,
+      status: sql`case when ${input.outcomeStatus} = 'published' then 'published' when ${input.outcomeStatus} = 'delivered' then 'delivered' when status = 'processing' then ${input.outcomeStatus} else status end`,
+    },
+    ["processing", "cancel_requested", "needs_reconciliation"],
+  );
 }
 
 export function markCancelProviderOperationUnavailable(input: {
@@ -151,39 +198,20 @@ export function updateCancelDistributionOutcome(input: {
     .where("status", "=", "cancel_requested");
 }
 
-export function updateReconciliationDistributionOutcome(input: {
-  readonly commentsEnabled: boolean;
-  readonly distributionId: string;
-  readonly errorCode: string | null;
-  readonly errorMessage: string | null;
-  readonly failureRetryable: boolean | null;
-  readonly nextAttemptDelay: number | null;
-  readonly outcomeStatus:
-    | "awaiting_provider"
-    | "delivered"
-    | "failed"
-    | "needs_reconciliation"
-    | "published";
-  readonly providerOperationId: string | null;
-  readonly providerPostId: string | null;
-  readonly providerStillProcessing: boolean;
-  readonly providerUrl: string | null;
-  readonly warningsJson: string | null;
-}) {
-  return typedSql
-    .updateTable("distributions")
-    .set({
-      ...publicationSyncAssignments(input.outcomeStatus, input.commentsEnabled),
-      ...failureAssignments(input, sql`status <> 'cancel_requested'`),
+export function updateReconciliationDistributionOutcome(
+  input: PublicationOutcomeWriteInput & {
+    readonly providerStillProcessing: boolean;
+  },
+) {
+  return updatePublicationOutcome(
+    input,
+    sql`status <> 'cancel_requested'`,
+    {
       next_attempt_at: sql`case when status = 'cancel_requested' or ${input.nextAttemptDelay}::integer is null then null else now() + (${input.nextAttemptDelay} * interval '1 second') end`,
-      platform_post_id: sql`coalesce(${input.providerPostId}, platform_post_id)`,
-      platform_url: sql`coalesce(${input.providerUrl}, platform_url)`,
-      ...sharedOutcomeAssignments(input),
+      ...providerEvidenceAssignments(sql`true`, input.providerPostId, input.providerUrl),
       provider_poll_attempts: sql`case when ${input.providerStillProcessing} and status <> 'cancel_requested' then provider_poll_attempts + 1 else provider_poll_attempts end`,
       status: sql`case when ${input.outcomeStatus} = 'delivered' then 'delivered' when status = 'cancel_requested' then status else ${input.outcomeStatus} end`,
-      updated_at: sqlNow,
-    })
-    .where("id", "=", input.distributionId)
-    .where("status", "in", ["awaiting_provider", "needs_reconciliation", "cancel_requested"])
-    .returning(outcomeReturning);
+    },
+    ["awaiting_provider", "needs_reconciliation", "cancel_requested"],
+  );
 }

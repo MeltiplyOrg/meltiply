@@ -19,6 +19,8 @@ const errorResponses = {
   403: "Forbidden",
   404: "NotFound",
   409: "Conflict",
+  413: "PayloadTooLarge",
+  415: "UnsupportedMediaType",
   422: "Unprocessable",
   429: "RateLimited",
 } satisfies Record<ErrorStatus, string>;
@@ -39,29 +41,43 @@ const committedDocument = z.object({
   components: z.object({ parameters: nodes, schemas: nodes }),
 });
 
-const reference = (kind: "parameters" | "responses", name: string) => ({
+const reference = (kind: "headers" | "parameters" | "responses", name: string) => ({
   $ref: `#/components/${kind}/${name}`,
 });
 const content = (schema: z.ZodType) => ({ "application/json": { schema } });
 
 function route(tag: string, operation: QueryOperation | MutationOperation) {
   const body = operation.method === "get" ? undefined : operation.body;
+  const bodyRequired = operation.method === "get" ? true : !operation.bodyOptional;
+  const responseHeaders = operation.responseHeaders
+    ? Object.fromEntries(
+        Object.entries(operation.responseHeaders).map(([header, component]) => [
+          header,
+          reference("headers", component),
+        ]),
+      )
+    : undefined;
   return createRoute({
     tags: [tag],
     operationId: operation.operationId,
     summary: operation.summary,
-    description: operation.description,
+    ...(operation.description !== undefined ? { description: operation.description } : {}),
     method: operation.method,
     path: operation.path,
     parameters: operation.method === "get" ? [] : [reference("parameters", "IdempotencyKey")],
     request: {
       ...(operation.params instanceof z.ZodObject ? { params: operation.params } : {}),
-      ...(body instanceof z.ZodObject ? { body: { required: true, content: content(body) } } : {}),
+      ...(body instanceof z.ZodObject
+        ? { body: { required: bodyRequired, content: content(body) } }
+        : {}),
     },
     responses: {
       [operation.status]: {
         description: operation.success.description,
-        content: content(operation.success.schema),
+        ...(responseHeaders ? { headers: responseHeaders } : {}),
+        ...(operation.success.schema instanceof z.ZodUndefined
+          ? {}
+          : { content: content(operation.success.schema) }),
       },
       ...Object.fromEntries(
         operation.errors.map((status) => [status, reference("responses", errorResponses[status])]),
@@ -130,8 +146,9 @@ export function contractDrift(
   const committed = { paths, ...components };
   return families.flatMap((family) => {
     const generated = familyNodes(family);
+    const prefixes = [family.prefix, ...(family.additionalPrefixes ?? [])];
     const stray = Object.keys(paths)
-      .filter((path) => path === family.prefix || path.startsWith(`${family.prefix}/`))
+      .filter((path) => prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)))
       .filter((path) => !generated.some((node) => node.section === "paths" && node.name === path))
       .map((name) => ({ section: "paths" as const, name, value: undefined }));
     return [

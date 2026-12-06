@@ -2,15 +2,16 @@ import { z } from "zod";
 
 export const noInput = z.undefined();
 
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429;
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429;
 
 interface Operation<Params, Success> {
   readonly path: `/${string}`;
   readonly operationId: string;
   readonly summary: string;
-  readonly description: string;
+  readonly description?: string;
   readonly params: z.ZodType<Params>;
   readonly success: { readonly description: string; readonly schema: z.ZodType<Success> };
+  readonly responseHeaders?: Readonly<Record<string, string>>;
   readonly errors: readonly ErrorStatus[];
 }
 
@@ -28,13 +29,15 @@ export interface MutationOperation<
   Success = unknown,
 > extends Operation<Params, Success> {
   readonly method: "delete" | "patch" | "post" | "put";
-  readonly status: 200 | 201;
+  readonly status: 200 | 201 | 202 | 204;
   readonly body: z.ZodType<Body>;
+  readonly bodyOptional?: boolean;
 }
 
 export interface RouteFamily {
   readonly tag: string;
   readonly prefix: `/${string}`;
+  readonly additionalPrefixes?: readonly `/${string}`[];
   readonly pathParameters: Readonly<Record<string, string>>;
   readonly operations: readonly (QueryOperation | MutationOperation)[];
 }

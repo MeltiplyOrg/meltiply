@@ -24,7 +24,6 @@ function memberOf<T extends string>(values: ReadonlySet<T>, value: string): valu
   return set.has(value);
 }
 type ReplyStatus = Schemas["ReplyStatus"];
-type AssetStatus = Schemas["AssetStatus"];
 type PostStatus = Schemas["PostStatus"];
 type AnalyticsMetric = Schemas["AnalyticsMetric"];
 
@@ -123,16 +122,6 @@ export const REPLY_STATUS_VALUES: ReadonlySet<ReplyStatus> = new Set<ReplyStatus
   "replied",
   "failed",
   "needs_reconciliation",
-]);
-
-export const ASSET_STATUS_VALUES: ReadonlySet<AssetStatus> = new Set<AssetStatus>([
-  "pending_upload",
-  "uploading",
-  "processing",
-  "ready",
-  "failed",
-  "deleting",
-  "deleted",
 ]);
 
 const ANALYTICS_FORMATS: Record<Schemas["AnalyticsFormat"], true> = {
@@ -398,62 +387,6 @@ export function stringArrayField(
     throw new CoreApiError(400, "validation_error", `${name} must be an array of strings.`);
   }
   return value;
-}
-
-export function positiveIntegerField(body: Record<string, unknown>, name: string): number {
-  const value = body[name];
-  if (!Number.isSafeInteger(value) || Number(value) < 1) {
-    throw new CoreApiError(400, "validation_error", `${name} must be a positive safe integer.`);
-  }
-  return Number(value);
-}
-
-export function partNumbersField(body: Record<string, unknown>): number[] {
-  const value = body.part_numbers;
-  if (
-    !Array.isArray(value) ||
-    value.some((item) => !Number.isInteger(item) || Number(item) < 1 || Number(item) > 10_000)
-  ) {
-    throw new CoreApiError(
-      400,
-      "validation_error",
-      "part_numbers must be an array of integers between 1 and 10000.",
-    );
-  }
-  return value.map(Number);
-}
-
-export function completedPartsField(
-  body: Record<string, unknown>,
-): Schemas["CompletedPart"][] | undefined {
-  const value = body.parts;
-  if (value === undefined) return undefined;
-  if (!Array.isArray(value)) {
-    throw new CoreApiError(400, "validation_error", "parts must be an array.");
-  }
-  return value.map((part) => {
-    if (!Predicate.isObject(part)) {
-      throw new CoreApiError(
-        400,
-        "validation_error",
-        "Every completed part requires an integer part_number and string etag.",
-      );
-    }
-    const etag = part.etag;
-    const partNumber = part.part_number;
-    if (!Number.isInteger(partNumber) || !Predicate.isString(etag)) {
-      throw new CoreApiError(
-        400,
-        "validation_error",
-        "Every completed part requires an integer part_number and string etag.",
-      );
-    }
-    onlyKeys(part, ["part_number", "etag"]);
-    return {
-      etag,
-      part_number: Number(partNumber),
-    };
-  });
 }
 
 export function enumParam<T extends string>(

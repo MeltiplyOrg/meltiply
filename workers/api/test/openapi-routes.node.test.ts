@@ -5,6 +5,7 @@ import YAML from "yaml";
 import { z } from "zod";
 
 import { applyDrift, contractDrift } from "../scripts/openapi-routes";
+import { assetRoutes } from "../src/contract/assets";
 import { brandProfileRoutes, getBrandProfile } from "../src/contract/brand-profiles";
 import type { RouteFamily } from "../src/contract/operation";
 
@@ -60,5 +61,20 @@ describe("route schemas and openapi.yaml", () => {
     expect(drifted([brandProfileRoutes], written)).toEqual([
       "paths /brand-profiles/{profile_id}/summary",
     ]);
+  });
+
+  it("reports edited asset constraints and stray paths across additional prefixes", () => {
+    const edited = specification.replace("minItems: 2", "minItems: 3");
+    expect(drifted([assetRoutes], edited)).toEqual(["schemas CompleteUploadRequest"]);
+
+    const written = applyDrift(edited, contractDrift(edited));
+    expect(contractDrift(written)).toEqual([]);
+    expect(YAML.parse(written)).toEqual(YAML.parse(specification));
+
+    const extraPath = specification.replace(
+      "  /asset-upload-sessions:\n",
+      "  /asset-upload-sessions/extra:\n    get:\n      responses:\n        '200':\n          description: Extra.\n  /asset-upload-sessions:\n",
+    );
+    expect(drifted([assetRoutes], extraPath)).toEqual(["paths /asset-upload-sessions/extra"]);
   });
 });

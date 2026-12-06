@@ -4,9 +4,7 @@ import { CoreApiError } from "../src/api-errors";
 import {
   analyticsFormatParam,
   analyticsMetricParam,
-  ASSET_STATUS_VALUES,
   booleanParam,
-  completedPartsField,
   dateField,
   dateRange,
   enumParam,
@@ -14,10 +12,8 @@ import {
   onlyKeys,
   optionalDateParam,
   optionalStringField,
-  partNumbersField,
   platformParam,
   POST_STATUS_VALUES,
-  positiveIntegerField,
   postTextField,
   postTitleField,
   REPLY_STATUS_VALUES,
@@ -45,17 +41,16 @@ function thrownBy(call: () => void): Error | undefined {
 
 describe("enumParam and platformParam", () => {
   it.each([
-    ["asset status", "ready", "status", ASSET_STATUS_VALUES, "ready"],
     ["post status", "draft", "status", POST_STATUS_VALUES, "draft"],
     ["reply status", "replied", "reply_status", REPLY_STATUS_VALUES, "replied"],
-    ["undefined", undefined, "status", ASSET_STATUS_VALUES, undefined],
-    ["empty string", "", "status", ASSET_STATUS_VALUES, undefined],
+    ["undefined", undefined, "status", POST_STATUS_VALUES, undefined],
+    ["empty string", "", "status", POST_STATUS_VALUES, undefined],
   ])("accepts %s", (_example, value, name, allowed, expected) => {
     expect(enumParam(value, name, allowed as ReadonlySet<string>)).toEqual(expected);
   });
 
   it("rejects values outside the enum set", () => {
-    expect(thrownBy(() => enumParam("unknown", "status", ASSET_STATUS_VALUES))).toEqual(
+    expect(thrownBy(() => enumParam("unknown", "status", POST_STATUS_VALUES))).toEqual(
       new CoreApiError(400, "invalid_request", "status is invalid."),
     );
   });
@@ -258,31 +253,9 @@ describe("body field validators", () => {
     );
   });
 
-  it("scalar and multipart field validators enforce types and ranges", () => {
+  it("scalar field validators enforce types", () => {
     expect(stringField({ a: "ok" }, "a")).toEqual("ok");
     expect(optionalStringField({ a: null }, "a")).toEqual(null);
     expect(stringArrayField({ tags: ["a"] }, "tags")).toEqual(["a"]);
-    expect(positiveIntegerField({ file_size: 42 }, "file_size")).toEqual(42);
-    expect(thrownBy(() => positiveIntegerField({ file_size: 0 }, "file_size"))).toEqual(
-      new CoreApiError(400, "validation_error", "file_size must be a positive safe integer."),
-    );
-    expect(partNumbersField({ part_numbers: [1, 10_000] })).toEqual([1, 10_000]);
-    expect(thrownBy(() => partNumbersField({ part_numbers: [0] }))).toEqual(
-      new CoreApiError(
-        400,
-        "validation_error",
-        "part_numbers must be an array of integers between 1 and 10000.",
-      ),
-    );
-    expect(completedPartsField({ parts: [{ etag: "e1", part_number: 1 }] })).toEqual([
-      { etag: "e1", part_number: 1 },
-    ]);
-    expect(thrownBy(() => completedPartsField({ parts: [{ etag: 1, part_number: 1 }] }))).toEqual(
-      new CoreApiError(
-        400,
-        "validation_error",
-        "Every completed part requires an integer part_number and string etag.",
-      ),
-    );
   });
 });

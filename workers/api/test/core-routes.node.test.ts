@@ -380,7 +380,12 @@ describe("core API routes", () => {
       path: "/api/v1/asset-upload-sessions/00000000-0000-4000-8000-000000000601/parts",
     },
     {
-      body: { parts: [{ etag: "part-etag", part_number: 1 }] },
+      body: {
+        parts: [
+          { etag: "part-etag-1", part_number: 1 },
+          { etag: "part-etag-2", part_number: 2 },
+        ],
+      },
       method: "POST",
       path: "/api/v1/asset-upload-sessions/00000000-0000-4000-8000-000000000601/complete",
     },

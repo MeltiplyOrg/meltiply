@@ -23,7 +23,7 @@
     "@meltiply/reporting": "workspace:*",
     "@meltiply/secrets": "workspace:*",
     "@meltiply/storage": "workspace:*",
-    "effect": "4.1.7",
+    "effect": "4.2.0",
     "hono": "catalog:",
     "zod": "catalog:"
   },
@@ -36,6 +36,6 @@
     "vite-plus": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:",
-    "yaml": "2.9.0"
+    "yaml": "2.9.1"
   }
 }

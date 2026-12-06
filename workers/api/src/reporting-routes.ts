@@ -1,11 +1,6 @@
 import { Context as EffectContext, Effect, Layer } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
-import { isPlatform } from "@meltiply/domain";
 import {
-  isDiagnosticCategory,
-  isDiscoverySource,
-  isOperationCategory,
-  isProviderFailureClass,
   reportingConfiguration,
   REPORTING_MAX_DELIVERY_BATCH,
   ReportingService,
@@ -17,17 +12,15 @@ import {
 import type { Context, Hono } from "hono";
 
 import { auditActorFromResolved, recordWorkspaceAuditEffect } from "./audit";
-import { requireActor, requireInstallationOwnerEffect } from "./authorization";
+import { installationOwnerGuard, requireActor } from "./authorization";
 import { runBackgroundContinuation } from "./background-continuation";
-import { CoreApiError } from "./api-errors";
-import { fromPromise } from "./effect/route";
-import { runRouteEffect } from "./effect/runtime";
+import * as reporting from "./contract/reporting";
+import { VerbatimJson } from "./contract/operation";
+import { registerMutation, registerQuery } from "./contract/register";
 import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
-import { idempotencyHeaders, jsonResponse } from "./responses";
 import { reportingLayer, type ReportingDependencies } from "./reporting-layer";
-import { idempotencyKey, jsonBody, onlyKeys } from "./validation";
 
 interface CategoryBody {
   decision_at: string | null;
@@ -103,40 +96,24 @@ function withReporting<A, E>(
   );
 }
 
-function booleanField(body: Record<string, unknown>, name: string): boolean {
-  const value = body[name];
-  if (typeof value !== "boolean") {
-    throw new CoreApiError(400, "validation_error", `${name} must be a boolean.`);
-  }
-  return value;
-}
-
 export function registerReportingRoutes(
   app: Hono<ApiWorkerEnvironment>,
   dependencies: ReportingDependencies = {},
 ): void {
-  app.get("/api/v1/installation/reporting", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        const policy = yield* withReporting(c.env, dependencies, (service) => service.policy);
-        return jsonResponse(policyBody(policy, actor.isInstallationOwner), 200, c.get("requestId"));
-      }),
-    ),
+  registerQuery(app, reporting.getReportingPolicy, (c) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      const policy = yield* withReporting(c.env, dependencies, (service) => service.policy);
+      return policyBody(policy, actor.isInstallationOwner);
+    }),
   );
 
-  app.put("/api/v1/installation/reporting", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    reporting.updateReportingPreferences,
+    (c, { body: { diagnostics, usage }, idempotencyKey: key }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const body = yield* fromPromise(() => jsonBody(c, true));
-        yield* fromPromise(() => onlyKeys(body, ["diagnostics", "usage"]));
-        const usage = yield* fromPromise(() => booleanField(body, "usage"));
-        const diagnostics = yield* fromPromise(() => booleanField(body, "diagnostics"));
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(
           JSON.stringify({ diagnostics, usage }),
         );
@@ -173,45 +150,30 @@ export function registerReportingRoutes(
               return { body: policyBody(updated.policy, true), status: 200 };
             }),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.get("/api/v1/installation/reporting/feedback", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const state = yield* withReporting(c.env, dependencies, (service) => service.feedbackState);
-        return jsonResponse(feedbackBody(state), 200, c.get("requestId"));
-      }),
-    ),
+  registerQuery(
+    app,
+    reporting.getReportingFeedback,
+    (c) =>
+      Effect.map(
+        withReporting(c.env, dependencies, (service) => service.feedbackState),
+        feedbackBody,
+      ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.post("/api/v1/installation/reporting/feedback", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    reporting.submitReportingFeedback,
+    (c, { body: { discovery_source: source }, idempotencyKey: key }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const body = yield* fromPromise(() => jsonBody(c, true));
-        yield* fromPromise(() => onlyKeys(body, ["discovery_source"]));
-        const source = yield* fromPromise(() => {
-          const value = body.discovery_source;
-          if (!isDiscoverySource(value)) {
-            throw new CoreApiError(
-              400,
-              "validation_error",
-              "discovery_source must be one of the documented values.",
-            );
-          }
-          return value;
-        });
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(
           JSON.stringify({ discovery_source: source }),
         );
@@ -246,88 +208,36 @@ export function registerReportingRoutes(
               return { body: feedbackBody(state), status: 200 };
             }),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.post("/api/v1/installation/reporting/diagnostics", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const body = yield* fromPromise(() => jsonBody(c, true));
-        yield* fromPromise(() =>
-          onlyKeys(body, [
-            "category",
-            "error_name",
-            "error_stack",
-            "operation",
-            "platform",
-            "provider_failure_class",
-          ]),
-        );
-        const input = yield* fromPromise(() => {
-          const category = body.category;
-          const operation = body.operation;
-          const platform = body.platform;
-          if (!isDiagnosticCategory(category)) {
-            throw new CoreApiError(
-              400,
-              "validation_error",
-              "category must be one of the documented diagnostic categories.",
-            );
-          }
-          if (!isOperationCategory(operation)) {
-            throw new CoreApiError(
-              400,
-              "validation_error",
-              "operation must be one of the documented operation categories.",
-            );
-          }
-          if (platform !== undefined && !isPlatform(platform)) {
-            throw new CoreApiError(
-              400,
-              "validation_error",
-              "platform must be a supported Platform.",
-            );
-          }
-          const rawFailureClass = body.provider_failure_class;
-          if (rawFailureClass !== undefined && !isProviderFailureClass(rawFailureClass)) {
-            throw new CoreApiError(
-              400,
-              "validation_error",
-              "provider_failure_class must be one of the documented Provider classes.",
-            );
-          }
-          return {
-            category,
-            ...(rawFailureClass === undefined ? {} : { failureClass: rawFailureClass }),
-            error: {
-              name: typeof body.error_name === "string" ? body.error_name : "Error",
-              stack: typeof body.error_stack === "string" ? body.error_stack : undefined,
-            },
-            handled: true,
-            occurredAt: new Date().toISOString(),
-            operation,
-            platform,
-          };
-        });
-        const queued = yield* withReporting(c.env, dependencies, (service) =>
-          service.enqueueDiagnostic(input),
-        );
-        scheduleReportingDelivery(c, dependencies);
-        return jsonResponse(
-          {
-            accepted: queued === "queued",
-            reason: queued === "queued" ? "queued" : "category_disabled",
-          } satisfies DiagnosticBody,
-          202,
-          c.get("requestId"),
-        );
-      }),
-    ),
+  registerMutation(app, reporting.ingestDiagnosticReport, (c, { body }) =>
+    Effect.gen(function* () {
+      const queued = yield* withReporting(c.env, dependencies, (service) =>
+        service.enqueueDiagnostic({
+          category: body.category,
+          ...(body.provider_failure_class === undefined
+            ? {}
+            : { failureClass: body.provider_failure_class }),
+          error: { name: body.error_name ?? "Error", stack: body.error_stack },
+          handled: true,
+          occurredAt: new Date().toISOString(),
+          operation: body.operation,
+          platform: body.platform,
+        }),
+      );
+      scheduleReportingDelivery(c, dependencies);
+      return {
+        replayed: false,
+        value: {
+          accepted: queued === "queued",
+          reason: queued === "queued" ? "queued" : "category_disabled",
+        } satisfies DiagnosticBody,
+      };
+    }),
   );
 }
 

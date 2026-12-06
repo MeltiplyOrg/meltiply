@@ -1,5 +1,5 @@
 import type { DatabaseError, RequestContext } from "@meltiply/domain";
-import { Effect, type Layer } from "effect";
+import { Effect, Predicate, type Layer } from "effect";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 
@@ -23,6 +23,7 @@ import {
   VerbatimJson,
   type MutationOperation,
   type QueryOperation,
+  type StrictJson,
 } from "./operation";
 
 type MutationResult<Success> = [Success] extends [undefined]
@@ -32,7 +33,9 @@ type MutationResult<Success> = [Success] extends [undefined]
 type GuardFailure = CoreApiError | DatabaseError;
 
 const noStoreHeaders = { "Cache-Control": "no-store" };
-const codeOverride = z.enum(["invalid_request", "invalid_range"]);
+const codeOverride = z.enum(["invalid_request", "invalid_range", "operator_confirmation_required"]);
+
+type ValidationCode = "invalid_request" | "validation_error" | "invalid_operator_resolution";
 
 const pathParameterPattern = /\{(\w+)\}/g;
 const snakeSeparatorPattern = /_(\w)/g;
@@ -41,15 +44,11 @@ function honoParameter(name: string): string {
   return name.replace(snakeSeparatorPattern, (_match, letter: string) => letter.toUpperCase());
 }
 
-function honoPath(path: string): string {
-  return `/api/v1${path.replace(pathParameterPattern, (_match, name: string) => `:${honoParameter(name)}`)}`;
+function honoPath(path: string, base = "/api/v1"): string {
+  return `${base}${path.replace(pathParameterPattern, (_match, name: string) => `:${honoParameter(name)}`)}`;
 }
 
-function invalidInput(
-  error: z.ZodError,
-  code: "invalid_request" | "validation_error",
-  order: readonly string[] = [],
-) {
+function invalidInput(error: z.ZodError, code: ValidationCode, order: readonly string[] = []) {
   const rank = (issue: z.core.$ZodIssue) => {
     const index = order.indexOf(String(issue.path[0]));
     return issue.path.length === 0 || index < 0 ? order.length : index;
@@ -67,7 +66,7 @@ function invalidInput(
 function parseInput<Output>(
   schema: z.ZodType<Output>,
   value: Awaited<ReturnType<typeof jsonBody>> | undefined,
-  code: "invalid_request" | "validation_error",
+  code: ValidationCode,
 ): Output {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
@@ -91,13 +90,38 @@ function readParams<Output>(
   return parseInput(schema, value, "invalid_request");
 }
 
-async function readBody<Output>(
+async function strictJsonBody(
   c: Context<ApiWorkerEnvironment>,
-  schema: z.ZodType<Output>,
-  optional: boolean,
-  unprocessable: MutationOperation["unprocessableBody"],
-): Promise<Output> {
-  const body = schema instanceof z.ZodUndefined ? undefined : await jsonBody(c, optional);
+  strict: StrictJson,
+): ReturnType<typeof jsonBody> {
+  if (c.req.header("Content-Type")?.split(";", 1)[0] !== "application/json") {
+    throw new CoreApiError(415, "unsupported_media_type", strict.unsupportedMedia);
+  }
+  try {
+    const value: unknown = await c.req.json();
+    if (!Predicate.isObject(value)) {
+      throw new TypeError("body is not an object");
+    }
+    return value;
+  } catch {
+    throw new CoreApiError(400, strict.invalid.code, strict.invalid.message);
+  }
+}
+
+async function readBody<Params, Body>(
+  c: Context<ApiWorkerEnvironment>,
+  operation: MutationOperation<Params, Body>,
+  params: Params,
+): Promise<Body> {
+  const schema = operation.body instanceof z.ZodType ? operation.body : operation.body(params);
+  const { strictJson } = operation;
+  const body =
+    schema instanceof z.ZodUndefined
+      ? undefined
+      : strictJson
+        ? await strictJsonBody(c, strictJson)
+        : await jsonBody(c, Boolean(operation.bodyOptional || operation.blankBody));
+  const unprocessable = operation.unprocessableBody;
   if (unprocessable) {
     const result = schema.safeParse(body);
     if (result.success) return result.data;
@@ -108,9 +132,22 @@ async function readBody<Output>(
         result.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
     );
   }
+  if (strictJson) return parseInput(schema, body, strictJson.invalid.code);
   const shape = objectShape(schema);
   if (body && shape) onlyKeys(body, Object.keys(shape.shape));
   return parseInput(schema, body, "validation_error");
+}
+
+function readKey(c: Context<ApiWorkerEnvironment>, operation: MutationOperation): string {
+  if (operation.keyless) return "";
+  if (!operation.strictJson) return idempotencyKey(c);
+  const key = operation.strictJson.key.safeParse(c.req.header("Idempotency-Key") ?? "");
+  if (key.success) return key.data;
+  throw new CoreApiError(
+    400,
+    "idempotency_key_required",
+    key.error.issues[0]?.message ?? "A valid Idempotency-Key is required.",
+  );
 }
 
 function queryInput<Output>(
@@ -166,7 +203,7 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
   resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, never>,
   hooks: QueryHooks<Params, Success, Failure, R> = {},
 ): void {
-  app.on(operation.method.toUpperCase(), honoPath(operation.path), (c) => {
+  app.on(operation.method.toUpperCase(), honoPath(operation.path, operation.base), (c) => {
     const response = runRouteEffect(
       c,
       Effect.gen(function* () {
@@ -236,17 +273,15 @@ export function registerMutation<Params, Body, Success, Failure, R = never>(
   resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, never>,
   guards: MutationGuards<Params, Body, RequestContext | R> = {},
 ): void {
-  app.on(operation.method.toUpperCase(), honoPath(operation.path), (c) =>
+  app.on(operation.method.toUpperCase(), honoPath(operation.path, operation.base), (c) =>
     runRouteEffect(
       c,
       Effect.gen(function* () {
         if (guards.before) yield* guards.before(c);
         const params = yield* fromPromise(() => readParams(c, operation.path, operation.params));
-        const body = yield* fromPromise(() =>
-          readBody(c, operation.body, Boolean(operation.bodyOptional), operation.unprocessableBody),
-        );
+        const body = yield* fromPromise(() => readBody(c, operation, params));
         if (guards.beforeKey) yield* guards.beforeKey(c, { body, params });
-        const key = operation.keyless ? "" : yield* fromPromise(() => idempotencyKey(c));
+        const key = yield* fromPromise(() => readKey(c, operation));
         const result = yield* handle(c, { body, idempotencyKey: key, params });
         const replayed =
           result instanceof NoContentResult || result instanceof VerbatimJson

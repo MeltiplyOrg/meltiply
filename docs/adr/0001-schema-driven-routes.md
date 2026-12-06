@@ -55,9 +55,19 @@ query parameters, empty or binary responses, or public operations, extends
 `operation.ts`, `register.ts`, and the generator together. Replace a shared component,
 such as an error response, only once every family using it is migrated.
 
-## Documented exception
+## Documented exceptions
 
 `GET /api/auth/setup-status` is not derived from a schema. It sits on the Better Auth
 surface (`/api/auth`), outside the `/api/v1` routes the generator owns, and its public
 policy lives in `auth-policy.ts`. `openapi.yaml` keeps its hand-written entry, and the
 conformance test pins it, so the route cannot drift unnoticed.
+
+The operator route (`POST /operator/v1/distributions/{id}/reconciliation`) and the four
+flow explorer routes (`GET /api/v1/flows/*`) are validated by schemas in
+`contract/operator.ts` and `contract/flows.ts` but are deliberately absent from
+`routeFamilies` and `openapi.yaml`. The operator route answers only on the Cloudflare
+Access host and outside `/api/v1`, and the flow explorer exists only in local and test
+builds. `internal-operations.node.test.ts` fails if either appears in the public
+contract. The operator operation carries its own transport rules (`base`, `strictJson`):
+`application/json` only, and an 8 to 128 printable ASCII `Idempotency-Key`, unlike the
+shared 1 to 200 character key that `/api/v1` mutations accept.

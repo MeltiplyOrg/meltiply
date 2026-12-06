@@ -11,6 +11,7 @@
   to the shared Workspace, surviving verification. Omission keeps the derived default.
 - **Breaking:** [contract-change:94857cdb78745dc6563843ea2ce46e78b894320b607526523845151edccf2e1c]
   [contract-change:b148b85bcee5609c168d4b423273ed07497cb2e25de832c06e21ffd5869addaa]
+  [contract-change:876a8da8df2a02e84ad9dcdff196c98f617ec94657abf96dd3bcfa475071c498]
   `PUT /publishing-preferences` request: `signature_templates[].position` is now
   optional and unconstrained (the new `SignatureTemplateInput` request schema)
   and `notifications.channels.email.recipients` no longer declares
@@ -20,6 +21,13 @@
   only because the compatibility check treats a removed request type as
   incompatible. Clients need no migration; no deprecation window applies.
   Responses (`SignatureTemplate.position` stays a required integer >= 0) are unchanged.
+- Correct the `/installation/reporting` contract to what the server accepts. The three
+  paths document the optional `X-Workspace-ID` header. The two idempotent mutations take
+  an `Idempotency-Key` of 1 to 200 characters (the new `ReportingIdempotencyKey`
+  parameter) instead of the shared 8 to 128 printable ASCII characters. `error_name` and
+  `error_stack` of `DiagnosticReportSubmission` no longer declare `maxLength`, and the
+  server ignores either when it is not a string. These are request-side relaxations of
+  what the server already did; clients need no migration.
 - All other additions are additive; existing operations and required fields are unchanged.
 
 ## 1.0.0 - 2026-11-03

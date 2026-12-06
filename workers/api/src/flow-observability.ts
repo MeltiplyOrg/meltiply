@@ -1,8 +1,8 @@
 import { Effect, Predicate } from "effect";
 import { requireActor } from "./authorization";
 import type { EffectTransactionClient } from "@meltiply/database";
-import { isoDateTime, isoDateTimeOrNull, isUuid } from "@meltiply/domain";
-import type { Hono } from "hono";
+import { isoDateTime, isoDateTimeOrNull } from "@meltiply/domain";
+import type { Context, Hono } from "hono";
 import {
   createFlowLedgerRecorder,
   exportOtlpSpan,
@@ -12,9 +12,13 @@ import {
 
 export { exportOtlpSpan, flowDatabaseAvailable, flowExplorerEnabled };
 
+import { CoreApiError } from "./api-errors";
+import * as flows from "./contract/flows";
+import type { FlowGraphRecord, FlowRunRecord, FlowStepRecord } from "./contract/flows";
+import { registerQuery } from "./contract/register";
 import { lazyWithSystemTransactionEffect } from "./database-module";
+import { fromPromise } from "./effect/route";
 import type { ApiWorkerEnvironment, ApiWorkerEnv } from "./env";
-import { errorResponse, jsonResponse } from "./responses";
 
 async function runWithSystemTransaction<T, E>(
   env: ApiWorkerEnv,
@@ -23,35 +27,7 @@ async function runWithSystemTransaction<T, E>(
   return Effect.runPromise(lazyWithSystemTransactionEffect(env, operation));
 }
 
-interface FlowNodeDefinition {
-  key: string;
-  label: string;
-  kind:
-    | "client"
-    | "edge"
-    | "api"
-    | "service"
-    | "database"
-    | "queue"
-    | "workflow"
-    | "storage"
-    | "provider"
-    | "auth";
-}
-
-interface FlowEdgeDefinition {
-  from: string;
-  to: string;
-  label: string;
-  flows: string[];
-}
-
-interface FlowGraph {
-  nodes: FlowNodeDefinition[];
-  edges: FlowEdgeDefinition[];
-}
-
-const FLOW_NODES: FlowNodeDefinition[] = [
+const FLOW_NODES: FlowGraphRecord["nodes"] = [
   { key: "browser", label: "Browser (React app)", kind: "client" },
   { key: "edge", label: "Cloudflare Edge", kind: "edge" },
   { key: "api", label: "API Worker", kind: "api" },
@@ -68,7 +44,7 @@ const FLOW_NODES: FlowNodeDefinition[] = [
   { key: "providers", label: "Social providers", kind: "provider" },
 ];
 
-const FLOW_EDGES: FlowEdgeDefinition[] = [
+const FLOW_EDGES: FlowGraphRecord["edges"] = [
   { from: "browser", to: "edge", label: "HTTPS request", flows: ["all"] },
   { from: "edge", to: "api", label: "route to Worker", flows: ["all"] },
   { from: "edge", to: "cache", label: "cached response", flows: ["read"] },
@@ -86,51 +62,10 @@ const FLOW_EDGES: FlowEdgeDefinition[] = [
   { from: "api", to: "providers", label: "provider API call", flows: ["publish", "analytics"] },
 ];
 
-export const flowGraph = (): FlowGraph => ({
+export const flowGraph = (): FlowGraphRecord => ({
   edges: FLOW_EDGES,
   nodes: FLOW_NODES,
 });
-
-interface FlowRunRecord {
-  created_at: string;
-  duration_ms: number | null;
-  entrypoint: string;
-  environment: string;
-  error_code: string | null;
-  finished_at: string | null;
-  id: string;
-  metadata: Record<string, unknown>;
-  org_id: string | null;
-  request_id: string;
-  retryable: boolean | null;
-  started_at: string;
-  status: string;
-  trace_id: string;
-}
-
-interface FlowStepRecord {
-  attempt: number;
-  duration_ms: number | null;
-  error_code: string | null;
-  finished_at: string | null;
-  id: string;
-  job_id: string | null;
-  metadata: Record<string, unknown>;
-  node_key: string;
-  node_type: string;
-  operation: string;
-  org_id: string | null;
-  parent_step_id: string | null;
-  provider: string | null;
-  queue_name: string | null;
-  request_id: string | null;
-  retryable: boolean | null;
-  service: string;
-  started_at: string;
-  status: string;
-  trace_id: string;
-  workflow_id: string | null;
-}
 
 interface FlowRunRow extends Record<string, unknown> {
   created_at: string | Date;
@@ -399,112 +334,112 @@ export function flowRecorderFor(env: ApiWorkerEnv): FlowRecorder {
   return recorder;
 }
 
-export function registerFlowRoutes(app: Hono<ApiWorkerEnvironment>): void {
-  app.get("/api/v1/flows/graph", (c) => {
-    if (!flowExplorerEnabled(c.env)) {
-      return errorResponse(c.get("requestId"), 404, "not_found", "The route was not found.");
-    }
-    return jsonResponse(flowGraph(), 200, c.get("requestId"));
-  });
+const flowNotFound = new CoreApiError(404, "not_found", "The route was not found.");
 
-  app.get("/api/v1/flows/runs", async (c) => {
-    if (!flowExplorerEnabled(c.env)) {
-      return errorResponse(c.get("requestId"), 404, "not_found", "The route was not found.");
-    }
-    if (!flowDatabaseAvailable(c.env)) {
-      return jsonResponse({ runs: [] }, 200, c.get("requestId"));
-    }
-    const limit = Math.min(
-      Math.max(Math.trunc(Number(c.req.query("limit") ?? "50")) || 50, 1),
-      200,
-    );
-    const environment = c.req.query("environment");
-    const status = c.req.query("status");
-    const orgId = requireActor(c).workspace.id;
-    const runs = await runWithSystemTransaction(c.env, (client) =>
+const flowExplorerGate = (c: Context<ApiWorkerEnvironment>) =>
+  flowExplorerEnabled(c.env) ? Effect.void : Effect.fail(flowNotFound);
+
+export function registerFlowRoutes(app: Hono<ApiWorkerEnvironment>): void {
+  const gate = { before: flowExplorerGate };
+
+  registerQuery(app, flows.getFlowGraph, () => Effect.sync(flowGraph), undefined, gate);
+
+  registerQuery(
+    app,
+    flows.listFlowRuns,
+    (c, _params, { environment, limit, status }) =>
       Effect.gen(function* () {
-        const parameters: unknown[] = [orgId];
-        const clauses: string[] = [`org_id = $1`];
-        if (environment) {
-          parameters.push(environment);
-          clauses.push(`environment = $${parameters.length}`);
-        }
-        if (status) {
-          parameters.push(status);
-          clauses.push(`status = $${parameters.length}`);
-        }
-        parameters.push(limit);
-        const result = yield* client.query<FlowRunRow>(
-          `SELECT id, environment, trace_id, request_id, org_id, entrypoint, status,
+        if (!flowDatabaseAvailable(c.env)) return { runs: [] };
+        const orgId = requireActor(c).workspace.id;
+        const runs = yield* fromPromise(() =>
+          runWithSystemTransaction(c.env, (client) =>
+            Effect.gen(function* () {
+              const parameters: unknown[] = [orgId];
+              const clauses: string[] = [`org_id = $1`];
+              if (environment) {
+                parameters.push(environment);
+                clauses.push(`environment = $${parameters.length}`);
+              }
+              if (status) {
+                parameters.push(status);
+                clauses.push(`status = $${parameters.length}`);
+              }
+              parameters.push(limit);
+              const result = yield* client.query<FlowRunRow>(
+                `SELECT id, environment, trace_id, request_id, org_id, entrypoint, status,
                   error_code, retryable, started_at, finished_at, duration_ms, metadata, created_at
              FROM flow_runs
              WHERE ${clauses.join(" AND ")}
              ORDER BY created_at DESC
              LIMIT $${parameters.length}`,
-          parameters,
+                parameters,
+              );
+              return result.rows.map(runRowToRecord);
+            }),
+          ),
         );
-        return result.rows.map(runRowToRecord);
+        return { runs };
       }),
-    );
-    return jsonResponse({ runs }, 200, c.get("requestId"));
-  });
+    undefined,
+    gate,
+  );
 
-  app.get("/api/v1/flows/runs/:runId", async (c) => {
-    if (!flowExplorerEnabled(c.env)) {
-      return errorResponse(c.get("requestId"), 404, "not_found", "The route was not found.");
-    }
-    if (!flowDatabaseAvailable(c.env)) {
-      return errorResponse(c.get("requestId"), 404, "not_found", "The route was not found.");
-    }
-    const runId = c.req.param("runId");
-    if (!isUuid(runId)) {
-      return errorResponse(c.get("requestId"), 404, "not_found", "The route was not found.");
-    }
-    const orgId = requireActor(c).workspace.id;
-    const run = await runWithSystemTransaction(c.env, (client) =>
-      client
-        .query<FlowRunRow>(
-          `SELECT id, environment, trace_id, request_id, org_id, entrypoint, status,
+  registerQuery(
+    app,
+    flows.getFlowRun,
+    (c, { run_id: runId }) =>
+      Effect.gen(function* () {
+        if (!flowDatabaseAvailable(c.env) || runId === null)
+          return yield* Effect.fail(flowNotFound);
+        const orgId = requireActor(c).workspace.id;
+        const run = yield* fromPromise(() =>
+          runWithSystemTransaction(c.env, (client) =>
+            client
+              .query<FlowRunRow>(
+                `SELECT id, environment, trace_id, request_id, org_id, entrypoint, status,
                   error_code, retryable, started_at, finished_at, duration_ms, metadata, created_at
              FROM flow_runs
              WHERE id = $1
                AND org_id = $2`,
-          [runId, orgId],
-        )
-        .pipe(Effect.map((result) => (result.rows[0] ? runRowToRecord(result.rows[0]) : null))),
-    );
-    if (!run) {
-      return errorResponse(c.get("requestId"), 404, "not_found", "The route was not found.");
-    }
-    return jsonResponse({ run }, 200, c.get("requestId"));
-  });
+                [runId, orgId],
+              )
+              .pipe(
+                Effect.map((result) => (result.rows[0] ? runRowToRecord(result.rows[0]) : null)),
+              ),
+          ),
+        );
+        return run ? { run } : yield* Effect.fail(flowNotFound);
+      }),
+    undefined,
+    gate,
+  );
 
-  app.get("/api/v1/flows/runs/:runId/steps", async (c) => {
-    if (!flowExplorerEnabled(c.env)) {
-      return errorResponse(c.get("requestId"), 404, "not_found", "The route was not found.");
-    }
-    if (!flowDatabaseAvailable(c.env)) {
-      return jsonResponse({ steps: [] }, 200, c.get("requestId"));
-    }
-    const runId = c.req.param("runId");
-    if (!isUuid(runId)) {
-      return jsonResponse({ steps: [] }, 200, c.get("requestId"));
-    }
-    const orgId = requireActor(c).workspace.id;
-    const steps = await runWithSystemTransaction(c.env, (client) =>
-      client
-        .query<FlowStepRow>(
-          `SELECT id, run_id, parent_step_id, org_id, node_key, node_type, service, operation,
+  registerQuery(
+    app,
+    flows.listFlowSteps,
+    (c, { run_id: runId }) =>
+      Effect.gen(function* () {
+        if (!flowDatabaseAvailable(c.env) || runId === null) return { steps: [] };
+        const orgId = requireActor(c).workspace.id;
+        const steps = yield* fromPromise(() =>
+          runWithSystemTransaction(c.env, (client) =>
+            client
+              .query<FlowStepRow>(
+                `SELECT id, run_id, parent_step_id, org_id, node_key, node_type, service, operation,
                   status, attempt, request_id, trace_id, job_id, workflow_id, queue_name, provider,
                   started_at, finished_at, duration_ms, error_code, retryable, metadata
              FROM flow_steps
              WHERE run_id = $1
                AND org_id = $2
              ORDER BY started_at, id`,
-          [runId, orgId],
-        )
-        .pipe(Effect.map((result) => result.rows.map(stepRowToRecord))),
-    );
-    return jsonResponse({ steps }, 200, c.get("requestId"));
-  });
+                [runId, orgId],
+              )
+              .pipe(Effect.map((result) => result.rows.map(stepRowToRecord))),
+          ),
+        );
+        return { steps };
+      }),
+    undefined,
+    gate,
+  );
 }

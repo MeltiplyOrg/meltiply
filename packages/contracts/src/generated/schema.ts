@@ -803,7 +803,16 @@ export interface paths {
     "/installation/reporting": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -836,7 +845,16 @@ export interface paths {
     "/installation/reporting/feedback": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -866,7 +884,16 @@ export interface paths {
     "/installation/reporting/diagnostics": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2578,12 +2605,15 @@ export interface components {
             operation: components["schemas"]["OperationCategory"];
             platform?: components["schemas"]["Platform"];
             provider_failure_class?: components["schemas"]["ProviderFailureClass"];
-            /** @description Error type name; sanitized to a plain identifier. */
+            /**
+             * @description Error type name; sanitized to a plain identifier. A value that is not a string
+             *     is replaced with `Error`.
+             */
             error_name?: string;
             /**
              * @description Raw stack text. Only allowlisted application frames survive
              *     sanitization; messages, URLs, query strings and identifiers are
-             *     dropped before transport.
+             *     dropped before transport. A value that is not a string is ignored.
              */
             error_stack?: string;
         };
@@ -4078,6 +4108,12 @@ export interface components {
     parameters: {
         IdempotencyKey: string;
         /**
+         * @description Retry key for an installation-reporting mutation. The server trims the
+         *     value and requires 1 to 200 characters; it does not restrict the
+         *     character set. Other mutations keep the stricter shared rule.
+         */
+        ReportingIdempotencyKey: string;
+        /**
          * @description Optional shared-Workspace selection for the authenticated caller. The
          *     server validates the caller's org_members membership before it becomes
          *     the actor and RLS claim. An installation has exactly one shared
@@ -5286,7 +5322,16 @@ export interface operations {
     getReportingPolicy: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -5309,7 +5354,20 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+                /**
+                 * @description Retry key for an installation-reporting mutation. The server trims the
+                 *     value and requires 1 to 200 characters; it does not restrict the
+                 *     character set. Other mutations keep the stricter shared rule.
+                 */
+                "Idempotency-Key": components["parameters"]["ReportingIdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -5339,7 +5397,16 @@ export interface operations {
     getReportingFeedback: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -5362,7 +5429,20 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+                /**
+                 * @description Retry key for an installation-reporting mutation. The server trims the
+                 *     value and requires 1 to 200 characters; it does not restrict the
+                 *     character set. Other mutations keep the stricter shared rule.
+                 */
+                "Idempotency-Key": components["parameters"]["ReportingIdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -5392,7 +5472,16 @@ export interface operations {
     ingestDiagnosticReport: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Optional shared-Workspace selection for the authenticated caller. The
+                 *     server validates the caller's org_members membership before it becomes
+                 *     the actor and RLS claim. An installation has exactly one shared
+                 *     Workspace, so a mismatched UUID fails with 403 `workspace_forbidden`.
+                 *     When absent, the shared Workspace is selected automatically.
+                 */
+                "X-Workspace-ID"?: components["parameters"]["XWorkspaceId"];
+            };
             path?: never;
             cookie?: never;
         };

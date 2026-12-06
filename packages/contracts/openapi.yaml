@@ -1257,6 +1257,8 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
   /installation/reporting:
+    parameters:
+      - $ref: "#/components/parameters/XWorkspaceId"
     get:
       tags: [Installation]
       operationId: getReportingPolicy
@@ -1290,7 +1292,7 @@ paths:
         override or a missing destination is never presented as working
         reporting.
       parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/ReportingIdempotencyKey"
       requestBody:
         required: true
         content:
@@ -1315,6 +1317,8 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
   /installation/reporting/feedback:
+    parameters:
+      - $ref: "#/components/parameters/XWorkspaceId"
     get:
       tags: [Installation]
       operationId: getReportingFeedback
@@ -1345,7 +1349,7 @@ paths:
         "prefer not to say", shares nothing. A retry reuses the recorded logical
         identity instead of creating a second response.
       parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/ReportingIdempotencyKey"
       requestBody:
         required: true
         content:
@@ -1370,6 +1374,8 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
   /installation/reporting/diagnostics:
+    parameters:
+      - $ref: "#/components/parameters/XWorkspaceId"
     post:
       tags: [Installation]
       operationId: ingestDiagnosticReport
@@ -3105,6 +3111,18 @@ components:
         minLength: 8
         maxLength: 128
         pattern: '^[\x20-\x7E]+$'
+    ReportingIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Retry key for an installation-reporting mutation. The server trims the
+        value and requires 1 to 200 characters; it does not restrict the
+        character set. Other mutations keep the stricter shared rule.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
     XWorkspaceId:
       name: X-Workspace-ID
       in: header
@@ -4261,15 +4279,15 @@ components:
           $ref: "#/components/schemas/ProviderFailureClass"
         error_name:
           type: string
-          maxLength: 80
-          description: Error type name; sanitized to a plain identifier.
+          description: |
+            Error type name; sanitized to a plain identifier. A value that is not a string
+            is replaced with `Error`.
         error_stack:
           type: string
-          maxLength: 8192
           description: |
             Raw stack text. Only allowlisted application frames survive
             sanitization; messages, URLs, query strings and identifiers are
-            dropped before transport.
+            dropped before transport. A value that is not a string is ignored.
     DiagnosticReportReceipt:
       type: object
       additionalProperties: false

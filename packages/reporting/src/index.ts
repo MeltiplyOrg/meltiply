@@ -5,11 +5,13 @@ export {
   type ReportingDestination,
 } from "./configuration";
 export {
+  DIAGNOSTIC_CATEGORIES,
   DISCOVERY_SOURCES,
   isDiagnosticCategory,
   isDiscoverySource,
   isOperationCategory,
   isProviderFailureClass,
+  OPERATION_CATEGORIES,
   REPORTING_DISCLOSURE_VERSION,
   REPORTING_MAX_DELIVERY_BATCH,
   REPORTING_SCHEMA_VERSION,

@@ -12,6 +12,8 @@ interface InlineHeader {
 }
 
 interface Operation<Params, Success> {
+  // Host-restricted operations live outside `/api/v1`; their paths are relative to this base.
+  readonly base?: `/${string}`;
   readonly path: `/${string}`;
   readonly operationId: string;
   readonly summary: string;
@@ -41,6 +43,18 @@ export interface QueryOperation<
   readonly redirect?: { readonly status: RedirectStatus; readonly description: string };
 }
 
+// A body schema that needs the path parameters, such as a confirmation naming the resource.
+// The method form keeps families of mixed operations assignable.
+type BodyFor<Params, Body> = { bodyFor(params: Params): z.ZodType<Body> }["bodyFor"];
+
+// Transport rules of a host-restricted mutation: only `application/json`, its own error codes,
+// and its own Idempotency-Key rule.
+export interface StrictJson {
+  readonly unsupportedMedia: string;
+  readonly invalid: { readonly code: "invalid_operator_resolution"; readonly message: string };
+  readonly key: z.ZodType<string>;
+}
+
 export interface MutationOperation<
   Params = unknown,
   Body = unknown,
@@ -48,8 +62,13 @@ export interface MutationOperation<
 > extends Operation<Params, Success> {
   readonly method: "delete" | "patch" | "post" | "put";
   readonly status: 200 | 201 | 202 | 204;
-  readonly body: z.ZodType<Body>;
+  readonly body: z.ZodType<Body> | BodyFor<Params, Body>;
   readonly bodyOptional?: boolean;
+  // The server reads a blank body as an empty object, though the contract still requires one.
+  readonly blankBody?: boolean;
+  readonly strictJson?: StrictJson;
+  // The Idempotency-Key parameter component, when the shared one does not describe the rule.
+  readonly idempotencyParameter?: string;
   // The operation takes no Idempotency-Key: its own credential makes a retry safe.
   readonly keyless?: boolean;
   readonly unprocessableBody?: { readonly message?: string };

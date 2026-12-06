@@ -71,7 +71,7 @@ function successHeaders(operation: QueryOperation | MutationOperation) {
 function idempotencyParameters(operation: QueryOperation | MutationOperation) {
   return operation.method === "get" || operation.keyless
     ? []
-    : [reference("parameters", "IdempotencyKey")];
+    : [reference("parameters", operation.idempotencyParameter ?? "IdempotencyKey")];
 }
 
 function goneResponse(operation: QueryOperation | MutationOperation) {
@@ -82,7 +82,9 @@ function goneResponse(operation: QueryOperation | MutationOperation) {
 
 function route(tag: string, operation: QueryOperation | MutationOperation) {
   const body =
-    operation.method !== "get" && objectShape(operation.body) ? operation.body : undefined;
+    operation.method !== "get" && operation.body instanceof z.ZodType && objectShape(operation.body)
+      ? operation.body
+      : undefined;
   const bodyRequired = operation.method === "get" ? true : !operation.bodyOptional;
   const query = operation.method === "get" ? objectShape(operation.query) : undefined;
   const redirect = operation.method === "get" ? operation.redirect : undefined;

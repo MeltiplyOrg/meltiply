@@ -19,7 +19,7 @@ export function requireActor(c: Context<ApiWorkerEnvironment>): ResolvedActor {
   return actor;
 }
 
-export function requireInstallationOwnerEffect(
+function requireInstallationOwnerEffect(
   actor: ResolvedActor,
   message = "The installation owner role is required.",
 ): Effect.Effect<void, CoreApiError> {

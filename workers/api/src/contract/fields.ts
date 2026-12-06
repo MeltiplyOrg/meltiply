@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { controlCharactersPattern, isRfc3339, unsafePostTextPattern } from "../validation";
 
-export type IssueCode = "invalid_range" | "invalid_request";
+export type IssueCode = "invalid_range" | "invalid_request" | "operator_confirmation_required";
 
 const integerPattern = /^\d+$/;
 export const unknownField = "The request contains an unknown field.";

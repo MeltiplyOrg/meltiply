@@ -8,6 +8,7 @@ import { onboardingRoutes } from "./onboarding";
 import type { RouteFamily } from "./operation";
 import { preferencesRoutes } from "./preferences";
 import { queueRoutes } from "./queues";
+import { reportingRoutes } from "./reporting";
 import { platformRoutes } from "./platforms";
 import { postRoutes } from "./posts";
 import { workspaceRoutes } from "./workspaces";
@@ -26,4 +27,5 @@ export const routeFamilies: readonly RouteFamily[] = [
   workspaceRoutes,
   installationRoutes,
   onboardingRoutes,
+  reportingRoutes,
 ];

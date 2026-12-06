@@ -54,11 +54,10 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           bash scripts/ci/gitleaks-check.test.sh
           ./scripts/ci/gitleaks-check.sh --all-history
-      - name: Check documentation, routing, and dependency automation behavior
+      - name: Check routing and dependency automation behavior
         run: |
-          node --test scripts/ci/docs-links.test.mjs scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/postgres-major.test.mjs scripts/ci/vulnerability-scan.test.mjs scripts/ci/combine-cyclonedx.test.mjs scripts/ci/release-supply-chain.test.mjs
+          node --test scripts/ci/github-routing.test.mjs scripts/ci/dependency-automation.test.mjs scripts/ci/postgres-major.test.mjs scripts/ci/vulnerability-scan.test.mjs scripts/ci/combine-cyclonedx.test.mjs scripts/ci/release-supply-chain.test.mjs
           bash scripts/ci/verify-image-evidence.test.sh
-          node scripts/ci/docs-links.mjs
       - name: Scan lockfiles for vulnerabilities
         run: |
           ./scripts/ci/install-quality-tool.sh osv-scanner

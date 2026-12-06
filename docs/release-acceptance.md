@@ -1,10 +1,9 @@
 # MVP release acceptance
 
 Use this checklist to decide whether an exact release candidate can serve persistent
-live users under [STATE.md](STATE.md). Checked items apply only to the candidate
-identified in the evidence below; they do not establish live acceptance. The
-[capability inventory](frontend-capabilities.md) defines the shipped scope; this
-checklist does not add features.
+live users. Checked items apply only to the candidate identified in the evidence below;
+they do not establish live acceptance. The route tree in `frontend/app/src/routes/`
+defines the shipped scope; this checklist does not add features.
 
 ## Scope, evidence, and safety
 
@@ -39,7 +38,7 @@ real credentials, app review, external mail delivery, or actual publication.
 - [ ] The full application gate passes on the candidate (`cloudflare-full`, or an
       applicable extended lane that includes `bun run cloudflare:check`).
 - [ ] `frontend-full` and `frontend-ui` pass for browser journeys and actual-surface
-      coverage described in [frontend verification](frontend-verification.md).
+      coverage under `frontend/app/e2e/`.
 - [ ] `publishing-flow`, `publishing-browser`, and `publishing-queues` pass for durable
       publication, browser behavior, and weekly allocation.
 - [ ] `device-authorization`, `object-storage`, and the applicable portable-caching
@@ -323,5 +322,5 @@ from this checklist. Use isolated clones for destructive recovery drills.
       duplicate-publication, false-success, or recovery defect remains; other release
       blockers have an explicit disposition rather than being hidden by a green CI gate.
 - [ ] The release owner records the go/no-go decision, accepted scope and limitations,
-      rollback/forward-recovery path, and evidence references. Switch `STATE.md` to
-      `production` only when acceptance is signed off and live persistent operation begins.
+      rollback/forward-recovery path, and evidence references. Switch the project state in
+      `AGENTS.md` to `production` only when acceptance is signed off and live persistent operation begins.

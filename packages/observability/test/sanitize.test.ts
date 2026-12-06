@@ -9,7 +9,9 @@ function failure(name: string, message: string, stack?: string, cause?: unknown)
   return error;
 }
 
-function unreadable(property: string, target: object = {}) {
+function unreadable(property: string): Record<string, unknown>;
+function unreadable<T extends object>(property: string, target: T): T;
+function unreadable(property: string, target: object = {}): object {
   return Object.defineProperty(target, property, {
     enumerable: true,
     get() {
@@ -124,7 +126,7 @@ describe("sanitizeRecord", () => {
   });
 
   it("an unreadable property", () => {
-    expect(sanitizeRecord(unreadable("value") as Record<string, unknown>)).toEqual({
+    expect(sanitizeRecord(unreadable("value"))).toEqual({
       value: "[Unreadable]",
     });
   });
@@ -231,7 +233,7 @@ describe("errorDiagnostic", () => {
   });
 
   it("an unreadable stack", () => {
-    const error = unreadable("stack", failure("TypeError", "boom")) as Error;
+    const error = unreadable("stack", failure("TypeError", "boom"));
 
     expect(errorDiagnostic(error)).toEqual({
       error: { fingerprint: "fc8529cc622ce842", message: "boom", name: "TypeError" },
@@ -239,7 +241,7 @@ describe("errorDiagnostic", () => {
   });
 
   it("an unreadable cause", () => {
-    const error = unreadable("cause", failure("TypeError", "boom")) as Error;
+    const error = unreadable("cause", failure("TypeError", "boom"));
 
     expect(errorDiagnostic(error)).toEqual({
       error: {

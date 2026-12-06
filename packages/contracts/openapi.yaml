@@ -799,6 +799,10 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /workspaces/{workspaceId}/invitations/{invitationId}:
     parameters:
       - $ref: "#/components/parameters/WorkspaceIdPath"
@@ -862,6 +866,10 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /workspace-invitations/{token}:
     parameters:
       - $ref: "#/components/parameters/InvitationToken"
@@ -913,6 +921,12 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "410":
+          description: Invitation has been revoked or has expired.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           $ref: "#/components/responses/RateLimited"
   /workspaces/{workspaceId}/members:

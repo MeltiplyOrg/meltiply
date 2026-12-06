@@ -1,4 +1,4 @@
-import type { RequestContext } from "@meltiply/domain";
+import type { DatabaseError, RequestContext } from "@meltiply/domain";
 import { Effect, type Layer } from "effect";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
@@ -20,6 +20,7 @@ import {
   objectShape,
   NoContentResult,
   RedirectTo,
+  VerbatimJson,
   type MutationOperation,
   type QueryOperation,
 } from "./operation";
@@ -27,6 +28,8 @@ import {
 type MutationResult<Success> = [Success] extends [undefined]
   ? { replayed: boolean; value?: undefined }
   : IdempotentResult<Success>;
+
+type GuardFailure = CoreApiError | DatabaseError;
 
 const noStoreHeaders = { "Cache-Control": "no-store" };
 const codeOverride = z.enum(["invalid_request", "invalid_range"]);
@@ -127,11 +130,28 @@ function queryInput<Output>(
   return schema.safeParse(value);
 }
 
-interface QueryHooks<Params, Success, Failure, R> {
+// Authorization that legacy routes ran before (`before`) or between (`beforeQuery`) input checks.
+interface QueryGuards<Params, R> {
+  readonly before?: (c: Context<ApiWorkerEnvironment>) => Effect.Effect<void, GuardFailure, R>;
+  readonly beforeQuery?: (
+    c: Context<ApiWorkerEnvironment>,
+    params: Params,
+  ) => Effect.Effect<void, GuardFailure, R>;
+}
+
+interface MutationGuards<Params, Body, R> {
+  readonly before?: (c: Context<ApiWorkerEnvironment>) => Effect.Effect<void, GuardFailure, R>;
+  readonly beforeKey?: (
+    c: Context<ApiWorkerEnvironment>,
+    input: { body: Body; params: Params },
+  ) => Effect.Effect<void, GuardFailure, R>;
+}
+
+interface QueryHooks<Params, Success, Failure, R> extends QueryGuards<Params, RequestContext | R> {
   readonly onInvalidQuery?: (
     c: Context<ApiWorkerEnvironment>,
     params: Params,
-  ) => Effect.Effect<Success | RedirectTo, Failure, RequestContext | R>;
+  ) => Effect.Effect<Success | RedirectTo | VerbatimJson, Failure, RequestContext | R>;
   readonly settleInBackground?: boolean;
 }
 
@@ -142,7 +162,7 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
     c: Context<ApiWorkerEnvironment>,
     params: Params,
     query: Query,
-  ) => Effect.Effect<Success | RedirectTo, Failure, RequestContext | R>,
+  ) => Effect.Effect<Success | RedirectTo | VerbatimJson, Failure, RequestContext | R>,
   resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, never>,
   hooks: QueryHooks<Params, Success, Failure, R> = {},
 ): void {
@@ -150,7 +170,9 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
     const response = runRouteEffect(
       c,
       Effect.gen(function* () {
+        if (hooks.before) yield* hooks.before(c);
         const params = yield* fromPromise(() => readParams(c, operation.path, operation.params));
+        if (hooks.beforeQuery) yield* hooks.beforeQuery(c, params);
         const parsed = queryInput(c, operation.query, operation.blankQuery);
         const value = parsed.success
           ? yield* handle(c, params, parsed.data)
@@ -166,6 +188,14 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
               );
         if (value instanceof RedirectTo) {
           return Response.redirect(value.location, operation.redirect?.status ?? 302);
+        }
+        if (value instanceof VerbatimJson) {
+          return jsonResponse(
+            value.body,
+            200,
+            c.get("requestId"),
+            operation.noStore ? noStoreHeaders : undefined,
+          );
         }
         if (operation.conditional) {
           return yield* fromPromise(() => conditionalJsonResponse(c, value));
@@ -198,20 +228,30 @@ export function registerMutation<Params, Body, Success, Failure, R = never>(
   handle: (
     c: Context<ApiWorkerEnvironment>,
     input: { body: Body; idempotencyKey: string; params: Params },
-  ) => Effect.Effect<MutationResult<Success> | NoContentResult, Failure, RequestContext | R>,
+  ) => Effect.Effect<
+    MutationResult<Success> | NoContentResult | VerbatimJson,
+    Failure,
+    RequestContext | R
+  >,
   resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, never>,
+  guards: MutationGuards<Params, Body, RequestContext | R> = {},
 ): void {
   app.on(operation.method.toUpperCase(), honoPath(operation.path), (c) =>
     runRouteEffect(
       c,
       Effect.gen(function* () {
+        if (guards.before) yield* guards.before(c);
         const params = yield* fromPromise(() => readParams(c, operation.path, operation.params));
         const body = yield* fromPromise(() =>
           readBody(c, operation.body, Boolean(operation.bodyOptional), operation.unprocessableBody),
         );
-        const key = yield* fromPromise(() => idempotencyKey(c));
+        if (guards.beforeKey) yield* guards.beforeKey(c, { body, params });
+        const key = operation.keyless ? "" : yield* fromPromise(() => idempotencyKey(c));
         const result = yield* handle(c, { body, idempotencyKey: key, params });
-        const replayed = result instanceof NoContentResult ? result.wasReplayed : result.replayed;
+        const replayed =
+          result instanceof NoContentResult || result instanceof VerbatimJson
+            ? result.wasReplayed
+            : result.replayed;
         const headers = {
           ...idempotencyHeaders(replayed),
           ...(operation.noStore ? noStoreHeaders : {}),
@@ -219,7 +259,12 @@ export function registerMutation<Params, Body, Success, Failure, R = never>(
         if (result instanceof NoContentResult || operation.status === 204) {
           return noContentResponse(c.get("requestId"), headers);
         }
-        return jsonResponse(result.value, operation.status, c.get("requestId"), headers);
+        return jsonResponse(
+          result instanceof VerbatimJson ? result.body : result.value,
+          operation.status,
+          c.get("requestId"),
+          headers,
+        );
       }),
       resolveLayer?.(c.env),
     ),

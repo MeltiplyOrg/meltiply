@@ -104,6 +104,23 @@ export function integerQuery<Documented extends z.ZodType>(
   }, documented);
 }
 
+export function textQuery(name: string, maximum: number, description?: string) {
+  const rule = `${name} must contain at most ${maximum} non-control characters.`;
+  const documented = z.string().max(maximum);
+  return z.preprocess(
+    (raw, context) => {
+      const text = z.string().safeParse(raw);
+      if (!text.success) return raw;
+      const trimmed = text.data.trim();
+      if (trimmed.length > maximum || controlCharactersPattern.test(trimmed)) {
+        context.addIssue({ code: "custom", input: raw, message: rule });
+      }
+      return trimmed === "" ? undefined : trimmed;
+    },
+    (description ? documented.meta({ description }) : documented).optional(),
+  );
+}
+
 export function booleanQuery(name: string) {
   return z.preprocess((raw, context) => {
     if (raw === "true") return true;

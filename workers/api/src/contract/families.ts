@@ -3,11 +3,14 @@ import { assetRoutes } from "./assets";
 import { brandProfileRoutes } from "./brand-profiles";
 import { calendarRoutes, distributionRoutes } from "./distributions";
 import { inboxRoutes } from "./inbox";
+import { installationRoutes } from "./installation";
+import { onboardingRoutes } from "./onboarding";
 import type { RouteFamily } from "./operation";
 import { preferencesRoutes } from "./preferences";
 import { queueRoutes } from "./queues";
 import { platformRoutes } from "./platforms";
 import { postRoutes } from "./posts";
+import { workspaceRoutes } from "./workspaces";
 
 export const routeFamilies: readonly RouteFamily[] = [
   brandProfileRoutes,
@@ -20,4 +23,7 @@ export const routeFamilies: readonly RouteFamily[] = [
   inboxRoutes,
   preferencesRoutes,
   queueRoutes,
+  workspaceRoutes,
+  installationRoutes,
+  onboardingRoutes,
 ];

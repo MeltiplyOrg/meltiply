@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { routeFamilies } from "../src/contract/families";
 import {
+  ErrorEnvelope,
   objectShape,
   type ErrorStatus,
   type MutationOperation,
@@ -85,7 +86,10 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
     ...(operation.public ? { security: [] } : {}),
     method: operation.method,
     path: operation.path,
-    parameters: operation.method === "get" ? [] : [reference("parameters", "IdempotencyKey")],
+    parameters:
+      operation.method === "get" || operation.keyless
+        ? []
+        : [reference("parameters", "IdempotencyKey")],
     request: {
       ...(params ? { params } : {}),
       ...(query ? { query } : {}),
@@ -104,6 +108,9 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
         : {}),
       ...(conditional ? { 304: { description: "Not modified." } } : {}),
       ...(noContent ? { 204: { description: noContent.description } } : {}),
+      ...(operation.gone
+        ? { 410: { description: operation.gone, content: content(ErrorEnvelope) } }
+        : {}),
       ...Object.fromEntries(
         operation.errors.map((status) => [status, reference("responses", errorResponses[status])]),
       ),
@@ -168,9 +175,12 @@ function withoutDefaultRequired(value: Json): Json {
 }
 
 function isPublic(family: RouteFamily, path: string): boolean {
-  return family.operations
-    .filter((operation) => operation.path === path)
-    .every((operation) => operation.public);
+  return (
+    family.workspaceHeader === false ||
+    family.operations
+      .filter((operation) => operation.path === path)
+      .every((operation) => operation.public)
+  );
 }
 
 function familyNodes(family: RouteFamily): ContractNode[] {
@@ -212,18 +222,19 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       });
       return [[method, { ...operation, parameters: own.length > 0 ? own : undefined }] as const];
     });
+    const pathParameters = [
+      ...[
+        ...(family.workspaceFirst && !isPublic(family, path) ? ["XWorkspaceId"] : []),
+        ...shared,
+        ...(!family.workspaceFirst && !isPublic(family, path) ? ["XWorkspaceId"] : []),
+      ].map((name) => reference("parameters", name)),
+      ...inline.values(),
+    ];
     return {
       section: "paths" as const,
       name: path,
       value: {
-        parameters: [
-          ...[
-            ...(family.workspaceFirst && !isPublic(family, path) ? ["XWorkspaceId"] : []),
-            ...shared,
-            ...(!family.workspaceFirst && !isPublic(family, path) ? ["XWorkspaceId"] : []),
-          ].map((name) => reference("parameters", name)),
-          ...inline.values(),
-        ],
+        ...(pathParameters.length > 0 ? { parameters: pathParameters } : {}),
         ...Object.fromEntries(operations),
       },
     };
@@ -241,7 +252,8 @@ function familyNodes(family: RouteFamily): ContractNode[] {
       value,
     })),
   ].flatMap((node) =>
-    node.section === "schemas" && family.externalSchemas?.includes(node.name)
+    node.section === "schemas" &&
+    (node.name === ErrorEnvelope.meta()?.id || family.externalSchemas?.includes(node.name))
       ? []
       : [
           {
@@ -263,6 +275,12 @@ export function contractDrift(
     const prefixes = [family.prefix, ...(family.additionalPrefixes ?? [])];
     const stray = Object.keys(paths)
       .filter((path) => prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)))
+      .filter(
+        (path) =>
+          !(family.excludedPrefixes ?? []).some(
+            (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+          ),
+      )
       .filter((path) => !generated.some((node) => node.section === "paths" && node.name === path))
       .map((name) => ({ section: "paths" as const, name, value: undefined }));
     return [

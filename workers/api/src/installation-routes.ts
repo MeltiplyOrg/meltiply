@@ -1,10 +1,5 @@
 import { Effect } from "effect";
-import {
-  codePointLength,
-  INSTALLATION_SEAT_LIMIT,
-  isoDateTime,
-  isoDateTimeOrNull,
-} from "@meltiply/domain";
+import { INSTALLATION_SEAT_LIMIT, isoDateTime, isoDateTimeOrNull } from "@meltiply/domain";
 import type { EffectTransactionClient } from "@meltiply/database";
 import type { DatabaseError } from "@meltiply/domain";
 import type { Hono } from "hono";
@@ -13,31 +8,22 @@ import type { ResolvedActor } from "./actor-types";
 import { CoreApiError } from "./api-errors";
 import { auditActorFromResolved, recordWorkspaceAuditEffect } from "./audit";
 import {
+  installationOwnerGuard,
   normalizeWorkspaceRole,
   requireActor,
-  requireInstallationOwnerEffect,
   requireWorkspaceAdminEffect,
 } from "./authorization";
+import * as installation from "./contract/installation";
+import { NoContentResult, VerbatimJson } from "./contract/operation";
+import { registerMutation, registerQuery } from "./contract/register";
+import * as workspaces from "./contract/workspaces";
 import { betterAuthFor, checkAuthRateLimit } from "./better-auth";
 import { withSystemTransactionEffect } from "./database";
-import { fromPromise } from "./effect/route";
-import { runRouteEffect } from "./effect/runtime";
 import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
-import { idempotencyHeaders, jsonResponse, noContentResponse } from "./responses";
 import { firstRowEffect } from "./rows";
 import { requireSeatCapacityEffect, seatUsageEffect } from "./seats";
-import {
-  idempotencyKey,
-  integerParam,
-  jsonBody,
-  onlyKeys,
-  optionalStringField,
-  stringField,
-  textParam,
-  uuidParam,
-} from "./validation";
 
 interface AccountLifecycleBody {
   status: "active" | "suspended";
@@ -175,80 +161,57 @@ function reauthenticateEffect(
 }
 
 export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): void {
-  app.get("/api/v1/installation", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        yield* requireWorkspaceAdminEffect(actor);
-        const body = yield* withSystemTransactionEffect(c.env, (client) =>
-          Effect.gen(function* () {
-            const usage = yield* seatUsageEffect(client, actor.workspace.id);
-            const owner = yield* client.query<{ id: string }>(
-              "SELECT id FROM users WHERE installation_owner LIMIT 1",
+  registerQuery(app, installation.getInstallation, (c) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      yield* requireWorkspaceAdminEffect(actor);
+      const body = yield* withSystemTransactionEffect(c.env, (client) =>
+        Effect.gen(function* () {
+          const usage = yield* seatUsageEffect(client, actor.workspace.id);
+          const owner = yield* client.query<{ id: string }>(
+            "SELECT id FROM users WHERE installation_owner LIMIT 1",
+          );
+          const workspace = yield* client.query<{
+            created_at: Date | string;
+            id: string;
+            name: string;
+            slug: string;
+            updated_at: Date | string;
+          }>("SELECT id, name, slug, created_at, updated_at FROM organizations WHERE id = $1", [
+            actor.workspace.id,
+          ]);
+          const row = workspace.rows[0];
+          if (!row) {
+            return yield* Effect.fail(
+              new CoreApiError(404, "workspace_not_found", "The workspace was not found."),
             );
-            const workspace = yield* client.query<{
-              created_at: Date | string;
-              id: string;
-              name: string;
-              slug: string;
-              updated_at: Date | string;
-            }>("SELECT id, name, slug, created_at, updated_at FROM organizations WHERE id = $1", [
-              actor.workspace.id,
-            ]);
-            const row = workspace.rows[0];
-            if (!row) {
-              return yield* Effect.fail(
-                new CoreApiError(404, "workspace_not_found", "The workspace was not found."),
-              );
-            }
-            return {
-              installation_owner_user_id: owner.rows[0]?.id ?? actor.userId,
-              invitations_pending: usage.pendingInvitations,
-              members_active: usage.activeMembers,
-              seat_limit: INSTALLATION_SEAT_LIMIT,
-              seats_used: usage.used,
-              workspace: {
-                created_at: isoDateTime(row.created_at),
-                id: row.id,
-                name: row.name,
-                role: actor.role,
-                slug: row.slug,
-                updated_at: isoDateTime(row.updated_at),
-              },
-            } satisfies InstallationBody;
-          }),
-        );
-        return jsonResponse(body, 200, c.get("requestId"));
-      }),
-    ),
+          }
+          return {
+            installation_owner_user_id: owner.rows[0]?.id ?? actor.userId,
+            invitations_pending: usage.pendingInvitations,
+            members_active: usage.activeMembers,
+            seat_limit: INSTALLATION_SEAT_LIMIT,
+            seats_used: usage.used,
+            workspace: {
+              created_at: isoDateTime(row.created_at),
+              id: row.id,
+              name: row.name,
+              role: actor.role,
+              slug: row.slug,
+              updated_at: isoDateTime(row.updated_at),
+            },
+          } satisfies InstallationBody;
+        }),
+      );
+      return body;
+    }),
   );
 
-  app.get("/api/v1/workspaces/:workspaceId/audit", (c) =>
-    runRouteEffect(
-      c,
+  registerQuery(
+    app,
+    workspaces.listWorkspaceAudit,
+    (c, { workspaceId }, { action, limit, offset, q: search, target_type: targetType }) =>
       Effect.gen(function* () {
-        const actor = requireActor(c);
-        const workspaceId = yield* fromPromise(() =>
-          uuidParam(c.req.param("workspaceId"), "workspace_id"),
-        );
-        yield* requireWorkspaceAdminEffect(actor);
-        if (workspaceId !== actor.workspace.id) {
-          return yield* Effect.fail(
-            new CoreApiError(404, "workspace_not_found", "The workspace was not found."),
-          );
-        }
-        const limit = yield* fromPromise(() =>
-          integerParam(c.req.query("limit"), "limit", 50, 1, 100),
-        );
-        const offset = yield* fromPromise(() =>
-          integerParam(c.req.query("offset"), "offset", 0, 0, 1_000_000),
-        );
-        const action = yield* fromPromise(() => textParam(c.req.query("action"), "action", 100));
-        const targetType = yield* fromPromise(() =>
-          textParam(c.req.query("target_type"), "target_type", 64),
-        );
-        const search = yield* fromPromise(() => textParam(c.req.query("q"), "q", 100));
         const entries = yield* withSystemTransactionEffect(c.env, (client) =>
           client
             .query<AuditRow>(
@@ -274,54 +237,48 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
               })),
             ),
         );
-        return jsonResponse(
-          {
-            entries: entries.rows.map((row) => ({
-              action: row.action,
-              actor: {
-                display_name: row.actor_display_name,
-                email: row.actor_email,
-              },
-              after: row.after_state,
-              before: row.before_state,
-              created_at: isoDateTime(row.created_at),
-              id: row.id,
-              request_id: row.request_id,
-              target_id: row.target_id,
-              target_type: row.target_type,
-            })),
-            has_more: entries.hasMore,
-            limit,
-            offset,
-          },
-          200,
-          c.get("requestId"),
-        );
+        return new VerbatimJson({
+          entries: entries.rows.map((row) => ({
+            action: row.action,
+            actor: {
+              display_name: row.actor_display_name,
+              email: row.actor_email,
+            },
+            after: row.after_state,
+            before: row.before_state,
+            created_at: isoDateTime(row.created_at),
+            id: row.id,
+            request_id: row.request_id,
+            target_id: row.target_id,
+            target_type: row.target_type,
+          })),
+          has_more: entries.hasMore,
+          limit,
+          offset,
+        });
       }),
-    ),
-  );
-
-  app.post("/api/v1/installation/members/:memberId/suspend", (c) =>
-    runRouteEffect(
-      c,
-      Effect.gen(function* () {
-        const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const memberId = yield* fromPromise(() => uuidParam(c.req.param("memberId"), "member_id"));
-        const body = yield* fromPromise(() => jsonBody(c, true));
-        yield* fromPromise(() => onlyKeys(body, ["reason"]));
-        const reason = yield* fromPromise(() => {
-          const value = optionalStringField(body, "reason");
-          if (value !== undefined && value !== null && codePointLength(value) > 500) {
-            throw new CoreApiError(
-              400,
-              "validation_error",
-              "reason must be at most 500 characters.",
+    undefined,
+    {
+      beforeQuery: (c, { workspaceId }) =>
+        Effect.gen(function* () {
+          const actor = requireActor(c);
+          yield* requireWorkspaceAdminEffect(actor);
+          if (workspaceId !== actor.workspace.id) {
+            return yield* Effect.fail(
+              new CoreApiError(404, "workspace_not_found", "The workspace was not found."),
             );
           }
-          return value ?? null;
-        });
-        const key = yield* fromPromise(() => idempotencyKey(c));
+        }),
+    },
+  );
+
+  registerMutation(
+    app,
+    installation.suspendInstallationMember,
+    (c, { body, idempotencyKey: key, params: { memberId } }) =>
+      Effect.gen(function* () {
+        const actor = requireActor(c);
+        const reason = body.reason ?? null;
         const requestHash = yield* hashIdempotencyRequestEffect(
           JSON.stringify({ memberId, reason }),
         );
@@ -374,21 +331,18 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
               return { body: lifecycleBody(member), status: 200 };
             }),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.post("/api/v1/installation/members/:memberId/reactivate", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    installation.reactivateInstallationMember,
+    (c, { idempotencyKey: key, params: { memberId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const memberId = yield* fromPromise(() => uuidParam(c.req.param("memberId"), "member_id"));
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ memberId }));
         const result = yield* idempotentInstallationMutation(
           c.env,
@@ -431,26 +385,18 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
               };
             }),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.delete("/api/v1/installation/members/:memberId", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    installation.deleteInstallationMember,
+    (c, { body: { confirm_email: confirmEmail }, idempotencyKey: key, params: { memberId } }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const memberId = yield* fromPromise(() => uuidParam(c.req.param("memberId"), "member_id"));
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["confirm_email"]));
-        const confirmEmail = yield* fromPromise(() =>
-          stringField(body, "confirm_email").trim().toLowerCase(),
-        );
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(
           JSON.stringify({ confirmEmail, memberId }),
         );
@@ -497,34 +443,18 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
               return { body: null, status: 204 };
             }),
         );
-        return noContentResponse(c.get("requestId"), idempotencyHeaders(result.replayed));
+        return new NoContentResult(result.replayed);
       }),
-    ),
+    undefined,
+    { before: installationOwnerGuard },
   );
 
-  app.post("/api/v1/installation/ownership-transfer", (c) =>
-    runRouteEffect(
-      c,
+  registerMutation(
+    app,
+    installation.transferInstallationOwnership,
+    (c, { body: { target_user_id: targetUserId }, idempotencyKey: key }) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        yield* requireInstallationOwnerEffect(actor);
-        const body = yield* fromPromise(() => jsonBody(c));
-        yield* fromPromise(() => onlyKeys(body, ["password", "target_user_id"]));
-        const targetUserId = yield* fromPromise(() =>
-          uuidParam(stringField(body, "target_user_id"), "target_user_id"),
-        );
-        const password = yield* fromPromise(() => stringField(body, "password"));
-        if (targetUserId === actor.userId) {
-          return yield* Effect.fail(
-            new CoreApiError(
-              409,
-              "owner_transfer_invalid",
-              "Choose another member to receive ownership.",
-            ),
-          );
-        }
-        yield* reauthenticateEffect(c.env, actor, password);
-        const key = yield* fromPromise(() => idempotencyKey(c));
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ targetUserId }));
         const result = yield* idempotentInstallationMutation(
           c.env,
@@ -587,10 +517,25 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
               };
             }),
         );
-        return jsonResponse(result.body, result.status, c.get("requestId"), {
-          ...idempotencyHeaders(result.replayed),
-        });
+        return new VerbatimJson(result.body, result.replayed);
       }),
-    ),
+    undefined,
+    {
+      before: installationOwnerGuard,
+      beforeKey: (c, { body }) =>
+        Effect.gen(function* () {
+          const actor = requireActor(c);
+          if (body.target_user_id === actor.userId) {
+            return yield* Effect.fail(
+              new CoreApiError(
+                409,
+                "owner_transfer_invalid",
+                "Choose another member to receive ownership.",
+              ),
+            );
+          }
+          yield* reauthenticateEffect(c.env, actor, body.password);
+        }),
+    },
   );
 }

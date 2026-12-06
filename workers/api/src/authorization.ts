@@ -37,6 +37,13 @@ export function requireWorkspaceAdminEffect(
     : Effect.fail(new CoreApiError(403, "workspace_admin_required", message));
 }
 
+// Pre-validation guard: the Installation Owner check legacy routes ran before reading input.
+export function installationOwnerGuard(
+  c: Context<ApiWorkerEnvironment>,
+): Effect.Effect<void, CoreApiError> {
+  return requireInstallationOwnerEffect(requireActor(c));
+}
+
 const queueMembershipPathPattern = /^\/api\/v1\/queues\/[^/]+\/posts\/[^/]+$/;
 
 const CONTENT_WRITE_PREFIXES = [

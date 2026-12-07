@@ -1,34 +1,48 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createConnection } from "node:net";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
 import test from "node:test";
 
-const container = "meltiply-alchemy-spike-postgres-test";
-const postgresUrl = "postgres://postgres:postgres@127.0.0.1:55433/postgres";
-
+const postgresImage = "postgres:18.7-alpine";
 const docker = (args, options = {}) => execFileSync("docker", args, { stdio: "pipe", ...options });
 
-function waitForPostgres() {
-  return new Promise((resolve, reject) => {
-    const logs = spawn("docker", ["logs", "--follow", container], {
-      stdio: ["ignore", "pipe", "pipe"],
+function probeTcp(port) {
+  return new Promise((resolveProbe) => {
+    const socket = createConnection({ host: "127.0.0.1", port });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolveProbe(true);
     });
-    let output = "";
-    let ready = false;
-    const onData = (chunk) => {
-      output += String(chunk);
-      if (!ready && output.includes("database system is ready to accept connections")) {
-        ready = true;
-        logs.kill();
-        resolve();
-      }
-    };
-    logs.stdout.on("data", onData);
-    logs.stderr.on("data", onData);
-    logs.on("error", reject);
-    logs.on("exit", (code) => {
-      if (!ready) reject(new Error(`PostgreSQL logs exited before readiness: ${code}`));
+    socket.once("error", () => {
+      socket.destroy();
+      resolveProbe(false);
     });
   });
+}
+
+async function waitForPostgres(container, port) {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const ready = spawnSync(
+      "docker",
+      ["exec", container, "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "postgres"],
+      { stdio: "ignore" },
+    );
+    if (ready.status === 0 && (await probeTcp(port))) return;
+    await new Promise((done) => setTimeout(done, 150));
+  }
+  throw new Error(`PostgreSQL container ${container} did not become ready on 127.0.0.1:${port}`);
+}
+
+function mappedPort(container) {
+  const output = String(docker(["port", container, "5432/tcp"])).trim();
+  const match = output.match(/:(\d+)\s*$/m);
+  if (!match) throw new Error(`Could not resolve mapped port for ${container}: ${output}`);
+  return Number(match[1]);
 }
 
 test("Alchemy async and Effect-native bundles run on self-hosted Miniflare 5", async (ctx) => {
@@ -36,7 +50,23 @@ test("Alchemy async and Effect-native bundles run on self-hosted Miniflare 5", a
     ctx.skip("Docker is required for the Postgres/Hyperdrive probe");
     return;
   }
-  spawnSync("docker", ["rm", "-f", container], { stdio: "ignore" });
+  const container = `meltiply-alchemy-spike-pg-${process.pid}-${randomUUID().slice(0, 8)}`;
+  const password = randomBytes(16).toString("hex");
+  const dataDirectory = mkdtempSync(resolve(tmpdir(), "meltiply-alchemy-spike-"));
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    delete process.env.SPIKE_POSTGRES_URL;
+    spawnSync("docker", ["rm", "-f", container], { stdio: "ignore" });
+    rmSync(dataDirectory, { recursive: true, force: true });
+  };
+  const onSignal = (signal) => {
+    cleanup();
+    process.exit(signal === "SIGINT" ? 130 : 143);
+  };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
   try {
     docker([
       "run",
@@ -44,16 +74,17 @@ test("Alchemy async and Effect-native bundles run on self-hosted Miniflare 5", a
       "--name",
       container,
       "-e",
-      "POSTGRES_PASSWORD=postgres",
+      `POSTGRES_PASSWORD=${password}`,
       "-p",
-      "55433:5432",
-      "postgres:18-alpine",
+      "127.0.0.1:0:5432",
+      postgresImage,
     ]);
-    await waitForPostgres();
+    const port = mappedPort(container);
+    await waitForPostgres(container, port);
 
-    process.env.SPIKE_POSTGRES_URL = postgresUrl;
+    process.env.SPIKE_POSTGRES_URL = `postgres://postgres:${password}@127.0.0.1:${port}/postgres`;
     const { runSpike } = await import("./alchemy-spike/run.mjs");
-    const result = await runSpike();
+    const result = await runSpike({ dataDirectory });
     assert.equal(result.miniflare, "5.20261129.0-beta");
     assert.deepEqual(result.compatibility, { date: "2026-11-29", flags: ["nodejs_compat"] });
     assert.equal(result.results.length, 2);
@@ -69,7 +100,8 @@ test("Alchemy async and Effect-native bundles run on self-hosted Miniflare 5", a
     assert.equal(result.results[0].body.form, "async");
     assert.equal(result.results[1].body.form, "effect");
   } finally {
-    delete process.env.SPIKE_POSTGRES_URL;
-    spawnSync("docker", ["rm", "-f", container], { stdio: "ignore" });
+    process.off("SIGINT", onSignal);
+    process.off("SIGTERM", onSignal);
+    cleanup();
   }
 });

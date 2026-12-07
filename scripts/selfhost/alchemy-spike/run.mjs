@@ -1,5 +1,4 @@
-import { readdirSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
@@ -8,23 +7,26 @@ import { buildSpikeBundles } from "./build.mjs";
 const root = resolve(import.meta.dirname, "../../..");
 const compatibility = { date: "2026-11-29", flags: ["nodejs_compat"] };
 
-function moduleFiles(scriptPath) {
+function moduleFiles(scriptPath, manifestFiles) {
   const directory = dirname(scriptPath);
   const entry = basename(scriptPath);
   const ordered = [entry];
-  for (const file of readdirSync(directory).sort()) {
-    if (file !== entry && file.endsWith(".js")) ordered.push(file);
+  for (const file of manifestFiles
+    .map((item) => item.path)
+    .filter((item) => item !== entry && item.endsWith(".js"))
+    .sort()) {
+    ordered.push(file);
   }
   return ordered.map((file) => ({ type: "ESModule", path: resolve(directory, file) }));
 }
 
-function spikeWorker(name, scriptPath, kind) {
+function spikeWorker(name, scriptPath, kind, manifestFiles) {
   const queue = `${name}-queue`;
   const durableClass = kind === "effect" ? "SpikeEffectDurableObject" : "SpikeDurableObject";
   return {
     name,
     modulesRoot: dirname(scriptPath),
-    modules: moduleFiles(scriptPath),
+    modules: moduleFiles(scriptPath, manifestFiles),
     compatibilityDate: compatibility.date,
     compatibilityFlags: compatibility.flags,
     r2Buckets: { SPIKE_R2: `${name}-assets` },
@@ -58,9 +60,21 @@ async function probe(worker, label) {
   return { label, status: response.status, body };
 }
 
-export async function runSpike() {
-  await buildSpikeBundles();
-  const data = await mkdtemp(resolve(tmpdir(), "meltiply-alchemy-spike-"));
+export async function runSpike(options = {}) {
+  const built = await buildSpikeBundles();
+  const data = options.dataDirectory ?? mkdtempSync(resolve(tmpdir(), "meltiply-alchemy-spike-"));
+  const ownsData = options.dataDirectory === undefined;
+  const removeData = () => {
+    if (ownsData) rmSync(data, { recursive: true, force: true });
+  };
+  const onSignal = (signal) => {
+    removeData();
+    process.exit(signal === "SIGINT" ? 130 : 143);
+  };
+  if (ownsData) {
+    process.once("SIGINT", onSignal);
+    process.once("SIGTERM", onSignal);
+  }
   const runtime = new Miniflare(
     convertV4MiniflareOptions({
       host: "127.0.0.1",
@@ -74,11 +88,13 @@ export async function runSpike() {
           "async-spike",
           resolve(root, "dist/alchemy-spike/asyncBundle/async-entry.js"),
           "async",
+          built.written.asyncBundle,
         ),
         spikeWorker(
           "effect-spike",
           resolve(root, "dist/alchemy-spike/effectBundle/effect-entry.js"),
           "effect",
+          built.written.effectBundle,
         ),
       ],
     }),
@@ -92,8 +108,12 @@ export async function runSpike() {
     }
     return { miniflare: "5.20261129.0-beta", compatibility, results };
   } finally {
+    if (ownsData) {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+    }
     await runtime.dispose();
-    await rm(data, { recursive: true, force: true });
+    removeData();
   }
 }
 

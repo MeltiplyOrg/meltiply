@@ -6,14 +6,14 @@ Accepted
 
 ## Context
 
-Issue `#216` built one async-handler Worker and one Effect-native Worker with Alchemy `2.0.0-beta.88`'s real Rolldown `WorkerBundle` pipeline and ran both on self-hosted Miniflare `5.20261129.0-beta` (`workerd`, compatibility date `2026-11-29`, flag `nodejs_compat`). The automated probe is [the self-host spike test](../../scripts/selfhost/alchemy-spike.test.mjs). It uses local R2, queue delivery, SQLite Durable Objects, Workflows, and PostgreSQL `18-alpine` behind a Hyperdrive-shaped connection-string binding. Its ephemeral PostgreSQL container is removed in `finally`.
+Issue `#216` built one async-handler Worker and one Effect-native Worker with Alchemy `2.0.0-beta.88`'s real Rolldown `WorkerBundle` pipeline and ran both on self-hosted Miniflare `5.20261129.0-beta` (`workerd`, compatibility date `2026-11-29`, flag `nodejs_compat`). The automated probe is [the self-host spike test](../../scripts/selfhost/alchemy-spike.test.mjs). It uses local R2, queue delivery, SQLite Durable Objects, Workflows, and PostgreSQL `18.7-alpine` bound on loopback (`127.0.0.1` ephemeral port) behind a Hyperdrive-shaped connection-string binding. Its ephemeral PostgreSQL container and Miniflare temp directory are cleaned up on exit and on `SIGINT`/`SIGTERM`.
 
 Measured artifacts:
 
 | Bundle        | JavaScript modules |                                                        Entry bytes / SHA-256 |        Source-map bytes |
 | ------------- | ------------------ | ---------------------------------------------------------------------------: | ----------------------: |
-| async handler | 1                  |  98,861 / `da6629852763f0e07538a6ca308101178c87d2569ea620d9e52352f2fc77624a` |                 314,172 |
-| Effect-native | 6                  | 657,612 / `23edad00d030176a92ee4a13e83102ad1910bb0c619802baa36fc95a450ff533` | 9,133,713 across 5 maps |
+| async handler | 1                  |  97,271 / `a23a56e70fef52e8d3bee92e1fd9ae73616b996a93e687f28125fb6077bc64a7` |                 310,583 |
+| Effect-native | 6                  | 657,620 / `4bb9ac46f1d56a6ec41dc4c3aacb81d2282df6c82dc5545395a43c24a37a764b` | 9,137,382 across 5 maps |
 
 The Effect-native artifact's non-entry JavaScript chunks total 145,801 bytes: `rolldown-runtime-*.js`, shared Effect chunks, and Node builtin compatibility chunks.
 
@@ -60,4 +60,4 @@ The measured local binding set has no unsupported result: R2, queues, SQLite Dur
 
 ## Verification
 
-`node --test scripts/selfhost/alchemy-spike.test.mjs` builds both bundles through Alchemy, starts Miniflare 5 and PostgreSQL 18, and asserts every measured pass in the table. The measured run output is retained locally at `/tmp/wt216-final-run.json`; bundle measurements are in `dist/alchemy-spike/manifest.json`, which remains generated and uncommitted.
+`node --test scripts/selfhost/alchemy-spike.test.mjs` builds both bundles through Alchemy, starts Miniflare 5 and PostgreSQL `18.7-alpine` on a loopback ephemeral port, and asserts every measured pass in the table. Reproducible bundle measurements are emitted to the gitignored `dist/alchemy-spike/manifest.json`.

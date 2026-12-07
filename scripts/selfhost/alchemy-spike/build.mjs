@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -9,8 +9,11 @@ import { WorkerBundle } from "@alchemy.run/cloudflare/Workers/Sources/Rolldown";
 const root = resolve(import.meta.dirname, "../../..");
 const outdir = resolve(root, "dist/alchemy-spike");
 const compatibility = { date: "2026-11-29", flags: ["nodejs_compat"] };
+const contentBytes = (content) =>
+  ArrayBuffer.isView(content) ? content.byteLength : Buffer.byteLength(content, "utf8");
 
 export async function buildSpikeBundles() {
+  await rm(outdir, { recursive: true, force: true });
   await mkdir(outdir, { recursive: true });
   const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
   const program = Effect.gen(function* () {
@@ -48,13 +51,14 @@ export async function buildSpikeBundles() {
   const written = {};
   for (const [name, bundle] of Object.entries(bundles)) {
     const directory = resolve(outdir, name);
+    await rm(directory, { recursive: true, force: true });
     await mkdir(directory, { recursive: true });
     written[name] = [];
     for (const file of bundle.files) {
       const target = resolve(directory, file.path);
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, file.content);
-      written[name].push({ path: file.path, bytes: file.content.length, hash: file.hash });
+      written[name].push({ path: file.path, bytes: contentBytes(file.content), hash: file.hash });
     }
   }
   await writeFile(

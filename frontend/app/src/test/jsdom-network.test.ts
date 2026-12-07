@@ -8,8 +8,16 @@ let origin = "";
 
 beforeAll(async () => {
   server = createServer((request, response) => {
-    response.writeHead(200, { "content-type": "text/html" });
-    response.end(`<html><body>${request.url}</body></html>`);
+    if (request.url === "/from-url") {
+      response.writeHead(200, { "content-type": "text/html" });
+      response.end("<html><body>from-url-ok</body></html>");
+    } else if (request.url === "/xhr") {
+      response.writeHead(200, { "content-type": "text/plain" });
+      response.end("xhr-ok");
+    } else {
+      response.writeHead(404, { "content-type": "text/plain" });
+      response.end("not-found");
+    }
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
@@ -30,7 +38,7 @@ afterAll(async () => {
 describe("jsdom network stack", () => {
   it("completes JSDOM.fromURL without hanging", async () => {
     const dom = await JSDOM.fromURL(`${origin}/from-url`);
-    expect(dom.window.document.body.textContent).toContain("/from-url");
+    expect(dom.window.document.body.textContent).toContain("from-url-ok");
   });
 
   it("completes XMLHttpRequest without hanging", async () => {
@@ -49,6 +57,6 @@ describe("jsdom network stack", () => {
       request.open("GET", `${origin}/xhr`);
       request.send();
     });
-    expect(result).toContain("/xhr");
+    expect(result).toContain("xhr-ok");
   });
 });

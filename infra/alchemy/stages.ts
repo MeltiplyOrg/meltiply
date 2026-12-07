@@ -1,4 +1,4 @@
-const alchemyStageNamePattern = /^[a-z0-9]+(?:[-_a-z0-9]+)*$/;
+const alchemyStageNamePattern = /^[a-z0-9][-_a-z0-9]*$/;
 
 const developmentStagePattern = /^dev_[a-z0-9](?:[a-z0-9_-]{0,30}[a-z0-9])?$/;
 const pullRequestStagePattern = /^pr-([1-9][0-9]*)$/;
@@ -39,10 +39,12 @@ export function parseStageName(stage: string): ParsedStage {
   }
   const pullRequest = pullRequestStagePattern.exec(stage);
   if (isPullRequestStage(stage) && pullRequest) {
+    const pullRequestNumber = Number(pullRequest[1]);
+    if (!Number.isSafeInteger(pullRequestNumber)) throw invalidStageName(stage);
     return {
       stage,
       kind: "pull-request",
-      pullRequest: Number(pullRequest[1]),
+      pullRequest: pullRequestNumber,
     };
   }
   throw invalidStageName(stage);

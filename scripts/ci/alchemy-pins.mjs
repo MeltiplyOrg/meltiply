@@ -9,13 +9,34 @@ const dependencySections = [
 ];
 const exactVersionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const alchemyPackagePattern = /^(?:alchemy|@alchemy\.run\/[^/]+)$/;
+const objectStringTag = "[object String]";
+
+const isString = (value) => Object.prototype.toString.call(value) === objectStringTag;
+const isPlainObject = (value) => Object.prototype.toString.call(value) === "[object Object]";
+const overridePackageName = (key) => {
+  if (alchemyPackagePattern.test(key)) return key;
+  const versioned = key.match(/^((?:alchemy|@alchemy\.run\/[^/@]+))@.+$/);
+  return versioned?.[1];
+};
 
 export function alchemyVersionEntries(manifest, file = "package.json") {
   const entries = [];
+  const push = (section, name, spec) => entries.push({ file, section, name, spec });
   const collect = (section, values) => {
     for (const [name, spec] of Object.entries(values ?? {})) {
-      if (alchemyPackagePattern.test(name) && typeof spec === "string") {
-        entries.push({ file, section, name, spec });
+      if (alchemyPackagePattern.test(name)) push(section, name, spec);
+    }
+  };
+  const collectOverrides = (values, path, inheritedPackage) => {
+    for (const [key, value] of Object.entries(values ?? {})) {
+      const directPackage = overridePackageName(key);
+      const packageName = key === "." ? inheritedPackage : directPackage;
+      if (isString(value)) {
+        if (packageName !== undefined) push(`overrides.${path}${key}`, packageName, value);
+      } else if (isPlainObject(value)) {
+        collectOverrides(value, `${path}${key}.`, packageName ?? inheritedPackage);
+      } else if (packageName !== undefined) {
+        push(`overrides.${path}${key}`, packageName, value);
       }
     }
   };
@@ -24,7 +45,7 @@ export function alchemyVersionEntries(manifest, file = "package.json") {
   for (const [catalogName, catalog] of Object.entries(manifest.catalogs ?? {})) {
     collect(`catalogs.${catalogName}`, catalog);
   }
-  collect("overrides", manifest.overrides);
+  collectOverrides(manifest.overrides, "", undefined);
   return entries;
 }
 
@@ -36,15 +57,23 @@ export function findAlchemyPinViolations(manifests) {
     return violations;
   }
   for (const entry of entries) {
-    if (!exactVersionPattern.test(entry.spec)) {
+    if (!isString(entry.spec)) {
+      violations.push(
+        `${entry.file}: ${entry.section}.${entry.name} uses a non-string spec; use one exact semver version`,
+      );
+    } else if (!exactVersionPattern.test(entry.spec)) {
       violations.push(
         `${entry.file}: ${entry.section}.${entry.name} uses ${JSON.stringify(entry.spec)}; use one exact semver version`,
       );
     }
   }
-  const versions = [...new Set(entries.map((entry) => entry.spec))].sort((left, right) =>
-    left.localeCompare(right),
-  );
+  const versions = [
+    ...new Set(
+      entries
+        .filter((entry) => isString(entry.spec) && exactVersionPattern.test(entry.spec))
+        .map((entry) => entry.spec),
+    ),
+  ].sort((left, right) => left.localeCompare(right));
   if (versions.length > 1) {
     violations.push(
       `alchemy package versions diverge: ${versions

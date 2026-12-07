@@ -42,6 +42,8 @@ test("rejects invalid stages with the contract in the error", () => {
     "pr-0",
     "pr-01",
     "pr-",
+    "pr-9007199254740992",
+    "pr-9007199254740993",
     "Dev_openbot",
     "dev_-openbot",
     "dev_openbot-",

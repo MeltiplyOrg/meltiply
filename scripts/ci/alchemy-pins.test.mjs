@@ -54,6 +54,49 @@ test("fails on ranges and non-registry specs", () => {
   }
 });
 
+test("rejects non-string alchemy dependency specs", () => {
+  const violations = findAlchemyPinViolations([
+    { file: "package.json", manifest: manifest({ alchemy: 2 }) },
+  ]);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0], /non-string spec/);
+});
+
+test("rejects ranges in version-qualified override keys", () => {
+  const violations = findAlchemyPinViolations([
+    {
+      file: "package.json",
+      manifest: {
+        dependencies: { alchemy: "2.0.0-beta.88" },
+        overrides: { "alchemy@2.0.0-beta.88": "^2.0.0-beta.88" },
+      },
+    },
+  ]);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0], /overrides\.alchemy@2\.0\.0-beta\.88/);
+  assert.match(violations[0], /exact semver version/);
+});
+
+test("rejects nested object overrides for alchemy packages", () => {
+  for (const overrides of [
+    { alchemy: { ".": "^2.0.0-beta.88" } },
+    { "alchemy@2.0.0-beta.88": { ".": "^2.0.0-beta.88" } },
+    { someparent: { alchemy: "^2.0.0-beta.88" } },
+  ]) {
+    const violations = findAlchemyPinViolations([
+      {
+        file: "package.json",
+        manifest: {
+          dependencies: { alchemy: "2.0.0-beta.88" },
+          overrides,
+        },
+      },
+    ]);
+    assert.equal(violations.length, 1, JSON.stringify(overrides));
+    assert.match(violations[0], /exact semver version/);
+  }
+});
+
 test("fails when alchemy package versions diverge", () => {
   const violations = findAlchemyPinViolations([
     { file: "package.json", manifest: manifest({ alchemy: "2.0.0-beta.88" }) },

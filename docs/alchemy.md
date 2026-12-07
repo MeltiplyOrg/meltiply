@@ -37,10 +37,10 @@ Local `.alchemy/` files are runtime caches, logs, local emulator state, and
 cached credentials; the directory is git-ignored and must never be committed.
 
 Tests and offline harnesses must use `inMemoryState()`. Do not use plaintext
-`localState()` for any real credential or resource secret. In CI, set
-`CI=true` and provide `CLOUDFLARE_API_TOKEN`; Alchemy then authenticates the
-Cloudflare-backed state store without relying on an interactive sign-in or a
-persisted local credential cache.
+`localState()` for any real credential or resource secret. In CI, set `CI=true` and provide both `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID`; Alchemy then authenticates the Cloudflare-backed state
+store without relying on an interactive sign-in or a persisted local credential
+cache.
 
 ## Offline verification
 
@@ -63,11 +63,13 @@ are verification commands, not part of offline CI, and their results must not
 be reported until they have actually run:
 
 ```sh
-CLOUDFLARE_API_TOKEN=<token> CI=true bun x alchemy state bootstrap --backend cloudflare --profile default
-CLOUDFLARE_API_TOKEN=<token> CI=true bun x alchemy plan --stage "dev_${USER}" --detailed
-CLOUDFLARE_API_TOKEN=<token> CI=true bun x alchemy deploy --stage "dev_${USER}" --yes
-CLOUDFLARE_API_TOKEN=<token> CI=true bun x alchemy destroy --stage "dev_${USER}" --yes
+CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x alchemy state bootstrap --backend cloudflare --profile default
+CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x alchemy plan --stage "dev_${USER}" --detailed
+CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x alchemy deploy --stage "dev_${USER}" --yes
+CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x alchemy destroy --stage "dev_${USER}" --yes
 ```
 
-Use a development stage first. Adoption and protected staging or production
-cutovers are later milestone layers and are outside Layer 1.
+Use a development stage first. `dev_${USER}` is valid only when `$USER` is
+already lowercase and matches the development stage contract; otherwise pass an
+explicit lowercase stage such as `dev_openbot`. Adoption and protected staging
+or production cutovers are later milestone layers and are outside Layer 1.

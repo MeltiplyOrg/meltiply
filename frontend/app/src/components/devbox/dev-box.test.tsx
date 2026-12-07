@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { FrontendErrorBoundary } from "@/components/layout/frontend-error-boundary";
 import { RuntimeStatus } from "@/components/layout/runtime-status";
@@ -27,6 +28,7 @@ import {
   isSkeletonHoldActive,
   uninstallNetworkThrottle,
 } from "./network-throttle";
+import { captureSkeletonRects, diffSkeletonRects } from "./skeleton-controller";
 import { breakpointForWidth } from "./viewport-frame";
 
 function seedDockState(patch: Partial<DevBoxState> = {}) {
@@ -468,6 +470,28 @@ describe("Skeletons tab", () => {
     } finally {
       globalThis.fetch = original;
     }
+  });
+
+  it("captures a measured skeleton by its surface and compares it after release", () => {
+    const surface = (loading: boolean) => (
+      <div data-testid="surface">
+        {loading ? (
+          <MeasuredSkeleton label="Loading rows" sample={<p className="animate-pulse">Row</p>} />
+        ) : (
+          <p>Row</p>
+        )}
+      </div>
+    );
+    const view = render(surface(true));
+    mockDockRect(screen.getByTestId("surface"), rect(640, 360, 8, 16));
+
+    const captured = captureSkeletonRects(view.container);
+    expect(captured).toMatchObject([
+      { selector: 'measured "Loading rows"', width: 640, height: 360, left: 8, top: 16 },
+    ]);
+
+    view.rerender(surface(false));
+    expect(diffSkeletonRects(captured)).toMatchObject([{ dWidth: 0, dHeight: 0 }]);
   });
 
   it("applies the 390px frame and shows the breakpoint pill", () => {

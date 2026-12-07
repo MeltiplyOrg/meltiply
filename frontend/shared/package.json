@@ -16,6 +16,7 @@
     "./empty": "./src/components/ui/empty.tsx",
     "./input": "./src/components/ui/input.tsx",
     "./listbox": "./src/components/ui/listbox.tsx",
+    "./measured-skeleton": "./src/components/ui/measured-skeleton.tsx",
     "./popover": "./src/components/ui/popover.tsx",
     "./side-dialog": "./src/components/ui/side-dialog.tsx",
     "./select": "./src/components/ui/select.tsx",
@@ -69,6 +70,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "1.87.0",
     "motion": "~14.14.0",
+    "skullet": "catalog:",
     "tailwind-merge": "^3.5.0"
   },
   "devDependencies": {

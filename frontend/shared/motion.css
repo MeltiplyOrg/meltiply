@@ -9,6 +9,10 @@
     transition-delay: 0ms !important;
     transition-duration: 0ms !important;
   }
+
+  [data-measured-skeleton] * {
+    --skullet-animation: none !important;
+  }
 }
 
 [data-calendar-date] {

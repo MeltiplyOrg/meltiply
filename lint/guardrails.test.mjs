@@ -161,6 +161,20 @@ const guardrailCases = [
     rules: ["no-promise-sleep", "no-shared-signal", "strict-msw"],
   },
   {
+    name: "the skullet owner boundary",
+    directory: "frontend/app/src/components",
+    filename: "surface.tsx",
+    invalid: `
+      import { Skeleton } from 'skullet/react';
+      export const Surface = () => <Skeleton loading>sample</Skeleton>;
+    `,
+    valid: `
+      import { MeasuredSkeleton } from '@meltiply/ui/measured-skeleton';
+      export const Surface = () => <MeasuredSkeleton label="Loading" sample={null} />;
+    `,
+    rules: ["no-restricted-imports"],
+  },
+  {
     name: "browser completion-signal checks",
     directory: "frontend/app/e2e",
     filename: "posts-composer.spec.ts",

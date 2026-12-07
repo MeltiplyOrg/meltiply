@@ -187,7 +187,7 @@ function copiedInterfaceSection() {
 }
 
 const optionalNativePackagePattern =
-  /(?:^|\/)(?:[^@/]*-)?(?:linux|darwin|win32|windows|freebsd|android)[-_](?:x64|arm64|arm|ia32|x86)(?:[-_](?:gnu|musl|msvc))?$/;
+  /(?:^|\/)(?:[^@/]*-)?(?:(?:linux|freebsd|android)(?:gnu|musl)?|darwin|win32|windows)[-_](?:x86_64|x64|arm64|arm|ia32|x86)(?:[-_](?:gnu|musl|msvc))?$/;
 
 export function buildNoticeBundle(
   project,

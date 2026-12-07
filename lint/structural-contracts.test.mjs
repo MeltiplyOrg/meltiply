@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -301,6 +301,35 @@ test("motion stays on the v14 line without deprecated animation APIs", () => {
     offenders,
     [],
     `Use motion/react and current non-deprecated Motion APIs: ${offenders.join(", ")}`,
+  );
+});
+
+test("analytics charts have no vendored chart exemptions", () => {
+  assert.equal(
+    existsSync(join(repositoryRoot, "frontend/app/src/components/evilcharts")),
+    false,
+    "vendored EvilCharts must stay deleted",
+  );
+  for (const file of [
+    "vite.config.ts",
+    "lint/knip.json",
+    "lint/codebase-plugin.mjs",
+    "lint/audit/ignore-patterns.ts",
+    "frontend/app/src/lib/i18n.catalog.test.ts",
+    "THIRD_PARTY_NOTICES.md",
+  ]) {
+    assert.doesNotMatch(
+      readFileSync(join(repositoryRoot, file), "utf8"),
+      /evilcharts/i,
+      `${file} must not retain an EvilCharts exclusion or vendored notice`,
+    );
+  }
+  assert.equal(
+    readFileSync(join(repositoryRoot, "lint/codebase-plugin.mjs"), "utf8").includes(
+      "vendoredPattern",
+    ),
+    false,
+    "chart code must not have a blanket vendored lint exemption",
   );
 });
 

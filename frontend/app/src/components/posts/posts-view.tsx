@@ -806,7 +806,7 @@ export function PostsView({
       title={t("Posts")}
       description={
         isLoading ? (
-          <span role={viewMode === "table" ? undefined : "status"}>{t("Loading posts…")}</span>
+          <span>{t("Loading posts…")}</span>
         ) : (
           <Trans
             message="Showing {count} posts across your Brand Profiles."

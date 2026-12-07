@@ -96,5 +96,3 @@ export interface PostsViewProps {
   initialComposerOpen?: boolean;
   onNavigate?: (view: WorkspaceView, options?: { search?: string }) => void;
 }
-
-export const SKELETON_CARD_KEYS = Array.from({ length: 8 }, (_, index) => `card-sk-${index + 1}`);

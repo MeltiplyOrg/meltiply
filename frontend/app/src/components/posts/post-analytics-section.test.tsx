@@ -89,6 +89,17 @@ describe("Post analytics timelines", () => {
     expect(within(exposure).getByRole("columnheader", { name: "Views" })).toBeInTheDocument();
     expect(within(exposure).getByRole("cell", { name: "250" })).toBeInTheDocument();
   });
+  it("holds both timelines open while history loads, without real measurements", () => {
+    state.isPending = true;
+    const { container } = render(<PostAnalyticsSection analytics={summary} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+    const placeholder = container.querySelector("[data-measured-skeleton]");
+    expect(placeholder).toHaveTextContent("Engagement over time");
+    expect(placeholder).toHaveTextContent("Reach & impressions over time");
+    expect(placeholder).not.toHaveTextContent("12");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
   it("keeps failed history distinct from a measured zero and offers retry", () => {
     state.isError = true;
     render(<PostAnalyticsSection analytics={summary} />);

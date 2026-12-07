@@ -4,7 +4,7 @@ import { transitionViewEffect } from "@meltiply/ui/effects";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { SegmentedControl } from "@meltiply/ui/segmented-control";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
 import { cn } from "@meltiply/ui/utils";
 import { useI18n } from "@/lib/i18n";
@@ -18,6 +18,8 @@ import { CalendarTimeGrid } from "./calendar-time-grid";
 import { calendarDateKey, type CalendarPeriod } from "./calendar-dates";
 import type { CalendarSlot } from "./calendar-slots";
 import { monthDayEntries } from "./calendar-month-entries";
+import { calendarCellClass, calendarEntriesClass, calendarRowsClass } from "./calendar-day-layout";
+import { CalendarSample } from "./calendar-sample";
 
 const MONTH_CHIP_TONE_CLASS = `
   border-line bg-inset hover:bg-inset/70
@@ -49,8 +51,6 @@ export interface PostCalendarGridViewProps {
     slots: Map<string, CalendarSlot[]>;
   };
 }
-
-const PLACEHOLDER_CHIPS = [["chip-1", "chip-2"], ["chip-1"], []] as const;
 
 function CalendarToolbar({
   mode,
@@ -328,188 +328,189 @@ export const PostCalendarGridView = React.memo(function PostCalendarGridView({
                     ))}
                   </div>
                 )}
-                <div
-                  className={cn(
-                    "grid flex-1 grid-cols-7",
-                    mode === "month"
-                      ? timeline
-                        ? "auto-rows-min sm:auto-rows-[minmax(112px,1fr)]"
-                        : "auto-rows-[minmax(112px,1fr)]"
-                      : "grid-rows-1",
-                  )}
-                >
-                  {days.map((cell, index) => {
-                    const key = toLocalDateKey(cell.date);
-                    const dayPosts = postsByDay.get(key) ?? [];
-                    const daySlots = timeline?.slots.get(key) ?? [];
-                    const emptySlots = daySlots.filter((slot) => !slot.postId);
-                    const filledSlots = daySlots.length - emptySlots.length;
-                    const monthEntries =
-                      mode === "month" && timeline
-                        ? monthDayEntries(daySlots, dayPosts, postById).map((entry) =>
-                            entry.row ? renderPostChip(entry.row) : renderSlotChip(entry.slot),
-                          )
-                        : [];
-                    const isToday = key === today;
-                    const fullDate = dateLabel.format(cell.date);
-                    const showMonthSummary =
-                      timeline &&
-                      mode === "month" &&
-                      !isLoading &&
-                      (daySlots.length > 0 || dayPosts.length > 0);
-                    return (
-                      <div
-                        key={key}
-                        role="group"
-                        aria-label={fullDate}
-                        className={cn(
-                          "group/day relative flex min-w-0 flex-col border-b border-r border-line [&:nth-child(7n)]:border-r-0",
-                          mode === "month"
-                            ? timeline
-                              ? "gap-0.75 p-1 sm:p-1.5"
-                              : "gap-0.75 p-1.5"
-                            : "min-h-0",
-                          mode === "month" && !cell.isCurrentMonth && "bg-inset",
-                        )}
-                      >
+                <div className="relative flex flex-1 flex-col">
+                  <div
+                    className={cn(
+                      "grid flex-1 grid-cols-7",
+                      calendarRowsClass(mode, Boolean(timeline)),
+                    )}
+                  >
+                    {days.map((cell) => {
+                      const key = toLocalDateKey(cell.date);
+                      const dayPosts = postsByDay.get(key) ?? [];
+                      const daySlots = timeline?.slots.get(key) ?? [];
+                      const emptySlots = daySlots.filter((slot) => !slot.postId);
+                      const filledSlots = daySlots.length - emptySlots.length;
+                      const monthEntries =
+                        mode === "month" && timeline
+                          ? monthDayEntries(daySlots, dayPosts, postById).map((entry) =>
+                              entry.row ? renderPostChip(entry.row) : renderSlotChip(entry.slot),
+                            )
+                          : [];
+                      const isToday = key === today;
+                      const fullDate = dateLabel.format(cell.date);
+                      const showMonthSummary =
+                        timeline &&
+                        mode === "month" &&
+                        !isLoading &&
+                        (daySlots.length > 0 || dayPosts.length > 0);
+                      return (
                         <div
+                          key={key}
+                          role="group"
+                          aria-label={fullDate}
                           className={cn(
-                            "flex items-center gap-1.5",
-                            mode === "week" && "border-b border-line p-2.5",
+                            "group/day relative",
+                            calendarCellClass(mode, Boolean(timeline)),
+                            mode === "month" && !cell.isCurrentMonth && "bg-inset",
                           )}
                         >
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={
-                              showMonthSummary
-                                ? `${t("View posts on {date}", { date: fullDate })} · ${t(
-                                    "{filled} filled · {empty} unfilled",
-                                    { filled: filledSlots, empty: emptySlots.length },
-                                  )}`
-                                : t("View posts on {date}", { date: fullDate })
-                            }
-                            aria-current={isToday ? "date" : undefined}
-                            onClick={() => onCellClick(cell.date)}
-                            data-calendar-date={timeline && morphKeys.has(key) ? "" : undefined}
-                            style={
-                              timeline && morphKeys.has(key)
-                                ? {
-                                    "--calendar-date-name": `calendar-date-${key}`,
-                                  }
-                                : undefined
-                            }
+                          <div
                             className={cn(
-                              "tabular-nums",
-                              mode === "month"
-                                ? timeline
-                                  ? "h-auto min-h-16 w-full flex-col gap-1 rounded-control px-0 py-2 text-xs font-medium sm:size-5.5 sm:min-h-0 sm:rounded-full sm:p-0"
-                                  : "size-5.5 rounded-full text-xs font-medium"
-                                : "size-7 text-xl font-semibold tracking-tight",
-                              isToday &&
-                                (mode === "month"
-                                  ? "bg-accent text-accent-foreground hover:bg-accent/90"
-                                  : "text-accent"),
-                              !cell.isCurrentMonth && mode === "month" && "text-ink-3",
+                              "flex items-center gap-1.5",
+                              mode === "week" && "border-b border-line p-2.5",
                             )}
                           >
-                            {cell.dayNumber}
-                            {showMonthSummary && (
-                              <span
-                                className="inline-flex items-center gap-1 text-(length:--font-size-micro) sm:hidden"
-                                aria-label={t("{filled} filled · {empty} unfilled", {
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={
+                                showMonthSummary
+                                  ? `${t("View posts on {date}", { date: fullDate })} · ${t(
+                                      "{filled} filled · {empty} unfilled",
+                                      { filled: filledSlots, empty: emptySlots.length },
+                                    )}`
+                                  : t("View posts on {date}", { date: fullDate })
+                              }
+                              aria-current={isToday ? "date" : undefined}
+                              onClick={() => onCellClick(cell.date)}
+                              data-calendar-date={timeline && morphKeys.has(key) ? "" : undefined}
+                              style={
+                                timeline && morphKeys.has(key)
+                                  ? {
+                                      "--calendar-date-name": `calendar-date-${key}`,
+                                    }
+                                  : undefined
+                              }
+                              className={cn(
+                                "tabular-nums",
+                                mode === "month"
+                                  ? timeline
+                                    ? "h-auto min-h-16 w-full flex-col gap-1 rounded-control px-0 py-2 text-xs font-medium sm:size-5.5 sm:min-h-0 sm:rounded-full sm:p-0"
+                                    : "size-5.5 rounded-full text-xs font-medium"
+                                  : "size-7 text-xl font-semibold tracking-tight",
+                                isToday &&
+                                  (mode === "month"
+                                    ? "bg-accent text-accent-foreground hover:bg-accent/90"
+                                    : "text-accent"),
+                                !cell.isCurrentMonth && mode === "month" && "text-ink-3",
+                              )}
+                            >
+                              {cell.dayNumber}
+                              {showMonthSummary && (
+                                <span
+                                  className="inline-flex items-center gap-1 text-(length:--font-size-micro) sm:hidden"
+                                  aria-label={t("{filled} filled · {empty} unfilled", {
+                                    filled: filledSlots,
+                                    empty: emptySlots.length,
+                                  })}
+                                >
+                                  <span
+                                    className="size-1.5 rounded-full bg-current"
+                                    aria-hidden="true"
+                                  />
+                                  {filledSlots}
+                                  <span
+                                    className="size-1.5 rounded-full border border-current"
+                                    aria-hidden="true"
+                                  />
+                                  {emptySlots.length}
+                                </span>
+                              )}
+                            </Button>
+                            {mode === "week" && (
+                              <span className="text-xs text-ink-3">
+                                {weekdayLabel.format(cell.date)}
+                              </span>
+                            )}
+                            {canSchedule && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className={cn(
+                                      "ml-auto size-6",
+                                      mode === "month" &&
+                                        "opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover/day:opacity-100 group-focus-within/day:opacity-100 focus-visible:opacity-100",
+                                    )}
+                                    aria-label={t("Schedule post on {date}", { date: fullDate })}
+                                    onClick={() => onScheduleDate(cell.date)}
+                                  >
+                                    <Plus className="size-3.25" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>{t("Schedule post for this date")}</TooltipContent>
+                              </Tooltip>
+                            )}
+                          </div>
+                          <div className={calendarEntriesClass(mode, Boolean(timeline))}>
+                            {timeline && mode === "month" && !isLoading && daySlots.length > 0 && (
+                              <p className="px-1 text-(length:--font-size-micro) text-ink-3">
+                                {t("{filled} filled · {empty} unfilled", {
                                   filled: filledSlots,
                                   empty: emptySlots.length,
                                 })}
-                              >
-                                <span
-                                  className="size-1.5 rounded-full bg-current"
-                                  aria-hidden="true"
-                                />
-                                {filledSlots}
-                                <span
-                                  className="size-1.5 rounded-full border border-current"
-                                  aria-hidden="true"
-                                />
-                                {emptySlots.length}
-                              </span>
+                              </p>
                             )}
-                          </Button>
-                          {mode === "week" && (
-                            <span className="text-xs text-ink-3">
-                              {weekdayLabel.format(cell.date)}
-                            </span>
-                          )}
-                          {canSchedule && (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
+                            {isLoading
+                              ? null
+                              : mode === "month" && timeline
+                                ? monthEntries.slice(0, 3)
+                                : (mode === "month" ? dayPosts.slice(0, 3) : dayPosts).map((row) =>
+                                    renderPostChip(row),
+                                  )}
+                            {!isLoading &&
+                              mode === "month" &&
+                              (timeline ? monthEntries.length : dayPosts.length) > 3 && (
                                 <Button
                                   variant="ghost"
-                                  size="icon"
-                                  className={cn(
-                                    "ml-auto size-6",
-                                    mode === "month" &&
-                                      "opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover/day:opacity-100 group-focus-within/day:opacity-100 focus-visible:opacity-100",
-                                  )}
-                                  aria-label={t("Schedule post on {date}", { date: fullDate })}
-                                  onClick={() => onScheduleDate(cell.date)}
+                                  size="sm"
+                                  className="h-5 justify-start px-1.5 text-(length:--font-size-micro) font-normal text-ink-2"
+                                  onClick={() => onCellClick(cell.date)}
                                 >
-                                  <Plus className="size-3.25" />
+                                  {t("+{count} more", {
+                                    count: (timeline ? monthEntries.length : dayPosts.length) - 3,
+                                  })}
                                 </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>{t("Schedule post for this date")}</TooltipContent>
-                            </Tooltip>
-                          )}
-                        </div>
-                        <div
-                          className={cn(
-                            "flex min-w-0 flex-col",
-                            mode === "month" ? "gap-0.75" : "flex-1 gap-1.5 overflow-y-auto p-2",
-                            timeline && mode === "month" && "hidden sm:flex",
-                          )}
-                        >
-                          {timeline && mode === "month" && !isLoading && daySlots.length > 0 && (
-                            <p className="px-1 text-(length:--font-size-micro) text-ink-3">
-                              {t("{filled} filled · {empty} unfilled", {
-                                filled: filledSlots,
-                                empty: emptySlots.length,
-                              })}
-                            </p>
-                          )}
-                          {isLoading ? (
-                            <div className="flex min-w-0 flex-col gap-0.75" aria-hidden="true">
-                              {PLACEHOLDER_CHIPS[index % PLACEHOLDER_CHIPS.length].map((chip) => (
-                                <Skeleton key={chip} className="h-5.5 rounded-control" />
-                              ))}
-                            </div>
-                          ) : mode === "month" && timeline ? (
-                            monthEntries.slice(0, 3)
-                          ) : (
-                            (mode === "month" ? dayPosts.slice(0, 3) : dayPosts).map((row) =>
-                              renderPostChip(row),
-                            )
-                          )}
-                          {!isLoading &&
-                            mode === "month" &&
-                            (timeline ? monthEntries.length : dayPosts.length) > 3 && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-5 justify-start px-1.5 text-(length:--font-size-micro) font-normal text-ink-2"
-                                onClick={() => onCellClick(cell.date)}
-                              >
-                                {t("+{count} more", {
-                                  count: (timeline ? monthEntries.length : dayPosts.length) - 3,
-                                })}
-                              </Button>
+                              )}
+                            {!isLoading && mode === "week" && dayPosts.length === 0 && (
+                              <p className="p-1 text-xs text-ink-3">{t("No posts")}</p>
                             )}
-                          {!isLoading && mode === "week" && dayPosts.length === 0 && (
-                            <p className="p-1 text-xs text-ink-3">{t("No posts")}</p>
-                          )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+                  {isLoading && (
+                    <MeasuredSkeleton
+                      layout="overlay"
+                      announce={!timeline}
+                      label={t("Loading posts…")}
+                      sample={
+                        <CalendarSample
+                          days={days}
+                          mode={mode}
+                          timeline={Boolean(timeline)}
+                          canSchedule={canSchedule}
+                          hasSlots={(date) =>
+                            Boolean(timeline?.slots.get(toLocalDateKey(date))?.length)
+                          }
+                          renderChip={renderPostChip}
+                        />
+                      }
+                    />
+                  )}
                 </div>
               </div>
             </div>

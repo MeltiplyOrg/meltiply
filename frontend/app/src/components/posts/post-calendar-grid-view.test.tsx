@@ -75,6 +75,27 @@ function statusPost(status: string): PostRow {
   };
 }
 
+describe("Calendar loading", () => {
+  it("announces once, keeps day controls mounted and drops the placeholder when loaded", () => {
+    const { container } = renderDay({ isLoading: true, timeline: undefined, posts: [] });
+    expect(screen.getByRole("status")).toHaveTextContent("Loading posts…");
+    expect(container.querySelectorAll("[data-measured-skeleton]")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: `View posts on ${fullDate}` })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Untitled post/ })).toBeNull();
+    cleanup();
+
+    const loaded = renderDay({ timeline: undefined });
+    expect(loaded.container.querySelector("[data-measured-skeleton]")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("leaves the announcement to the Queue calendar", () => {
+    const { container } = renderDay({ isLoading: true });
+    expect(container.querySelector("[data-measured-skeleton]")).not.toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
 describe("Posts Month entries", () => {
   it("caps a day at three Posts and counts the rest", () => {
     const posts = ["08:00", "09:00", "10:00", "11:00", "12:00"].map((time) => ({

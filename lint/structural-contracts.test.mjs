@@ -260,3 +260,20 @@ test("public docs search uses the current static search hook", () => {
     `Use fumadocs-core's useStaticSearch API instead of deprecated search clients: ${offenders.join(", ")}`,
   );
 });
+
+test("jsdom resolves an undici version inside its declared range", () => {
+  const lockfile = readFileSync(join(repositoryRoot, "bun.lock"), "utf8");
+  const declared = lockfile.match(
+    /"jsdom": \["jsdom@[^"]+"[\s\S]*?"undici": "(\^(\d+)\.(\d+)\.(\d+))"/,
+  );
+  const resolved = lockfile.match(/"jsdom\/undici": \["undici@([^"@]+)"/);
+  assert.ok(declared, "bun.lock must preserve jsdom's declared undici range");
+  assert.ok(resolved, "bun.lock must contain a jsdom-scoped undici resolution");
+  const [major, minor, patch] = resolved[1].split(".").map(Number);
+  const [requiredMajor, requiredMinor, requiredPatch] = declared.slice(2).map(Number);
+  assert.ok(
+    major === requiredMajor &&
+      (minor > requiredMinor || (minor === requiredMinor && patch >= requiredPatch)),
+    `jsdom undici ${resolved[1]} does not satisfy ${declared[1]}`,
+  );
+});

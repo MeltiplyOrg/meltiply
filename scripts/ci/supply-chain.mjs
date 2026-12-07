@@ -43,7 +43,13 @@ function packageLicense(pkg, manifestPath, corrections) {
 
 export function javascriptCatalog(
   root = repositoryRoot,
-  { includeDevelopment = false, licenseMetadata = [], onPackage, workspaceRoot = root } = {},
+  {
+    includeDevelopment = false,
+    licenseMetadata = [],
+    onPackage,
+    workspaceRoot = root,
+    extraWorkspaceDependencies = [],
+  } = {},
 ) {
   const rootManifest = realpathSync(join(root, "package.json"));
   const workspaceManifest = join(workspaceRoot, "package.json");
@@ -97,6 +103,13 @@ export function javascriptCatalog(
     if (includeDevelopment && workspaces.has(path)) {
       for (const name of Object.keys(pkg.devDependencies ?? {})) {
         if (!edges.has(name)) edges.set(name, false);
+      }
+    }
+    if (workspaces.has(path)) {
+      for (const name of extraWorkspaceDependencies) {
+        if (Object.hasOwn(pkg.devDependencies ?? {}, name) && !edges.has(name)) {
+          edges.set(name, false);
+        }
       }
     }
     for (const name of Object.keys(pkg.peerDependencies ?? {})) {

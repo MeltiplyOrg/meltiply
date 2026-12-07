@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@meltiply/ui/card";
 import { Button } from "@meltiply/ui/button";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { formatAnalyticsInteger } from "@/components/analytics/analytics-helpers";
 import { ChartTooltipPanel } from "@/components/analytics/chart-tooltip-panel";
 import { useSessionScope } from "@/hooks/use-session-scope";
@@ -19,6 +19,7 @@ import { usePostAnalyticsHistory } from "@/lib/queries";
 import { useI18n } from "@/lib/i18n";
 import type { PostAnalyticsSummary } from "./posts-helpers";
 import { postAnalyticsColumns } from "./post-view-options";
+import { PostTimelinesSample } from "./post-analytics-sample";
 import { postAnalyticsHistory, type PostAnalyticsPoint } from "./post-analytics-history";
 
 const ENGAGEMENT = [
@@ -199,10 +200,7 @@ export function PostAnalyticsSection({ analytics }: { analytics: PostAnalyticsSu
           </dl>
           <div className="mt-4 grid gap-4">
             {history.isPending ? (
-              <>
-                <Skeleton className="h-64" />
-                <Skeleton className="h-64" />
-              </>
+              <MeasuredSkeleton label={t("Loading…")} sample={<PostTimelinesSample />} />
             ) : history.isError ? (
               <div className="text-xs text-ink-2" role="alert">
                 <p>{t("Analytics could not be loaded")}</p>

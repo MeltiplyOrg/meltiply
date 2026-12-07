@@ -96,17 +96,75 @@ async function measurePostsReveal(browser, origin, { theme, size, reducedMotion 
   }
 }
 
-async function verifyDevBoxTools(browser, origin) {
-  const context = await browser.newContext({ viewport: viewports.desktop });
+function calendarOverlayDrift() {
+  const ghost = document.querySelector("main [data-measured-skeleton] [skullet-ghost] > .grid");
+  const live = document.querySelector("main [data-measured-skeleton]").parentElement;
+  const cells = [...live.querySelector(":scope > .grid").children];
+  const box = (element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return [x, y, width, height].map(Math.round).join();
+  };
+  return {
+    cells: cells.length,
+    misaligned: cells.filter((cell, index) => box(cell) !== box(ghost.children[index])).length,
+    spilling: [...ghost.children].filter((cell) => {
+      const { bottom } = cell.getBoundingClientRect();
+      return [...cell.querySelectorAll("*")].some(
+        (child) => child.getClientRects().length && child.getBoundingClientRect().bottom > bottom,
+      );
+    }).length,
+  };
+}
+
+async function verifyCalendarOverlay(browser, origin, options) {
+  const context = await browser.newContext(options);
+  await context.addInitScript(gatePostsRead);
   const page = await context.newPage();
   try {
-    await page.goto(`${origin}/posts`);
+    await page.goto(`${origin}/posts?view=calendar`);
+    await page.locator("main [skullet-ghost]").waitFor({ state: "attached" });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await settle(page);
+    const { cells, ...drift } = await page.evaluate(calendarOverlayDrift);
+    assert.ok(cells >= 28, `calendar placeholder covers a month, saw ${cells} cells`);
+    assert.deepEqual(drift, { misaligned: 0, spilling: 0 }, `${options.viewport.width}px`);
+  } finally {
+    await context.close();
+  }
+}
+
+function answerProfileAfterOnboarding() {
+  const original = window.fetch.bind(window);
+  let onboarding;
+  window.orderNextProfileRead = () => {
+    onboarding = Promise.withResolvers();
+  };
+  window.fetch = async (input, init) => {
+    const { pathname } = new URL(input instanceof Request ? input.url : input, location.href);
+    if (pathname === "/api/v1/users/me") await onboarding?.promise;
+    const response = await original(input, init);
+    if (pathname === "/api/v1/onboarding") onboarding?.resolve();
+    return response;
+  };
+}
+
+async function verifyDevBoxTools(browser, origin, view) {
+  const context = await browser.newContext({ viewport: viewports.desktop });
+  await context.addInitScript(answerProfileAfterOnboarding);
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}/posts?view=${view}`);
     await page.getByRole("button", { name: "Reject optional", exact: true }).click();
-    await expect(page.getByRole("row").nth(1)).toBeVisible();
+    const loaded = {
+      table: page.getByRole("row").nth(1),
+      grid: page.getByRole("checkbox", { name: "Select all visible posts" }),
+    }[view];
+    await expect(loaded).toBeVisible();
     await page.getByRole("button", { name: "Expand DevBox", exact: true }).click();
     await page.getByRole("tab", { name: "Skeletons", exact: true }).click();
     const devbox = page.getByRole("region", { name: "Meltiply DevBox", exact: true });
     const skeleton = page.locator("[data-measured-skeleton]");
+    await page.evaluate(() => window.orderNextProfileRead());
     await devbox.getByRole("radio", { name: "Skeleton", exact: true }).click();
     await expect(skeleton).toBeVisible();
     await devbox.getByRole("button", { name: "Capture", exact: true }).click();
@@ -114,12 +172,12 @@ async function verifyDevBoxTools(browser, origin) {
     await expect(captured).toBeVisible();
     await devbox.getByRole("radio", { name: "Rendered", exact: true }).click();
     await expect(skeleton).toHaveCount(0);
-    await expect(page.getByRole("row").nth(1)).toBeVisible();
+    await expect(loaded).toBeVisible();
     await settle(page);
     await devbox.getByRole("button", { name: "Compare", exact: true }).click();
     const compared = await captured.filter({ hasText: "→" }).innerText();
     const [, width, height] = /\(Δ(-?[\d.]+),(-?[\d.]+)\)$/.exec(compared) ?? [];
-    console.log(compared);
+    console.log(view, compared);
     assert.equal(Number(width), 0, compared);
     assert.equal(Number(height), 0, compared);
   } finally {
@@ -156,5 +214,7 @@ export async function verifyPostsSkeleton(browser, origin) {
     assert.equal(report.layoutShift, 0, `${scenario}: no layout shift on reveal`);
     assert.equal(report.storedShapes, null, `${scenario}: no content shape is persisted`);
   }
-  await verifyDevBoxTools(browser, origin);
+  await verifyCalendarOverlay(browser, origin, { viewport: viewports.desktop });
+  await verifyCalendarOverlay(browser, origin, { viewport: viewports.phone, hasTouch: true });
+  for (const view of ["table", "grid"]) await verifyDevBoxTools(browser, origin, view);
 }

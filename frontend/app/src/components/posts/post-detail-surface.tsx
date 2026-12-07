@@ -29,7 +29,7 @@ import { useI18n } from "@/lib/i18n";
 import { usePublishingTimeZone } from "@/context/publishing-timezone.context";
 import { useWorkspace } from "@/context/workspace.context";
 import { instantToWallClock, wallClockToInstant } from "@/lib/publishing-preferences";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { platformDisplayName } from "@/lib/platforms";
 import { platformAccountName } from "@/lib/platform-accounts";
 import { isCancellablePublicationStatus } from "@/lib/publication-status";
@@ -42,6 +42,7 @@ import {
 } from "./posts-helpers";
 import type { PostDestructiveRequest, PostDetailItem, PostRow } from "./types";
 import type { PostDrawerSurface } from "./posts-drawer";
+import { PostAnalyticsSectionSample } from "./post-analytics-sample";
 
 const PostAnalyticsSection = lazy(() =>
   import("./post-analytics-section").then((module) => ({ default: module.PostAnalyticsSection })),
@@ -538,7 +539,20 @@ export function usePostDetailSurface({
           )}
 
           {analytics.visible && (
-            <Suspense fallback={<Skeleton className="mt-6 h-64" />}>
+            <Suspense
+              fallback={
+                <MeasuredSkeleton
+                  label={t("Loading…")}
+                  sample={
+                    <PostAnalyticsSectionSample
+                      awaiting={analytics.awaiting}
+                      metricIds={analytics.metrics.map((metric) => metric.id)}
+                      untrackedIds={analytics.untracked}
+                    />
+                  }
+                />
+              }
+            >
               <PostAnalyticsSection analytics={analytics} />
             </Suspense>
           )}

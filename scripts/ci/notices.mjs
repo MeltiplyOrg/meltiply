@@ -227,10 +227,12 @@ export function buildNoticeBundle(
   );
   const seenTexts = new Map();
   const dependencySections = entries
+    .values()
     .filter(
       (entry) => project !== "frontend/public" || !optionalNativePackagePattern.test(entry.name),
     )
-    .map((entry) => packageSection(entry, seenTexts));
+    .map((entry) => packageSection(entry, seenTexts))
+    .toArray();
   const header = [
     "Meltiply — Third-party notices",
     "",

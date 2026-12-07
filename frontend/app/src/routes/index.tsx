@@ -1,5 +1,7 @@
-import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { redirectToPosts } from "@/lib/redirects";
 
 export const Route = createFileRoute("/")({
-  component: () => <Navigate to="/posts" replace />,
+  beforeLoad: redirectToPosts,
 });

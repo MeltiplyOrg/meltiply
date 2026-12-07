@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { lazyRouteComponent } from "@tanstack/react-router";
 
 import { Button } from "@meltiply/ui/button";
 
@@ -41,6 +42,8 @@ export function FrontendErrorFallback(): React.ReactElement {
     </main>
   );
 }
+
+export const RouteErrorFallback = lazyRouteComponent(() => import("./route-error"));
 
 export class FrontendErrorBoundary extends Component<
   FrontendErrorBoundaryProps,

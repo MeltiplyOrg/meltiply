@@ -2,17 +2,30 @@
 
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 
 import { renderTestRoutes } from "@/test/router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import DashboardLayout from "../../app/(dashboard)/layout";
 import { I18nProvider } from "@/lib/i18n";
+import RouteErrorFallback from "@/components/layout/route-error";
+import * as frontendTelemetry from "@/lib/frontend-telemetry";
 
 const mocks = vi.hoisted(() => ({
+  reportFrontendError: vi.fn(),
+  shouldThrow: true,
   setTheme: vi.fn(),
   workspace: {
     user: { id: "u1", email: "owner@example.test", name: "Owner" },
@@ -46,10 +59,6 @@ vi.mock("@/lib/theme", () => ({
 
 vi.mock("@/hooks/use-workspace-sign-out", () => ({
   useWorkspaceSignOut: () => vi.fn(),
-}));
-
-vi.mock("@/lib/preload-routes", () => ({
-  preloadDashboardRoute: vi.fn(),
 }));
 
 vi.mock("@/hooks/use-session-scope", () => ({
@@ -130,6 +139,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  mocks.shouldThrow = true;
   mocks.workspace.workspaceName = null;
   mocks.setTheme.mockReset();
 });
@@ -243,5 +253,56 @@ describe("workspace navigation selection", () => {
     expect(screen.getByRole("button", { name: "Kontomenü" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Einstellungen" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Hilfe und Ressourcen" })).toBeVisible();
+  });
+});
+
+describe("route error boundaries", () => {
+  it("keeps workspace navigation chrome around a child route error and recovers in place", async () => {
+    const report = vi.spyOn(frontendTelemetry, "reportFrontendError");
+
+    function WorkspaceErrorProbe(): React.ReactElement {
+      return (
+        <I18nProvider>
+          <DashboardLayout>
+            <Outlet />
+          </DashboardLayout>
+        </I18nProvider>
+      );
+    }
+    function PostsProbe(): React.ReactElement {
+      if (mocks.shouldThrow) throw new Error("Posts route failed");
+      return <div>Posts route recovered</div>;
+    }
+
+    const rootRoute = createRootRoute();
+    const shellRoute = createRoute({
+      component: WorkspaceErrorProbe,
+      getParentRoute: () => rootRoute,
+      id: "workspace",
+    });
+    const postsRoute = createRoute({
+      component: PostsProbe,
+      errorComponent: RouteErrorFallback,
+      getParentRoute: () => shellRoute,
+      path: "/posts",
+    });
+    const router = createRouter({
+      history: createMemoryHistory({ initialEntries: ["/posts"] }),
+      routeTree: rootRoute.addChildren([shellRoute.addChildren([postsRoute])]),
+    });
+    await act(() => router.load());
+    render(<RouterProvider router={router} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("An error has occurred.");
+    expect(screen.getByLabelText("Workspace navigation")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Analytics" })).toBeInTheDocument();
+    expect(report).toHaveBeenCalledWith(expect.any(Error), "route-error");
+
+    mocks.shouldThrow = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(screen.getByText("Posts route recovered")).toBeInTheDocument());
+    expect(screen.getByLabelText("Workspace navigation")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

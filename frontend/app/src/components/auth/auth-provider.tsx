@@ -8,8 +8,10 @@ import {
   useState,
 } from "react";
 import { Navigate } from "@tanstack/react-router";
+import { QueryClientContext } from "@tanstack/react-query";
 
 import { authClient, type AuthUser } from "@/lib/auth-client";
+import { authSessionQueryKey, authSessionQueryOptions } from "@/lib/auth-session";
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
 import { WorkspaceLoadingSkeleton } from "@/components/layout/workspace-loading-skeleton";
 
@@ -35,6 +37,8 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const userIdRef = useRef<string | null>(null);
   const latestSessionRead = useRef(0);
+  const queryClient = useContext(QueryClientContext);
+  const cacheScopeRef = useRef<{ userId: string | null; workspaceId: string | null } | null>(null);
 
   const clearSession = useCallback(() => {
     userIdRef.current = null;
@@ -43,24 +47,33 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     setBrandProfileId(null);
   }, []);
 
-  const resolveSession = useCallback(async () => {
-    const read = ++latestSessionRead.current;
-    try {
-      const result = await authClient.getSession();
-      if (read !== latestSessionRead.current) return;
-      const nextUser = result?.user ?? null;
-      if ((nextUser?.id ?? null) !== userIdRef.current) {
-        userIdRef.current = nextUser?.id ?? null;
-        setWorkspaceIdState(null);
-        setBrandProfileId(null);
+  const resolveSession = useCallback(
+    async (forceRefresh = false) => {
+      const read = ++latestSessionRead.current;
+      try {
+        const result = queryClient
+          ? forceRefresh
+            ? await queryClient.fetchQuery({ ...authSessionQueryOptions(), staleTime: 0 })
+            : await queryClient.ensureQueryData(authSessionQueryOptions())
+          : await authClient.getSession();
+        if (read !== latestSessionRead.current) return;
+        const nextUser = result?.user ?? null;
+        if ((nextUser?.id ?? null) !== userIdRef.current) {
+          userIdRef.current = nextUser?.id ?? null;
+          setWorkspaceIdState(null);
+          setBrandProfileId(null);
+        }
+        setUser(nextUser);
+      } catch {
+        if (read === latestSessionRead.current) clearSession();
+      } finally {
+        if (read === latestSessionRead.current) setIsLoaded(true);
       }
-      setUser(nextUser);
-    } catch {
-      if (read === latestSessionRead.current) clearSession();
-    } finally {
-      if (read === latestSessionRead.current) setIsLoaded(true);
-    }
-  }, [clearSession]);
+    },
+    [clearSession, queryClient],
+  );
+
+  const refreshSession = useCallback(() => resolveSession(true), [resolveSession]);
 
   const handleSignOut = useCallback(async () => {
     try {
@@ -68,9 +81,10 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     } finally {
       latestSessionRead.current += 1;
       clearSession();
+      queryClient?.setQueryData(authSessionQueryKey, null);
       setIsLoaded(true);
     }
-  }, [clearSession]);
+  }, [clearSession, queryClient]);
 
   const setWorkspaceId = useCallback((nextWorkspaceId: string | null) => {
     setWorkspaceIdState(nextWorkspaceId);
@@ -85,17 +99,17 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     });
 
     const onSessionRefreshed = () => {
-      if (active) void resolveSession();
+      if (active) void refreshSession();
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible" && active) {
-        void resolveSession();
+        void refreshSession();
       }
     };
 
     const refreshInterval = window.setInterval(
       () => {
-        if (active) void resolveSession();
+        if (active) void refreshSession();
       },
       4 * 60 * 1000,
     );
@@ -109,7 +123,20 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       window.removeEventListener(authSessionRefreshedEvent, onSessionRefreshed);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [resolveSession]);
+  }, [refreshSession, resolveSession]);
+
+  useEffect(() => {
+    const current = { userId: user?.id ?? null, workspaceId };
+    const previous = cacheScopeRef.current;
+    cacheScopeRef.current = current;
+    if (!queryClient || previous === null) return;
+    const changed =
+      previous.userId !== current.userId || previous.workspaceId !== current.workspaceId;
+    const hadPrivateScope = previous.userId !== null || current.userId === null;
+    if (!changed || !hadPrivateScope) return;
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient, user?.id, workspaceId]);
 
   const cacheScope = useMemo(
     () => JSON.stringify([user?.id ?? null, workspaceId ?? null]),
@@ -122,7 +149,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       cacheScope,
       isLoaded,
       isSignedIn: user !== null,
-      refreshSession: resolveSession,
+      refreshSession,
       setBrandProfileId,
       setWorkspaceId,
       signOut: handleSignOut,
@@ -134,7 +161,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       cacheScope,
       handleSignOut,
       isLoaded,
-      resolveSession,
+      refreshSession,
       setWorkspaceId,
       user,
       workspaceId,

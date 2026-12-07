@@ -432,7 +432,10 @@ test("dashboard loading surfaces use one measured skeleton", () => {
     const measuredSource =
       file === "frontend/app/src/components/analytics/analytics-view.tsx"
         ? readFileSync(
-            join(repositoryRoot, "frontend/app/src/components/analytics/analytics-loading-skeleton.tsx"),
+            join(
+              repositoryRoot,
+              "frontend/app/src/components/analytics/analytics-loading-skeleton.tsx",
+            ),
             "utf8",
           )
         : source;
@@ -443,6 +446,43 @@ test("dashboard loading surfaces use one measured skeleton", () => {
     );
     assert.doesNotMatch(source, /@meltiply\/ui\/skeleton/, `${file} must not import Skeleton`);
   }
+});
+
+test("the hand-built skeleton stays retired", () => {
+  const read = (path) => readFileSync(join(repositoryRoot, path), "utf8");
+  assert.ok(
+    !existsSync(join(repositoryRoot, "frontend/shared/src/components/ui/skeleton.tsx")),
+    "draw loading states with MeasuredSkeleton, not a shared Skeleton block",
+  );
+  assert.ok(!("./skeleton" in JSON.parse(read("frontend/shared/package.json")).exports));
+
+  const stylesheets = ["frontend/app/src", "frontend/shared"].flatMap((root) =>
+    readdirSync(join(repositoryRoot, root), { recursive: true })
+      .filter((entry) => entry.endsWith(".css") && !entry.split("/").includes("node_modules"))
+      .map((entry) => `${root}/${entry}`),
+  );
+  const boot = "frontend/app/src/app/globals.css";
+  assert.ok(stylesheets.includes(boot));
+  for (const file of stylesheets) {
+    const placeholders = [
+      ...read(file).matchAll(/@keyframes\s+([\w-]*(?:pulse|shimmer|skeleton)[\w-]*)/g),
+    ];
+    assert.deepEqual(
+      placeholders.map((match) => match[1]),
+      file === boot ? ["ws-boot-pulse"] : [],
+      `${file}: only the pre-JavaScript boot frame may animate a placeholder`,
+    );
+    if (file !== boot) assert.doesNotMatch(read(file), /ws-boot/, file);
+  }
+
+  const document = read("frontend/app/index.html");
+  const used = new Set([...document.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(" ")));
+  const styled = new Set([...read(boot).matchAll(/\.(ws-boot[\w-]*)/g)].map((match) => match[1]));
+  assert.deepEqual(
+    [...styled].filter((name) => !used.has(name)),
+    [],
+    "boot styles exist only for markup in index.html",
+  );
 });
 
 test("jsdom resolves an undici version inside its declared range", () => {

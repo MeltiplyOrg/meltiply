@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { reportFrontendError } from "@/lib/frontend-telemetry";
 
-import { elementSelector } from "./dom";
 import { setSkeletonHold } from "./network-throttle";
 
 export interface LayoutShiftWatch {
@@ -38,21 +37,17 @@ export interface SkeletonRect {
 }
 
 export function captureSkeletonRects(root: ParentNode = document): SkeletonRect[] {
-  return Array.from(root.querySelectorAll(".animate-pulse, [data-measured-skeleton]"))
-    .filter((element) => !element.closest("[data-measured-skeleton] [aria-hidden]"))
-    .map((element) => {
-      const label = element.getAttribute("data-measured-skeleton");
-      const measured = label !== null;
-      const rect = ((measured && element.parentElement) || element).getBoundingClientRect();
-      return {
-        selector: measured ? `measured "${label}"` : elementSelector(element, ["animate-pulse"]),
-        width: Math.round(rect.width * 10) / 10,
-        height: Math.round(rect.height * 10) / 10,
-        top: Math.round(rect.top * 10) / 10,
-        left: Math.round(rect.left * 10) / 10,
-        slot: element.parentElement,
-      };
-    });
+  return Array.from(root.querySelectorAll("[data-measured-skeleton]")).map((element) => {
+    const rect = (element.parentElement ?? element).getBoundingClientRect();
+    return {
+      selector: `measured "${element.getAttribute("data-measured-skeleton")}"`,
+      width: Math.round(rect.width * 10) / 10,
+      height: Math.round(rect.height * 10) / 10,
+      top: Math.round(rect.top * 10) / 10,
+      left: Math.round(rect.left * 10) / 10,
+      slot: element.parentElement,
+    };
+  });
 }
 
 export interface SkeletonDiff {

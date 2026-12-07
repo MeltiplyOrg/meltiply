@@ -190,77 +190,73 @@ export function AnalyticsView(): React.ReactElement {
     profile: scopeLabel,
   });
 
-  if (loading) {
-    return (
-      <WorkspaceSurface title={t("Analytics")} description={description} actions={lastSyncStatus}>
-        <AnalyticsLoadingSkeleton />
-      </WorkspaceSurface>
-    );
-  }
-
   return (
     <WorkspaceSurface title={t("Analytics")} description={description} actions={lastSyncStatus}>
-      <AnalyticsToolbar
-        accounts={accountsQuery.data ?? []}
-        brandProfiles={brandProfiles}
-        selectedBrandProfileId={selectedBrandProfileId}
-        onBrandProfileChange={(id) => {
-          setSelectedBrandProfileId(id);
-          updateSearch({ accountId: undefined, format, metric, platform, range });
-        }}
-        onResetFilters={() => {
-          setSelectedBrandProfileId(null);
-          updateSearch({
-            accountId: undefined,
-            format: undefined,
-            metric,
-            platform: undefined,
-            range: "30d",
-          });
-        }}
-        platforms={analyticsPlatforms}
-        selectedAccountId={accountId}
-        selectedFormat={format}
-        selectedRange={range}
-        selectedPlatform={platform}
-        refreshing={refreshing}
-        onAccountChange={(nextAccountId) => {
-          const account = (accountsQuery.data ?? []).find(
-            (candidate) => candidate.id === nextAccountId,
-          );
-          updateSearch({
-            accountId: nextAccountId,
-            format,
-            metric,
-            platform: account ? account.platform : platform,
-            range,
-          });
-        }}
-        onFormatChange={(nextFormat) =>
-          updateSearch({ accountId, format: nextFormat, metric, platform, range })
-        }
-        onRangeChange={(nextRange) =>
-          updateSearch({ accountId, format, metric, platform, range: nextRange })
-        }
-        onPlatformChange={(nextPlatform) => {
-          const account = (accountsQuery.data ?? []).find(
-            (candidate) => candidate.id === accountId,
-          );
-          updateSearch({
-            accountId:
-              account && (!nextPlatform || account.platform === nextPlatform)
-                ? accountId
-                : undefined,
-            format,
-            metric,
-            platform: nextPlatform,
-            range,
-          });
-        }}
-        onRefresh={refresh}
-      />
+      {!loading && (
+        <AnalyticsToolbar
+          accounts={accountsQuery.data ?? []}
+          brandProfiles={brandProfiles}
+          selectedBrandProfileId={selectedBrandProfileId}
+          onBrandProfileChange={(id) => {
+            setSelectedBrandProfileId(id);
+            updateSearch({ accountId: undefined, format, metric, platform, range });
+          }}
+          onResetFilters={() => {
+            setSelectedBrandProfileId(null);
+            updateSearch({
+              accountId: undefined,
+              format: undefined,
+              metric,
+              platform: undefined,
+              range: "30d",
+            });
+          }}
+          platforms={analyticsPlatforms}
+          selectedAccountId={accountId}
+          selectedFormat={format}
+          selectedRange={range}
+          selectedPlatform={platform}
+          refreshing={refreshing}
+          onAccountChange={(nextAccountId) => {
+            const account = (accountsQuery.data ?? []).find(
+              (candidate) => candidate.id === nextAccountId,
+            );
+            updateSearch({
+              accountId: nextAccountId,
+              format,
+              metric,
+              platform: account ? account.platform : platform,
+              range,
+            });
+          }}
+          onFormatChange={(nextFormat) =>
+            updateSearch({ accountId, format: nextFormat, metric, platform, range })
+          }
+          onRangeChange={(nextRange) =>
+            updateSearch({ accountId, format, metric, platform, range: nextRange })
+          }
+          onPlatformChange={(nextPlatform) => {
+            const account = (accountsQuery.data ?? []).find(
+              (candidate) => candidate.id === accountId,
+            );
+            updateSearch({
+              accountId:
+                account && (!nextPlatform || account.platform === nextPlatform)
+                  ? accountId
+                  : undefined,
+              format,
+              metric,
+              platform: nextPlatform,
+              range,
+            });
+          }}
+          onRefresh={refresh}
+        />
+      )}
       <AnalyticsBody>
-        {error ? (
+        {loading ? (
+          <AnalyticsLoadingSkeleton />
+        ) : error ? (
           <Alert variant="destructive" className="flex-col gap-2">
             <div>
               <p className="font-medium">{t("Analytics could not be loaded")}</p>

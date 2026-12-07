@@ -651,8 +651,8 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
               selectedIds.size > 0 && "pb-32",
             )}
           >
-            {isLoading ? (
-              <div className="px-4 pt-3.5 sm:px-6">
+            <div className={cn(isLoading && "px-4 pt-3.5 sm:px-6")}>
+              {isLoading ? (
                 <MeasuredSkeleton
                   label={t("Loading…")}
                   sample={
@@ -673,51 +673,51 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
                     </div>
                   }
                 />
-              </div>
-            ) : accounts.length === 0 ? (
-              <Empty>
-                <EmptyIcon>
-                  <Share2 className="size-5" />
-                </EmptyIcon>
-                <EmptyTitle>
-                  {selectedBrandProfile
-                    ? `${selectedBrandProfile.name} ${t("has no channels yet")}`
-                    : t("No channels connected yet")}
-                </EmptyTitle>
-                <EmptyDescription>
-                  {t(
-                    "Connect your social accounts to start publishing and scheduling across platforms.",
+              ) : accounts.length === 0 ? (
+                <Empty>
+                  <EmptyIcon>
+                    <Share2 className="size-5" />
+                  </EmptyIcon>
+                  <EmptyTitle>
+                    {selectedBrandProfile
+                      ? `${selectedBrandProfile.name} ${t("has no channels yet")}`
+                      : t("No channels connected yet")}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {t(
+                      "Connect your social accounts to start publishing and scheduling across platforms.",
+                    )}
+                  </EmptyDescription>
+                  {brandProfiles.length === 0 && (
+                    <p id="add-account-disabled-note" className="mt-2 text-xs text-ink-3">
+                      {isAdmin
+                        ? t("Create a Brand Profile before connecting accounts.")
+                        : t("Ask a workspace admin to create a Brand Profile.")}
+                    </p>
                   )}
-                </EmptyDescription>
-                {brandProfiles.length === 0 && (
-                  <p id="add-account-disabled-note" className="mt-2 text-xs text-ink-3">
-                    {isAdmin
-                      ? t("Create a Brand Profile before connecting accounts.")
-                      : t("Ask a workspace admin to create a Brand Profile.")}
-                  </p>
-                )}
-              </Empty>
-            ) : hasActiveFilter && totalMatchingAccounts === 0 ? (
-              <Empty>
-                <EmptyDescription>{t("No accounts match the active filters.")}</EmptyDescription>
-                <Button variant="link" onClick={resetAccountFilters}>
-                  {t("Clear filters")}
-                </Button>
-              </Empty>
-            ) : (
-              <ChannelTableView
-                channels={channelEntries}
-                selectedIds={selectedIds}
-                allVisibleSelected={allVisibleSelected}
-                onToggleVisibleSelection={handleToggleVisibleSelection}
-                onToggleSelection={handleToggleSelection}
-                selectionDisabled={bulkRunning || !isAdmin}
-                onReconnect={
-                  isAdmin ? (account) => void handleConnect(account.platform) : undefined
-                }
-                onDisconnect={isAdmin ? setDisconnectTarget : undefined}
-              />
-            )}
+                </Empty>
+              ) : hasActiveFilter && totalMatchingAccounts === 0 ? (
+                <Empty>
+                  <EmptyDescription>{t("No accounts match the active filters.")}</EmptyDescription>
+                  <Button variant="link" onClick={resetAccountFilters}>
+                    {t("Clear filters")}
+                  </Button>
+                </Empty>
+              ) : (
+                <ChannelTableView
+                  channels={channelEntries}
+                  selectedIds={selectedIds}
+                  allVisibleSelected={allVisibleSelected}
+                  onToggleVisibleSelection={handleToggleVisibleSelection}
+                  onToggleSelection={handleToggleSelection}
+                  selectionDisabled={bulkRunning || !isAdmin}
+                  onReconnect={
+                    isAdmin ? (account) => void handleConnect(account.platform) : undefined
+                  }
+                  onDisconnect={isAdmin ? setDisconnectTarget : undefined}
+                />
+              )}
+            </div>
           </div>
         </TabsContent>
         <TabsContent

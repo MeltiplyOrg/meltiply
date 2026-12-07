@@ -189,6 +189,10 @@ function copiedInterfaceSection() {
 const optionalNativePackagePattern =
   /(?:^|\/)(?:[^@/]*-)?(?:(?:linux|freebsd|android)(?:gnu|musl)?|darwin|win32|windows)[-_](?:x86_64|x64|arm64|arm|ia32|x86)(?:[-_](?:gnu|musl|msvc))?$/;
 
+const previewDistributedDevDependencies = {
+  "frontend/app": ["msw"],
+};
+
 export function buildNoticeBundle(
   project,
   {
@@ -206,6 +210,7 @@ export function buildNoticeBundle(
   const catalog = javascriptCatalog(projectPath, {
     workspaceRoot: resolve(workspaceRoot),
     licenseMetadata: policy.licenseMetadata,
+    extraWorkspaceDependencies: previewDistributedDevDependencies[project] ?? [],
     onPackage({ manifestPath, metadata, license }) {
       entries.push({
         author: metadata.author,

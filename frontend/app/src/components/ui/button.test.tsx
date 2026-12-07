@@ -56,13 +56,13 @@ describe("Button icon sizing", () => {
   it("defaults unsized icons to the standard 16px utility", () => {
     const icon = renderIcon();
     const style = window.getComputedStyle(icon);
-    expect(style.width).toBe("calc(var(--spacing) * 4)");
-    expect(style.height).toBe("calc(var(--spacing) * 4)");
+    expect(style.width).toBe("16px");
+    expect(style.height).toBe("16px");
   });
 
   it.each([
-    ["size-3", "calc(var(--spacing) * 3)"],
-    ["size-3.5", "calc(var(--spacing) * 3.5)"],
+    ["size-3", "12px"],
+    ["size-3.5", "14px"],
     ["size-full", "100%"],
   ] as const)("keeps authored %s icons at their exact dimensions", (sizeClass, expected) => {
     const icon = renderIcon(sizeClass);
@@ -80,10 +80,10 @@ describe("Button icon sizing", () => {
 
 describe("Button icon preset with caller square geometry", () => {
   it.each([
-    ["size-5", "calc(var(--spacing) * 5)"],
-    ["size-6", "calc(var(--spacing) * 6)"],
-    ["size-7", "calc(var(--spacing) * 7)"],
-    ["size-8", "calc(var(--spacing) * 8)"],
+    ["size-5", "20px"],
+    ["size-6", "24px"],
+    ["size-7", "28px"],
+    ["size-8", "32px"],
   ] as const)(
     "keeps a caller-authored %s square at its exact dimensions",
     (sizeClass, expected) => {
@@ -97,7 +97,7 @@ describe("Button icon preset with caller square geometry", () => {
       const style = window.getComputedStyle(button);
       expect(style.width).toBe(expected);
       expect(style.height).toBe(expected);
-      expect(style.padding).toBe("0");
+      expect(style.padding).toBe("0px");
     },
   );
 });

@@ -6,7 +6,7 @@ import { createPreviewHandlers } from "./handlers";
 const origin = "http://localhost:3000";
 vi.stubGlobal("location", new URL(origin));
 const server = setupServer(...createPreviewHandlers());
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers(...createPreviewHandlers()));
 afterAll(() => {
   server.close();

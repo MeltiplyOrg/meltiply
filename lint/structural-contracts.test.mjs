@@ -46,6 +46,16 @@ function collectSourceFiles(root, files = []) {
   return files;
 }
 
+function collectTypeScriptFiles(root, files = []) {
+  for (const entry of readdirSync(root)) {
+    if (excludedDirs.has(entry)) continue;
+    const path = join(root, entry);
+    if (statSync(path).isDirectory()) collectTypeScriptFiles(path, files);
+    else if (/\.[cm]?tsx?$/.test(entry)) files.push(path);
+  }
+  return files;
+}
+
 function collectIdentifiers(pattern) {
   const occurrences = new Map();
   for (const workspace of ["packages", "workers", "frontend"]) {
@@ -79,6 +89,24 @@ test("Context.Service identifiers are unique across packages, workers, and front
     duplicates,
     [],
     `Duplicate Context.Service identifiers found: ${JSON.stringify(duplicates)}`,
+  );
+});
+
+test("frontend MSW usage stays on the version 3 API", () => {
+  const root = join(repositoryRoot, "frontend/app/src");
+  const offenders = [];
+  for (const file of collectTypeScriptFiles(root)) {
+    const source = readFileSync(file, "utf8");
+    if (
+      /(?:from\s+|import\s*\(\s*)["']msw["']/.test(source) ||
+      source.includes("onUnhandledRequest")
+    )
+      offenders.push(relative(repositoryRoot, file));
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `Use msw/http protocol entrypoints and onUnhandledFrame with MSW 3: ${offenders.join(", ")}`,
   );
 });
 
@@ -230,5 +258,22 @@ test("public docs search uses the current static search hook", () => {
     offenders,
     [],
     `Use fumadocs-core's useStaticSearch API instead of deprecated search clients: ${offenders.join(", ")}`,
+  );
+});
+
+test("jsdom resolves an undici version inside its declared range", () => {
+  const lockfile = readFileSync(join(repositoryRoot, "bun.lock"), "utf8");
+  const declared = lockfile.match(
+    /"jsdom": \["jsdom@[^"]+"[\s\S]*?"undici": "(\^(\d+)\.(\d+)\.(\d+))"/,
+  );
+  const resolved = lockfile.match(/"jsdom\/undici": \["undici@([^"@]+)"/);
+  assert.ok(declared, "bun.lock must preserve jsdom's declared undici range");
+  assert.ok(resolved, "bun.lock must contain a jsdom-scoped undici resolution");
+  const [major, minor, patch] = resolved[1].split(".").map(Number);
+  const [requiredMajor, requiredMinor, requiredPatch] = declared.slice(2).map(Number);
+  assert.ok(
+    major === requiredMajor &&
+      (minor > requiredMinor || (minor === requiredMinor && patch >= requiredPatch)),
+    `jsdom undici ${resolved[1]} does not satisfy ${declared[1]}`,
   );
 });

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useMemo } from "react";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import type { WorkspaceView } from "@/lib/navigation";
 import { useI18n } from "@/lib/i18n";
 import type { PostDrawerSurface } from "./posts-drawer";
+import { ComposerSample } from "./composer-sample";
 
 const Composer = lazy(async () => {
   const { Composer } = await import("@/components/composer/composer");
@@ -40,12 +41,11 @@ export function usePostComposerSurface({
       body: (
         <Suspense
           fallback={
-            <div role="status" aria-busy="true" className="flex flex-1 flex-col gap-4">
-              <span className="sr-only">{t("Loading posts…")}</span>
-              <Skeleton className="h-6 w-40" />
-              <Skeleton className="h-48 w-full" />
-              <Skeleton className="h-24 w-full" />
-            </div>
+            <MeasuredSkeleton
+              layout="fill"
+              label={t("Loading posts…")}
+              sample={<ComposerSample />}
+            />
           }
         >
           <Composer

@@ -87,6 +87,15 @@ describe("invitation acceptance route", () => {
     expect(screen.getByText("This invitation link is missing its token.")).toBeInTheDocument();
   });
 
+  it("announces once while the invitation loads, with nothing to interact with", () => {
+    state.preview = { data: null, error: null, isPending: true };
+    renderRoute(`?token=${token}`);
+    expect(screen.getByRole("status")).toHaveTextContent("Checking invitation…");
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("renders the locked-email account form for a pending invitation", () => {
     state.preview = {
       data: {

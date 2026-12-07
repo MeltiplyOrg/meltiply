@@ -42,7 +42,9 @@ describe("AuthBoundary", () => {
 
     renderBoundary();
 
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Meltiply…");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
 
     resolve(null);
     await waitFor(() => {

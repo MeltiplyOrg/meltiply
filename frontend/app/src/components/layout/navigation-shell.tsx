@@ -6,7 +6,7 @@ import { SidebarNav } from "@/components/primitives/sidebar-nav";
 import { workspaceNavItem, type WorkspaceView } from "@/lib/navigation";
 import { Button } from "@meltiply/ui/button";
 import { BrandMark } from "@meltiply/ui/brand-mark";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { MobileNavigationSidebar } from "./mobile-navigation-sidebar";
 import { Toaster } from "@meltiply/ui/sileo";
 import { formatHotkey, hotkeys, useHotkey } from "@/lib/hotkeys";
@@ -59,13 +59,17 @@ export function NavigationShell({ currentView, onNavigate, children }: Navigatio
           </Button>
           <BrandMark className="size-5 shrink-0 lg:hidden" />
           <nav aria-label={t("Breadcrumb")} className="flex min-w-0 items-center gap-2 text-xs">
-            {workspaceLoading ? (
-              <Skeleton className="hidden h-4 w-28 sm:block" aria-hidden="true" />
-            ) : (
-              <span className="hidden truncate text-ink-3 sm:inline">
-                {selectedBrandProfile?.name ?? t("Workspace")}
-              </span>
-            )}
+            <div className="hidden truncate text-ink-3 sm:block">
+              {workspaceLoading ? (
+                <MeasuredSkeleton
+                  announce={false}
+                  label={t("Loading…")}
+                  sample={<span>{t("Workspace")}</span>}
+                />
+              ) : (
+                (selectedBrandProfile?.name ?? t("Workspace"))
+              )}
+            </div>
             <ChevronRight className="hidden size-3 shrink-0 text-ink-3 sm:block" />
             <span className="font-medium">{pageTitle}</span>
           </nav>

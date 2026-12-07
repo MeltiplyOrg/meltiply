@@ -67,6 +67,24 @@ afterEach(() => {
   setPlatform("Linux armv8l");
 });
 
+describe("breadcrumb loading", () => {
+  it("leaves the announcement to the page and drops the placeholder when loaded", () => {
+    workspace.value.isLoading = true;
+    renderShell();
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(breadcrumb.querySelector("[data-measured-skeleton]")).not.toBeNull();
+    expect(breadcrumb).not.toHaveTextContent("Studio One");
+    expect(screen.queryByRole("status")).toBeNull();
+
+    cleanup();
+    workspace.value.isLoading = false;
+    renderShell();
+    const loaded = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(loaded.querySelector("[data-measured-skeleton]")).toBeNull();
+    expect(loaded).toHaveTextContent("Studio One");
+  });
+});
+
 describe("workspace search shortcut", () => {
   it("shows the platform modifier and follows it when the platform changes", () => {
     setPlatform("Win32");

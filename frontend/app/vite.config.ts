@@ -147,6 +147,9 @@ export default defineConfig(({ mode, command }) => {
       tanstackRouter({
         target: "react",
         autoCodeSplitting: true,
+        codeSplittingOptions: {
+          defaultBehavior: [["component"], ["notFoundComponent"]],
+        },
         quoteStyle: "double",
         semicolons: true,
       }),

@@ -78,6 +78,12 @@ export default {
       },
     },
     {
+      files: ["frontend/app/src/lib/redirects.ts"],
+      rules: {
+        "typescript/only-throw-error": "off",
+      },
+    },
+    {
       files: ["**/*.{test,spec}.{ts,tsx,mts,cts,mjs,js}", "**/{test,test-support,e2e}/**"],
       rules: {
         "typescript/no-non-null-assertion": "off",

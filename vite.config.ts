@@ -47,6 +47,7 @@ export default defineConfig({
       "workers/*/worker-configuration.d.ts",
       ".gitleaksignore",
       "**/.wrangler/",
+      "**/.alchemy/",
       "**/playwright-report/",
       "**/test-results/",
       ".agents/skills/",
@@ -73,6 +74,7 @@ export default defineConfig({
     ignorePatterns: [
       "**/dist/**",
       "**/.wrangler/**",
+      "**/.alchemy/**",
       "**/node_modules/**",
       "**/worker-configuration.d.ts",
       "packages/contracts/src/generated/**",

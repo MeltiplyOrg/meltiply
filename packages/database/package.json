@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@meltiply/domain": "workspace:*",
-    "effect": "4.1.7",
+    "effect": "4.2.0",
     "kysely": "catalog:",
     "pg": "catalog:"
   },

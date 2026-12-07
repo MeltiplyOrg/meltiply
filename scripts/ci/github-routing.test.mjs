@@ -70,6 +70,8 @@ test("default-branch pushes select only lanes with affected inputs", (t) => {
     ["frontend/public/src/example.astro", "frontend=true\ncloudflare=false\nselfhost=false\n"],
     ["frontend/public/package.json", "frontend=true\ncloudflare=false\nselfhost=true\n"],
     ["workers/api/example.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
+    ["alchemy.run.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
+    ["infra/alchemy/stack.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
     [
       "packages/database/migrations/example.sql",
       "frontend=false\ncloudflare=true\nselfhost=true\n",

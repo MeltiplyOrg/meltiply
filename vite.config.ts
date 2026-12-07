@@ -17,19 +17,26 @@ const frontendRestrictedImports = [
   })),
 ];
 
-const skeletonEngineImports = [
-  "skullet",
-  "skullet/element",
-  "skullet/internal",
-  "skullet/react",
-  "skullet/styles.css",
-  "skullet/svelte",
-  "skullet/vue",
-].map((name) => ({
-  name,
-  message:
-    "Render loading states with MeasuredSkeleton from @meltiply/ui/measured-skeleton; only that owner imports skullet.",
-}));
+const skeletonImports = [
+  ...[
+    "skullet",
+    "skullet/element",
+    "skullet/internal",
+    "skullet/react",
+    "skullet/styles.css",
+    "skullet/svelte",
+    "skullet/vue",
+  ].map((name) => ({
+    name,
+    message:
+      "Render loading states with MeasuredSkeleton from @meltiply/ui/measured-skeleton; only that owner imports skullet.",
+  })),
+  {
+    name: "@meltiply/ui/skeleton",
+    message:
+      "The hand-built Skeleton is retired; render loading states with MeasuredSkeleton from @meltiply/ui/measured-skeleton.",
+  },
+];
 
 export default defineConfig({
   fmt: {
@@ -285,7 +292,7 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             {
-              paths: [...frontendRestrictedImports, ...skeletonEngineImports],
+              paths: [...frontendRestrictedImports, ...skeletonImports],
             },
           ],
         },
@@ -318,7 +325,7 @@ export default defineConfig({
           "no-restricted-imports": [
             "error",
             {
-              paths: [...frontendRestrictedImports, ...skeletonEngineImports],
+              paths: [...frontendRestrictedImports, ...skeletonImports],
               patterns: [
                 {
                   group: [
@@ -451,6 +458,7 @@ export default defineConfig({
           "boundaries/no-raw-interactive-elements": "error",
           "boundaries/no-provider-color-leak": "error",
           "boundaries/no-raw-palette-utility": "error",
+          "boundaries/no-hand-built-skeleton": "error",
           "boundaries/no-canonical-ui-clones": "error",
           "meltiply/no-motion-mode-branch": "error",
         },

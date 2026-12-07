@@ -21,6 +21,9 @@ const rawPaletteUtilityPattern = new RegExp(
   `(?:^|[\\s:])(?:${colorUtilityFamilies})-(?:black|white|(?:${rawPaletteHues})-\\d{2,3})(?:\\/|\\s|!|$)`,
 );
 
+const handBuiltSkeletonPattern =
+  /(?:^|[\s:!])(?:animate-(?:pulse|shimmer|skeleton)(?![\w-])|animate-\[[^\]\s]*(?:pulse|shimmer|skeleton)|\[animation(?:-name)?:[^\]\s]*(?:pulse|shimmer|skeleton)|ws-boot(?![a-z0-9]))/;
+
 const RAW_INTERACTIVE_TAGS = Object.freeze({
   button: true,
   input: true,
@@ -32,6 +35,23 @@ const RAW_INTERACTIVE_HOSTS = Object.freeze({
   styled: true,
   animated: true,
 });
+
+function restrictedStringRule(pattern, message, { exemptFile, templates = false } = {}) {
+  return {
+    meta: { type: "problem", messages: { restricted: message } },
+    create(context) {
+      if (exemptFile && (context.filename ?? "").includes(exemptFile)) return {};
+      const check = (node, value) => {
+        if (typeof value === "string" && pattern.test(value)) {
+          context.report({ node, messageId: "restricted" });
+        }
+      };
+      const visitors = { Literal: (node) => check(node, node.value) };
+      if (templates) visitors.TemplateElement = (node) => check(node, node.value.raw);
+      return visitors;
+    },
+  };
+}
 
 const boundariesPlugin = {
   meta: { name: "boundaries" },
@@ -210,44 +230,20 @@ const boundariesPlugin = {
         };
       },
     },
-    "no-provider-color-leak": {
-      meta: {
-        type: "problem",
-        messages: {
-          restricted:
-            "Provider color tokens are reserved for PlatformIcon. Use semantic product tokens or render <PlatformIcon>.",
-        },
-      },
-      create(context) {
-        const filename = context.filename ?? "";
-        if (filename.includes("src/components/primitives/platform-icon.tsx")) return {};
-        return {
-          Literal(node) {
-            if (typeof node.value === "string" && providerColorLeakPattern.test(node.value)) {
-              context.report({ node, messageId: "restricted" });
-            }
-          },
-        };
-      },
-    },
-    "no-raw-palette-utility": {
-      meta: {
-        type: "problem",
-        messages: {
-          restricted:
-            "Use a semantic color token declared in src/app/globals.css instead of a raw Tailwind palette utility.",
-        },
-      },
-      create(context) {
-        return {
-          Literal(node) {
-            if (typeof node.value === "string" && rawPaletteUtilityPattern.test(node.value)) {
-              context.report({ node, messageId: "restricted" });
-            }
-          },
-        };
-      },
-    },
+    "no-hand-built-skeleton": restrictedStringRule(
+      handBuiltSkeletonPattern,
+      "Render loading states with MeasuredSkeleton from @meltiply/ui/measured-skeleton instead of a hand-built pulse or boot-bar placeholder.",
+      { templates: true },
+    ),
+    "no-provider-color-leak": restrictedStringRule(
+      providerColorLeakPattern,
+      "Provider color tokens are reserved for PlatformIcon. Use semantic product tokens or render <PlatformIcon>.",
+      { exemptFile: "src/components/primitives/platform-icon.tsx" },
+    ),
+    "no-raw-palette-utility": restrictedStringRule(
+      rawPaletteUtilityPattern,
+      "Use a semantic color token declared in src/app/globals.css instead of a raw Tailwind palette utility.",
+    ),
   },
 };
 

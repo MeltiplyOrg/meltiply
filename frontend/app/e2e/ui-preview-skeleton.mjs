@@ -96,6 +96,10 @@ async function measurePostsReveal(browser, origin, { theme, size, reducedMotion 
   }
 }
 
+function storedShapes() {
+  return localStorage.getItem("skullet:shapes");
+}
+
 function calendarOverlayDrift() {
   const ghost = document.querySelector("main [data-measured-skeleton] [skullet-ghost] > .grid");
   const live = document.querySelector("main [data-measured-skeleton]").parentElement;
@@ -128,6 +132,11 @@ async function verifyCalendarOverlay(browser, origin, options) {
     const { cells, ...drift } = await page.evaluate(calendarOverlayDrift);
     assert.ok(cells >= 28, `calendar placeholder covers a month, saw ${cells} cells`);
     assert.deepEqual(drift, { misaligned: 0, spilling: 0 }, `${options.viewport.width}px`);
+    assert.equal(
+      await page.evaluate(storedShapes),
+      null,
+      "calendar: no content shape is persisted",
+    );
   } finally {
     await context.close();
   }
@@ -203,6 +212,77 @@ async function verifyEntrySurface(browser, origin, { path, hold, label, action }
   }
 }
 
+const dashboardSurfaces = [
+  { path: "/channels", hold: "/api/v1/platforms", label: "Loading…" },
+  { path: "/analytics", hold: "/api/v1/analytics/", label: "Loading analytics…" },
+  { path: "/queues", hold: "/api/v1/queues", label: "Loading Queues…" },
+  {
+    path: "/settings?section=publishing",
+    hold: "/api/v1/publishing-preferences",
+    label: "Loading publishing preferences…",
+  },
+  { path: "/settings?section=administration", hold: "/members", label: "Loading members…" },
+  {
+    path: "/settings?section=administration",
+    hold: "/audit",
+    label: "Loading audit entries…",
+    tab: "Audit",
+  },
+];
+
+async function verifyDashboardSurface(browser, origin, { path, hold, label, tab }) {
+  const context = await browser.newContext({ viewport: viewports.desktop });
+  await context.addInitScript(gateRead, hold);
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}${path}`);
+    if (tab) await page.getByRole("tab", { name: tab, exact: true }).click();
+    const skeleton = page.locator(`main [data-measured-skeleton="${label}"]`);
+    await expect(skeleton.locator("[skullet-layer]").first()).toBeAttached();
+    await settle(page);
+    assert.equal(await page.evaluate(storedShapes), null, `${path} ${label}: loading shapes`);
+    await page.evaluate(() => window.releaseRead());
+    await expect(skeleton).toHaveCount(0);
+    await settle(page);
+    assert.equal(await page.evaluate(storedShapes), null, `${path} ${label}: revealed shapes`);
+  } finally {
+    await context.close();
+  }
+}
+
+const devBoxSurfaces = [
+  {
+    path: "/posts?view=table",
+    label: "Loading posts…",
+    loaded: (page) => page.getByRole("row").nth(1),
+    unchanged: ["width", "height"],
+  },
+  {
+    path: "/posts?view=grid",
+    label: "Loading posts…",
+    loaded: (page) => page.getByRole("checkbox", { name: "Select all visible posts" }),
+    unchanged: ["width", "height"],
+  },
+  {
+    path: "/queues",
+    label: "Loading Queues…",
+    loaded: (page) => page.getByRole("heading", { name: "Morning momentum" }).first(),
+    unchanged: ["width"],
+  },
+  {
+    path: "/channels",
+    label: "Loading…",
+    loaded: (page) => page.getByText("Alpha Channel", { exact: true }).first(),
+    unchanged: [],
+  },
+  {
+    path: "/analytics",
+    label: "Loading analytics…",
+    loaded: (page) => page.getByRole("heading", { name: "Performance trend" }),
+    unchanged: [],
+  },
+];
+
 function answerProfileAfterOnboarding() {
   const original = window.fetch.bind(window);
   let onboarding;
@@ -218,38 +298,39 @@ function answerProfileAfterOnboarding() {
   };
 }
 
-async function verifyDevBoxTools(browser, origin, view) {
+async function verifyDevBoxTools(browser, origin, { path, label, loaded, unchanged }) {
   const context = await browser.newContext({ viewport: viewports.desktop });
   await context.addInitScript(answerProfileAfterOnboarding);
   const page = await context.newPage();
   try {
-    await page.goto(`${origin}/posts?view=${view}`);
+    await page.goto(`${origin}${path}`);
     await page.getByRole("button", { name: "Reject optional", exact: true }).click();
-    const loaded = {
-      table: page.getByRole("row").nth(1),
-      grid: page.getByRole("checkbox", { name: "Select all visible posts" }),
-    }[view];
-    await expect(loaded).toBeVisible();
+    const content = loaded(page);
+    await expect(content).toBeVisible();
+    const skeleton = page.locator("main [data-measured-skeleton]");
+    await expect(skeleton).toHaveCount(0);
     await page.getByRole("button", { name: "Expand DevBox", exact: true }).click();
     await page.getByRole("tab", { name: "Skeletons", exact: true }).click();
     const devbox = page.getByRole("region", { name: "Meltiply DevBox", exact: true });
-    const skeleton = page.locator("main [data-measured-skeleton]");
     await page.evaluate(() => window.orderNextProfileRead());
     await devbox.getByRole("radio", { name: "Skeleton", exact: true }).click();
     await expect(skeleton).toBeVisible();
+    await expect(skeleton).toHaveAttribute("data-measured-skeleton", label);
     await devbox.getByRole("button", { name: "Capture", exact: true }).click();
-    const captured = devbox.getByRole("listitem").filter({ hasText: 'measured "Loading posts…"' });
-    await expect(captured).toBeVisible();
+    const captured = devbox.getByRole("listitem").filter({ hasText: `measured "${label}"` });
+    await expect(captured.last()).toBeVisible();
     await devbox.getByRole("radio", { name: "Rendered", exact: true }).click();
     await expect(skeleton).toHaveCount(0);
-    await expect(loaded).toBeVisible();
+    await expect(content).toBeVisible();
     await settle(page);
     await devbox.getByRole("button", { name: "Compare", exact: true }).click();
-    const compared = await captured.filter({ hasText: "→" }).innerText();
+    assert.equal(await page.evaluate(storedShapes), null, `${path}: no content shape is persisted`);
+    if (unchanged.length === 0) return;
+    const compared = await captured.filter({ hasText: "→" }).last().innerText();
     const [, width, height] = /\(Δ(-?[\d.]+),(-?[\d.]+)\)$/.exec(compared) ?? [];
-    console.log(view, compared);
-    assert.equal(Number(width), 0, compared);
-    assert.equal(Number(height), 0, compared);
+    console.log(path, compared);
+    const delta = { width: Number(width), height: Number(height) };
+    for (const side of unchanged) assert.equal(delta[side], 0, compared);
   } finally {
     await context.close();
   }
@@ -287,5 +368,6 @@ export async function verifyPostsSkeleton(browser, origin) {
   await verifyCalendarOverlay(browser, origin, { viewport: viewports.desktop });
   await verifyCalendarOverlay(browser, origin, { viewport: viewports.phone, hasTouch: true });
   for (const surface of entrySurfaces) await verifyEntrySurface(browser, origin, surface);
-  for (const view of ["table", "grid"]) await verifyDevBoxTools(browser, origin, view);
+  for (const surface of dashboardSurfaces) await verifyDashboardSurface(browser, origin, surface);
+  for (const surface of devBoxSurfaces) await verifyDevBoxTools(browser, origin, surface);
 }

@@ -1,8 +1,5 @@
-export function elementSelector(element: Element, skipClasses: readonly string[] = []): string {
-  const classes = Array.from(element.classList)
-    .filter((name) => !skipClasses.includes(name))
-    .slice(0, 3)
-    .join(".");
+export function elementSelector(element: Element): string {
+  const classes = Array.from(element.classList).slice(0, 3).join(".");
   return classes ? `${element.tagName.toLowerCase()}.${classes}` : element.tagName.toLowerCase();
 }
 

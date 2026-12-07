@@ -474,11 +474,7 @@ describe("Skeletons tab", () => {
   it("captures a measured skeleton by its surface and compares it after release", () => {
     const surface = (loading: boolean) => (
       <div data-testid="surface">
-        {loading ? (
-          <MeasuredSkeleton label="Loading rows" sample={<p className="animate-pulse">Row</p>} />
-        ) : (
-          <p>Row</p>
-        )}
+        {loading ? <MeasuredSkeleton label="Loading rows" sample={<p>Row</p>} /> : <p>Row</p>}
       </div>
     );
     const view = render(surface(true));

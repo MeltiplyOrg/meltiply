@@ -6,6 +6,7 @@ import { it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import landmines from "@interfere/landmines";
+import boundariesPlugin from "./boundaries-plugin.mjs";
 import { RuleTester } from "./rule-tester.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -109,6 +110,29 @@ ruleTester.run("landmines/strict-msw", landmines.rules["strict-msw"], {
   ],
 });
 
+const surfaceFile = `${repositoryRoot}frontend/app/src/components/surface.tsx`;
+
+ruleTester.run(
+  "boundaries/no-hand-built-skeleton",
+  boundariesPlugin.rules["no-hand-built-skeleton"],
+  {
+    valid: [
+      'const spinner = "size-4 animate-spin";',
+      'const theme = { animation: "pulse" };',
+      'root.querySelectorAll(".animate-pulse");',
+      'const name = "animate-pulse-ring";',
+    ].map((code) => ({ code, filename: surfaceFile })),
+    invalid: [
+      'const block = "h-4 animate-pulse bg-muted";',
+      'const block = "motion-safe:animate-pulse";',
+      "const block = `animate-pulse ${width}`;",
+      'const block = "animate-[shimmer_2s_infinite]";',
+      'const block = "[animation:skeleton_1s_linear]";',
+      'const bar = "ws-boot-bar";',
+    ].map((code) => ({ code, filename: surfaceFile, errors: 1 })),
+  },
+);
+
 const guardrailCases = [
   {
     name: "production promise, assertion, and allocation checks",
@@ -173,6 +197,22 @@ const guardrailCases = [
       export const Surface = () => <MeasuredSkeleton label="Loading" sample={null} />;
     `,
     rules: ["no-restricted-imports"],
+  },
+  {
+    name: "the retired hand-built skeleton",
+    directory: "frontend/app/src/components",
+    filename: "surface.tsx",
+    invalid: `
+      import { Skeleton } from '@meltiply/ui/skeleton';
+      export const Surface = () => <Skeleton className="h-4" />;
+      export const Block = () => <div className="h-4 animate-pulse bg-muted" />;
+    `,
+    valid: `
+      import { MeasuredSkeleton } from '@meltiply/ui/measured-skeleton';
+      export const Surface = () => <MeasuredSkeleton label="Loading" sample={null} />;
+      export const Spinner = () => <div className="size-4 animate-spin" />;
+    `,
+    rules: ["no-restricted-imports", "no-hand-built-skeleton"],
   },
   {
     name: "browser completion-signal checks",

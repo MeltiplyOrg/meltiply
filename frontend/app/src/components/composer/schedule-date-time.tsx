@@ -121,7 +121,6 @@ export function ScheduleDateTime({
                     setOpen(false);
                   }}
                   locale={locale}
-                  weekStartsOn={1}
                   showOutsideDays
                   classNames={CALENDAR_CLASSES}
                   labels={{

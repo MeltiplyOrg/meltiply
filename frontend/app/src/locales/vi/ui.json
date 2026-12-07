@@ -421,6 +421,8 @@
   "Language": "Ngôn ngữ",
   "Light": "Sáng",
   "Loading Meltiply…": "Đang tải Meltiply…",
+  "Loading analytics…": "Đang tải phân tích…",
+  "Loading channel connection…": "Đang tải kết nối kênh…",
   "Loading posts…": "Đang tải bài viết…",
   "Meltiply could not reach the API. Check your connection and try again.": "Meltiply không thể kết nối với API. Kiểm tra kết nối của bạn và thử lại.",
   "Meltiply could not refresh this view": "Meltiply không thể làm mới giao diện này",

@@ -29,7 +29,7 @@ import { Badge } from "@meltiply/ui/badge";
 import { Button } from "@meltiply/ui/button";
 import { Card } from "@meltiply/ui/card";
 
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { Alert } from "@meltiply/ui/alert";
 import { toast } from "@meltiply/ui/toast";
 import { useLatchedValue } from "@meltiply/ui/use-latched-value";
@@ -652,11 +652,27 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
             )}
           >
             {isLoading ? (
-              <div role="status" aria-busy="true" className="space-y-2 px-4 pt-3.5 sm:px-6">
-                <span className="sr-only">{t("Loading…")}</span>
-                {[0, 1, 2].map((key) => (
-                  <Skeleton key={key} className="h-16 rounded-card" />
-                ))}
+              <div className="px-4 pt-3.5 sm:px-6">
+                <MeasuredSkeleton
+                  label={t("Loading…")}
+                  sample={
+                    <div className="space-y-2">
+                      {[0, 1, 2].map((key) => (
+                        <div
+                          key={key}
+                          className="flex h-16 items-center gap-3 rounded-card border border-line bg-surface px-4"
+                        >
+                          <span className="size-9 shrink-0 rounded-full bg-muted" />
+                          <span className="min-w-0 flex-1 space-y-2">
+                            <span className="block h-3.5 w-40 max-w-full rounded-chip bg-muted" />
+                            <span className="block h-3 w-56 max-w-full rounded-chip bg-muted" />
+                          </span>
+                          <span className="h-6 w-20 rounded-chip bg-muted" />
+                        </div>
+                      ))}
+                    </div>
+                  }
+                />
               </div>
             ) : accounts.length === 0 ? (
               <Empty>

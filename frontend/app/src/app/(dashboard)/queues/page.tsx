@@ -5,7 +5,7 @@ import { Button } from "@meltiply/ui/button";
 import { Empty, EmptyDescription, EmptyIcon, EmptyTitle } from "@meltiply/ui/empty";
 import { Input } from "@meltiply/ui/input";
 import { Alert } from "@meltiply/ui/alert";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { toast } from "@meltiply/ui/toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@meltiply/ui/select";
 import {
@@ -52,6 +52,24 @@ import type { PublishingQueue, Post } from "@/types";
 import { QueueCalendar } from "@/components/posts/queue-calendar";
 import { TimeOfDayField } from "@/components/posts/time-of-day-field";
 import { QueueTimezonePicker } from "@/components/posts/queue-timezone-picker";
+
+function QueueCardsSample() {
+  return (
+    <div className="space-y-3">
+      {[0, 1].map((key) => (
+        <div key={key} className="h-24 rounded-card border border-line bg-surface p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="space-y-2">
+              <span className="block h-4 w-36 rounded-chip bg-muted" />
+              <span className="block h-3 w-52 max-w-full rounded-chip bg-muted" />
+            </div>
+            <span className="size-8 rounded-control bg-muted" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function queueWeekdayLabels(language: string): string[] {
   const formatter = new Intl.DateTimeFormat(language, { weekday: "long", timeZone: "UTC" });
@@ -432,11 +450,7 @@ export default function QueuesPage() {
           {!activeProfileId ? (
             <div className="p-4 sm:p-6">
               {workspaceLoading ? (
-                <div role="status" aria-busy="true" className="space-y-3">
-                  <p className="text-sm text-ink-2">{t("Loading Queues…")}</p>
-                  <Skeleton className="h-24 w-full rounded-card" />
-                  <Skeleton className="h-24 w-full rounded-card" />
-                </div>
+                <MeasuredSkeleton label={t("Loading Queues…")} sample={<QueueCardsSample />} />
               ) : (
                 <Alert>
                   {t(
@@ -451,10 +465,8 @@ export default function QueuesPage() {
               )}
             </div>
           ) : plans.isPending ? (
-            <div role="status" aria-busy="true" className="space-y-3 p-4 sm:p-6">
-              <p className="text-sm text-ink-2">{t("Loading Queues…")}</p>
-              <Skeleton className="h-24 w-full rounded-card" />
-              <Skeleton className="h-24 w-full rounded-card" />
+            <div className="p-4 sm:p-6">
+              <MeasuredSkeleton label={t("Loading Queues…")} sample={<QueueCardsSample />} />
             </div>
           ) : plans.error ? (
             <div className="p-4 sm:p-6">

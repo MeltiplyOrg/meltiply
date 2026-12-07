@@ -7,7 +7,6 @@ import { Alert } from "@meltiply/ui/alert";
 import { Button } from "@meltiply/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@meltiply/ui/card";
 import { Empty, EmptyDescription, EmptyIcon, EmptyTitle } from "@meltiply/ui/empty";
-import { Skeleton } from "@meltiply/ui/skeleton";
 import { WorkspaceSurface } from "@/components/layout/workspace-surface";
 import { useWorkspace } from "@/context/workspace.context";
 import { useSessionScope } from "@/hooks/use-session-scope";
@@ -32,6 +31,7 @@ import {
   resolveAnalyticsEmptyState,
 } from "./analytics-helpers";
 import { AnalyticsToolbar, analyticsRangeLabel } from "./analytics-toolbar";
+import { AnalyticsLoadingSkeleton } from "./analytics-loading-skeleton";
 import { MetricCards } from "./metric-cards";
 import {
   BestTimeHeatmap,
@@ -50,21 +50,6 @@ function AnalyticsBody({ children }: { children: React.ReactNode }) {
     <div className="min-h-0 flex-1 overflow-y-auto" data-lenis-prevent>
       <div className="flex w-full flex-col gap-3 px-4 pb-8 pt-3 sm:px-6">{children}</div>
     </div>
-  );
-}
-
-function AnalyticsLoadingSkeleton() {
-  return (
-    <AnalyticsBody>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {Array.from({ length: 5 }, (_, index) => (
-          <Skeleton key={index} className="h-[68px] rounded-control" />
-        ))}
-      </div>
-      <Skeleton className="h-3 w-80 max-w-full" />
-      <Skeleton className="h-72 rounded-card" />
-      <Skeleton className="h-80 rounded-card" />
-    </AnalyticsBody>
   );
 }
 

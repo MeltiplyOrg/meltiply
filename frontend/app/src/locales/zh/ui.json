@@ -421,6 +421,8 @@
   "Language": "语言",
   "Light": "浅色",
   "Loading Meltiply…": "加载 Meltiply…",
+  "Loading analytics…": "正在加载分析…",
+  "Loading channel connection…": "正在加载频道连接…",
   "Loading posts…": "正在加载帖子…",
   "Meltiply could not reach the API. Check your connection and try again.": "Meltiply 无法连接到 API。请检查你的连接并重试。",
   "Meltiply could not refresh this view": "Meltiply 无法刷新此视图",

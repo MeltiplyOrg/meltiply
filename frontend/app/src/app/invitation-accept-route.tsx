@@ -1,5 +1,6 @@
 import { errorMessage } from "@meltiply/domain";
-import { useEffect, useRef, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useSearchParamsState } from "@/lib/navigation";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, MailCheck, ShieldCheck } from "lucide-react";
@@ -11,6 +12,7 @@ import { useSessionScope } from "@/hooks/use-session-scope";
 import { useInvitationPreview } from "@/lib/queries";
 import { useAcceptWorkspaceInvitation } from "@/lib/queries";
 import { authClient } from "@/lib/auth-client";
+import { clearQueryCacheForCredentialTransition } from "@/lib/auth-session";
 import { workspaceRoleLabel } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { apiErrorCode, userFacingErrorMessage } from "@/lib/frontend-errors";
@@ -33,6 +35,7 @@ export default function InvitationAcceptRoute(): React.ReactElement {
 function InvitationAcceptance(): React.ReactElement {
   const { t, language } = useI18n();
   const navigate = useNavigate();
+  const queryClient = useContext(QueryClientContext);
   const [params] = useSearchParamsState();
   const token = params.get("token");
   const { isSignedIn, refreshSession } = useMeltiplyAuth();
@@ -64,11 +67,12 @@ function InvitationAcceptance(): React.ReactElement {
         }
       },
       onSuccess: () => {
+        if (queryClient) clearQueryCacheForCredentialTransition(queryClient);
         setAccepted(true);
         void refreshSession();
       },
     });
-  }, [acceptInvitation, isSignedIn, language, pending, refreshSession, t, token]);
+  }, [acceptInvitation, isSignedIn, language, pending, queryClient, refreshSession, t, token]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -85,6 +89,7 @@ function InvitationAcceptance(): React.ReactElement {
       });
       setPassword("");
       if (result.token) {
+        if (queryClient) clearQueryCacheForCredentialTransition(queryClient);
         await refreshSession();
         setNotice(t("Account created. Joining the workspace…"));
       } else {

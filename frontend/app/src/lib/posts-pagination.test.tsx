@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { contractSuccessBody } from "@/test/contract-fixtures";
 import type { Post, PostListResponse } from "@/types";
 import { listPosts } from "./api";
-import { usePosts } from "./queries";
+import { postsInfiniteQueryOptions, usePosts } from "./queries";
 
 vi.mock("./api", async (original) => ({
   ...(await original<typeof import("./api")>()),
@@ -15,6 +15,7 @@ vi.mock("./api", async (original) => ({
 }));
 
 const scope = { isSignedIn: true, workspaceId: "workspace-a", brandProfileId: null };
+const mockedListPosts = vi.mocked(listPosts);
 const fixture = contractSuccessBody<Post>("getPost");
 let client: QueryClient;
 
@@ -34,7 +35,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  vi.mocked(listPosts).mockReset();
+  mockedListPosts.mockReset();
 });
 afterEach(() => {
   cleanup();
@@ -44,7 +45,7 @@ afterEach(() => {
 describe("Post pagination and browser cache", () => {
   it("fetches 60 at a time only on demand, stops at the final page, and reuses cached pages", async () => {
     const all = posts(0, 121);
-    vi.mocked(listPosts).mockImplementation((_workspace, params) => {
+    mockedListPosts.mockImplementation((_workspace, params) => {
       const offset = params?.offset ?? 0;
       const page: PostListResponse = {
         posts: all.slice(offset, offset + 60),
@@ -54,13 +55,18 @@ describe("Post pagination and browser cache", () => {
       };
       return Effect.succeed(page);
     });
+    await client.prefetchInfiniteQuery(postsInfiniteQueryOptions(scope));
+    expect(mockedListPosts.mock.calls.map(([, params]) => params)).toEqual([
+      { limit: 60, offset: 0 },
+    ]);
+
     const first = renderHook(() => usePosts(scope), { wrapper: Wrapper });
     await waitFor(() =>
       expect(first.result.current.data?.map((post) => post.id)).toEqual(
         all.slice(0, 60).map((post) => post.id),
       ),
     );
-    expect(vi.mocked(listPosts).mock.calls.map(([, params]) => params)).toEqual([
+    expect(mockedListPosts.mock.calls.map(([, params]) => params)).toEqual([
       { limit: 60, offset: 0 },
     ]);
 
@@ -77,7 +83,7 @@ describe("Post pagination and browser cache", () => {
     await act(async () => {
       await first.result.current.fetchNextPage();
     });
-    expect(vi.mocked(listPosts).mock.calls.map(([, params]) => params)).toEqual([
+    expect(mockedListPosts.mock.calls.map(([, params]) => params)).toEqual([
       { limit: 60, offset: 0 },
       { limit: 60, offset: 60 },
       { limit: 60, offset: 120 },
@@ -93,7 +99,7 @@ describe("Post pagination and browser cache", () => {
 
   it("keeps the current page on a failed next read and retries that same offset", async () => {
     let failNext = true;
-    vi.mocked(listPosts).mockImplementation((_workspace, params) => {
+    mockedListPosts.mockImplementation((_workspace, params) => {
       const offset = params?.offset ?? 0;
       if (offset === 60 && failNext) return Effect.die(new Error("Offline"));
       return Effect.succeed({
@@ -121,13 +127,11 @@ describe("Post pagination and browser cache", () => {
         posts(0, 120).map((post) => post.id),
       ),
     );
-    expect(vi.mocked(listPosts).mock.calls.map(([, params]) => params?.offset)).toEqual([
-      0, 60, 60,
-    ]);
+    expect(mockedListPosts.mock.calls.map(([, params]) => params?.offset)).toEqual([0, 60, 60]);
   });
 
   it("does not duplicate a Post when an offset boundary shifts between reads", async () => {
-    vi.mocked(listPosts).mockImplementation((_workspace, params) => {
+    mockedListPosts.mockImplementation((_workspace, params) => {
       const offset = params?.offset ?? 0;
       return Effect.succeed({
         posts: offset === 0 ? posts(0, 60) : posts(59, 2),

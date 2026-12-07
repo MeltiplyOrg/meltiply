@@ -2,7 +2,8 @@ import { useMemo } from "react";
 
 import { useSearchParams, useWorkspaceNavigate } from "@/lib/navigation";
 import { PostsView } from "@/components/posts/posts-view";
-import type { PostStatusFilter, PostViewMode } from "@/components/posts/types";
+import type { PostViewMode } from "@/components/posts/types";
+import { resolvePostsStatusFilter } from "@/lib/posts-search";
 
 function resolveViewMode(viewParam: string | null): PostViewMode {
   return viewParam === "table" || viewParam === "calendar" || viewParam === "grid"
@@ -10,15 +11,7 @@ function resolveViewMode(viewParam: string | null): PostViewMode {
     : "table";
 }
 
-function resolveStatusFilter(statusParam: string | null): PostStatusFilter {
-  return statusParam === "scheduled" ||
-    statusParam === "draft" ||
-    statusParam === "published" ||
-    statusParam === "failed"
-    ? statusParam
-    : "all";
-}
-
+const resolveStatusFilter = resolvePostsStatusFilter;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function PostsPage(): React.ReactElement {

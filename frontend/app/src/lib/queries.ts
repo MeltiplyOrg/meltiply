@@ -5,6 +5,8 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  infiniteQueryOptions,
+  queryOptions,
   type QueryClient,
   type QueryKey,
   type InfiniteData,
@@ -235,16 +237,20 @@ function useIdempotentMutation<TVariables, TData>(
   });
 }
 
-export function useCurrentUser(scope: SessionScope) {
-  return useQuery({
+export function currentUserQueryOptions(scope: SessionScope) {
+  return queryOptions({
     queryKey: queryKeys.currentUser(),
     queryFn: ({ signal }) => runApiQuery(scope, (api) => api.getCurrentUser(), signal),
     enabled: scope.isSignedIn,
   });
 }
 
-export function useBrandProfiles(scope: SessionScope) {
-  return useQuery({
+export function useCurrentUser(scope: SessionScope) {
+  return useQuery(currentUserQueryOptions(scope));
+}
+
+export function brandProfilesQueryOptions(scope: SessionScope) {
+  return queryOptions({
     queryKey: queryKeys.brandProfiles(),
     queryFn: ({ signal }) =>
       runApiQuery(
@@ -256,6 +262,10 @@ export function useBrandProfiles(scope: SessionScope) {
     staleTime: referenceFreshnessMs,
     gcTime: privateCacheRetentionMs,
   });
+}
+
+export function useBrandProfiles(scope: SessionScope) {
+  return useQuery(brandProfilesQueryOptions(scope));
 }
 
 export function useCreateBrandProfile(scope: SessionScope) {
@@ -529,11 +539,13 @@ function usePostProgress(scope: SessionScope, posts: readonly Post[], collection
   return ids.length > 0 ? (progress.error ?? progress.data?.error ?? null) : null;
 }
 
-export function usePosts(scope: SessionScope, params?: Omit<PostQueryParams, "limit" | "offset">) {
+export function postsInfiniteQueryOptions(
+  scope: SessionScope,
+  params?: Omit<PostQueryParams, "limit" | "offset">,
+) {
   const scopedParams = withBrandProfile(scope, params);
-  const collectionKey = [...queryKeys.posts(scopedParams), "pages", POSTS_PAGE_SIZE] as const;
-  const query = useInfiniteQuery({
-    queryKey: collectionKey,
+  return infiniteQueryOptions({
+    queryKey: [...queryKeys.posts(scopedParams), "pages", POSTS_PAGE_SIZE] as const,
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
       runApiQuery(
@@ -543,10 +555,18 @@ export function usePosts(scope: SessionScope, params?: Omit<PostQueryParams, "li
       ),
     getNextPageParam: (last) =>
       last.has_more && last.posts.length > 0 ? last.offset + POSTS_PAGE_SIZE : undefined,
-    select: selectPostPages,
     gcTime: privateCacheRetentionMs,
     staleTime: 60_000,
     enabled: scope.isSignedIn,
+  });
+}
+
+export function usePosts(scope: SessionScope, params?: Omit<PostQueryParams, "limit" | "offset">) {
+  const scopedParams = withBrandProfile(scope, params);
+  const collectionKey = [...queryKeys.posts(scopedParams), "pages", POSTS_PAGE_SIZE] as const;
+  const query = useInfiniteQuery({
+    ...postsInfiniteQueryOptions(scope, params),
+    select: selectPostPages,
   });
   const progressError = usePostProgress(scope, query.data ?? [], collectionKey);
   return { ...query, error: query.error ?? progressError };
@@ -789,7 +809,7 @@ export function useAssetPreviewUrl(scope: SessionScope, id: string, enabled = tr
   });
 }
 
-export function usePlatforms(
+export function platformsQueryOptions(
   scope: SessionScope,
   options: { enabled?: boolean; brandProfileId?: string | null } = {},
 ) {
@@ -797,7 +817,7 @@ export function usePlatforms(
   const effectiveProfileId = brandProfileId === undefined ? scope.brandProfileId : brandProfileId;
   const params: PlatformQueryParams | undefined =
     effectiveProfileId == null ? undefined : { brand_profile_id: effectiveProfileId };
-  return useQuery({
+  return queryOptions({
     queryKey: queryKeys.platforms(params),
     queryFn: ({ signal }) =>
       runApiQuery(
@@ -810,6 +830,13 @@ export function usePlatforms(
     staleTime: referenceFreshnessMs,
     gcTime: privateCacheRetentionMs,
   });
+}
+
+export function usePlatforms(
+  scope: SessionScope,
+  options: { enabled?: boolean; brandProfileId?: string | null } = {},
+) {
+  return useQuery(platformsQueryOptions(scope, options));
 }
 
 export function usePlatformCapabilities(scope: SessionScope) {

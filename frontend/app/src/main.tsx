@@ -12,6 +12,8 @@ import { I18nProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme";
 import { isDevMode, isUiPreview } from "@/lib/env";
 import { installFrontendErrorLogging } from "@/lib/frontend-telemetry";
+import { createAppQueryClient } from "@/app/query-client";
+import { AppQueryProvider } from "@/app/query-provider";
 import { routeTree } from "@/routeTree.gen";
 import favicon from "@meltiply/ui/favicon.svg?url";
 
@@ -27,8 +29,11 @@ const DevBox = isDevMode()
     })
   : null;
 
+const queryClient = createAppQueryClient();
+
 const router = createRouter({
   routeTree,
+  context: { queryClient },
   defaultErrorComponent: FrontendErrorFallback,
   defaultPendingComponent: WorkspaceLoadingSkeleton,
   defaultPreload: "intent",
@@ -65,7 +70,9 @@ async function bootstrap(): Promise<void> {
             <Suspense fallback={null}>
               <CookieNotice policyUrl="https://meltiply.com/docs/cookies" />
             </Suspense>
-            <RouterProvider router={router} />
+            <AppQueryProvider client={queryClient}>
+              <RouterProvider router={router} context={{ queryClient }} />
+            </AppQueryProvider>
             {DevBox && (
               <Suspense fallback={null}>
                 <DevBox previewControls={previewControls} />

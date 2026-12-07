@@ -8,8 +8,18 @@ import {
   useState,
 } from "react";
 import { Navigate } from "@tanstack/react-router";
+import { QueryClientContext } from "@tanstack/react-query";
 
 import { authClient, type AuthUser } from "@/lib/auth-client";
+import {
+  authSessionQueryKey,
+  authSessionQueryOptions,
+  clearAuthSessionPrincipal,
+  getAuthSessionSnapshot,
+  reconcileAuthSessionPrincipal,
+  resetQueryCacheForSession,
+  type AuthSessionSnapshot,
+} from "@/lib/auth-session";
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
 import { WorkspaceLoadingSkeleton } from "@/components/layout/workspace-loading-skeleton";
 
@@ -34,33 +44,60 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
   const [brandProfileId, setBrandProfileId] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const userIdRef = useRef<string | null>(null);
+  const workspaceIdRef = useRef<string | null>(null);
   const latestSessionRead = useRef(0);
+  const queryClient = useContext(QueryClientContext);
+  const resetPrivateCache = useCallback(
+    (session: AuthSessionSnapshot) => {
+      if (!queryClient) return;
+      resetQueryCacheForSession(queryClient, session);
+    },
+    [queryClient],
+  );
 
   const clearSession = useCallback(() => {
+    const trackedPrincipalCleared = queryClient ? clearAuthSessionPrincipal(queryClient) : false;
+    if (!trackedPrincipalCleared && userIdRef.current !== null) resetPrivateCache(null);
     userIdRef.current = null;
+    workspaceIdRef.current = null;
     setUser(null);
     setWorkspaceIdState(null);
     setBrandProfileId(null);
-  }, []);
+  }, [queryClient, resetPrivateCache]);
 
-  const resolveSession = useCallback(async () => {
-    const read = ++latestSessionRead.current;
-    try {
-      const result = await authClient.getSession();
-      if (read !== latestSessionRead.current) return;
-      const nextUser = result?.user ?? null;
-      if ((nextUser?.id ?? null) !== userIdRef.current) {
-        userIdRef.current = nextUser?.id ?? null;
-        setWorkspaceIdState(null);
-        setBrandProfileId(null);
+  const resolveSession = useCallback(
+    async (forceRefresh = false) => {
+      const read = ++latestSessionRead.current;
+      try {
+        const result = queryClient
+          ? forceRefresh
+            ? await queryClient.fetchQuery({ ...authSessionQueryOptions(), staleTime: 0 })
+            : await queryClient.ensureQueryData(authSessionQueryOptions())
+          : await authClient.getSession();
+        if (read !== latestSessionRead.current) return;
+        const principalChanged = queryClient
+          ? reconcileAuthSessionPrincipal(queryClient, result)
+          : false;
+        const nextUser = result?.user ?? null;
+        const nextUserId = nextUser?.id ?? null;
+        if (nextUserId !== userIdRef.current) {
+          if (!principalChanged && userIdRef.current !== null) resetPrivateCache(result);
+          userIdRef.current = nextUserId;
+          workspaceIdRef.current = null;
+          setWorkspaceIdState(null);
+          setBrandProfileId(null);
+        }
+        setUser(nextUser);
+      } catch {
+        if (read === latestSessionRead.current) clearSession();
+      } finally {
+        if (read === latestSessionRead.current) setIsLoaded(true);
       }
-      setUser(nextUser);
-    } catch {
-      if (read === latestSessionRead.current) clearSession();
-    } finally {
-      if (read === latestSessionRead.current) setIsLoaded(true);
-    }
-  }, [clearSession]);
+    },
+    [clearSession, queryClient, resetPrivateCache],
+  );
+
+  const refreshSession = useCallback(() => resolveSession(true), [resolveSession]);
 
   const handleSignOut = useCallback(async () => {
     try {
@@ -68,14 +105,22 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     } finally {
       latestSessionRead.current += 1;
       clearSession();
+      queryClient?.setQueryData(authSessionQueryKey, null);
       setIsLoaded(true);
     }
-  }, [clearSession]);
+  }, [clearSession, queryClient]);
 
-  const setWorkspaceId = useCallback((nextWorkspaceId: string | null) => {
-    setWorkspaceIdState(nextWorkspaceId);
-    setBrandProfileId(null);
-  }, []);
+  const setWorkspaceId = useCallback(
+    (nextWorkspaceId: string | null) => {
+      if (workspaceIdRef.current !== nextWorkspaceId && userIdRef.current !== null) {
+        resetPrivateCache(queryClient ? getAuthSessionSnapshot(queryClient) : null);
+      }
+      workspaceIdRef.current = nextWorkspaceId;
+      setWorkspaceIdState(nextWorkspaceId);
+      setBrandProfileId(null);
+    },
+    [queryClient, resetPrivateCache],
+  );
 
   useEffect(() => {
     let active = true;
@@ -85,17 +130,17 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     });
 
     const onSessionRefreshed = () => {
-      if (active) void resolveSession();
+      if (active) void refreshSession();
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible" && active) {
-        void resolveSession();
+        void refreshSession();
       }
     };
 
     const refreshInterval = window.setInterval(
       () => {
-        if (active) void resolveSession();
+        if (active) void refreshSession();
       },
       4 * 60 * 1000,
     );
@@ -109,7 +154,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       window.removeEventListener(authSessionRefreshedEvent, onSessionRefreshed);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [resolveSession]);
+  }, [refreshSession, resolveSession]);
 
   const cacheScope = useMemo(
     () => JSON.stringify([user?.id ?? null, workspaceId ?? null]),
@@ -122,7 +167,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       cacheScope,
       isLoaded,
       isSignedIn: user !== null,
-      refreshSession: resolveSession,
+      refreshSession,
       setBrandProfileId,
       setWorkspaceId,
       signOut: handleSignOut,
@@ -134,7 +179,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       cacheScope,
       handleSignOut,
       isLoaded,
-      resolveSession,
+      refreshSession,
       setWorkspaceId,
       user,
       workspaceId,

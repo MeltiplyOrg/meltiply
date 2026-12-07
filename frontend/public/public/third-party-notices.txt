@@ -7429,7 +7429,7 @@ SOFTWARE.
 """
 
 ================================================================================
-framer-motion@13.3.0
+framer-motion@14.14.0
 License: MIT
 Repository: https://github.com/motiondivision/motion/
 --------------------------------------------------------------------------------
@@ -7456,15 +7456,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-================================================================================
-framer-motion@14.14.0
-License: MIT
-Repository: https://github.com/motiondivision/motion/
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-License text: identical to framer-motion@13.3.0 (LICENSE.md).
 
 ================================================================================
 fumadocs-core@16.19.10
@@ -9175,7 +9166,7 @@ File: license
 License text: identical to decode-named-character-reference@1.3.0 (license).
 
 ================================================================================
-motion@13.3.0
+motion@14.14.0
 License: MIT
 Repository: https://github.com/motiondivision/motion
 --------------------------------------------------------------------------------
@@ -9204,40 +9195,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-motion@14.14.0
-License: MIT
-Repository: https://github.com/motiondivision/motion
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-License text: identical to motion@13.3.0 (LICENSE.md).
-
-================================================================================
-motion-dom@13.3.0
-License: MIT
-Repository: https://github.com/motiondivision/motion
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-License text: identical to motion@13.3.0 (LICENSE.md).
-
-================================================================================
 motion-dom@14.14.0
 License: MIT
 Repository: https://github.com/motiondivision/motion
 --------------------------------------------------------------------------------
 File: LICENSE.md
 
-License text: identical to motion@13.3.0 (LICENSE.md).
-
-================================================================================
-motion-utils@13.3.0
-License: MIT
-Repository: https://github.com/motiondivision/motion
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-License text: identical to motion@13.3.0 (LICENSE.md).
+License text: identical to motion@14.14.0 (LICENSE.md).
 
 ================================================================================
 motion-utils@14.7.0
@@ -9246,7 +9210,7 @@ Repository: https://github.com/motiondivision/motion
 --------------------------------------------------------------------------------
 File: LICENSE.md
 
-License text: identical to motion@13.3.0 (LICENSE.md).
+License text: identical to motion@14.14.0 (LICENSE.md).
 
 ================================================================================
 mri@1.2.0

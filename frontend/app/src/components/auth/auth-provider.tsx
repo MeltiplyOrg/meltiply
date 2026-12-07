@@ -14,7 +14,10 @@ import { authClient, type AuthUser } from "@/lib/auth-client";
 import {
   authSessionQueryKey,
   authSessionQueryOptions,
+  clearAuthSessionPrincipal,
   getAuthSessionSnapshot,
+  reconcileAuthSessionPrincipal,
+  resetQueryCacheForSession,
   type AuthSessionSnapshot,
 } from "@/lib/auth-session";
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
@@ -47,21 +50,20 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
   const resetPrivateCache = useCallback(
     (session: AuthSessionSnapshot) => {
       if (!queryClient) return;
-      void queryClient.cancelQueries();
-      queryClient.clear();
-      queryClient.setQueryData(authSessionQueryKey, session);
+      resetQueryCacheForSession(queryClient, session);
     },
     [queryClient],
   );
 
   const clearSession = useCallback(() => {
-    if (userIdRef.current !== null) resetPrivateCache(null);
+    const trackedPrincipalCleared = queryClient ? clearAuthSessionPrincipal(queryClient) : false;
+    if (!trackedPrincipalCleared && userIdRef.current !== null) resetPrivateCache(null);
     userIdRef.current = null;
     workspaceIdRef.current = null;
     setUser(null);
     setWorkspaceIdState(null);
     setBrandProfileId(null);
-  }, [resetPrivateCache]);
+  }, [queryClient, resetPrivateCache]);
 
   const resolveSession = useCallback(
     async (forceRefresh = false) => {
@@ -73,10 +75,13 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
             : await queryClient.ensureQueryData(authSessionQueryOptions())
           : await authClient.getSession();
         if (read !== latestSessionRead.current) return;
+        const principalChanged = queryClient
+          ? reconcileAuthSessionPrincipal(queryClient, result)
+          : false;
         const nextUser = result?.user ?? null;
         const nextUserId = nextUser?.id ?? null;
         if (nextUserId !== userIdRef.current) {
-          if (userIdRef.current !== null) resetPrivateCache(result);
+          if (!principalChanged && userIdRef.current !== null) resetPrivateCache(result);
           userIdRef.current = nextUserId;
           workspaceIdRef.current = null;
           setWorkspaceIdState(null);

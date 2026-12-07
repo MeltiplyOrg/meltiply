@@ -11,7 +11,7 @@ import { Input } from "@meltiply/ui/input";
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { Alert } from "@meltiply/ui/alert";
 import { authClient } from "@/lib/auth-client";
-import { authSessionQueryKey } from "@/lib/auth-session";
+import { clearQueryCacheForCredentialTransition } from "@/lib/auth-session";
 import { localDevOwnerSignIn } from "@/lib/dev-sign-in";
 import { isDevMode } from "@/lib/env";
 import { useI18n } from "@/lib/i18n";
@@ -99,7 +99,7 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
   }, [email, mode, name, workspaceNameDraft]);
 
   const complete = () => {
-    queryClient?.removeQueries({ exact: true, queryKey: authSessionQueryKey });
+    if (queryClient) clearQueryCacheForCredentialTransition(queryClient);
     if (onSuccess) onSuccess();
     else void navigate({ href: redirectTo, replace: true });
   };

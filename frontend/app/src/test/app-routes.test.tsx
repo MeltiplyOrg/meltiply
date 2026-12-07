@@ -15,8 +15,19 @@ const authServer = setupServer(
   http.all("http://localhost:8787/api/*", ({ request }) => {
     const pathname = new URL(request.url).pathname;
     if (pathname.endsWith("/posts")) return HttpResponse.json({ has_more: false, posts: [] });
-    if (pathname.endsWith("/brand-profiles")) return HttpResponse.json([]);
-    if (pathname.endsWith("/platforms")) return HttpResponse.json([]);
+    if (pathname.endsWith("/users/me"))
+      return HttpResponse.json({
+        active_organization: { id: "org-1", name: "Shared Studio", role: "admin", slug: "shared" },
+        avatar_url: null,
+        created_at: "2026-01-01T00:00:00.000Z",
+        display_name: "User",
+        email: "user@example.com",
+        id: "user-1",
+        is_installation_owner: false,
+        updated_at: "2026-01-01T00:00:00.000Z",
+      });
+    if (pathname.endsWith("/brand-profiles")) return HttpResponse.json({ profiles: [] });
+    if (pathname.endsWith("/platforms")) return HttpResponse.json({ accounts: [] });
     return HttpResponse.json({});
   }),
   http.post("/__frontend-telemetry", () => new HttpResponse(null, { status: 204 })),
@@ -46,10 +57,14 @@ async function loadLocation(pathname: string, options: { signedIn?: boolean } = 
         },
   );
   queryClient.setQueryData(queryKeys.currentUser(), {
-    id: "user-1",
+    active_organization: { id: "org-1", name: "Shared Studio", role: "admin", slug: "shared" },
+    avatar_url: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    display_name: "User",
     email: "user@example.com",
-    name: "User",
+    id: "user-1",
     is_installation_owner: false,
+    updated_at: "2026-01-01T00:00:00.000Z",
   });
   const router = createRouter({
     context: { queryClient },
@@ -171,6 +186,101 @@ describe("application routes", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/posts"));
     expect(router.state.location.pathname).not.toBe("/sign-in");
     expect(sessionReads).toBeGreaterThan(0);
+  });
+
+  it("clears user A private cache when signing in as user B through a fresh auth boundary", async () => {
+    authServer.use(
+      http.get("http://localhost:8787/api/auth/setup-status", () =>
+        HttpResponse.json({ initialized: true }),
+      ),
+      http.post("http://localhost:8787/api/auth/sign-in/email", () =>
+        HttpResponse.json({
+          token: "user-b-token",
+          user: { id: "user-2", email: "b@example.com", name: "User B" },
+        }),
+      ),
+      http.get("http://localhost:8787/api/auth/get-session", () =>
+        HttpResponse.json({
+          session: {
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            id: "session-2",
+            userId: "user-2",
+          },
+          user: { id: "user-2", email: "b@example.com", name: "User B" },
+        }),
+      ),
+      http.get("http://localhost:8787/api/v1/users/me", () =>
+        HttpResponse.json({
+          active_organization: {
+            id: "org-2",
+            name: "User B Studio",
+            role: "admin",
+            slug: "user-b",
+          },
+          avatar_url: null,
+          created_at: "2026-01-01T00:00:00.000Z",
+          display_name: "User B",
+          email: "b@example.com",
+          id: "user-2",
+          is_installation_owner: false,
+          updated_at: "2026-01-01T00:00:00.000Z",
+        }),
+      ),
+    );
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(authSessionQueryKey, {
+      session: { id: "session-1", userId: "user-1" },
+      user: { id: "user-1", email: "a@example.com", name: "User A" },
+    });
+    queryClient.setQueryData(queryKeys.currentUser(), {
+      active_organization: { id: "org-1", name: "User A Studio", role: "admin", slug: "user-a" },
+      avatar_url: null,
+      created_at: "2026-01-01T00:00:00.000Z",
+      display_name: "User A",
+      email: "a@example.com",
+      id: "user-1",
+      is_installation_owner: false,
+      updated_at: "2026-01-01T00:00:00.000Z",
+    });
+    queryClient.setQueryData(["posts"], { owner: "user-1" });
+    const cachedBefore = JSON.stringify(
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+    );
+    expect(cachedBefore).toContain("user-1");
+    const router = createRouter({
+      context: { queryClient },
+      history: createMemoryHistory({ initialEntries: ["/sign-in"] }),
+      routeTree,
+    });
+    await act(() => router.load());
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByLabelText("Email address");
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "b@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/posts"));
+    await waitFor(() =>
+      expect(queryClient.getQueryData(queryKeys.currentUser())).toMatchObject({ id: "user-2" }),
+    );
+    const cachedAfter = JSON.stringify(
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.data),
+    );
+    expect(cachedAfter).not.toContain("user-1");
+    expect(cachedAfter).not.toContain("a@example.com");
   });
 
   it("validates draft search for the Posts loader and rejects other status values", async () => {

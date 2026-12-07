@@ -240,6 +240,50 @@ describe("Better Auth JWT session lifecycle", () => {
     });
   });
 
+  it("clears private cache before a fresh provider's first render after a principal switch", async () => {
+    mockGetSession("first@example.com", "user-1");
+    const queryClient = new QueryClient();
+    const reads: Array<{ cached: boolean; userId: string | null; workspaceId: string | null }> = [];
+    const first = render(
+      <QueryClientProvider client={queryClient}>
+        <AppAuthProvider>
+          <SessionConsumer name="primary" />
+          <CacheReadProbe queryClient={queryClient} reads={reads} />
+        </AppAuthProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("first@example.com:personal"),
+    );
+    queryClient.setQueryData(["posts"], { owner: "user-1" });
+    queryClient.setQueryData(["current-user"], { id: "user-1" });
+    first.unmount();
+
+    queryClient.setQueryData(authSessionQueryKey, {
+      session: { expiresAt: futureSessionExpiry, id: "session-2", userId: "user-2" },
+      user: { email: "second@example.com", id: "user-2" },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppAuthProvider>
+          <SessionConsumer name="primary" />
+          <CacheReadProbe queryClient={queryClient} reads={reads} />
+        </AppAuthProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("second@example.com:personal"),
+    );
+
+    const firstUserTwoRead = reads.find((read) => read.userId === "user-2");
+    expect(firstUserTwoRead).toMatchObject({ cached: false, workspaceId: null });
+    expect(queryClient.getQueryData(["posts"])).toBeUndefined();
+    expect(queryClient.getQueryData(["current-user"])).toBeUndefined();
+    expect(queryClient.getQueryData(authSessionQueryKey)).toMatchObject({
+      user: { id: "user-2" },
+    });
+  });
+
   it("clears private cache before the first render after a workspace switch", async () => {
     mockGetSession("user@example.com");
     const queryClient = new QueryClient();

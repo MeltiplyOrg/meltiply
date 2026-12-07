@@ -261,6 +261,49 @@ test("public docs search uses the current static search hook", () => {
   );
 });
 
+test("motion stays on the v14 line without deprecated animation APIs", () => {
+  for (const manifestPath of ["frontend/app/package.json", "frontend/shared/package.json"]) {
+    const manifest = JSON.parse(readFileSync(join(repositoryRoot, manifestPath), "utf8"));
+    assert.match(
+      manifest.dependencies.motion,
+      /^[~^]?14\./,
+      `${manifestPath} must keep motion below v15`,
+    );
+  }
+  const lockfile = readFileSync(join(repositoryRoot, "bun.lock"), "utf8");
+  for (const [packageName, version] of [
+    ["motion", "14.14.0"],
+    ["framer-motion", "14.14.0"],
+    ["motion-dom", "14.14.0"],
+    ["motion-utils", "14.7.0"],
+  ]) {
+    assert.ok(
+      lockfile.includes(`"${packageName}": ["${packageName}@${version}"`),
+      `bun.lock must resolve ${packageName}@${version}`,
+    );
+  }
+  assert.doesNotMatch(lockfile, /"motion": \["motion@15\./, "motion must not float to v15");
+  const offenders = [];
+  for (const root of ["frontend/app/src", "frontend/shared", "frontend/public/src"]) {
+    for (const file of collectSourceFiles(join(repositoryRoot, root))) {
+      const source = readFileSync(file, "utf8");
+      if (
+        /from "framer-motion/.test(source) ||
+        /\buseElementScroll\b/.test(source) ||
+        /\buseViewportScroll\b/.test(source) ||
+        /\buseInvertedScale\b/.test(source)
+      ) {
+        offenders.push(relative(repositoryRoot, file));
+      }
+    }
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `Use motion/react and current non-deprecated Motion APIs: ${offenders.join(", ")}`,
+  );
+});
+
 test("jsdom resolves an undici version inside its declared range", () => {
   const lockfile = readFileSync(join(repositoryRoot, "bun.lock"), "utf8");
   const declared = lockfile.match(

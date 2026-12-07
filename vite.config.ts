@@ -418,18 +418,6 @@ export default defineConfig({
         },
       },
       {
-        files: ["frontend/app/src/components/evilcharts/**/*.{ts,tsx}"],
-        rules: {
-          "shadcn/no-arbitrary-values": "off",
-          "shadcn/no-inline-styles": "off",
-          "shadcn/no-raw-colors": "off",
-          "shadcn/no-unknown-classes": "off",
-          "shadcn/require-static-classes": "off",
-          "react-hooks-js/exhaustive-deps": "off",
-          "react-hooks-js/set-state-in-effect": "off",
-        },
-      },
-      {
         files: ["frontend/app/src/**/*.{ts,tsx}", "frontend/shared/**/*.{ts,tsx}"],
         rules: {
           "boundaries/no-effect-run": "error",

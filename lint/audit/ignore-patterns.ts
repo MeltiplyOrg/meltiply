@@ -10,7 +10,6 @@ export const ignorePatterns = [
   "**/test-results/**",
   "**/.astro/**",
   "**/*.astro",
-  "**/evilcharts/**",
   "lint/anti-slop/**",
   ".agents/**",
   ".claude/**",

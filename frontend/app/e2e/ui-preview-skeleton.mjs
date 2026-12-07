@@ -57,7 +57,7 @@ async function measurePostsReveal(browser, origin, { theme, size, reducedMotion 
     });
     await page.addScriptTag({ content: await readFile(axePath, "utf8") });
     const loading = await page.evaluate(async () => {
-      const skeleton = document.querySelector("[data-measured-skeleton]");
+      const skeleton = document.querySelector("main [data-measured-skeleton]");
       const drawn = skeleton?.querySelector("[skullet-layer]")?.shadowRoot;
       const bones = [...(drawn?.querySelectorAll("[skullet-rect]") ?? [])];
       const token = document.createElement("div");
@@ -133,6 +133,76 @@ async function verifyCalendarOverlay(browser, origin, options) {
   }
 }
 
+const entrySurfaces = [
+  {
+    path: "/sign-in?previewScenario=signed-out",
+    hold: "setup-status",
+    label: "Checking installation…",
+    action: "Sign in",
+  },
+  {
+    path: "/invitations/accept?token=preview-invitation&previewScenario=signed-out",
+    hold: "workspace-invitations",
+    label: "Checking invitation…",
+    action: "Create account",
+  },
+  { path: "/posts", hold: "get-session", label: "Loading Meltiply…" },
+];
+
+function gateRead(fragment) {
+  const original = window.fetch.bind(window);
+  const gate = Promise.withResolvers();
+  window.releaseRead = gate.resolve;
+  window.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    if (url.pathname.includes(fragment)) await gate.promise;
+    return original(input, init);
+  };
+}
+
+function actionBox({ action, inSample }) {
+  const button = [...document.querySelectorAll("button")].find(
+    (element) =>
+      element.textContent.trim() === action &&
+      Boolean(element.closest("[skullet-ghost]")) === inSample,
+  );
+  const { x, y, width, height } = button.getBoundingClientRect();
+  return [x, y, width, height].map(Math.round);
+}
+
+async function verifyEntrySurface(browser, origin, { path, hold, label, action }) {
+  const context = await browser.newContext({ viewport: viewports.desktop });
+  await context.addInitScript(gateRead, hold);
+  const page = await context.newPage();
+  try {
+    await page.goto(`${origin}${path}`);
+    await page.locator("[data-measured-skeleton] [skullet-layer]").waitFor({ state: "attached" });
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await settle(page);
+    await expect(page.getByRole("status").filter({ hasText: label })).toHaveCount(1);
+    await expect(page.locator("[data-measured-skeleton]")).toHaveCount(1);
+    await page.addScriptTag({ content: await readFile(axePath, "utf8") });
+    const violations = await page.evaluate(async () =>
+      (await window.axe.run("#root")).violations.map(({ id }) => id),
+    );
+    assert.deepEqual(violations, [], `${path}: axe`);
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("skullet:shapes")),
+      null,
+      `${path}: no content shape is persisted`,
+    );
+    if (!action) return;
+    const before = await page.evaluate(actionBox, { action, inSample: true });
+    await page.evaluate(() => window.releaseRead());
+    await expect(page.getByRole("button", { name: action, exact: true })).toBeVisible();
+    await settle(page);
+    const after = await page.evaluate(actionBox, { action, inSample: false });
+    assert.deepEqual(after, before, `${path}: the main action keeps its place`);
+  } finally {
+    await context.close();
+  }
+}
+
 function answerProfileAfterOnboarding() {
   const original = window.fetch.bind(window);
   let onboarding;
@@ -163,7 +233,7 @@ async function verifyDevBoxTools(browser, origin, view) {
     await page.getByRole("button", { name: "Expand DevBox", exact: true }).click();
     await page.getByRole("tab", { name: "Skeletons", exact: true }).click();
     const devbox = page.getByRole("region", { name: "Meltiply DevBox", exact: true });
-    const skeleton = page.locator("[data-measured-skeleton]");
+    const skeleton = page.locator("main [data-measured-skeleton]");
     await page.evaluate(() => window.orderNextProfileRead());
     await devbox.getByRole("radio", { name: "Skeleton", exact: true }).click();
     await expect(skeleton).toBeVisible();
@@ -216,5 +286,6 @@ export async function verifyPostsSkeleton(browser, origin) {
   }
   await verifyCalendarOverlay(browser, origin, { viewport: viewports.desktop });
   await verifyCalendarOverlay(browser, origin, { viewport: viewports.phone, hasTouch: true });
+  for (const surface of entrySurfaces) await verifyEntrySurface(browser, origin, surface);
   for (const view of ["table", "grid"]) await verifyDevBoxTools(browser, origin, view);
 }

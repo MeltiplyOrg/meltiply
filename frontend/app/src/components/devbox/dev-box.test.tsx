@@ -8,7 +8,6 @@ import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
-import { Skeleton } from "@meltiply/ui/skeleton";
 import { FrontendErrorBoundary } from "@/components/layout/frontend-error-boundary";
 import { RuntimeStatus } from "@/components/layout/runtime-status";
 import { I18nProvider, translate } from "@/lib/i18n";
@@ -92,7 +91,7 @@ function QuerySkeletonFixture() {
     staleTime: Infinity,
   });
   return query.isLoading ? (
-    <Skeleton data-testid="native-query-skeleton" />
+    <MeasuredSkeleton label="Loading fixture" sample={<p>Sample row</p>} />
   ) : (
     <p data-testid="query-result">Rendered query content</p>
   );
@@ -459,7 +458,7 @@ describe("Skeletons tab", () => {
         expect(state?.fetchStatus).toBe("fetching");
       });
 
-      expect(await screen.findByTestId("native-query-skeleton")).toBeInTheDocument();
+      expect(await screen.findByText("Loading fixture")).toHaveAttribute("role", "status");
       expect(
         screen.getByText("Skeleton preview holds workspace reads for 1 cached query."),
       ).toBeInTheDocument();

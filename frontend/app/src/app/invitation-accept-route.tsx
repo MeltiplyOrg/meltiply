@@ -18,7 +18,8 @@ import { useI18n } from "@/lib/i18n";
 import { apiErrorCode, userFacingErrorMessage } from "@/lib/frontend-errors";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
+import { InvitationSample } from "@/components/auth/invitation-sample";
 import { Alert } from "@meltiply/ui/alert";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 
@@ -121,12 +122,10 @@ function InvitationAcceptance(): React.ReactElement {
         {!token ? (
           <Alert variant="destructive">{t("This invitation link is missing its token.")}</Alert>
         ) : preview.isPending ? (
-          <div role="status" aria-busy="true" className="space-y-3">
-            <p className="text-sm text-ink-2">{t("Checking invitation…")}</p>
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-16 w-full" />
-          </div>
+          <MeasuredSkeleton
+            label={t("Checking invitation…")}
+            sample={<InvitationSample signedIn={isSignedIn} />}
+          />
         ) : preview.error ? (
           <Alert variant="destructive">
             {t("This invitation is invalid, expired, or already used.")}

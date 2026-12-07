@@ -247,6 +247,16 @@ describe("device consent route", () => {
     expect(methods.filter((method) => method === "POST")).toHaveLength(1);
   });
 
+  it("keeps sample permissions out of the page while Workspace access loads", async () => {
+    state.currentUser.isPending = true;
+    state.review = () => pendingReview();
+    installDeviceFetch();
+    await renderRoute("/device?user_code=ABC234");
+
+    expect(await screen.findByText("Reading Workspace access…")).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
   it("shows the current Workspace access without inventing write authority for Viewers", async () => {
     state.currentUser.data = {
       active_organization: { id: "org-1", name: "Shared Studio", role: "viewer", slug: "shared" },

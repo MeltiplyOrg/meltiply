@@ -13,7 +13,7 @@ import {
 
 import { hasCookieConsent, subscribeCookieConsent } from "@meltiply/ui/cookie-consent";
 
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@meltiply/ui/tabs";
 import { toast } from "@meltiply/ui/toast";
 import { copyText } from "@meltiply/ui/copy-text";
@@ -427,7 +427,16 @@ export function DevBox({
       </div>
 
       {state.agentation && functionalConsent && (
-        <Suspense fallback={<Skeleton className="fixed bottom-4 right-4 h-8 w-24 rounded-full" />}>
+        <Suspense
+          fallback={
+            <div className="fixed bottom-4 right-4">
+              <MeasuredSkeleton
+                label="Loading feedback tool…"
+                sample={<div className="h-8 w-24 rounded-full bg-muted" />}
+              />
+            </div>
+          }
+        >
           <LazyAgentation
             copyToClipboard={false}
             onCopy={(markdown) => {

@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
 
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@meltiply/ui/utils";
 
@@ -35,7 +35,14 @@ export function TraceTab({ queryClient }: TraceTabProps): React.ReactElement {
     <div className="flex flex-col gap-3 text-[12px]">
       <div className="rounded-control border border-line">
         {queryClient ? (
-          <Suspense fallback={<Skeleton className="h-40 w-full rounded-control" />}>
+          <Suspense
+            fallback={
+              <MeasuredSkeleton
+                label="Loading query devtools…"
+                sample={<div className="h-70 rounded-control bg-muted" />}
+              />
+            }
+          >
             <LazyQueryDevtools
               client={queryClient}
               theme={theme}

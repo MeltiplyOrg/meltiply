@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useSearchParamsState } from "@/lib/navigation";
-import { can, isWorkspaceRole } from "@meltiply/domain";
+import { isWorkspaceRole } from "@meltiply/domain";
 import { CheckCircle2, Loader2, MonitorSmartphone, ShieldAlert, XCircle } from "lucide-react";
 import { Alert } from "@meltiply/ui/alert";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { cn } from "@meltiply/ui/utils";
 
 import { DeviceCodeSlots, DEVICE_USER_CODE_LENGTH } from "@/app/device-code-slots";
+import { DevicePermissions } from "@/app/device-permissions";
 import { AppProviders } from "@/app/providers";
 import { AuthBoundary } from "@/components/auth/auth-boundary";
 import { useMeltiplyAuth } from "@/components/auth/auth-provider";
@@ -283,34 +284,6 @@ function DeviceConsent({ initialCode }: { initialCode: string }): React.ReactEle
   const installationOwner = currentUser.data?.is_installation_owner === true;
   const roleLabel = role ? workspaceRoleLabel(t, role) : t("Current Workspace role");
   const workspaceName = currentUser.data?.active_organization.name ?? t("Current Workspace");
-  const permissions = role
-    ? [
-        t("Read Posts, Channels, and Analytics."),
-        ...(can(role, installationOwner, "content:write") ? [t("Create and edit Posts.")] : []),
-        ...(can(role, installationOwner, "content:delete-published")
-          ? [t("Delete published Posts.")]
-          : []),
-        ...(can(role, installationOwner, "brand-profile:manage")
-          ? [t("Manage Brand Profiles.")]
-          : []),
-        ...(can(role, installationOwner, "channel:manage")
-          ? [t("Connect and manage Channels.")]
-          : []),
-        ...(can(role, installationOwner, "member:manage")
-          ? [t("Manage Workspace members and invitations.")]
-          : []),
-        ...(can(role, installationOwner, "workspace:rename")
-          ? [t("Change Workspace settings.")]
-          : []),
-        ...(can(role, installationOwner, "audit:read") ? [t("Read the Workspace audit log.")] : []),
-        ...(can(role, installationOwner, "installation:manage")
-          ? [t("Manage the installation.")]
-          : []),
-        ...(can(role, installationOwner, "member:assign-admin")
-          ? [t("Assign Workspace Admins.")]
-          : []),
-      ]
-    : [];
 
   const busy = phase.kind === "working";
   const workingDecision = phase.kind === "working" ? phase.decision : null;
@@ -512,23 +485,12 @@ function DeviceConsent({ initialCode }: { initialCode: string }): React.ReactEle
                     )}
                   </p>
                   {currentUser.isPending ? (
-                    <div className="space-y-2" role="status">
-                      <Skeleton className="h-3.5 w-3/4" />
-                      <Skeleton className="h-3.5 w-2/3" />
-                      <span className="sr-only">{t("Reading Workspace access…")}</span>
-                    </div>
-                  ) : permissions.length > 0 ? (
-                    <ul className="grid gap-x-6 gap-y-1.5 text-sm text-ink-2 sm:grid-cols-2">
-                      {permissions.map((permission) => (
-                        <li key={permission} className="flex items-start gap-2">
-                          <CheckCircle2
-                            className="mt-0.5 size-3.5 shrink-0 text-green"
-                            aria-hidden="true"
-                          />
-                          <span>{permission}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <MeasuredSkeleton
+                      label={t("Reading Workspace access…")}
+                      sample={<DevicePermissions role="admin" installationOwner />}
+                    />
+                  ) : role ? (
+                    <DevicePermissions role={role} installationOwner={installationOwner} />
                   ) : (
                     <p className="text-sm leading-relaxed text-ink-2">
                       {t(

@@ -2,8 +2,11 @@ import { codePointLength } from "@meltiply/domain";
 
 import type { Post } from "@/types";
 
+export const PUBLISH_MODES = ["draft", "queue", "schedule", "now"] as const;
+export type PublishMode = (typeof PUBLISH_MODES)[number];
+
 export function publishModeAction(
-  mode: "draft" | "queue" | "schedule" | "now",
+  mode: PublishMode,
   postId: string | null,
   t: (message: string) => string,
 ): string {

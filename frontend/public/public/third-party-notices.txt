@@ -884,26 +884,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@astrojs/compiler-binding-linux-x64-gnu@0.5.3
-License: MIT
-Repository: git+https://github.com/withastro/compiler-rs.git
-Homepage: https://astro.build
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-Author: Astro contributors
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
-@astrojs/compiler-binding-linux-x64-musl@0.5.3
-License: MIT
-Repository: git+https://github.com/withastro/compiler-rs.git
-Homepage: https://astro.build
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-Author: Astro contributors
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
 @astrojs/compiler-rs@0.5.3
 License: MIT
 Repository: git+https://github.com/withastro/compiler-rs.git
@@ -1159,22 +1139,6 @@ File: LICENSE
 License text: identical to @babel/helper-string-parser@7.29.7 (LICENSE).
 
 ================================================================================
-@bruits/satteri-linux-x64-gnu@0.11.7
-License: MIT
-Repository: git+https://github.com/bruits/satteri.git
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
-@bruits/satteri-linux-x64-musl@0.11.7
-License: MIT
-Repository: git+https://github.com/bruits/satteri.git
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
 @capsizecss/unpack@4.0.1
 License: MIT
 Repository: https://github.com/seek-oss/capsize.git
@@ -1230,14 +1194,6 @@ Homepage: https://github.com/bombshell-dev/clack/tree/main/packages/prompts#read
 File: LICENSE
 
 License text: identical to @clack/core@1.6.0 (LICENSE).
-
-================================================================================
-@esbuild/linux-x64@0.28.2
-License: MIT
-Repository: git+https://github.com/evanw/esbuild.git
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
 
 ================================================================================
 @floating-ui/core@1.8.0
@@ -1483,7 +1439,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-@img/sharp-libvips-linux-x64@1.3.4
+@img/sharp-libvips-linuxmusl-arm64@1.3.4
 License: LGPL-3.0-or-later
 Repository: git+https://github.com/lovell/sharp-libvips.git
 Homepage: https://sharp.pixelplumbing.com
@@ -2356,7 +2312,7 @@ File: LICENSES/GPL-3.0-or-later.txt
 License text: identical to LICENSES/GPL-3.0-or-later.txt (canonical).
 
 ================================================================================
-@img/sharp-linux-x64@0.35.5
+@img/sharp-linuxmusl-arm64@0.35.5
 License: Apache-2.0
 Repository: git+https://github.com/lovell/sharp.git
 Homepage: https://sharp.pixelplumbing.com
@@ -2563,7 +2519,7 @@ Homepage: https://sharp.pixelplumbing.com
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @img/sharp-linux-x64@0.35.5 (LICENSE).
+License text: identical to @img/sharp-linuxmusl-arm64@0.35.5 (LICENSE).
 
 ================================================================================
 @jridgewell/sourcemap-codec@1.6.0
@@ -3297,24 +3253,6 @@ Homepage: https://radix-ui.com/primitives
 File: LICENSE
 
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@rolldown/binding-linux-x64-gnu@1.3.4
-License: MIT
-Repository: git+https://github.com/rolldown/rolldown.git
-Homepage: https://rolldown.rs/
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
-@rolldown/binding-linux-x64-musl@1.3.4
-License: MIT
-Repository: git+https://github.com/rolldown/rolldown.git
-Homepage: https://rolldown.rs/
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
 
 ================================================================================
 @rolldown/pluginutils@1.0.1
@@ -6220,26 +6158,6 @@ Repository: https://github.com/vitejs/vite
 > > SOFTWARE.
 
 ================================================================================
-@voidzero-dev/vite-plus-linux-x64-gnu@1.8.0
-License: MIT
-Repository: git+https://github.com/voidzero-dev/vite-plus.git
-Homepage: https://viteplus.dev/guide
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-Author: VoidZero Inc.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
-@voidzero-dev/vite-plus-linux-x64-musl@1.8.0
-License: MIT
-Repository: git+https://github.com/voidzero-dev/vite-plus.git
-Homepage: https://viteplus.dev/guide
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-Author: VoidZero Inc.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
 @volar/language-core@2.4.28
 License: MIT
 Repository: https://github.com/volarjs/volar.js.git
@@ -6285,22 +6203,6 @@ Repository: https://github.com/volarjs/volar.js.git
 File: LICENSE
 
 License text: identical to @volar/language-core@2.4.28 (LICENSE).
-
-================================================================================
-@yuku-core/binding-linux-x64-gnu@0.19.0
-License: MIT
-Repository: https://github.com/yuku-toolchain/yuku
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
-@yuku-core/binding-linux-x64-musl@0.19.0
-License: MIT
-Repository: https://github.com/yuku-toolchain/yuku
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
 
 ================================================================================
 @yuku-toolchain/types@0.19.0
@@ -9548,24 +9450,6 @@ This Source Code Form is "Incompatible With Secondary Licenses", as
 defined by the Mozilla Public License, v. 2.0.
 
 ================================================================================
-lightningcss-linux-x64-gnu@1.33.0
-License: MPL-2.0
-Repository: https://github.com/parcel-bundler/lightningcss.git
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to lightningcss@1.33.0 (LICENSE).
-
-================================================================================
-lightningcss-linux-x64-musl@1.33.0
-License: MPL-2.0
-Repository: https://github.com/parcel-bundler/lightningcss.git
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to lightningcss@1.33.0 (LICENSE).
-
-================================================================================
 longest-streak@3.1.0
 License: MIT
 Repository: wooorm/longest-streak
@@ -11854,7 +11738,7 @@ Homepage: https://sharp.pixelplumbing.com
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @img/sharp-linux-x64@0.35.5 (LICENSE).
+License text: identical to @img/sharp-linuxmusl-arm64@0.35.5 (LICENSE).
 
 ================================================================================
 shiki@4.6.0

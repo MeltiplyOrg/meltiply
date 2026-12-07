@@ -85,7 +85,11 @@ export default function DefaultSearchDialog(props: SharedProps) {
                 <SearchDialogInput />
                 <SearchDialogClose />
               </SearchDialogHeader>
-              <SearchDialogList />
+              {error ? (
+                <p role="alert">Unable to load documentation search right now.</p>
+              ) : (
+                <SearchDialogList />
+              )}
             </SearchDialogContent>
           </>,
           document.body,

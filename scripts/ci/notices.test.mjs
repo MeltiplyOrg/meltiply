@@ -32,6 +32,15 @@ test("notice bundle covers runtime dependencies and excludes development tools",
   }
 });
 
+test("public notices omit host-specific optional native package builds", () => {
+  const text = buildNoticeBundle("frontend/public");
+  assert.doesNotMatch(
+    text,
+    /^\S*(?:linux|darwin|win32|windows|freebsd|android)[-_](?:x64|arm64|arm|ia32|x86)(?:[-_](?:gnu|musl|msvc))?@\S+$/m,
+    "host-specific optional native builds must not make public notices platform-dependent",
+  );
+});
+
 test("notice bundle is deterministic across processes", () => {
   const render = () =>
     execFileSync(

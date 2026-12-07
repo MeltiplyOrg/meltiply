@@ -214,10 +214,18 @@ test("public docs search uses the current static search hook", () => {
   const offenders = [];
   for (const file of collectSourceFiles(publicSrc)) {
     const source = readFileSync(file, "utf8");
-    if (/\buseDocsSearch\b/.test(source) || /\boramaStaticClient\b/.test(source)) {
+    if (
+      /\buseDocsSearch\b/.test(source) ||
+      /\boramaStaticClient\b/.test(source) ||
+      /\bstaticClient\b/.test(source)
+    ) {
       offenders.push(relative(repositoryRoot, file));
     }
   }
+  assert.match(
+    readFileSync(join(repositoryRoot, "frontend/public/src/components/search.tsx"), "utf8"),
+    /from "fumadocs-core\/search\/client"/,
+  );
   assert.deepEqual(
     offenders,
     [],

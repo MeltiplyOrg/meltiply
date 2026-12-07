@@ -21,7 +21,8 @@ function useScheduleDate(
 ) {
   const [scheduleDate, setScheduleDate] = useState(() => initialScheduleDate(initialDate));
   const touchedRef = useRef(false);
-  const timeZoneRef = useRef(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const [browserTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const timeZoneRef = useRef(browserTimeZone);
 
   useEffect(() => {
     if (!initialDate || initialPostId || touchedRef.current) return;

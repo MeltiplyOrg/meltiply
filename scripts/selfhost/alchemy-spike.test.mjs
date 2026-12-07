@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createConnection } from "node:net";
@@ -24,18 +24,72 @@ function probeTcp(port) {
   });
 }
 
-async function waitForPostgres(container, port) {
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    const ready = spawnSync(
+function waitForHealthyContainer(container) {
+  return new Promise((resolveReady, rejectReady) => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
+    const events = spawn(
       "docker",
-      ["exec", container, "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "postgres"],
-      { stdio: "ignore" },
+      [
+        "events",
+        "--filter",
+        `container=${container}`,
+        "--filter",
+        "event=health_status",
+        "--format",
+        "{{.Action}}",
+      ],
+      { stdio: ["ignore", "pipe", "pipe"], signal },
     );
-    if (ready.status === 0 && (await probeTcp(port))) return;
-    await new Promise((done) => setTimeout(done, 150));
+    let settled = false;
+    let buffer = "";
+    const finish = (callback) => {
+      if (settled) return;
+      settled = true;
+      controller.abort();
+      callback();
+    };
+    const inspectStatus = () =>
+      String(docker(["inspect", "--format", "{{.State.Health.Status}}", container])).trim();
+
+    events.stdout.on("data", (chunk) => {
+      buffer += String(chunk);
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const action = line.trim();
+        if (action === "health_status: healthy") {
+          finish(() => resolveReady());
+          return;
+        }
+        if (action === "health_status: unhealthy") {
+          finish(() =>
+            rejectReady(new Error(`PostgreSQL container ${container} became unhealthy`)),
+          );
+          return;
+        }
+      }
+    });
+    events.once("error", (error) => {
+      finish(() => rejectReady(error));
+    });
+    events.once("close", () => {
+      finish(() =>
+        rejectReady(new Error(`PostgreSQL container ${container} did not become healthy in time`)),
+      );
+    });
+
+    if (inspectStatus() === "healthy") {
+      finish(() => resolveReady());
+    }
+  });
+}
+
+async function waitForPostgres(container, port) {
+  await waitForHealthyContainer(container);
+  if (!(await probeTcp(port))) {
+    throw new Error(`PostgreSQL container ${container} is not reachable on 127.0.0.1:${port}`);
   }
-  throw new Error(`PostgreSQL container ${container} did not become ready on 127.0.0.1:${port}`);
 }
 
 function mappedPort(container) {
@@ -73,6 +127,14 @@ test("Alchemy async and Effect-native bundles run on self-hosted Miniflare 5", a
       "-d",
       "--name",
       container,
+      "--health-cmd",
+      "pg_isready -h 127.0.0.1 -p 5432 -U postgres",
+      "--health-interval",
+      "250ms",
+      "--health-timeout",
+      "2s",
+      "--health-retries",
+      "120",
       "-e",
       `POSTGRES_PASSWORD=${password}`,
       "-p",

@@ -37,10 +37,6 @@ vi.mock("@/hooks/use-workspace-sign-out", () => ({
   useWorkspaceSignOut: () => vi.fn(),
 }));
 
-vi.mock("@/lib/preload-routes", () => ({
-  preloadDashboardRoute: vi.fn(),
-}));
-
 vi.mock("@/components/primitives/sidebar-nav", async (importOriginal) => ({
   ...(await importOriginal<typeof SidebarNavModule>()),
   SidebarNav: () => <nav aria-label="Workspace navigation" />,

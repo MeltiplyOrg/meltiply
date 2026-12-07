@@ -11,6 +11,7 @@ import {
 import { readFunctionalStorage, writeFunctionalStorage } from "@meltiply/ui/cookie-consent";
 
 import { isDevMode } from "@/lib/env";
+import { TranslationContext } from "@/lib/translation-context";
 
 import statusDe from "../locales/de/status.json";
 import statusEn from "../locales/en/status.json";
@@ -179,7 +180,11 @@ export function I18nProvider({ children }: I18nProviderProps): React.ReactElemen
     };
   }, [language, setLanguage, pseudoTick]);
 
-  return <I18nContext value={value}>{children}</I18nContext>;
+  return (
+    <I18nContext value={value}>
+      <TranslationContext value={value.t}>{children}</TranslationContext>
+    </I18nContext>
+  );
 }
 
 export function useI18n(): I18nContextValue {

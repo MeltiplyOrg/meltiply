@@ -333,6 +333,62 @@ test("analytics charts have no vendored chart exemptions", () => {
   );
 });
 
+test("router boundaries use redirects, route errors, and native preloading", () => {
+  for (const file of ["frontend/app/src/routes/index.tsx", "frontend/app/src/routes/$.tsx"]) {
+    const source = readFileSync(join(repositoryRoot, file), "utf8");
+    assert.match(source, /beforeLoad: redirectToPosts/);
+    assert.doesNotMatch(source, /<Navigate\b/, `${file} must redirect before render`);
+  }
+  for (const file of [
+    "frontend/app/src/routes/_authenticated.tsx",
+    "frontend/app/src/routes/_authenticated.posts.tsx",
+    "frontend/app/src/routes/_authenticated.analytics.tsx",
+    "frontend/app/src/routes/_authenticated.channels.tsx",
+    "frontend/app/src/routes/_authenticated.queues.tsx",
+    "frontend/app/src/routes/_authenticated.settings.tsx",
+    "frontend/app/src/routes/channels/connect.tsx",
+    "frontend/app/src/routes/device.tsx",
+    "frontend/app/src/routes/invitations/accept.tsx",
+  ]) {
+    assert.match(
+      readFileSync(join(repositoryRoot, file), "utf8"),
+      /errorComponent,/,
+      `${file} must keep errors inside its route boundary`,
+    );
+  }
+  assert.equal(
+    existsSync(join(repositoryRoot, "frontend/app/src/lib/preload-routes.ts")),
+    false,
+    "manual dashboard chunk preload maps must stay deleted",
+  );
+  const sidebar = readFileSync(
+    join(repositoryRoot, "frontend/app/src/components/primitives/sidebar-nav.tsx"),
+    "utf8",
+  );
+  assert.match(sidebar, /router\s*\.preloadRoute/);
+  assert.match(
+    readFileSync(
+      join(repositoryRoot, "frontend/app/src/components/layout/frontend-error-boundary.tsx"),
+      "utf8",
+    ),
+    /lazyRouteComponent[\s\S]*route-error/,
+  );
+  const routeError = readFileSync(
+    join(repositoryRoot, "frontend/app/src/components/layout/route-error.tsx"),
+    "utf8",
+  );
+  assert.match(routeError, /TranslationContext/);
+  assert.doesNotMatch(routeError, /@\/lib\/i18n/);
+  assert.doesNotMatch(sidebar, /dashboardRouteImports|preloadDashboardRoute/);
+  const main = readFileSync(join(repositoryRoot, "frontend/app/src/main.tsx"), "utf8");
+  assert.match(main, /defaultPreload: "intent"/);
+  assert.match(main, /<RouterProvider router=\{router\} \/>[\s\S]*<DevBox/);
+  assert.match(
+    readFileSync(join(repositoryRoot, "frontend/app/src/lib/redirects.ts"), "utf8"),
+    /throw redirect\(\{ to: "\/posts", replace: true \}\)/,
+  );
+});
+
 test("jsdom resolves an undici version inside its declared range", () => {
   const lockfile = readFileSync(join(repositoryRoot, "bun.lock"), "utf8");
   const declared = lockfile.match(

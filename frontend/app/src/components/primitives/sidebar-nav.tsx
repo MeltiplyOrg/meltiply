@@ -1,4 +1,5 @@
 import { forwardRef, useRef, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
 import {
   CircleHelp,
   ChevronsUpDown,
@@ -20,7 +21,7 @@ import { cn } from "@meltiply/ui/utils";
 import { useWorkspace } from "@/context/workspace.context";
 import { useI18n } from "@/lib/i18n";
 import { useTheme } from "@/lib/theme";
-import { preloadDashboardRoute } from "@/lib/preload-routes";
+import { reportFrontendError } from "@/lib/frontend-telemetry";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
 import {
   DropdownMenu,
@@ -108,6 +109,12 @@ export function SidebarNav({
   const asideRef = useRef<HTMLElement | null>(null);
   const name = workspaceName ?? t("Meltiply Workspace");
   const handleSignOut = useWorkspaceSignOut();
+  const router = useRouter();
+  const preloadRoute = (path: `/${WorkspaceView}`) => {
+    void router
+      .preloadRoute({ to: path })
+      .catch((cause: unknown) => reportFrontendError(cause, "route-preload"));
+  };
   return (
     <TooltipProvider>
       <aside
@@ -168,9 +175,9 @@ export function SidebarNav({
                   collapsed={collapsed}
                   active={currentView === item.id}
                   onClick={() => onNavigate(item.id)}
-                  onMouseEnter={() => preloadDashboardRoute(item.id)}
-                  onFocus={() => preloadDashboardRoute(item.id)}
-                  onPointerDown={() => preloadDashboardRoute(item.id)}
+                  onMouseEnter={() => preloadRoute(item.path)}
+                  onFocus={() => preloadRoute(item.path)}
+                  onPointerDown={() => preloadRoute(item.path)}
                   aria-current={currentView === item.id ? "page" : undefined}
                   aria-label={t(item.label)}
                   title={collapsed ? t(item.label) : undefined}
@@ -204,8 +211,8 @@ export function SidebarNav({
                 collapsed={collapsed}
                 active={currentView === item.id}
                 onClick={() => onNavigate(item.id)}
-                onMouseEnter={() => preloadDashboardRoute(item.id)}
-                onFocus={() => preloadDashboardRoute(item.id)}
+                onMouseEnter={() => preloadRoute(item.path)}
+                onFocus={() => preloadRoute(item.path)}
                 aria-label={t(item.label)}
                 aria-current={currentView === item.id ? "page" : undefined}
                 title={collapsed ? t(item.label) : undefined}

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { act, render, renderHook } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -8,6 +9,7 @@ import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
 
 import { I18nProvider, Trans, supportedLanguages, translate, useI18n } from "./i18n";
 import { setPseudoLocalization } from "./pseudo-locale";
+import { TranslationContext } from "./translation-context";
 
 const storageKey = "meltiply.language";
 
@@ -46,6 +48,22 @@ describe("I18nProvider", () => {
     expect(result.current.language).toBe("es");
     expect(result.current.t("Settings")).toBe("Configuración");
     expect(document.documentElement.lang).toBe("es");
+  });
+
+  it("shares translations through the lightweight translation context", () => {
+    window.localStorage.setItem(storageKey, "es");
+
+    function Probe() {
+      const t = useContext(TranslationContext);
+      return <output>{t("Settings")}</output>;
+    }
+    render(
+      <I18nProvider>
+        <Probe />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText("Configuración")).toBeTruthy();
   });
 
   it("reloads the persisted Spanish language", () => {

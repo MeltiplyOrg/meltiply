@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { FilterSelect } from "@meltiply/ui/select";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@meltiply/ui/table";
 import { cn } from "@meltiply/ui/utils";
 import { useI18n } from "@/lib/i18n";
@@ -203,32 +203,7 @@ export function AuditLogTable({
             </TableHeader>
             <TableBody>
               {isPending ? (
-                <>
-                  {[0, 1, 2, 3].map((key) => (
-                    <TableRow key={key} aria-hidden="true">
-                      <TableCell>
-                        <Skeleton className="h-3.5 w-28" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-3.5 w-32" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-3.5 w-36" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="h-3.5 w-24" />
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton className="ml-auto size-7" />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  <TableRow className="sr-only">
-                    <TableCell colSpan={5}>
-                      <span role="status">{t("Loading audit entries…")}</span>
-                    </TableCell>
-                  </TableRow>
-                </>
+                <></>
               ) : entries.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="h-16 text-sm text-ink-2">
@@ -348,6 +323,43 @@ export function AuditLogTable({
               )}
             </TableBody>
           </Table>
+          {isPending && (
+            <MeasuredSkeleton
+              label={t("Loading audit entries…")}
+              sample={
+                <Table variant="spreadsheet" className="min-w-220" aria-hidden="true">
+                  <colgroup>
+                    <col className="w-44" />
+                    <col className="w-68" />
+                    <col className="w-64" />
+                    <col />
+                    <col className="w-10" />
+                  </colgroup>
+                  <TableBody>
+                    {[0, 1, 2, 3].map((key) => (
+                      <TableRow key={key}>
+                        <TableCell>
+                          <span className="block h-3.5 w-28 rounded-chip bg-muted" />
+                        </TableCell>
+                        <TableCell>
+                          <span className="block h-3.5 w-32 rounded-chip bg-muted" />
+                        </TableCell>
+                        <TableCell>
+                          <span className="block h-3.5 w-36 rounded-chip bg-muted" />
+                        </TableCell>
+                        <TableCell>
+                          <span className="block h-3.5 w-24 rounded-chip bg-muted" />
+                        </TableCell>
+                        <TableCell>
+                          <span className="ml-auto block size-7 rounded-control bg-muted" />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              }
+            />
+          )}
         </div>
         {!isPending && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-xs text-ink-3">

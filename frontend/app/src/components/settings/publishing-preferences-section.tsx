@@ -10,7 +10,7 @@ import { toast } from "@meltiply/ui/toast";
 import { Alert } from "@meltiply/ui/alert";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { Switch } from "@meltiply/ui/switch";
 import { Textarea } from "@meltiply/ui/textarea";
 import type {
@@ -217,11 +217,22 @@ export function PublishingPreferencesSection(): React.ReactElement {
   }
   if (query.isPending || draft === null) {
     return (
-      <div role="status" aria-busy="true" className="space-y-4">
-        <span className="sr-only">{t("Loading publishing preferences…")}</span>
-        <Skeleton className="h-24 w-full rounded-card" />
-        <Skeleton className="h-40 w-full rounded-card" />
-      </div>
+      <MeasuredSkeleton
+        label={t("Loading publishing preferences…")}
+        sample={
+          <div className="space-y-4">
+            <div className="h-24 rounded-card border border-line bg-surface p-4">
+              <span className="block h-4 w-44 rounded-chip bg-muted" />
+              <span className="mt-3 block h-3 w-64 max-w-full rounded-chip bg-muted" />
+            </div>
+            <div className="h-40 rounded-card border border-line bg-surface p-4">
+              <span className="block h-4 w-52 rounded-chip bg-muted" />
+              <span className="mt-3 block h-3 w-72 max-w-full rounded-chip bg-muted" />
+              <span className="mt-5 block h-16 rounded-control bg-muted" />
+            </div>
+          </div>
+        }
+      />
     );
   }
 

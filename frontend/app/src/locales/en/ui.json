@@ -421,6 +421,8 @@
   "Language": "Language",
   "Light": "Light",
   "Loading Meltiply…": "Loading Meltiply…",
+  "Loading analytics…": "Loading analytics…",
+  "Loading channel connection…": "Loading channel connection…",
   "Loading posts…": "Loading posts…",
   "Meltiply could not reach the API. Check your connection and try again.": "Meltiply could not reach the API. Check your connection and try again.",
   "Meltiply could not refresh this view": "Meltiply could not refresh this view",

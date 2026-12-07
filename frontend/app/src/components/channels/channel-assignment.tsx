@@ -8,7 +8,7 @@ import { Badge } from "@meltiply/ui/badge";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { PlatformIcon } from "@/components/primitives/platform-icon";
 import { ChannelIdentityLines } from "@/components/channels/channel-identity-lines";
 import { formatUsername } from "@/lib/format";
@@ -161,7 +161,14 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
                 <PlatformIcon provider={platform} className="size-12 sm:size-14" />
               </span>
             ) : (
-              <Skeleton className="size-20 rounded-window sm:size-24" />
+              <MeasuredSkeleton
+                label={t("Loading channel connection…")}
+                sample={
+                  <span className="flex size-20 shrink-0 items-center justify-center rounded-window border border-line bg-surface sm:size-24">
+                    <span className="size-12 rounded-full bg-muted sm:size-14" />
+                  </span>
+                }
+              />
             )}
           </div>
           <h1
@@ -213,16 +220,18 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
             </div>
 
             {selectionQuery.isLoading ? (
-              <div className="space-y-2" role="status" aria-live="polite" aria-busy="true">
-                <span className="sr-only">{t("Loading authorized accounts…")}</span>
-                <div className="flex items-center gap-3 rounded-control border border-line p-3">
-                  <Skeleton className="size-10 rounded-full shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-1/2" />
+              <MeasuredSkeleton
+                label={t("Loading authorized accounts…")}
+                sample={
+                  <div className="flex items-center gap-3 rounded-control border border-line p-3">
+                    <span className="size-10 shrink-0 rounded-full bg-muted" />
+                    <div className="flex-1 space-y-2">
+                      <span className="block h-4 w-3/4 rounded-chip bg-muted" />
+                      <span className="block h-3 w-1/2 rounded-chip bg-muted" />
+                    </div>
                   </div>
-                </div>
-              </div>
+                }
+              />
             ) : selectionQuery.isError ? (
               <Alert variant="destructive">
                 <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
@@ -323,11 +332,22 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
               </Alert>
             ) : null}
             {workspaceLoading ? (
-              <div className="space-y-2" role="status" aria-live="polite" aria-busy="true">
-                <span className="sr-only">{t("Loading Brand Profiles…")}</span>
-                <Skeleton className="h-14 rounded-control" />
-                <Skeleton className="h-14 rounded-control" />
-              </div>
+              <MeasuredSkeleton
+                label={t("Loading Brand Profiles…")}
+                sample={
+                  <div className="space-y-2">
+                    {[0, 1].map((key) => (
+                      <div
+                        key={key}
+                        className="flex h-14 items-center gap-3 rounded-control border border-line px-3"
+                      >
+                        <span className="size-2.5 rounded-full bg-muted" />
+                        <span className="h-3.5 w-40 max-w-full rounded-chip bg-muted" />
+                      </div>
+                    ))}
+                  </div>
+                }
+              />
             ) : brandProfiles.length === 0 ? (
               <Alert variant="destructive">
                 <AlertCircle className="size-4 shrink-0" aria-hidden="true" />

@@ -186,6 +186,9 @@ function copiedInterfaceSection() {
   return ["Copied interface code", "", ...sections].join("\n");
 }
 
+const optionalNativePackagePattern =
+  /(?:^|\/)(?:[^@/]*-)?(?:(?:linux|freebsd|android)(?:gnu|musl)?|darwin|win32|windows)[-_](?:x86_64|x64|arm64|arm|ia32|x86)(?:[-_](?:gnu|musl|msvc))?$/;
+
 export function buildNoticeBundle(
   project,
   {
@@ -223,7 +226,13 @@ export function buildNoticeBundle(
       left.name.localeCompare(right.name) || left.version.localeCompare(right.version),
   );
   const seenTexts = new Map();
-  const dependencySections = entries.map((entry) => packageSection(entry, seenTexts));
+  const dependencySections = entries
+    .values()
+    .filter(
+      (entry) => project !== "frontend/public" || !optionalNativePackagePattern.test(entry.name),
+    )
+    .map((entry) => packageSection(entry, seenTexts))
+    .toArray();
   const header = [
     "Meltiply — Third-party notices",
     "",

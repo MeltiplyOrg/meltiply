@@ -22,7 +22,6 @@ test("notice bundle covers runtime dependencies and excludes development tools",
   for (const copied of ["shadcn/ui", "sileo", "Lucide \\/ Feather", "Gr8r Studio"]) {
     assert.match(text, new RegExp(`^${copied}$`, "m"));
   }
-  assert.match(text, /GNU LESSER GENERAL PUBLIC LICENSE/);
   for (const developmentOnly of ["agentation", "react-doctor"]) {
     assert.doesNotMatch(
       text,
@@ -30,6 +29,15 @@ test("notice bundle covers runtime dependencies and excludes development tools",
       `${developmentOnly} is development-only and must not ship notices`,
     );
   }
+});
+
+test("public notices omit host-specific optional native package builds", () => {
+  const text = buildNoticeBundle("frontend/public");
+  assert.doesNotMatch(
+    text,
+    /^\S*(?:(?:linux|freebsd|android)(?:gnu|musl)?|darwin|win32|windows)[-_](?:x86_64|x64|arm64|arm|ia32|x86)(?:[-_](?:gnu|musl|msvc))?@\S+$/m,
+    "host-specific optional native builds must not make public notices platform-dependent",
+  );
 });
 
 test("notice bundle is deterministic across processes", () => {

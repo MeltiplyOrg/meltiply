@@ -133,8 +133,24 @@ async function verifyCalendarOverlay(browser, origin, options) {
   }
 }
 
+function answerProfileAfterOnboarding() {
+  const original = window.fetch.bind(window);
+  let onboarding;
+  window.orderNextProfileRead = () => {
+    onboarding = Promise.withResolvers();
+  };
+  window.fetch = async (input, init) => {
+    const { pathname } = new URL(input instanceof Request ? input.url : input, location.href);
+    if (pathname === "/api/v1/users/me") await onboarding?.promise;
+    const response = await original(input, init);
+    if (pathname === "/api/v1/onboarding") onboarding?.resolve();
+    return response;
+  };
+}
+
 async function verifyDevBoxTools(browser, origin, view) {
   const context = await browser.newContext({ viewport: viewports.desktop });
+  await context.addInitScript(answerProfileAfterOnboarding);
   const page = await context.newPage();
   try {
     await page.goto(`${origin}/posts?view=${view}`);
@@ -148,6 +164,7 @@ async function verifyDevBoxTools(browser, origin, view) {
     await page.getByRole("tab", { name: "Skeletons", exact: true }).click();
     const devbox = page.getByRole("region", { name: "Meltiply DevBox", exact: true });
     const skeleton = page.locator("[data-measured-skeleton]");
+    await page.evaluate(() => window.orderNextProfileRead());
     await devbox.getByRole("radio", { name: "Skeleton", exact: true }).click();
     await expect(skeleton).toBeVisible();
     await devbox.getByRole("button", { name: "Capture", exact: true }).click();

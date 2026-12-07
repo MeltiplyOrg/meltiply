@@ -78,6 +78,13 @@ export default {
       },
     },
     {
+      files: ["scripts/selfhost/alchemy-spike/**"],
+      rules: {
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/unstable-api-usage": "off",
+      },
+    },
+    {
       files: ["frontend/app/src/lib/redirects.ts"],
       rules: {
         "typescript/only-throw-error": "off",

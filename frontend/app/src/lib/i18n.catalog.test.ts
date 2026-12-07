@@ -45,7 +45,6 @@ async function sourceFiles(directory: string): Promise<string[]> {
     entries.map(async (entry) => {
       const path = join(directory, entry.name);
       if (entry.isDirectory() && entry.name === "devbox") return [];
-      if (entry.isDirectory() && entry.name === "evilcharts") return [];
       if (entry.isDirectory()) return sourceFiles(path);
       if (/\.(?:ts|tsx)$/.test(entry.name) && !entry.name.includes(".test.")) return [path];
       return [];

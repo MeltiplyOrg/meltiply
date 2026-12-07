@@ -12,7 +12,6 @@ const urlishTextPattern = /(?:url|uri|href|location|host|domain|origin|redirect)
 const hostSubstringMethods = new Set(["includes", "startsWith", "endsWith"]);
 const docCommentAllowedPattern = /\/packages\/[^/]+\/src\//;
 const generatedPattern = /\/generated\//;
-const vendoredPattern = /\/frontend\/app\/src\/components\/evilcharts\//;
 const sqlDateColumnPattern = /::date\s+AS\s/i;
 const sessionAdvisoryLockPattern = /\bpg_(?:try_)?advisory_lock\s*\(/i;
 const workerEffectRunAllowed = [
@@ -294,7 +293,6 @@ function rule(message, create) {
 
 function commentRule(message, matches) {
   return rule(message, (context, report) => {
-    if (vendoredPattern.test(filenameOf(context))) return {};
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
@@ -781,7 +779,7 @@ const codebasePlugin = {
         if (comment.type !== "Block" || !comment.value.startsWith("*")) return false;
         if (isLicenseHeader(comment) || isToolDirective(comment)) return false;
         const filename = filenameOf(context);
-        if (vendoredPattern.test(filename) || generatedPattern.test(filename)) return false;
+        if (generatedPattern.test(filename)) return false;
         return !(docCommentAllowedPattern.test(filename) && isExportDocComment(comment, context));
       },
     ),

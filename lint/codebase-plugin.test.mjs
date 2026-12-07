@@ -256,10 +256,6 @@ ruleTester.run(
       },
       { code: "/** @license MIT */\nconst a = 1;", filename: workerFile },
       { code: "// Vendor rejects batches above 50 items.\nconst a = 1;", filename: workerFile },
-      {
-        code: "/** Vendored chart. */\nexport const a = 1;",
-        filename: `${repositoryRoot}frontend/app/src/components/evilcharts/chart.tsx`,
-      },
     ],
     invalid: [
       {

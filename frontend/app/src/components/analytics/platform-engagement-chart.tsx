@@ -1,7 +1,14 @@
 import { useReducedMotion } from "motion/react";
-import { EvilBarChart } from "@/components/evilcharts/charts/recharts-bar-chart";
-import type { ChartConfig } from "@/components/evilcharts/ui/recharts-chart";
-import { ChartTooltip } from "@/components/evilcharts/ui/recharts-tooltip";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { platformDisplayName } from "@/lib/platforms";
 import { useI18n } from "@/lib/i18n";
 import type { Language } from "@/lib/i18n";
@@ -89,6 +96,24 @@ function PlatformEngagementTooltip({
   );
 }
 
+function EngagementLegend() {
+  const { t } = useI18n();
+  return (
+    <ul className="flex flex-wrap justify-end gap-x-4 gap-y-1 pb-4 text-xs text-ink-2">
+      {ENGAGEMENT_METRICS.map((metric) => (
+        <li key={metric} className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-xs bg-(--series-color)"
+            style={{ "--series-color": ENGAGEMENT_COLORS[metric] }}
+          />
+          <span>{analyticsMetricLabel(metric, t)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function PlatformEngagementChart({
   rows,
   rangeLabel,
@@ -111,21 +136,6 @@ export function PlatformEngagementChart({
       views: row.views,
     }))
     .sort((left, right) => right.total - left.total || left.label.localeCompare(right.label));
-  const config = {
-    likes: {
-      colors: { dark: [ENGAGEMENT_COLORS.likes], light: [ENGAGEMENT_COLORS.likes] },
-      label: analyticsMetricLabel("likes", t),
-    },
-    comments: {
-      colors: { dark: [ENGAGEMENT_COLORS.comments], light: [ENGAGEMENT_COLORS.comments] },
-      label: analyticsMetricLabel("comments", t),
-    },
-    shares: {
-      colors: { dark: [ENGAGEMENT_COLORS.shares], light: [ENGAGEMENT_COLORS.shares] },
-      label: analyticsMetricLabel("shares", t),
-    },
-  } satisfies ChartConfig;
-
   if (data.length === 0) {
     return (
       <div className="flex min-h-56 flex-col items-center justify-center gap-2 px-4 text-center">
@@ -146,35 +156,63 @@ export function PlatformEngagementChart({
       <div
         role="img"
         aria-label={t("Likes, comments, and shares by platform for {range}", { range: rangeLabel })}
-        className="flex min-h-48 flex-1 flex-col"
+        className="flex min-h-48 flex-1 flex-col text-xs"
       >
-        <EvilBarChart
-          config={config}
-          data={data}
-          layout="horizontal"
-          stackType="stacked"
-          animationType={reduceMotion ? "none" : "left-to-right"}
-          barRadius={0}
-          barCategoryGap={10}
-          chartProps={{ margin: { bottom: 0, left: 0, right: 12, top: 8 } }}
-          className="aspect-auto flex-1"
+        <ResponsiveContainer
+          width="100%"
+          height="100%"
+          className="min-h-0 w-full flex-1"
+          initialDimension={{ width: 320, height: 200 }}
         >
-          <EvilBarChart.Grid horizontal={false} vertical />
-          <EvilBarChart.XAxis
-            type="number"
-            allowDecimals={false}
-            tickFormatter={(value: number) => formatAnalyticsInteger(value, language)}
-          />
-          <EvilBarChart.YAxis type="category" dataKey="label" width={96} interval={0} />
-          <EvilBarChart.Legend align="right" verticalAlign="top" />
-          <ChartTooltip
-            cursor={false}
-            content={<PlatformEngagementTooltip language={language} />}
-          />
-          {ENGAGEMENT_METRICS.map((metric) => (
-            <EvilBarChart.Bar key={metric} dataKey={metric} radius={0} barProps={{ barSize: 22 }} />
-          ))}
-        </EvilBarChart>
+          <BarChart
+            accessibilityLayer
+            data={data}
+            layout="vertical"
+            barCategoryGap={10}
+            margin={{ bottom: 0, left: 0, right: 12, top: 8 }}
+          >
+            <CartesianGrid horizontal={false} vertical stroke="var(--line)" strokeDasharray="3 3" />
+            <XAxis
+              type="number"
+              allowDecimals={false}
+              axisLine={false}
+              tickLine={false}
+              tickMargin={8}
+              minTickGap={8}
+              stroke="var(--ink-3)"
+              tickFormatter={(value: number) => formatAnalyticsInteger(value, language)}
+            />
+            <YAxis
+              type="category"
+              dataKey="label"
+              width={96}
+              interval={0}
+              axisLine={false}
+              tickLine={false}
+              tickMargin={8}
+              minTickGap={8}
+              stroke="var(--ink-3)"
+            />
+            <Tooltip
+              cursor={false}
+              animationDuration={200}
+              content={<PlatformEngagementTooltip language={language} />}
+            />
+            <Legend align="right" verticalAlign="top" content={<EngagementLegend />} />
+            {ENGAGEMENT_METRICS.map((metric) => (
+              <Bar
+                key={metric}
+                dataKey={metric}
+                name={analyticsMetricLabel(metric, t)}
+                stackId="engagement"
+                fill={ENGAGEMENT_COLORS[metric]}
+                radius={0}
+                barSize={22}
+                isAnimationActive={!reduceMotion}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
       </div>
       <div className="sr-only">
         <table>

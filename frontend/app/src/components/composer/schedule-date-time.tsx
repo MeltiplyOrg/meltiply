@@ -1,18 +1,14 @@
 import { useId, useMemo, useState } from "react";
 import { Popover, PopoverTrigger, PopoverContent } from "@meltiply/ui/popover";
 import { DayPicker, type ClassNames } from "react-day-picker";
-import { de, enUS, es, fr, it, ptBR, vi, zhCN } from "react-day-picker/locale";
 import { CalendarDays, ChevronDown, Globe2 } from "lucide-react";
 import { Button, buttonVariants } from "@meltiply/ui/button";
 import { toLocalDateKey } from "@/components/posts/posts-helpers";
-import { useI18n, type Language } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { TimeOfDayField } from "@/components/posts/time-of-day-field";
+import { useCalendarLocale } from "./use-calendar-locale";
 
 const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-const CALENDAR_LOCALES = { de, en: enUS, es, fr, it, "pt-BR": ptBR, vi, zh: zhCN } satisfies Record<
-  Language,
-  typeof enUS
->;
 
 const CALENDAR_CLASSES: Partial<ClassNames> = {
   root: "min-w-0",
@@ -53,6 +49,7 @@ export function ScheduleDateTime({
 }) {
   const { t, language } = useI18n();
   const id = useId();
+  const locale = useCalendarLocale(language);
   const dateKey = value.slice(0, 10);
   const selectedDate = useMemo(() => localDay(dateKey), [dateKey]);
   const [open, setOpen] = useState(false);
@@ -111,27 +108,29 @@ export function ScheduleDateTime({
               aria-label={t("Date")}
               className="z-50 w-70 max-w-[calc(100vw-2rem)] p-2 pointer-coarse:w-82"
             >
-              <DayPicker
-                mode="single"
-                required
-                autoFocus
-                selected={selectedDate}
-                month={month}
-                onMonthChange={setMonth}
-                onSelect={(day) => {
-                  onChange(`${toLocalDateKey(day)}T${time}`);
-                  setOpen(false);
-                }}
-                locale={CALENDAR_LOCALES[language]}
-                weekStartsOn={1}
-                showOutsideDays
-                classNames={CALENDAR_CLASSES}
-                labels={{
-                  labelPrevious: () => t("Previous month"),
-                  labelNext: () => t("Next month"),
-                  labelDayButton: (day) => dates.full.format(day),
-                }}
-              />
+              {locale && (
+                <DayPicker
+                  mode="single"
+                  required
+                  autoFocus
+                  selected={selectedDate}
+                  month={month}
+                  onMonthChange={setMonth}
+                  onSelect={(day) => {
+                    onChange(`${toLocalDateKey(day)}T${time}`);
+                    setOpen(false);
+                  }}
+                  locale={locale}
+                  weekStartsOn={1}
+                  showOutsideDays
+                  classNames={CALENDAR_CLASSES}
+                  labels={{
+                    labelPrevious: () => t("Previous month"),
+                    labelNext: () => t("Next month"),
+                    labelDayButton: (day) => dates.full.format(day),
+                  }}
+                />
+              )}
             </PopoverContent>
           </Popover>
         </div>

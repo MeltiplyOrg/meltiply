@@ -8,7 +8,8 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
+import { SignInSample } from "./sign-in-sample";
 import { Alert } from "@meltiply/ui/alert";
 import { authClient } from "@/lib/auth-client";
 import { clearQueryCacheForCredentialTransition } from "@/lib/auth-session";
@@ -329,12 +330,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
           </p>
         )}
         {mode === "loading" ? (
-          <div role="status" aria-busy="true" className="space-y-4">
-            <p className="text-sm text-ink-2">{t("Checking installation…")}</p>
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-28" />
-          </div>
+          <MeasuredSkeleton label={t("Checking installation…")} sample={<SignInSample />} />
         ) : mode === "unavailable" ? (
           <Button
             onClick={() => {

@@ -50,9 +50,14 @@ describe("SignInForm development prefill", () => {
       </TestMemoryRouter>,
     );
 
+    expect(screen.getByRole("status")).toHaveTextContent("Checking installation…");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     });
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByLabelText("Email address")).toHaveValue("");
     expect(screen.getByLabelText("Password")).toHaveValue("");
   });

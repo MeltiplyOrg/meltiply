@@ -18,10 +18,8 @@
          FIRST VIEWPORT: 252px rail, 46px top bar, aligned title/toolbar/collection.
          FORM: User-pinned Gr8r Studio 904205c626918ee96054eb35495c394a60c0c601.
          FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->
-    <!-- Boot frame: the workspace's own shape, painted by CSS before the module
-         graph downloads, then replaced by React's first commit, which renders
-         the identical markup from `components/layout/workspace-loading-skeleton.tsx`.
-         Geometry lives in `globals.css` (`.ws-boot*`) so both renderers share it. -->
+    <!-- Boot frame: the one hand-built loading state. It paints before any script runs, so
+         the measured skeleton cannot draw it. Its geometry lives in `globals.css` (`.ws-boot*`). -->
     <div id="root">
       <div class="ws-boot" role="status" aria-busy="true">
         <span class="sr-only">Loading Meltiply…</span>

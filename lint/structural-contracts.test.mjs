@@ -417,6 +417,34 @@ test("router boundaries use redirects, route errors, and native preloading", () 
   );
 });
 
+test("dashboard loading surfaces use one measured skeleton", () => {
+  const files = [
+    "frontend/app/src/components/channels/channels-view.tsx",
+    "frontend/app/src/components/channels/channel-assignment.tsx",
+    "frontend/app/src/components/analytics/analytics-view.tsx",
+    "frontend/app/src/app/(dashboard)/queues/page.tsx",
+    "frontend/app/src/app/(dashboard)/settings/page.tsx",
+    "frontend/app/src/components/settings/publishing-preferences-section.tsx",
+    "frontend/app/src/components/settings/audit-log-table.tsx",
+  ];
+  for (const file of files) {
+    const source = readFileSync(join(repositoryRoot, file), "utf8");
+    const measuredSource =
+      file === "frontend/app/src/components/analytics/analytics-view.tsx"
+        ? readFileSync(
+            join(repositoryRoot, "frontend/app/src/components/analytics/analytics-loading-skeleton.tsx"),
+            "utf8",
+          )
+        : source;
+    assert.match(
+      measuredSource,
+      /@meltiply\/ui\/measured-skeleton/,
+      `${file} must use MeasuredSkeleton`,
+    );
+    assert.doesNotMatch(source, /@meltiply\/ui\/skeleton/, `${file} must not import Skeleton`);
+  }
+});
+
 test("jsdom resolves an undici version inside its declared range", () => {
   const lockfile = readFileSync(join(repositoryRoot, "bun.lock"), "utf8");
   const declared = lockfile.match(

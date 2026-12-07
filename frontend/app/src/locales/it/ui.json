@@ -421,6 +421,8 @@
   "Language": "Lingua",
   "Light": "Chiaro",
   "Loading Meltiply…": "Caricamento Meltiply…",
+  "Loading analytics…": "Caricamento delle analisi…",
+  "Loading channel connection…": "Caricamento della connessione del canale…",
   "Loading posts…": "Caricamento pubblicazioni…",
   "Meltiply could not reach the API. Check your connection and try again.": "Meltiply non riesce a raggiungere l'API. Controlla la connessione e riprova.",
   "Meltiply could not refresh this view": "Meltiply non riesce a aggiornare questa vista",

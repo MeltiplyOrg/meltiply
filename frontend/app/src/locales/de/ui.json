@@ -421,6 +421,8 @@
   "Language": "Sprache",
   "Light": "Hell",
   "Loading Meltiply…": "Meltiply wird geladen…",
+  "Loading analytics…": "Analysen werden geladen…",
+  "Loading channel connection…": "Kanalverbindung wird geladen…",
   "Loading posts…": "Beiträge werden geladen…",
   "Meltiply could not reach the API. Check your connection and try again.": "Meltiply konnte die API nicht erreichen. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   "Meltiply could not refresh this view": "Meltiply konnte diese Ansicht nicht aktualisieren",

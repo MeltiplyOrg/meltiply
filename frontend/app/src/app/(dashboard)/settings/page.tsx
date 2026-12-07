@@ -53,7 +53,7 @@ import {
 } from "@meltiply/ui/dropdown-menu";
 import { Input } from "@meltiply/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@meltiply/ui/select";
-import { Skeleton } from "@meltiply/ui/skeleton";
+import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { StatusPill } from "@meltiply/ui/status-pill";
 import { Switch } from "@meltiply/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@meltiply/ui/table";
@@ -162,12 +162,22 @@ export default function SettingsPage({
 
   if (isLoading) {
     return (
-      <div role="status" aria-busy="true" className="space-y-4">
-        <p className="text-sm text-ink-2">{t("Loading settings…")}</p>
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-32 w-full rounded-card" />
-        <Skeleton className="h-48 w-full rounded-card" />
-      </div>
+      <MeasuredSkeleton
+        label={t("Loading settings…")}
+        sample={
+          <div className="space-y-4">
+            <div className="h-8 w-48 rounded-chip bg-muted" />
+            <div className="h-32 rounded-card border border-line bg-surface p-4">
+              <span className="block h-4 w-40 rounded-chip bg-muted" />
+              <span className="mt-3 block h-3 w-64 max-w-full rounded-chip bg-muted" />
+            </div>
+            <div className="h-48 rounded-card border border-line bg-surface p-4">
+              <span className="block h-4 w-52 rounded-chip bg-muted" />
+              <span className="mt-4 block h-24 rounded-control bg-muted" />
+            </div>
+          </div>
+        }
+      />
     );
   }
 
@@ -303,35 +313,7 @@ export default function SettingsPage({
                   </TableHeader>
                   <TableBody>
                     {membersQuery.isPending ? (
-                      <>
-                        {[0, 1, 2].map((key) => (
-                          <TableRow key={key} aria-hidden="true">
-                            <TableCell>
-                              <div className="flex items-center gap-3">
-                                <Skeleton className="size-8 rounded-full" />
-                                <div className="space-y-1.5">
-                                  <Skeleton className="h-3.5 w-32" />
-                                  <Skeleton className="h-3 w-44" />
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Skeleton className="h-7 w-24" />
-                            </TableCell>
-                            <TableCell>
-                              <Skeleton className="h-5 w-16 rounded-chip" />
-                            </TableCell>
-                            <TableCell>
-                              <Skeleton className="ml-auto size-7" />
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                        <TableRow>
-                          <TableCell colSpan={4} className="text-sm text-ink-2">
-                            <span role="status">{t("Loading members…")}</span>
-                          </TableCell>
-                        </TableRow>
-                      </>
+                      <></>
                     ) : members.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={4} className="h-10 text-sm text-ink-2">
@@ -400,6 +382,45 @@ export default function SettingsPage({
                     )}
                   </TableBody>
                 </Table>
+                {membersQuery.isPending && (
+                  <MeasuredSkeleton
+                    label={t("Loading members…")}
+                    sample={
+                      <Table variant="spreadsheet" className="min-w-170" aria-hidden="true">
+                        <colgroup>
+                          <col />
+                          <col className="w-33" />
+                          <col className="w-40" />
+                          <col className="w-12" />
+                        </colgroup>
+                        <TableBody>
+                          {[0, 1, 2].map((key) => (
+                            <TableRow key={key}>
+                              <TableCell>
+                                <div className="flex items-center gap-3">
+                                  <span className="size-8 rounded-full bg-muted" />
+                                  <div className="space-y-1.5">
+                                    <span className="block h-3.5 w-32 rounded-chip bg-muted" />
+                                    <span className="block h-3 w-44 rounded-chip bg-muted" />
+                                  </div>
+                                </div>
+                              </TableCell>
+                              <TableCell>
+                                <span className="block h-7 w-24 rounded-chip bg-muted" />
+                              </TableCell>
+                              <TableCell>
+                                <span className="block h-5 w-16 rounded-chip bg-muted" />
+                              </TableCell>
+                              <TableCell>
+                                <span className="ml-auto block size-7 rounded-control bg-muted" />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    }
+                  />
+                )}
               </TooltipProvider>
             </div>
           </section>

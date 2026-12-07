@@ -8,7 +8,10 @@ import { I18nProvider, useI18n } from "@/lib/i18n";
 import { SideDialog } from "@meltiply/ui/side-dialog";
 import { ScheduleDateTime } from "./schedule-date-time";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 function picker(value: string, onChange: (value: string) => void) {
   return (
@@ -30,7 +33,95 @@ function InGerman({ children }: { children: React.ReactNode }) {
   return language === "de" ? children : null;
 }
 
+function weekdayHeaders(): (string | null)[] {
+  return screen
+    .getAllByRole("columnheader", { hidden: true })
+    .map((header) => header.getAttribute("aria-label"));
+}
+
 describe("ScheduleDateTime", () => {
+  it("starts the English week on Sunday", () => {
+    render(picker("2028-01-31T23:47", () => {}));
+    fireEvent.click(screen.getByRole("button", { name: /^Date / }));
+    expect(weekdayHeaders()).toEqual([
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ]);
+  });
+
+  it("starts the German week on Monday", async () => {
+    render(
+      <I18nProvider>
+        <InGerman>
+          <ScheduleDateTime value="2028-01-31T23:47" onChange={() => {}} />
+        </InGerman>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    await screen.findByText("Januar 2028");
+    expect(weekdayHeaders()).toEqual([
+      "Montag",
+      "Dienstag",
+      "Mittwoch",
+      "Donnerstag",
+      "Freitag",
+      "Samstag",
+      "Sonntag",
+    ]);
+  });
+
+  it.each(
+    ["America/New_York", "America/Havana"].flatMap((zone) =>
+      [
+        [2, 11, "2028-03-11T02:30"],
+        [2, 12, "2028-03-12T02:30"],
+        [2, 13, "2028-03-13T02:30"],
+        [10, 4, "2028-11-04T01:30"],
+        [10, 5, "2028-11-05T01:30"],
+        [10, 6, "2028-11-06T01:30"],
+      ].map(([month, day, expected]) => ({
+        zone,
+        month: Number(month),
+        day: Number(day),
+        expected: String(expected),
+      })),
+    ),
+  )("selects $expected on that calendar day in $zone", ({ zone, month, day, expected }) => {
+    vi.stubEnv("TZ", zone);
+    expect(new Date(2028, 0, 1).getTimezoneOffset()).not.toBe(
+      new Date(2028, 6, 1).getTimezoneOffset(),
+    );
+    const onChange = vi.fn();
+    const time = expected.slice(11);
+    const view = render(picker(`2028-${expected.slice(5, 7)}-20T${time}`, onChange));
+    const trigger = screen.getByRole("button", { name: /^Date / });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: dateName(2028, month, day) }));
+    expect(onChange).toHaveBeenCalledWith(expected);
+
+    view.rerender(picker(expected, onChange));
+    fireEvent.click(trigger);
+    expect(screen.getByRole("gridcell", { selected: true })).toHaveAttribute(
+      "data-day",
+      expected.slice(0, 10),
+    );
+  });
+
+  it("keeps focus in the calendar when the focused date is replaced", () => {
+    const onChange = vi.fn();
+    const view = render(picker("2028-01-31T23:47", onChange));
+    fireEvent.click(screen.getByRole("button", { name: /^Date / }));
+    expect(screen.getByRole("button", { name: dateName(2028, 0, 31) })).toHaveFocus();
+    view.rerender(picker("2029-06-08T14:22", onChange));
+    expect(screen.getByRole("button", { name: dateName(2029, 5, 8) })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("names calendar months in the active language", async () => {
     render(
       <I18nProvider>
@@ -98,7 +189,9 @@ describe("ScheduleDateTime", () => {
     const onChange = vi.fn();
     const view = render(picker("2028-01-31T23:47", onChange));
     fireEvent.click(screen.getByRole("button", { name: /^Date / }));
-    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    const nextMonth = screen.getByRole("button", { name: "Next month" });
+    nextMonth.focus();
+    fireEvent.click(nextMonth);
     expect(onChange).not.toHaveBeenCalled();
     view.rerender(picker("2029-06-08T14:22", onChange));
     const recovered = screen.getByRole("button", { name: dateName(2029, 5, 8) });

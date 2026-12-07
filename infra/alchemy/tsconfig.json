@@ -4,5 +4,5 @@
     "types": ["bun"],
     "rootDir": "../.."
   },
-  "include": ["../../alchemy.run.ts", "./**/*.ts"]
+  "include": ["../../alchemy.run.ts", "../../scripts/lib/database-roles.d.mts", "./**/*.ts"]
 }

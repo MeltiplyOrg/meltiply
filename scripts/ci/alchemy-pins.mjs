@@ -9,15 +9,34 @@ const dependencySections = [
 ];
 const exactVersionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const alchemyPackagePattern = /^(?:alchemy|@alchemy\.run\/[^/]+)$/;
+const versionedAlchemyPattern = /^((?:alchemy|@alchemy\.run\/[^/@]+))@./;
+const rangeRightSidePattern = /^(?:=|v?\d+(?:\.\d+)?(?:[-+.\s]|$))/;
 const objectStringTag = "[object String]";
 
 const isString = (value) => Object.prototype.toString.call(value) === objectStringTag;
 const isPlainObject = (value) => Object.prototype.toString.call(value) === "[object Object]";
+const segmentHasVersionSelector = (segment) => {
+  const trimmed = segment.trimStart();
+  const atIndex = trimmed.indexOf("@", trimmed.startsWith("@") ? 1 : 0);
+  return atIndex > 0;
+};
+const overrideLeaf = (key) => {
+  const parts = key.split(">");
+  let current = parts[0] ?? "";
+  for (let index = 1; index < parts.length; index += 1) {
+    const next = parts[index];
+    const nextTrimmed = next.trimStart();
+    const isRangeComparator =
+      nextTrimmed.startsWith("=") ||
+      (segmentHasVersionSelector(current) && rangeRightSidePattern.test(nextTrimmed));
+    current = isRangeComparator ? `${current}>${next}` : next;
+  }
+  return current.trim();
+};
 const overridePackageName = (key) => {
-  const leaf = key.split(">").at(-1)?.trim() ?? key.trim();
+  const leaf = overrideLeaf(key);
   if (alchemyPackagePattern.test(leaf)) return leaf;
-  const versioned = leaf.match(/^((?:alchemy|@alchemy\.run\/[^/@]+))@.+$/);
-  return versioned?.[1];
+  return leaf.match(versionedAlchemyPattern)?.[1];
 };
 
 export function alchemyVersionEntries(manifest, file = "package.json") {

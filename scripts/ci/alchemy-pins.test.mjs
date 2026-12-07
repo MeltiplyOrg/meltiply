@@ -65,8 +65,12 @@ test("rejects non-string alchemy dependency specs", () => {
 test("rejects ranges in version-qualified and parent>child override keys", () => {
   for (const overrides of [
     { "alchemy@2.0.0-beta.88": "^2.0.0-beta.88" },
+    { "alchemy@>=2.0.0-beta.88": "^2.0.0-beta.88" },
+    { "alchemy@>2.0.0-beta.87": "^2.0.0-beta.88" },
+    { "@alchemy.run/node-utils@>=2.0.0-beta.88": "^2.0.0-beta.88" },
     { "alchemy>@alchemy.run/node-utils": "^2.0.0-beta.88" },
     { "someparent > alchemy@2.0.0-beta.88": "^2.0.0-beta.88" },
+    { "someparent@>=1.0.0 > @alchemy.run/node-utils@>=2.0.0-beta.88": "^2.0.0-beta.88" },
   ]) {
     const violations = findAlchemyPinViolations([
       {
@@ -80,6 +84,42 @@ test("rejects ranges in version-qualified and parent>child override keys", () =>
     assert.equal(violations.length, 1, JSON.stringify(overrides));
     assert.match(violations[0], /exact semver version/);
   }
+});
+
+test("rejects divergent exact versions in >= range-qualified overrides while ignoring non-alchemy leaves", () => {
+  for (const overrides of [
+    { "alchemy@>=2.0.0-beta.88": "2.0.0-beta.87" },
+    { "@alchemy.run/node-utils@>=2.0.0-beta.88": "2.0.0-beta.87" },
+    { "someparent@>=1.0.0 > alchemy@>=2.0.0-beta.88": "2.0.0-beta.87" },
+  ]) {
+    const violations = findAlchemyPinViolations([
+      {
+        file: "package.json",
+        manifest: {
+          dependencies: { alchemy: "2.0.0-beta.88" },
+          overrides,
+        },
+      },
+    ]);
+    assert.equal(violations.length, 1, JSON.stringify(overrides));
+    assert.match(violations[0], /versions diverge/);
+  }
+
+  assert.deepEqual(
+    findAlchemyPinViolations([
+      {
+        file: "package.json",
+        manifest: {
+          dependencies: { alchemy: "2.0.0-beta.88" },
+          overrides: {
+            "alchemy@>=2.0.0-beta.88 > undici@>=7.0.0": "8.14.0",
+            "alchemy > undici": "8.14.0",
+          },
+        },
+      },
+    ]),
+    [],
+  );
 });
 
 test("rejects nested object overrides for alchemy packages", () => {

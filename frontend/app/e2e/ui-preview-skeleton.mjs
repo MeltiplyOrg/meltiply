@@ -255,31 +255,31 @@ const devBoxSurfaces = [
     path: "/posts?view=table",
     label: "Loading posts…",
     loaded: (page) => page.getByRole("row").nth(1),
-    unchanged: ["width", "height"],
+    heightDelta: [0, 0],
   },
   {
     path: "/posts?view=grid",
     label: "Loading posts…",
     loaded: (page) => page.getByRole("checkbox", { name: "Select all visible posts" }),
-    unchanged: ["width", "height"],
+    heightDelta: [0, 0],
   },
   {
     path: "/queues",
     label: "Loading Queues…",
     loaded: (page) => page.getByRole("heading", { name: "Morning momentum" }).first(),
-    unchanged: ["width"],
+    heightDelta: [450, 490],
   },
   {
     path: "/channels",
     label: "Loading…",
     loaded: (page) => page.getByText("Alpha Channel", { exact: true }).first(),
-    unchanged: [],
+    heightDelta: [440, 480],
   },
   {
     path: "/analytics",
     label: "Loading analytics…",
     loaded: (page) => page.getByRole("heading", { name: "Performance trend" }),
-    unchanged: [],
+    heightDelta: [1900, 2100],
   },
 ];
 
@@ -298,7 +298,7 @@ function answerProfileAfterOnboarding() {
   };
 }
 
-async function verifyDevBoxTools(browser, origin, { path, label, loaded, unchanged }) {
+async function verifyDevBoxTools(browser, origin, { path, label, loaded, heightDelta }) {
   const context = await browser.newContext({ viewport: viewports.desktop });
   await context.addInitScript(answerProfileAfterOnboarding);
   const page = await context.newPage();
@@ -316,21 +316,30 @@ async function verifyDevBoxTools(browser, origin, { path, label, loaded, unchang
     await devbox.getByRole("radio", { name: "Skeleton", exact: true }).click();
     await expect(skeleton).toBeVisible();
     await expect(skeleton).toHaveAttribute("data-measured-skeleton", label);
+    await settle(page);
+    const slot = await skeleton.evaluate((element) => {
+      const { width, height } = element.parentElement.getBoundingClientRect();
+      return [width, height].map((side) => Math.round(side * 10) / 10).join("×");
+    });
     await devbox.getByRole("button", { name: "Capture", exact: true }).click();
-    const captured = devbox.getByRole("listitem").filter({ hasText: `measured "${label}"` });
-    await expect(captured.last()).toBeVisible();
+    const captured = devbox
+      .getByRole("listitem")
+      .filter({ hasText: `measured "${label}" — ${slot} ` });
+    await expect(captured).toHaveCount(1);
     await devbox.getByRole("radio", { name: "Rendered", exact: true }).click();
     await expect(skeleton).toHaveCount(0);
     await expect(content).toBeVisible();
     await settle(page);
     await devbox.getByRole("button", { name: "Compare", exact: true }).click();
     assert.equal(await page.evaluate(storedShapes), null, `${path}: no content shape is persisted`);
-    if (unchanged.length === 0) return;
-    const compared = await captured.filter({ hasText: "→" }).last().innerText();
+    const diffed = captured.filter({ hasText: "→" });
+    await expect(diffed, `${path}: Compare reports the captured slot`).toHaveCount(1);
+    const compared = await diffed.innerText();
     const [, width, height] = /\(Δ(-?[\d.]+),(-?[\d.]+)\)$/.exec(compared) ?? [];
     console.log(path, compared);
-    const delta = { width: Number(width), height: Number(height) };
-    for (const side of unchanged) assert.equal(delta[side], 0, compared);
+    assert.equal(Number(width), 0, compared);
+    const [least, most] = heightDelta;
+    assert.ok(Number(height) >= least && Number(height) <= most, compared);
   } finally {
     await context.close();
   }

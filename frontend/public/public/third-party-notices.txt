@@ -914,7 +914,7 @@ File: LICENSE
 License text: identical to @astrojs/compiler-binding@0.5.3 (LICENSE).
 
 ================================================================================
-@astrojs/internal-helpers@0.12.0
+@astrojs/internal-helpers@0.13.3
 License: MIT
 Repository: git+https://github.com/withastro/astro.git
 --------------------------------------------------------------------------------
@@ -981,23 +981,14 @@ SOFTWARE.
 """
 
 ================================================================================
-@astrojs/internal-helpers@0.13.3
-License: MIT
-Repository: git+https://github.com/withastro/astro.git
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
-
-================================================================================
-@astrojs/markdown-remark@7.3.2
+@astrojs/markdown-remark@7.3.10
 License: MIT
 Repository: git+https://github.com/withastro/astro.git
 Homepage: https://astro.build
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
 @astrojs/markdown-satteri@0.4.10
@@ -1007,37 +998,17 @@ Homepage: https://astro.build
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
-@astrojs/markdown-satteri@0.4.3
-License: MIT
-Repository: git+https://github.com/withastro/astro.git
-Homepage: https://astro.build
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
-
-================================================================================
-@astrojs/mdx@8.0.3
+@astrojs/mdx@8.1.6
 License: MIT
 Repository: git+https://github.com/withastro/astro.git
 Homepage: https://docs.astro.build/en/guides/integrations-guide/mdx/
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
-
-================================================================================
-@astrojs/prism@4.0.2
-License: MIT
-Repository: git+https://github.com/withastro/astro.git
-Homepage: https://docs.astro.build/en/reference/api-reference/#prism-
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
 @astrojs/prism@4.1.2
@@ -1047,17 +1018,27 @@ Homepage: https://docs.astro.build/en/guides/syntax-highlighting/#prism-
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
-@astrojs/react@7.0.1
+@astrojs/react@7.1.9
 License: MIT
 Repository: git+https://github.com/withastro/astro.git
 Homepage: https://docs.astro.build/en/guides/integrations-guide/react/
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
+
+================================================================================
+@astrojs/react-renderer@0.1.4
+License: MIT
+Repository: git+https://github.com/withastro/astro.git
+Homepage: https://www.npmjs.com/package/@astrojs/react-renderer
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
 @astrojs/runtime@0.1.3
@@ -1067,17 +1048,17 @@ Homepage: https://www.npmjs.com/package/@astrojs/runtime
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
-@astrojs/sitemap@3.7.4
+@astrojs/sitemap@3.7.7
 License: MIT
 Repository: git+https://github.com/withastro/astro.git
 Homepage: https://docs.astro.build/en/guides/integrations-guide/sitemap/
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
 @astrojs/telemetry@3.4.2
@@ -1087,7 +1068,7 @@ Homepage: https://astro.build
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
 @astrojs/vite-plugin-astro@0.1.4
@@ -1097,7 +1078,7 @@ Homepage: https://www.npmjs.com/package/@astrojs/vite-plugin-astro
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
 @babel/helper-string-parser@7.29.7
@@ -1178,23 +1159,7 @@ File: LICENSE
 License text: identical to @babel/helper-string-parser@7.29.7 (LICENSE).
 
 ================================================================================
-@bruits/satteri-linux-x64-gnu@0.10.5
-License: MIT
-Repository: git+https://github.com/bruits/satteri.git
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
 @bruits/satteri-linux-x64-gnu@0.11.7
-License: MIT
-Repository: git+https://github.com/bruits/satteri.git
---------------------------------------------------------------------------------
-The installed package did not include a standalone license file.
-License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
-@bruits/satteri-linux-x64-musl@0.10.5
 License: MIT
 Repository: git+https://github.com/bruits/satteri.git
 --------------------------------------------------------------------------------
@@ -1267,7 +1232,7 @@ File: LICENSE
 License text: identical to @clack/core@1.6.0 (LICENSE).
 
 ================================================================================
-@esbuild/linux-x64@0.28.1
+@esbuild/linux-x64@0.28.2
 License: MIT
 Repository: git+https://github.com/evanw/esbuild.git
 --------------------------------------------------------------------------------
@@ -1363,7 +1328,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@fumadocs/tailwind@0.1.2
+@fumadocs/tailwind@0.1.5
 License: MIT
 Repository: github:fuma-nama/fumadocs
 Homepage: https://fumadocs.dev
@@ -1518,7 +1483,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-@img/sharp-libvips-linux-x64@1.3.0
+@img/sharp-libvips-linux-x64@1.3.4
 License: LGPL-3.0-or-later
 Repository: git+https://github.com/lovell/sharp-libvips.git
 Homepage: https://sharp.pixelplumbing.com
@@ -2373,7 +2338,7 @@ Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 
 ================================================================================
-@img/sharp-libvips-linuxmusl-x64@1.3.0
+@img/sharp-libvips-linuxmusl-x64@1.3.4
 License: LGPL-3.0-or-later
 Repository: git+https://github.com/lovell/sharp-libvips.git
 Homepage: https://sharp.pixelplumbing.com
@@ -2391,7 +2356,7 @@ File: LICENSES/GPL-3.0-or-later.txt
 License text: identical to LICENSES/GPL-3.0-or-later.txt (canonical).
 
 ================================================================================
-@img/sharp-linux-x64@0.35.0
+@img/sharp-linux-x64@0.35.5
 License: Apache-2.0
 Repository: git+https://github.com/lovell/sharp.git
 Homepage: https://sharp.pixelplumbing.com
@@ -2591,14 +2556,14 @@ third-party archives.
    limitations under the License.
 
 ================================================================================
-@img/sharp-linuxmusl-x64@0.35.0
+@img/sharp-linuxmusl-x64@0.35.5
 License: Apache-2.0
 Repository: git+https://github.com/lovell/sharp.git
 Homepage: https://sharp.pixelplumbing.com
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @img/sharp-linux-x64@0.35.0 (LICENSE).
+License text: identical to @img/sharp-linux-x64@0.35.5 (LICENSE).
 
 ================================================================================
 @jridgewell/sourcemap-codec@1.6.0
@@ -3004,7 +2969,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@radix-ui/primitive@1.1.7
+@radix-ui/primitive@1.2.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3014,7 +2979,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-accordion@1.2.21
+@radix-ui/react-accordion@1.3.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3024,7 +2989,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-arrow@1.1.16
+@radix-ui/react-arrow@1.1.17
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3034,7 +2999,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-collapsible@1.1.21
+@radix-ui/react-collapsible@1.2.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3044,17 +3009,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-collection@1.1.15
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-collection@1.1.16
+@radix-ui/react-collection@1.2.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3074,7 +3029,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-context@1.2.2
+@radix-ui/react-context@1.3.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3084,7 +3039,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-dialog@1.1.23
+@radix-ui/react-dialog@1.3.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3094,7 +3049,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-direction@1.1.4
+@radix-ui/react-direction@1.2.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3104,7 +3059,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-direction@1.1.5
+@radix-ui/react-dismissable-layer@1.2.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3114,7 +3069,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-dismissable-layer@1.1.19
+@radix-ui/react-focus-guards@1.2.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3124,37 +3079,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-dismissable-layer@1.1.20
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-focus-guards@1.1.6
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-focus-scope@1.1.16
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-focus-scope@1.2.0
+@radix-ui/react-focus-scope@1.3.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3174,7 +3099,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-navigation-menu@1.3.0
+@radix-ui/react-navigation-menu@1.4.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3184,7 +3109,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-popover@1.2.0
+@radix-ui/react-popover@1.3.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3194,7 +3119,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-popper@1.3.8
+@radix-ui/react-popper@1.4.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3204,27 +3129,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-portal@1.1.17
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-portal@1.1.18
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-presence@1.1.10
+@radix-ui/react-portal@1.2.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3244,7 +3149,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-primitive@2.1.10
+@radix-ui/react-primitive@2.2.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3254,7 +3159,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-primitive@2.1.11
+@radix-ui/react-roving-focus@1.2.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3264,37 +3169,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-roving-focus@1.1.19
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-scroll-area@1.3.0
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-slot@1.3.3
-License: MIT
-Repository: git+https://github.com/radix-ui/primitives.git
-Homepage: https://radix-ui.com/primitives
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@radix-ui/react-slot@1.4.0
+@radix-ui/react-scroll-area@1.4.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3314,7 +3189,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-tabs@1.1.21
+@radix-ui/react-tabs@1.2.1
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3324,7 +3199,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-use-callback-ref@1.1.4
+@radix-ui/react-use-callback-ref@1.1.5
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3334,7 +3209,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-use-controllable-state@1.2.6
+@radix-ui/react-use-controllable-state@1.3.0
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3404,7 +3279,7 @@ File: LICENSE
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
 
 ================================================================================
-@radix-ui/react-visually-hidden@1.2.12
+@radix-ui/react-visually-hidden@1.2.13
 License: MIT
 Repository: git+https://github.com/radix-ui/primitives.git
 Homepage: https://radix-ui.com/primitives
@@ -3422,36 +3297,6 @@ Homepage: https://radix-ui.com/primitives
 File: LICENSE
 
 License text: identical to @radix-ui/number@1.1.3 (LICENSE).
-
-================================================================================
-@remix-run/route-pattern@0.22.1
-License: MIT
-Repository: git+https://github.com/remix-run/remix.git
-Homepage: https://github.com/remix-run/remix/tree/main/packages/route-pattern#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-MIT License
-
-Copyright (c) 2025 Shopify Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ================================================================================
 @rolldown/binding-linux-x64-gnu@1.3.4
@@ -3502,7 +3347,17 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@shikijs/core@4.5.0
+@rolldown/pluginutils@1.1.1
+License: MIT
+Repository: git+https://github.com/rolldown/plugins.git
+Homepage: https://github.com/rolldown/plugins/tree/main/packages/pluginutils#readme
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to @rolldown/pluginutils@1.0.1 (LICENSE).
+
+================================================================================
+@shikijs/core@4.6.0
 License: MIT
 Repository: git+https://github.com/shikijs/shiki.git
 Homepage: https://github.com/shikijs/shiki#readme
@@ -3533,26 +3388,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-@shikijs/core@4.6.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
-
-================================================================================
-@shikijs/engine-javascript@4.5.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
-
-================================================================================
 @shikijs/engine-javascript@4.6.0
 License: MIT
 Repository: git+https://github.com/shikijs/shiki.git
@@ -3560,17 +3395,7 @@ Homepage: https://github.com/shikijs/shiki#readme
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
-
-================================================================================
-@shikijs/engine-oniguruma@4.5.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @shikijs/core@4.6.0 (LICENSE).
 
 ================================================================================
 @shikijs/engine-oniguruma@4.6.0
@@ -3580,17 +3405,7 @@ Homepage: https://github.com/shikijs/shiki#readme
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
-
-================================================================================
-@shikijs/langs@4.5.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @shikijs/core@4.6.0 (LICENSE).
 
 ================================================================================
 @shikijs/langs@4.6.0
@@ -3600,17 +3415,7 @@ Homepage: https://github.com/shikijs/shiki#readme
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
-
-================================================================================
-@shikijs/primitive@4.5.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @shikijs/core@4.6.0 (LICENSE).
 
 ================================================================================
 @shikijs/primitive@4.6.0
@@ -3620,17 +3425,7 @@ Homepage: https://github.com/shikijs/shiki#readme
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
-
-================================================================================
-@shikijs/themes@4.5.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @shikijs/core@4.6.0 (LICENSE).
 
 ================================================================================
 @shikijs/themes@4.6.0
@@ -3640,17 +3435,7 @@ Homepage: https://github.com/shikijs/shiki#readme
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
-
-================================================================================
-@shikijs/types@4.5.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @shikijs/core@4.6.0 (LICENSE).
 
 ================================================================================
 @shikijs/types@4.6.0
@@ -3660,10 +3445,10 @@ Homepage: https://github.com/shikijs/shiki#readme
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @shikijs/core@4.6.0 (LICENSE).
 
 ================================================================================
-@shikijs/vscode-textmate@10.0.2
+@shikijs/vscode-textmate@10.1.0
 License: MIT
 Repository: https://github.com/shikijs/vscode-textmate
 --------------------------------------------------------------------------------
@@ -3690,15 +3475,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-================================================================================
-@shikijs/vscode-textmate@10.1.0
-License: MIT
-Repository: https://github.com/shikijs/vscode-textmate
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-License text: identical to @shikijs/vscode-textmate@10.0.2 (LICENSE.md).
 
 ================================================================================
 @tanstack/history@1.162.5
@@ -4196,7 +3972,7 @@ OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
-@vitejs/plugin-react@6.1.2
+@vitejs/plugin-react@6.3.1
 License: MIT
 Repository: git+https://github.com/vitejs/vite-plugin-react.git
 Homepage: https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#readme
@@ -6565,6 +6341,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
+acorn@8.19.0
+License: MIT
+Repository: git+https://github.com/acornjs/acorn.git
+Homepage: https://github.com/acornjs/acorn
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to acorn@8.18.0 (LICENSE).
+
+================================================================================
 acorn-jsx@5.3.2
 License: MIT
 Repository: https://github.com/acornjs/acorn-jsx
@@ -6591,6 +6377,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+================================================================================
+acorn-jsx@5.3.2
+License: MIT
+Repository: https://github.com/acornjs/acorn-jsx
+Homepage: https://github.com/acornjs/acorn-jsx
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to acorn-jsx@5.3.2 (LICENSE).
 
 ================================================================================
 am-i-vibing@0.5.0
@@ -6625,35 +6421,6 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
-================================================================================
-arg@5.0.2
-License: MIT
-Repository: vercel/arg
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-The MIT License (MIT)
-
-Copyright (c) 2021 Vercel, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ================================================================================
 aria-hidden@1.2.6
@@ -6959,7 +6726,7 @@ Homepage: https://astro.build
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @astrojs/internal-helpers@0.12.0 (LICENSE).
+License text: identical to @astrojs/internal-helpers@0.13.3 (LICENSE).
 
 ================================================================================
 axobject-query@4.1.0
@@ -7333,7 +7100,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-cn@0.4.0
+cn@0.5.2
 License: MIT
 Repository: git+https://github.com/shadcn-ui/cn.git
 --------------------------------------------------------------------------------
@@ -7494,7 +7261,7 @@ will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim.***
 
 ================================================================================
-compute-scroll-into-view@3.1.1
+compute-scroll-into-view@3.2.2
 License: MIT
 Repository: git+https://github.com/scroll-into-view/compute-scroll-into-view.git
 Homepage: https://scroll-into-view.dev
@@ -8155,7 +7922,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-devalue@5.9.4
+devalue@6.0.4
 License: MIT
 Repository: sveltejs/devalue
 --------------------------------------------------------------------------------
@@ -8168,15 +7935,6 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-================================================================================
-devalue@6.0.4
-License: MIT
-Repository: sveltejs/devalue
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to devalue@5.9.4 (LICENSE).
 
 ================================================================================
 devlop@1.1.0
@@ -8319,7 +8077,25 @@ File: LICENSE
 License text: identical to css-select@6.0.0 (LICENSE).
 
 ================================================================================
-es-module-lexer@3.0.3
+entities@8.0.0
+License: BSD-2-Clause
+Repository: https://github.com/fb55/entities.git
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to css-select@6.0.0 (LICENSE).
+
+================================================================================
+entities@9.0.0
+License: BSD-2-Clause
+Repository: https://github.com/fb55/entities.git
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to css-select@6.0.0 (LICENSE).
+
+================================================================================
+es-module-lexer@3.0.5
 License: MIT
 Repository: git+https://github.com/guybedford/es-module-lexer.git
 Homepage: https://github.com/guybedford/es-module-lexer#readme
@@ -8336,16 +8112,6 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-================================================================================
-es-module-lexer@3.0.5
-License: MIT
-Repository: git+https://github.com/guybedford/es-module-lexer.git
-Homepage: https://github.com/guybedford/es-module-lexer#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to es-module-lexer@3.0.3 (LICENSE).
 
 ================================================================================
 esast-util-from-estree@2.0.0
@@ -8408,7 +8174,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-esbuild@0.28.1
+esbuild@0.28.2
 License: MIT
 Repository: git+https://github.com/evanw/esbuild.git
 --------------------------------------------------------------------------------
@@ -8882,7 +8648,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-framer-motion@14.0.0
+framer-motion@14.14.0
 License: MIT
 Repository: https://github.com/motiondivision/motion/
 --------------------------------------------------------------------------------
@@ -8891,24 +8657,24 @@ File: LICENSE.md
 License text: identical to framer-motion@13.3.0 (LICENSE.md).
 
 ================================================================================
-fumadocs-core@16.16.2
+fumadocs-core@16.19.10
 License: MIT
 Repository: github:fuma-nama/fumadocs
 Homepage: https://fumadocs.dev
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @fumadocs/tailwind@0.1.2 (LICENSE).
+License text: identical to @fumadocs/tailwind@0.1.5 (LICENSE).
 
 ================================================================================
-fumadocs-ui@16.16.2
+fumadocs-ui@16.19.10
 License: MIT
 Repository: github:fuma-nama/fumadocs
 Homepage: https://fumadocs.dev
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @fumadocs/tailwind@0.1.2 (LICENSE).
+License text: identical to @fumadocs/tailwind@0.1.5 (LICENSE).
 
 ================================================================================
 get-nonce@1.0.1
@@ -8993,13 +8759,36 @@ File: LICENSE
 License text: identical to defu@6.1.7 (LICENSE).
 
 ================================================================================
-hast-util-from-html@2.0.3
+hast-util-from-dom@5.0.1
+License: ISC
+Repository: syntax-tree/hast-util-from-dom
+--------------------------------------------------------------------------------
+File: license
+
+(ISC License)
+
+Copyright (c) Keith McKnight <keith@mcknig.ht>
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+================================================================================
+hast-util-from-html@2.1.0
 License: MIT
 Repository: syntax-tree/hast-util-from-html
 --------------------------------------------------------------------------------
 File: license
 
-License text: identical to esast-util-from-js@2.0.1 (license).
+License text: identical to decode-named-character-reference@1.3.0 (license).
 
 ================================================================================
 hast-util-from-parse5@8.0.3
@@ -9009,15 +8798,6 @@ Repository: syntax-tree/hast-util-from-parse5
 File: license
 
 License text: identical to decode-named-character-reference@1.3.0 (license).
-
-================================================================================
-hast-util-is-element@3.0.0
-License: MIT
-Repository: syntax-tree/hast-util-is-element
---------------------------------------------------------------------------------
-File: license
-
-License text: identical to comma-separated-tokens@2.0.3 (license).
 
 ================================================================================
 hast-util-parse-selector@4.0.0
@@ -9083,34 +8863,13 @@ File: license
 License text: identical to decode-named-character-reference@1.3.0 (license).
 
 ================================================================================
-hast-util-to-text@4.0.2
+hast-util-to-text@4.0.5
 License: MIT
 Repository: syntax-tree/hast-util-to-text
 --------------------------------------------------------------------------------
 File: license
 
-(The MIT License)
-
-Copyright (c) 2019 Titus Wormer <tituswormer@gmail.com>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+License text: identical to decode-named-character-reference@1.3.0 (license).
 
 ================================================================================
 hast-util-whitespace@3.0.0
@@ -9846,7 +9605,7 @@ File: LICENSE.md
 License text: identical to common-ancestor-path@2.0.0 (LICENSE.md).
 
 ================================================================================
-lucide-react@1.52.0
+lucide-react@1.87.0
 License: ISC
 Repository: https://github.com/lucide-icons/lucide.git
 Homepage: https://lucide.dev
@@ -10653,7 +10412,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-motion@14.0.0
+motion@14.14.0
 License: MIT
 Repository: https://github.com/motiondivision/motion
 --------------------------------------------------------------------------------
@@ -10671,7 +10430,7 @@ File: LICENSE.md
 License text: identical to motion@13.3.0 (LICENSE.md).
 
 ================================================================================
-motion-dom@14.0.0
+motion-dom@14.14.0
 License: MIT
 Repository: https://github.com/motiondivision/motion
 --------------------------------------------------------------------------------
@@ -10689,7 +10448,7 @@ File: LICENSE.md
 License text: identical to motion@13.3.0 (LICENSE.md).
 
 ================================================================================
-motion-utils@14.0.0
+motion-utils@14.7.0
 License: MIT
 Repository: https://github.com/motiondivision/motion
 --------------------------------------------------------------------------------
@@ -11303,6 +11062,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
+parse5@8.0.1
+License: MIT
+Repository: git://github.com/inikulin/parse5.git
+Homepage: https://parse5.js.org
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to parse5@7.3.0 (LICENSE).
+
+================================================================================
 path-browserify@1.0.1
 License: MIT
 Repository: git://github.com/browserify/path-browserify.git
@@ -11555,37 +11324,6 @@ Repository: https://github.com/theKashey/react-remove-scroll-bar
 The installed package did not include a standalone license file.
 Author: Anton Korzunov <thekashey@gmail.com>
 License text: https://spdx.org/licenses/MIT.html
-
-================================================================================
-react-router@8.5.1
-License: MIT
-Repository: https://github.com/remix-run/react-router
---------------------------------------------------------------------------------
-File: LICENSE.md
-
-MIT License
-
-Copyright (c) React Training LLC 2015-2019
-Copyright (c) Remix Software Inc. 2020-2021
-Copyright (c) Shopify Inc. 2022-2023
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ================================================================================
 react-style-singleton@2.2.3
@@ -11982,7 +11720,7 @@ end of terms and conditions
 The licenses of externally maintained libraries from which parts of the Software is derived are listed [here](https://github.com/rolldown/rolldown/blob/main/THIRD-PARTY-LICENSE).
 
 ================================================================================
-satteri@0.10.5
+satteri@0.11.7
 License: MIT
 Repository: git+https://github.com/bruits/satteri.git
 --------------------------------------------------------------------------------
@@ -12011,15 +11749,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-satteri@0.11.7
-License: MIT
-Repository: git+https://github.com/bruits/satteri.git
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to satteri@0.10.5 (LICENSE).
-
-================================================================================
 sax@1.6.1
 License: BlueOak-1.0.0
 Repository: git+ssh://git@github.com/isaacs/sax-js.git
@@ -12039,7 +11768,7 @@ File: LICENSE
 License text: identical to react@19.2.4 (LICENSE).
 
 ================================================================================
-scroll-into-view-if-needed@3.1.0
+scroll-into-view-if-needed@3.2.1
 License: MIT
 Repository: git+https://github.com/scroll-into-view/scroll-into-view-if-needed.git
 Homepage: https://scroll-into-view.dev
@@ -12069,7 +11798,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-semver@7.8.5
+semver@7.8.6
 License: ISC
 Repository: git+https://github.com/npm/node-semver.git
 --------------------------------------------------------------------------------
@@ -12118,24 +11847,14 @@ File: LICENSE
 License text: identical to seroval@1.8.3 (LICENSE).
 
 ================================================================================
-sharp@0.35.0
+sharp@0.35.5
 License: Apache-2.0
-Repository: git://github.com/lovell/sharp.git
+Repository: git+https://github.com/lovell/sharp.git
 Homepage: https://sharp.pixelplumbing.com
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @img/sharp-linux-x64@0.35.0 (LICENSE).
-
-================================================================================
-shiki@4.5.0
-License: MIT
-Repository: git+https://github.com/shikijs/shiki.git
-Homepage: https://github.com/shikijs/shiki#readme
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @img/sharp-linux-x64@0.35.5 (LICENSE).
 
 ================================================================================
 shiki@4.6.0
@@ -12145,7 +11864,7 @@ Homepage: https://github.com/shikijs/shiki#readme
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to @shikijs/core@4.5.0 (LICENSE).
+License text: identical to @shikijs/core@4.6.0 (LICENSE).
 
 ================================================================================
 sisteransi@2.0.0
@@ -12177,9 +11896,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-sitemap@9.0.1
+sitemap@10.0.0
 License: MIT
-Repository: git://github.com/ekalinin/sitemap.js.git
+Repository: git+https://github.com/ekalinin/sitemap.js.git
 Homepage: https://github.com/ekalinin/sitemap.js#readme
 --------------------------------------------------------------------------------
 File: LICENSE
@@ -12208,7 +11927,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-smol-toml@1.8.0
+smol-toml@1.9.1
 License: BSD-3-Clause
 Repository: github:squirrelchat/smol-toml
 --------------------------------------------------------------------------------
@@ -12238,15 +11957,6 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-================================================================================
-smol-toml@1.9.1
-License: BSD-3-Clause
-Repository: github:squirrelchat/smol-toml
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to smol-toml@1.8.0 (LICENSE).
 
 ================================================================================
 source-map@0.7.6
@@ -12284,6 +11994,16 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+================================================================================
+source-map@0.8.0
+License: BSD-3-Clause
+Repository: git+ssh://git@github.com/mozilla/source-map.git
+Homepage: https://github.com/mozilla/source-map
+--------------------------------------------------------------------------------
+File: LICENSE
+
+License text: identical to source-map@0.7.6 (LICENSE).
 
 ================================================================================
 source-map-js@1.2.2
@@ -12694,7 +12414,7 @@ File: LICENSE
 License text: identical to defu@6.1.7 (LICENSE).
 
 ================================================================================
-undici@7.30.1
+undici@7.30.2
 License: MIT
 Repository: git+https://github.com/nodejs/undici.git
 Homepage: https://undici.nodejs.org
@@ -12731,7 +12451,7 @@ Homepage: https://undici.nodejs.org
 --------------------------------------------------------------------------------
 File: LICENSE
 
-License text: identical to undici@7.30.1 (LICENSE).
+License text: identical to undici@7.30.2 (LICENSE).
 
 ================================================================================
 unified@11.0.5
@@ -12751,15 +12471,6 @@ Repository: git+https://github.com/unjs/unifont.git
 File: LICENCE
 
 License text: identical to fnv1a-64@0.1.2 (LICENCE).
-
-================================================================================
-unist-util-find-after@5.0.0
-License: MIT
-Repository: syntax-tree/unist-util-find-after
---------------------------------------------------------------------------------
-File: license
-
-License text: identical to bail@2.0.2 (license).
 
 ================================================================================
 unist-util-is@6.0.1
@@ -12846,6 +12557,15 @@ File: license
 License text: identical to bail@2.0.2 (license).
 
 ================================================================================
+unist-util-visit@5.2.0
+License: MIT
+Repository: syntax-tree/unist-util-visit
+--------------------------------------------------------------------------------
+File: license
+
+License text: identical to decode-named-character-reference@1.3.0 (license).
+
+================================================================================
 unist-util-visit-children@3.0.0
 License: MIT
 Repository: syntax-tree/unist-util-visit-children
@@ -12862,6 +12582,15 @@ Repository: syntax-tree/unist-util-visit-parents
 File: license
 
 License text: identical to comma-separated-tokens@2.0.3 (license).
+
+================================================================================
+unist-util-visit-parents@6.1.0
+License: MIT
+Repository: syntax-tree/unist-util-visit-parents
+--------------------------------------------------------------------------------
+File: license
+
+License text: identical to decode-named-character-reference@1.3.0 (license).
 
 ================================================================================
 unstorage@1.17.6
@@ -13095,7 +12824,7 @@ The installed package did not include a standalone license file.
 License text: https://spdx.org/licenses/MIT.html
 
 ================================================================================
-zbsearch@4.0.1
+zbsearch@4.0.4
 License: Apache-2.0
 Repository: https://github.com/micheleriva/zbsearch
 --------------------------------------------------------------------------------

@@ -208,3 +208,19 @@ test("native tracing is the only span pipeline across asynchronous boundaries", 
     );
   }
 });
+
+test("public docs search uses the current static search hook", () => {
+  const publicSrc = join(repositoryRoot, "frontend/public/src");
+  const offenders = [];
+  for (const file of collectSourceFiles(publicSrc)) {
+    const source = readFileSync(file, "utf8");
+    if (/\buseDocsSearch\b/.test(source) || /\boramaStaticClient\b/.test(source)) {
+      offenders.push(relative(repositoryRoot, file));
+    }
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `Use fumadocs-core's useStaticSearch API instead of deprecated search clients: ${offenders.join(", ")}`,
+  );
+});

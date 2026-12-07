@@ -10,8 +10,7 @@ import {
   SearchDialogOverlay,
 } from "fumadocs-ui/components/dialog/search";
 import type { SharedProps } from "fumadocs-ui/components/dialog/search";
-import { useDocsSearch } from "fumadocs-core/search/client";
-import { staticClient } from "fumadocs-core/search/client/orama-static";
+import { useStaticSearch } from "fumadocs-core/search/client";
 import { useI18n } from "fumadocs-ui/contexts/i18n";
 import { createPortal } from "react-dom";
 import { RootProvider } from "fumadocs-ui/provider/astro";
@@ -52,15 +51,20 @@ export function HomeSearch() {
 export default function DefaultSearchDialog(props: SharedProps) {
   const { locale } = useI18n();
   const opener = useRef<HTMLElement | null>(null);
-  const { search, setSearch, query } = useDocsSearch({
-    client: staticClient({
-      from: "/search.json",
-      locale,
-    }),
+  const { search, onSearchChange, isLoading, data, error } = useStaticSearch({
+    from: "/search.json",
+    locale,
   });
 
   return (
-    <SearchDialog search={search} onSearchChange={setSearch} isLoading={query.isLoading} {...props}>
+    <SearchDialog
+      search={search}
+      onSearchChange={onSearchChange}
+      isLoading={isLoading}
+      data={data}
+      error={error}
+      {...props}
+    >
       {typeof document !== "undefined" &&
         createPortal(
           <>
@@ -81,13 +85,7 @@ export default function DefaultSearchDialog(props: SharedProps) {
                 <SearchDialogInput />
                 <SearchDialogClose />
               </SearchDialogHeader>
-              {query.error ? (
-                <p role="alert" className="px-4 py-3 text-sm text-red">
-                  Unable to load documentation search right now.
-                </p>
-              ) : (
-                <SearchDialogList items={query.data !== "empty" ? query.data : null} />
-              )}
+              <SearchDialogList />
             </SearchDialogContent>
           </>,
           document.body,

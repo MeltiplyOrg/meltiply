@@ -14,8 +14,9 @@ const objectStringTag = "[object String]";
 const isString = (value) => Object.prototype.toString.call(value) === objectStringTag;
 const isPlainObject = (value) => Object.prototype.toString.call(value) === "[object Object]";
 const overridePackageName = (key) => {
-  if (alchemyPackagePattern.test(key)) return key;
-  const versioned = key.match(/^((?:alchemy|@alchemy\.run\/[^/@]+))@.+$/);
+  const leaf = key.split(">").at(-1)?.trim() ?? key.trim();
+  if (alchemyPackagePattern.test(leaf)) return leaf;
+  const versioned = leaf.match(/^((?:alchemy|@alchemy\.run\/[^/@]+))@.+$/);
   return versioned?.[1];
 };
 

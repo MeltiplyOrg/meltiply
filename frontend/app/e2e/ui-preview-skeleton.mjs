@@ -121,7 +121,7 @@ async function verifyDevBoxTools(browser, origin) {
     const [, width, height] = /\(Δ(-?[\d.]+),(-?[\d.]+)\)$/.exec(compared) ?? [];
     console.log(compared);
     assert.equal(Number(width), 0, compared);
-    assert.ok(Math.abs(Number(height)) <= 4, compared);
+    assert.equal(Number(height), 0, compared);
   } finally {
     await context.close();
   }

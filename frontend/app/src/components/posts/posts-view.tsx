@@ -814,6 +814,7 @@ export function PostsView({
           />
         )
       }
+      reserveActionHeight
       actions={
         canWriteContent ? (
           <Button variant="default" onClick={handleCreatePost}>

@@ -20,7 +20,6 @@
     "./popover": "./src/components/ui/popover.tsx",
     "./side-dialog": "./src/components/ui/side-dialog.tsx",
     "./select": "./src/components/ui/select.tsx",
-    "./skeleton": "./src/components/ui/skeleton.tsx",
     "./switch": "./src/components/ui/switch.tsx",
     "./tabs": "./src/components/ui/tabs.tsx",
     "./table": "./src/components/ui/table.tsx",

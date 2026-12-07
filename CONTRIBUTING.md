@@ -112,7 +112,8 @@ Provider-controlled publication journeys require the acceptance backend and
 
 Treat the current Gr8r-adapted implementation in `frontend/shared/` as visual truth.
 Extend exported `@meltiply/ui` controls and existing feature compositions instead of
-copying components or building a page-specific CSS system.
+copying components or building a page-specific CSS system. Draw loading states with
+`MeasuredSkeleton`; see the [app guide](frontend/app/README.md#ui-implementation).
 
 Keep feature data, authorization, selection, and async actions with their owners.
 Preserve the existing animation path; new animation work extends shared recipes

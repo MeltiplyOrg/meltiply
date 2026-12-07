@@ -31,7 +31,6 @@ export const CANONICAL_FLAT_OWNERS = Object.freeze({
   sidedialog: "ui",
   select: "ui",
   sileo: "ui",
-  skeleton: "ui",
   switch: "ui",
   tabs: "ui",
   textarea: "ui",
@@ -44,6 +43,7 @@ export const CANONICAL_FLAT_OWNERS = Object.freeze({
 
 export const CANONICAL_COMPONENT_STEMS = Object.freeze({
   ...Object.fromEntries(Object.keys(CANONICAL_FLAT_OWNERS).map((stem) => [stem, true])),
+  skeleton: true,
   brandmark: true, // shared-root brand-mark.tsx and public/brand-mark.astro
   motionbootstrap: true, // public/motion-bootstrap.astro
   themebootstrap: true, // shared-root ThemeBootstrap.astro

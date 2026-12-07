@@ -3,12 +3,17 @@
 React/Vite SPA with React Router, served by a Cloudflare Worker. It consumes
 [@meltiply/contracts](../../packages/contracts/README.md) for API contracts and
 `@meltiply/ui` in `frontend/shared/` for the canonical controls, palette, fonts,
-icons, dialogs, feedback, and animation recipes. The public site/docs use Astro.
+icons, dialogs, feedback, loading states, and animation recipes. The public site/docs use Astro.
 
 ## UI implementation
 
 Extend the canonical `@meltiply/ui` components in `frontend/shared/` and existing feature
-compositions rather than cloning controls. The [publishing guide](../public/content/docs/publishing.mdx#weekly-queues) owns
+compositions rather than cloning controls.
+
+`MeasuredSkeleton` from `@meltiply/ui/measured-skeleton` draws every loading state. Pass
+it a static sample of the real layout and render it only while loading, never around
+loaded data. The one exception is the boot frame in `index.html` with its `.ws-boot*`
+styles, which paints before any script runs. The [publishing guide](../public/content/docs/publishing.mdx#weekly-queues) owns
 weekly Queue allocation, DST, and historical-membership semantics.
 
 ## Local development

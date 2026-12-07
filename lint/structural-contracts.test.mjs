@@ -46,6 +46,16 @@ function collectSourceFiles(root, files = []) {
   return files;
 }
 
+function collectTypeScriptFiles(root, files = []) {
+  for (const entry of readdirSync(root)) {
+    if (excludedDirs.has(entry)) continue;
+    const path = join(root, entry);
+    if (statSync(path).isDirectory()) collectTypeScriptFiles(path, files);
+    else if (/\.[cm]?tsx?$/.test(entry)) files.push(path);
+  }
+  return files;
+}
+
 function collectIdentifiers(pattern) {
   const occurrences = new Map();
   for (const workspace of ["packages", "workers", "frontend"]) {
@@ -79,6 +89,24 @@ test("Context.Service identifiers are unique across packages, workers, and front
     duplicates,
     [],
     `Duplicate Context.Service identifiers found: ${JSON.stringify(duplicates)}`,
+  );
+});
+
+test("frontend MSW usage stays on the version 3 API", () => {
+  const root = join(repositoryRoot, "frontend/app/src");
+  const offenders = [];
+  for (const file of collectTypeScriptFiles(root)) {
+    const source = readFileSync(file, "utf8");
+    if (
+      /(?:from\s+|import\s*\(\s*)["']msw["']/.test(source) ||
+      source.includes("onUnhandledRequest")
+    )
+      offenders.push(relative(repositoryRoot, file));
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    `Use msw/http protocol entrypoints and onUnhandledFrame with MSW 3: ${offenders.join(", ")}`,
   );
 });
 

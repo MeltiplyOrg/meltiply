@@ -96,7 +96,7 @@ ruleTester.run("landmines/no-shared-signal", landmines.rules["no-shared-signal"]
 ruleTester.run("landmines/strict-msw", landmines.rules["strict-msw"], {
   valid: [
     {
-      code: "import { setupServer as server } from 'msw/node'; const api = server(); api.listen({ onUnhandledRequest: 'error' });",
+      code: "import { setupServer as server } from 'msw/node'; const api = server(); api.listen({ onUnhandledFrame: 'error' });",
       filename: testFile,
     },
   ],
@@ -150,7 +150,7 @@ const guardrailCases = [
     valid: `
       import { it, vi } from 'vite-plus/test';
       import { setupServer } from 'msw/node';
-      setupServer().listen({ onUnhandledRequest: 'error' });
+      setupServer().listen({ onUnhandledFrame: 'error' });
       it('advances time', async () => {
         vi.useFakeTimers();
         const controller = new AbortController();

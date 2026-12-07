@@ -2,7 +2,7 @@
 
 import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
 import { Effect } from "effect";
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw/http";
 import { setupServer } from "msw/node";
 import {
   afterEach,
@@ -580,7 +580,7 @@ describe("createAssetUpload", () => {
         ),
       ),
     );
-    server.listen({ onUnhandledRequest: "error" });
+    server.listen({ onUnhandledFrame: "error" });
     onTestFinished(() => server.close());
 
     await expect(

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw/http";
 import contract from "virtual:preview-contract";
 import type { OnboardingProgress } from "@/types";
 import {

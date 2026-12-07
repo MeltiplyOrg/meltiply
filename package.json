@@ -157,6 +157,9 @@
     "@radix-ui/react-scroll-area": "1.4.0",
     "@radix-ui/react-slot": "1.5.0",
     "@radix-ui/react-tabs": "1.2.1",
+    "@types/jsdom": {
+      "undici-types": "8.14.0"
+    },
     "@types/pg": {
       "@types/node": "catalog:"
     },
@@ -171,6 +174,12 @@
     "hono": "catalog:",
     "ip-address": "10.7.4",
     "js-yaml": "4.3.2",
+    "jsdom": {
+      "undici": "8.14.0"
+    },
+    "msw": {
+      "@mswjs/interceptors": "0.45.14"
+    },
     "nanoid": "3.3.18",
     "postcss": "8.5.26",
     "proxy-addr": "2.0.8",

@@ -40,6 +40,17 @@ test("public notices omit host-specific optional native package builds", () => {
   );
 });
 
+test("app notice bundle covers the preview-distributed MSW family", () => {
+  const text = buildNoticeBundle("frontend/app");
+  for (const dependency of ["msw", "@mswjs/interceptors", "@msw/url"]) {
+    assert.match(
+      text,
+      new RegExp(`^${dependency.replaceAll("/", "\\/")}@\\S+$`, "m"),
+      `${dependency} must appear because the UI preview distributes it`,
+    );
+  }
+});
+
 test("notice bundle is deterministic across processes", () => {
   const render = () =>
     execFileSync(

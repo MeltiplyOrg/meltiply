@@ -6896,15 +6896,6 @@ File: LICENSE
 License text: identical to css-select@6.0.0 (LICENSE).
 
 ================================================================================
-entities@8.0.0
-License: BSD-2-Clause
-Repository: https://github.com/fb55/entities.git
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to css-select@6.0.0 (LICENSE).
-
-================================================================================
 entities@9.0.0
 License: BSD-2-Clause
 Repository: https://github.com/fb55/entities.git
@@ -9863,7 +9854,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-parse5@8.0.1
+parse5@8.1.1
 License: MIT
 Repository: git://github.com/inikulin/parse5.git
 Homepage: https://parse5.js.org

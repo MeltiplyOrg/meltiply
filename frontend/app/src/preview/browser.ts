@@ -1,17 +1,15 @@
 import { setupWorker } from "msw/browser";
 import { createPreviewHandlers } from "./handlers";
 import { activePreviewOptions } from "./scenarios";
-
-const apiPathPattern = /^\/api(?:\/|$)/;
+import { handleUnhandledPreviewFrame } from "./unhandled-frame";
 
 export async function startPreview(): Promise<void> {
   const worker = setupWorker(...createPreviewHandlers(activePreviewOptions));
+  /* oxlint-disable landmines/strict-msw -- the custom callback preserves the printout, then rejects the frame. */
   await worker.start({
     quiet: true,
     serviceWorker: { url: "/mockServiceWorker.js" },
-    onUnhandledRequest(request, print) {
-      const url = new URL(request.url);
-      if (url.origin !== window.location.origin || apiPathPattern.test(url.pathname)) print.error();
-    },
+    onUnhandledFrame: handleUnhandledPreviewFrame,
   });
+  /* oxlint-enable landmines/strict-msw */
 }

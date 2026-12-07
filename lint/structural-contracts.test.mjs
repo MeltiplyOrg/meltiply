@@ -490,9 +490,11 @@ test("jsdom resolves an undici version inside its declared range", () => {
   const declared = lockfile.match(
     /"jsdom": \["jsdom@[^"]+"[\s\S]*?"undici": "(\^(\d+)\.(\d+)\.(\d+))"/,
   );
-  const resolved = lockfile.match(/"jsdom\/undici": \["undici@([^"@]+)"/);
+  const resolved =
+    lockfile.match(/"jsdom\/undici": \["undici@([^"@]+)"/) ??
+    lockfile.match(/^ {4}"undici": \["undici@([^"@]+)"/m);
   assert.ok(declared, "bun.lock must preserve jsdom's declared undici range");
-  assert.ok(resolved, "bun.lock must contain a jsdom-scoped undici resolution");
+  assert.ok(resolved, "bun.lock must contain an undici resolution available to jsdom");
   const [major, minor, patch] = resolved[1].split(".").map(Number);
   const [requiredMajor, requiredMinor, requiredPatch] = declared.slice(2).map(Number);
   assert.ok(

@@ -1,5 +1,3 @@
-type UnknownError = unknown;
-
 import { ApiError } from "@/lib/api";
 import { userFacingErrorMessage } from "@/lib/frontend-errors";
 import { reportFrontendError } from "@/lib/frontend-telemetry";
@@ -9,7 +7,7 @@ import {
   type RuntimeStatusDetail,
 } from "@/lib/runtime-events";
 
-export function transportStatus(error: UnknownError, isOnline: boolean): RuntimeStatusDetail {
+export function transportStatus(error: Error, isOnline: boolean): RuntimeStatusDetail {
   if (!(error instanceof TypeError)) {
     return {
       kind: "recoverable",
@@ -24,7 +22,7 @@ export function transportStatus(error: UnknownError, isOnline: boolean): Runtime
     : { kind: "offline", message: "Changes are paused until your connection returns." };
 }
 
-export function reportQueryError(error: UnknownError): void {
+export function reportQueryError(error: Error): void {
   if (!(error instanceof ApiError)) {
     reportFrontendError(error, "query-cache");
     dispatchRuntimeStatus(transportStatus(error, navigator.onLine));

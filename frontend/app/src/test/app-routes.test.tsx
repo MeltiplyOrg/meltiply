@@ -2,12 +2,37 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { act, render, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vite-plus/test";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw/http";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { authSessionQueryKey } from "@/lib/auth-session";
 import { queryKeys } from "@/lib/queries";
 import { routeTree } from "@/routeTree.gen";
+
+const authServer = setupServer(
+  http.all("http://localhost:8787/api/*", ({ request }) => {
+    const pathname = new URL(request.url).pathname;
+    if (pathname.endsWith("/posts")) return HttpResponse.json({ has_more: false, posts: [] });
+    if (pathname.endsWith("/brand-profiles")) return HttpResponse.json([]);
+    if (pathname.endsWith("/platforms")) return HttpResponse.json([]);
+    return HttpResponse.json({});
+  }),
+  http.post("/__frontend-telemetry", () => new HttpResponse(null, { status: 204 })),
+);
+
+beforeAll(() => {
+  authServer.listen({ onUnhandledFrame: "error" });
+});
+
+afterEach(() => {
+  authServer.resetHandlers();
+});
+
+afterAll(() => {
+  authServer.close();
+});
 
 async function loadLocation(pathname: string, options: { signedIn?: boolean } = {}) {
   const queryClient = new QueryClient();
@@ -70,9 +95,82 @@ describe("application routes", () => {
   });
 
   it("redirects an unauthenticated workspace load to sign-in with its destination", async () => {
+    let sessionReads = 0;
+    authServer.use(
+      http.get("http://localhost:8787/api/auth/setup-status", () =>
+        HttpResponse.json({ initialized: true }),
+      ),
+      http.post("http://localhost:8787/api/auth/sign-in/email", () =>
+        HttpResponse.json({
+          token: "fresh-token",
+          user: { id: "user-1", email: "user@example.com", name: "User" },
+        }),
+      ),
+      http.get("http://localhost:8787/api/auth/get-session", () => {
+        sessionReads += 1;
+        return HttpResponse.json({});
+      }),
+    );
     const location = await loadLocation("/posts?status=draft", { signedIn: false });
     expect(location.pathname).toBe("/sign-in");
     expect(location.router.state.location.search).toEqual({ redirect: "/posts?status=draft" });
+    expect(sessionReads).toBeGreaterThan(0);
+  });
+
+  it("signs in cleanly after a cached signed-out session", async () => {
+    let sessionReads = 0;
+    authServer.use(
+      http.get("http://localhost:8787/api/auth/setup-status", () =>
+        HttpResponse.json({ initialized: true }),
+      ),
+      http.post("http://localhost:8787/api/auth/sign-in/email", () =>
+        HttpResponse.json({
+          token: "fresh-token",
+          user: { id: "user-1", email: "user@example.com", name: "User" },
+        }),
+      ),
+      http.get("http://localhost:8787/api/auth/get-session", () => {
+        sessionReads += 1;
+        return HttpResponse.json({
+          session: {
+            expiresAt: "2099-01-01T00:00:00.000Z",
+            id: "session-1",
+            userId: "user-1",
+          },
+          user: { id: "user-1", email: "user@example.com", name: "User" },
+        });
+      }),
+    );
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(authSessionQueryKey, null);
+    queryClient.setQueryData(queryKeys.currentUser(), {
+      id: "user-1",
+      email: "user@example.com",
+      name: "User",
+      is_installation_owner: false,
+    });
+    const router = createRouter({
+      context: { queryClient },
+      history: createMemoryHistory({ initialEntries: ["/sign-in"] }),
+      routeTree,
+    });
+    await act(() => router.load());
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByLabelText("Email address");
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "user@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/posts"));
+    expect(router.state.location.pathname).not.toBe("/sign-in");
+    expect(sessionReads).toBeGreaterThan(0);
   });
 
   it("validates draft search for the Posts loader and rejects other status values", async () => {

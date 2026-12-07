@@ -11,10 +11,10 @@ const postsScope = { isSignedIn: true, workspaceId: null, brandProfileId: null }
 export const Route = createFileRoute("/_authenticated/posts")({
   validateSearch: (search) => ({
     ...search,
-    ...(postsDraftParam(search.status) ? { status: "draft" as const } : {}),
+    ...(postsDraftParam(search) ? { status: "draft" as const } : {}),
   }),
   loaderDeps: ({ search }) => ({
-    status: postsDraftParam(search.status),
+    status: postsDraftParam(search),
   }),
   loader: ({ context, deps }) => {
     void context.queryClient.prefetchInfiniteQuery(

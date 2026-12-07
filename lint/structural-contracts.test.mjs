@@ -396,7 +396,7 @@ test("router boundaries use redirects, route errors, and native preloading", () 
     join(repositoryRoot, "frontend/app/src/routes/_authenticated.tsx"),
     "utf8",
   );
-  assert.match(authenticatedRoute, /ensureQueryData\(authSessionQueryOptions\(\)\)/);
+  assert.match(authenticatedRoute, /ensureFreshAuthSession\(context\.queryClient\)/);
   assert.match(authenticatedRoute, /prefetchQuery\(brandProfilesQueryOptions/);
   assert.match(authenticatedRoute, /prefetchQuery\(\s*platformsQueryOptions/);
   assert.match(authenticatedRoute, /ensureQueryData\(currentUserQueryOptions/);
@@ -407,7 +407,10 @@ test("router boundaries use redirects, route errors, and native preloading", () 
   assert.match(postsRoute, /validateSearch/);
   assert.match(postsRoute, /loaderDeps/);
   assert.match(postsRoute, /prefetchInfiniteQuery\(\s*postsInfiniteQueryOptions/);
-  assert.doesNotMatch(postsRoute, /await context\.queryClient\.(ensureInfiniteQueryData|fetchInfiniteQuery)/);
+  assert.doesNotMatch(
+    postsRoute,
+    /await context\.queryClient\.(ensureInfiniteQueryData|fetchInfiniteQuery)/,
+  );
   assert.match(
     readFileSync(join(repositoryRoot, "frontend/app/src/lib/redirects.ts"), "utf8"),
     /throw redirect\(\{ to: "\/posts", replace: true \}\)/,

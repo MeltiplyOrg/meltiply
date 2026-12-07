@@ -11,7 +11,12 @@ import { Navigate } from "@tanstack/react-router";
 import { QueryClientContext } from "@tanstack/react-query";
 
 import { authClient, type AuthUser } from "@/lib/auth-client";
-import { authSessionQueryKey, authSessionQueryOptions } from "@/lib/auth-session";
+import {
+  authSessionQueryKey,
+  authSessionQueryOptions,
+  getAuthSessionSnapshot,
+  type AuthSessionSnapshot,
+} from "@/lib/auth-session";
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
 import { WorkspaceLoadingSkeleton } from "@/components/layout/workspace-loading-skeleton";
 
@@ -36,16 +41,27 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
   const [brandProfileId, setBrandProfileId] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const userIdRef = useRef<string | null>(null);
+  const workspaceIdRef = useRef<string | null>(null);
   const latestSessionRead = useRef(0);
   const queryClient = useContext(QueryClientContext);
-  const cacheScopeRef = useRef<{ userId: string | null; workspaceId: string | null } | null>(null);
+  const resetPrivateCache = useCallback(
+    (session: AuthSessionSnapshot) => {
+      if (!queryClient) return;
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      queryClient.setQueryData(authSessionQueryKey, session);
+    },
+    [queryClient],
+  );
 
   const clearSession = useCallback(() => {
+    if (userIdRef.current !== null) resetPrivateCache(null);
     userIdRef.current = null;
+    workspaceIdRef.current = null;
     setUser(null);
     setWorkspaceIdState(null);
     setBrandProfileId(null);
-  }, []);
+  }, [resetPrivateCache]);
 
   const resolveSession = useCallback(
     async (forceRefresh = false) => {
@@ -58,8 +74,11 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
           : await authClient.getSession();
         if (read !== latestSessionRead.current) return;
         const nextUser = result?.user ?? null;
-        if ((nextUser?.id ?? null) !== userIdRef.current) {
-          userIdRef.current = nextUser?.id ?? null;
+        const nextUserId = nextUser?.id ?? null;
+        if (nextUserId !== userIdRef.current) {
+          if (userIdRef.current !== null) resetPrivateCache(result);
+          userIdRef.current = nextUserId;
+          workspaceIdRef.current = null;
           setWorkspaceIdState(null);
           setBrandProfileId(null);
         }
@@ -70,7 +89,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
         if (read === latestSessionRead.current) setIsLoaded(true);
       }
     },
-    [clearSession, queryClient],
+    [clearSession, queryClient, resetPrivateCache],
   );
 
   const refreshSession = useCallback(() => resolveSession(true), [resolveSession]);
@@ -86,10 +105,17 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     }
   }, [clearSession, queryClient]);
 
-  const setWorkspaceId = useCallback((nextWorkspaceId: string | null) => {
-    setWorkspaceIdState(nextWorkspaceId);
-    setBrandProfileId(null);
-  }, []);
+  const setWorkspaceId = useCallback(
+    (nextWorkspaceId: string | null) => {
+      if (workspaceIdRef.current !== nextWorkspaceId && userIdRef.current !== null) {
+        resetPrivateCache(queryClient ? getAuthSessionSnapshot(queryClient) : null);
+      }
+      workspaceIdRef.current = nextWorkspaceId;
+      setWorkspaceIdState(nextWorkspaceId);
+      setBrandProfileId(null);
+    },
+    [queryClient, resetPrivateCache],
+  );
 
   useEffect(() => {
     let active = true;
@@ -124,19 +150,6 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [refreshSession, resolveSession]);
-
-  useEffect(() => {
-    const current = { userId: user?.id ?? null, workspaceId };
-    const previous = cacheScopeRef.current;
-    cacheScopeRef.current = current;
-    if (!queryClient || previous === null) return;
-    const changed =
-      previous.userId !== current.userId || previous.workspaceId !== current.workspaceId;
-    const hadPrivateScope = previous.userId !== null || current.userId === null;
-    if (!changed || !hadPrivateScope) return;
-    void queryClient.cancelQueries();
-    queryClient.clear();
-  }, [queryClient, user?.id, workspaceId]);
 
   const cacheScope = useMemo(
     () => JSON.stringify([user?.id ?? null, workspaceId ?? null]),

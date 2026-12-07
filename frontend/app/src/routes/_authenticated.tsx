@@ -1,7 +1,8 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { RouteErrorFallback as errorComponent } from "@/components/layout/frontend-error-boundary";
-import { authSessionQueryOptions } from "@/lib/auth-session";
+import { ensureFreshAuthSession } from "@/lib/auth-session";
+import { redirectToSignIn } from "@/lib/redirects";
 import {
   brandProfilesQueryOptions,
   currentUserQueryOptions,
@@ -13,13 +14,9 @@ const workspaceScope = { isSignedIn: true, workspaceId: null, brandProfileId: nu
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ context, location }) => {
-    const session = await context.queryClient.ensureQueryData(authSessionQueryOptions());
+    const session = await ensureFreshAuthSession(context.queryClient);
     if (session?.user) return;
-    throw redirect({
-      to: "/sign-in",
-      replace: true,
-      search: { redirect: `${location.pathname}${location.searchStr}${location.hash}` },
-    });
+    redirectToSignIn(`${location.pathname}${location.searchStr}${location.hash}`);
   },
   loader: async ({ context }) => {
     void context.queryClient.prefetchQuery(brandProfilesQueryOptions(workspaceScope));

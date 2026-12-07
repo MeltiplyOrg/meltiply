@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useSearchParamsState } from "@/lib/navigation";
 import type { SignInSearch } from "@/lib/sign-in-search";
 import { useNavigate } from "@tanstack/react-router";
+import { QueryClientContext } from "@tanstack/react-query";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@meltiply/ui/brand-mark";
 import { Button } from "@meltiply/ui/button";
@@ -10,6 +11,7 @@ import { Input } from "@meltiply/ui/input";
 import { Skeleton } from "@meltiply/ui/skeleton";
 import { Alert } from "@meltiply/ui/alert";
 import { authClient } from "@/lib/auth-client";
+import { authSessionQueryKey } from "@/lib/auth-session";
 import { localDevOwnerSignIn } from "@/lib/dev-sign-in";
 import { isDevMode } from "@/lib/env";
 import { useI18n } from "@/lib/i18n";
@@ -30,6 +32,7 @@ type Mode = "loading" | "unavailable" | "setup" | "signin" | "recovery" | "reset
 function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignInFormProps) {
   const { t } = useI18n();
   const navigate = useNavigate();
+  const queryClient = React.useContext(QueryClientContext);
   const [, setParams] = useSearchParamsState();
   const [resetToken] = useState(() => search.token ?? null);
   const [linkError] = useState(() => search.error === true);
@@ -96,6 +99,7 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
   }, [email, mode, name, workspaceNameDraft]);
 
   const complete = () => {
+    queryClient?.removeQueries({ exact: true, queryKey: authSessionQueryKey });
     if (onSuccess) onSuccess();
     else void navigate({ href: redirectTo, replace: true });
   };

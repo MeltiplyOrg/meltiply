@@ -8,6 +8,7 @@ import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
+import { authSessionQueryKey } from "@/lib/auth-session";
 import { authClient } from "@/lib/auth-client";
 
 import { AppAuthProvider, RequireAuth, useMeltiplyAuth } from "./auth-provider";
@@ -26,6 +27,22 @@ function SessionConsumer({ name }: { name: string }) {
 function WorkspaceSelector() {
   const { setWorkspaceId } = useMeltiplyAuth();
   return <button onClick={() => setWorkspaceId("ws-1")}>select-workspace</button>;
+}
+
+function CacheReadProbe({
+  queryClient,
+  reads,
+}: {
+  queryClient: QueryClient;
+  reads: Array<{ cached: boolean; userId: string | null; workspaceId: string | null }>;
+}) {
+  const { user, workspaceId } = useMeltiplyAuth();
+  reads.push({
+    cached: queryClient.getQueryData(["posts"]) !== undefined,
+    userId: user?.id ?? null,
+    workspaceId,
+  });
+  return null;
 }
 
 function SignOutButton() {
@@ -52,6 +69,17 @@ function mockGetSession(email = "user@example.com", userId = "user-1") {
   });
 }
 
+function mockGetSessionSequence(entries: Array<{ email: string; userId: string }>) {
+  const mock = vi.spyOn(authClient, "getSession");
+  entries.forEach(({ email, userId }, index) => {
+    mock.mockResolvedValueOnce({
+      session: { expiresAt: futureSessionExpiry, id: `session-${index + 1}`, userId },
+      user: { email, id: userId },
+    });
+  });
+  return mock;
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -73,16 +101,10 @@ describe("Better Auth JWT session lifecycle", () => {
   });
 
   it("refreshes the session JWT on visibility event", async () => {
-    const getSessionMock = vi
-      .spyOn(authClient, "getSession")
-      .mockResolvedValueOnce({
-        session: { expiresAt: futureSessionExpiry, id: "session-1", userId: "user-1" },
-        user: { email: "first@example.com", id: "user-1" },
-      })
-      .mockResolvedValueOnce({
-        session: { expiresAt: futureSessionExpiry, id: "session-2", userId: "user-1" },
-        user: { email: "second@example.com", id: "user-1" },
-      });
+    const getSessionMock = mockGetSessionSequence([
+      { email: "first@example.com", userId: "user-1" },
+      { email: "second@example.com", userId: "user-1" },
+    ]);
 
     renderConsumers();
     await waitFor(() => expect(screen.getAllByText(/first@example\.com/)).toHaveLength(3));
@@ -176,6 +198,82 @@ describe("Better Auth JWT session lifecycle", () => {
       screen.getByText("select-workspace").click();
     });
     await waitFor(() => expect(queryClient.getQueryData(["posts"])).toBeUndefined());
+  });
+
+  it("clears private cache before the first render after a visibility user switch", async () => {
+    mockGetSessionSequence([
+      { email: "first@example.com", userId: "user-1" },
+      { email: "second@example.com", userId: "user-2" },
+    ]);
+    const queryClient = new QueryClient();
+    const reads: Array<{ cached: boolean; userId: string | null; workspaceId: string | null }> = [];
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppAuthProvider>
+          <SessionConsumer name="primary" />
+          <CacheReadProbe queryClient={queryClient} reads={reads} />
+        </AppAuthProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("first@example.com:personal"),
+    );
+    queryClient.setQueryData(["posts"], { cached: true });
+
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("second@example.com:personal"),
+    );
+
+    const firstUserTwoRead = reads.find((read) => read.userId === "user-2");
+    expect(firstUserTwoRead).toMatchObject({ cached: false, workspaceId: null });
+    expect(queryClient.getQueryData(["posts"])).toBeUndefined();
+    expect(queryClient.getQueryData(authSessionQueryKey)).toMatchObject({
+      user: { id: "user-2" },
+    });
+  });
+
+  it("clears private cache before the first render after a workspace switch", async () => {
+    mockGetSession("user@example.com");
+    const queryClient = new QueryClient();
+    const reads: Array<{ cached: boolean; userId: string | null; workspaceId: string | null }> = [];
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AppAuthProvider>
+          <SessionConsumer name="primary" />
+          <WorkspaceSelector />
+          <CacheReadProbe queryClient={queryClient} reads={reads} />
+        </AppAuthProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:personal"),
+    );
+    queryClient.setQueryData(["posts"], { cached: true });
+
+    act(() => {
+      screen.getByText("select-workspace").click();
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:ws-1"),
+    );
+
+    const firstWorkspaceRead = reads.find(
+      (read) => read.userId === "user-1" && read.workspaceId === "ws-1",
+    );
+    expect(firstWorkspaceRead).toMatchObject({ cached: false });
+    expect(queryClient.getQueryData(["posts"])).toBeUndefined();
+    expect(queryClient.getQueryData(authSessionQueryKey)).toMatchObject({
+      user: { id: "user-1" },
+    });
   });
 
   it("clears cached private queries on sign-out", async () => {

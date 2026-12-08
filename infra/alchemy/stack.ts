@@ -2,7 +2,7 @@ import * as Alchemy from "alchemy";
 import type { State } from "alchemy/State";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Effect from "effect/Effect";
-import type * as Layer from "effect/Layer";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import {
@@ -12,15 +12,19 @@ import {
   HyperdriveRoleVerificationError,
   type HyperdriveUrls,
 } from "./hyperdrive";
+import { QueueConsumerProvider } from "./queue-consumer";
+import { defaultQueueTopologyConfig, queueResources, type QueueTopologyConfig } from "./queues";
 import { parseStageName, assertValidStageName } from "./stages";
 import { defaultStorageConfig, assetsBucketResource, type StorageConfig } from "./storage";
 
 export type MeltiplyStackConfig = {
   readonly storage: StorageConfig;
+  readonly queues: QueueTopologyConfig;
 };
 
 export const defaultMeltiplyStackConfig = {
   storage: defaultStorageConfig,
+  queues: defaultQueueTopologyConfig,
 } satisfies MeltiplyStackConfig;
 
 type VerifyDatabaseRoles = (
@@ -39,8 +43,13 @@ const foundation = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRole
     yield* Effect.orDie(verifyRoles(urls, dev));
     const assets = yield* assetsBucketResource(stage, config.storage);
     const hyperdrive = yield* hyperdriveConnectionResources(stage, urls);
-    return { stage: stageName, assets, hyperdrive };
+    const queues = yield* queueResources(stage, config.queues);
+    return { stage: stageName, assets, hyperdrive, queues };
   });
+
+export const meltiplyProviders = QueueConsumerProvider.pipe(
+  Layer.provideMerge(Cloudflare.providers()),
+);
 
 export const makeMeltiplyStack = <Requirements extends Alchemy.StackServices>(
   state: Layer.Layer<State, never, Requirements>,
@@ -50,7 +59,7 @@ export const makeMeltiplyStack = <Requirements extends Alchemy.StackServices>(
   Alchemy.Stack(
     "meltiply",
     {
-      providers: Cloudflare.providers(),
+      providers: meltiplyProviders,
       state,
     },
     foundation(config, verifyRoles),

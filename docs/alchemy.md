@@ -79,8 +79,35 @@ and a 3600 second preflight cache). Lifecycle rules abort incomplete multipart
 uploads after 86400 seconds and expire objects below `staging/` after 604800
 seconds. Staging and production buckets use
 `RemovalPolicy.retain()`; development and pull-request buckets may be destroyed.
-R2 event notification creation is optional and remains off until a target queue
-exists in the queue-topology layer.
+R2 event notification creation is optional and remains off until the event target is wired in a later worker layer.
+
+## Queue topology
+
+The stack owns twelve workload queues and twelve dead-letter queues. Their physical names are
+`meltiply-<workload>-<stage>` and `meltiply-<workload>-<stage>-dlq`; every queue uses zero delivery
+delay and a 1209600 second (14 day) message retention period. Workload queues default to
+`deliveryPaused: true` so bootstrap does not consume before the automation Worker layer exists,
+while DLQs always remain pullable with `deliveryPaused: false`. Staging and production queues use
+`RemovalPolicy.retain()`; development and pull-request queues may be destroyed.
+
+`MeltiplyStackConfig.queues` controls the rollout:
+
+- `deliveryPaused` (default `true`) changes only the twelve workload queues.
+- `attachConsumers` (default `false`) controls whether the twelve Worker consumers are declared.
+  Layer 5 wires the automation Worker; until then, the safe default creates only queues and DLQ
+  pull consumers.
+- `automationWorkerName` optionally overrides the Terraform-compatible default:
+  `meltiply-automation` on staging and `meltiply-automation-<stage>` elsewhere.
+
+Every DLQ has an `http_pull` consumer with `batchSize: 100`, `retryDelay: 60`, and
+`visibilityTimeoutMs: 300000`. When `attachConsumers` is enabled, every workload queue receives a
+`worker` consumer with the workload's exact Terraform batch, concurrency, retry, wait, retry-delay,
+visibility, and dead-letter-queue settings. The consumer provider is the custom
+`Meltiply.Queues.Consumer` resource in `infra/alchemy/queue-consumer.ts`: it uses the distilled
+Cloudflare queues API so pull consumers and worker `visibilityTimeoutMs` are represented, performs
+idempotent conflict discovery and deletion, and has a local in-memory mode for offline tests.
+For `analytics`, `comments`, and `token-refresh`, visibility must remain greater than the 60000 ms
+provider attempt lease, matching the Terraform precondition.
 
 ## Offline verification
 
@@ -95,7 +122,9 @@ bun x alchemy --help
 `bun run test:alchemy` exercises bucket and Hyperdrive construction through
 Alchemy's test harness with `inMemoryState()`, including dev-stage destroy,
 protected-stage retention behavior, cache-disabled Hyperdrive settings, role
-validation, and redaction of the test password.
+validation, redaction of the test password, exact queue topology parity, both
+`attachConsumers` modes, DLQ pull consumers, and mocked consumer-provider CRUD,
+diff, conflict, adoption, and idempotent-delete behavior.
 
 ## Deferred live Cloudflare verification
 

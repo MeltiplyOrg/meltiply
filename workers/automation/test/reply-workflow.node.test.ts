@@ -5,11 +5,8 @@ import { describe, expect, it } from "vite-plus/test";
 import type { AutomationEnv } from "../src/env";
 import type { ReplyWorkflowPayload } from "../src/messages";
 import { replyWorkflowEffect } from "../src/reply-workflow";
-import {
-  replyWorkflowStepConfig,
-  replyWorkflowStepName,
-  withWaitUntilLifetime,
-} from "../src/reply-workflow-runtime";
+import { replyWorkflowStepName, withWaitUntilLifetime } from "../src/reply-workflow-runtime";
+import type { replyWorkflowStepConfig } from "../src/reply-workflow-runtime";
 
 const payload: ReplyWorkflowPayload = {
   comment_id: "00000000-0000-4000-8000-000000000001",

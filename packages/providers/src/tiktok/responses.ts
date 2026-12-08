@@ -1,4 +1,5 @@
 import { malformed, ProviderAdapterError, rejected, rejection } from "../failures";
+import type { ProviderHttpRequest } from "../http";
 import { PROVIDER_LIMITS } from "../limits";
 import { addSeconds } from "../oauth";
 import { confirmedFailure } from "../results";
@@ -76,9 +77,24 @@ function apiFailureStatus(code: string): number {
   return 400;
 }
 
+const errorCode = (value: string | undefined) =>
+  patternIdentifier(value?.toLowerCase(), errorCodePattern);
+
+export const tiktokErrorDiagnosis: NonNullable<ProviderHttpRequest["classifyErrorBody"]> = (
+  status,
+  body,
+) => {
+  const error = record(body)?.error;
+  const code = errorCode(boundedString(record(error)?.code ?? error, 80));
+  if (!code || code === "ok") return undefined;
+  const named = apiFailureStatus(code);
+  const unnamed = status === 403 ? 400 : status;
+  return { code: `tiktok_${code}`, status: named === 400 ? unnamed : named };
+};
+
 function apiError(code: string): ProviderAdapterError {
-  const normalized = code.trim().toLowerCase();
-  if (!errorCodePattern.test(normalized)) throw malformed();
+  const normalized = errorCode(code);
+  if (!normalized) throw malformed();
   return rejected(`tiktok_${normalized}`, apiFailureStatus(normalized));
 }
 

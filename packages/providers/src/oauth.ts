@@ -1,5 +1,5 @@
 import { malformed } from "./failures";
-import type { ProviderHttpClient } from "./http";
+import type { ProviderHttpClient, ProviderHttpRequest } from "./http";
 import type { OAuthAuthorizationInput, ProviderRequestContext } from "./types";
 import { exactRedirectUri, formHeaders, record, required } from "./values";
 
@@ -38,9 +38,11 @@ export async function postForm(
   context: ProviderRequestContext,
   url: string,
   fields: Readonly<Record<string, string>>,
+  classifyErrorBody?: ProviderHttpRequest["classifyErrorBody"],
 ) {
   const response = await http.request(context, {
     body: new URLSearchParams(fields),
+    classifyErrorBody,
     headers: formHeaders,
     method: "POST",
     url,
@@ -49,6 +51,7 @@ export async function postForm(
 }
 
 export interface AuthorizationCodeExchangeRequest {
+  classifyErrorBody?: ProviderHttpRequest["classifyErrorBody"];
   clientIdField?: "client_id" | "client_key";
   clientId: string;
   clientSecret: string;
@@ -63,12 +66,18 @@ export function exchangeAuthorizationCodeForm(
   context: ProviderRequestContext,
   request: AuthorizationCodeExchangeRequest,
 ) {
-  return postForm(http, context, request.tokenUrl, {
-    [request.clientIdField ?? "client_id"]: request.clientId,
-    client_secret: request.clientSecret,
-    code: required("authorizationCode", request.code),
-    ...(request.codeVerifier === undefined ? {} : { code_verifier: request.codeVerifier }),
-    grant_type: "authorization_code",
-    redirect_uri: request.redirectUri,
-  });
+  return postForm(
+    http,
+    context,
+    request.tokenUrl,
+    {
+      [request.clientIdField ?? "client_id"]: request.clientId,
+      client_secret: request.clientSecret,
+      code: required("authorizationCode", request.code),
+      ...(request.codeVerifier === undefined ? {} : { code_verifier: request.codeVerifier }),
+      grant_type: "authorization_code",
+      redirect_uri: request.redirectUri,
+    },
+    request.classifyErrorBody,
+  );
 }

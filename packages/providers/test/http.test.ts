@@ -396,6 +396,32 @@ describe("ProviderHttpClient", () => {
       );
     });
 
+    it("an error body restates the status that classifies a client error", async () => {
+      const { client } = setup(answering(Response.json({}, { status: 403 })));
+      const classifyErrorBody = () => ({ code: "provider_denied", status: 400 });
+
+      const error = await client
+        .request(newContext(), get({ classifyErrorBody }))
+        .catch((cause: unknown) => cause);
+
+      expect(error).toHaveProperty("failure", providerFailure("deterministic", "provider_denied"));
+      expect(error).toHaveProperty("request.status_code", 403);
+    });
+
+    it.each([
+      ["a server failure", 503, "transient"],
+      ["a request timeout", 408, "timeout"],
+    ] as const)("an error body cannot restate %s", async (_example, status, classification) => {
+      const { client } = setup(answering(Response.json({}, { status })));
+      const classifyErrorBody = () => ({ code: "provider_denied", status: 400 });
+
+      expect(
+        await failureOf(
+          client.request(newContext(), get({ classifyErrorBody, sideEffectPossible: true })),
+        ),
+      ).toEqual(providerFailure(classification, "provider_denied"));
+    });
+
     it.each([
       ["no error body", new Response(null, { status: 400 })],
       ["an error body that is not JSON", new Response("<html>", { status: 400 })],

@@ -4,7 +4,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import { inMemoryState } from "alchemy";
 import * as Effect from "effect/Effect";
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 
 import { cloudflareStandIn } from "./cloudflare-stand-in";
 import {
@@ -33,9 +33,32 @@ unitTest("names both Workers per stage using only characters Cloudflare accepts"
   expect(names).toEqual([
     ["meltiply-frontend-production", "meltiply-public"],
     ["meltiply-frontend-staging", "meltiply-public-staging"],
-    ["meltiply-frontend-dev-open-bot", "meltiply-public-dev-open-bot"],
+    ["meltiply-frontend-dev-open-bot-98cab8d7", "meltiply-public-dev-open-bot-98cab8d7"],
     ["meltiply-frontend-pr-222", "meltiply-public-pr-222"],
   ]);
+});
+
+unitTest("keeps development Worker names distinct, valid and within 63 characters", () => {
+  const owners = [
+    "a_b",
+    "a-b",
+    "a".repeat(32),
+    `${"a".repeat(31)}b`,
+    `${"a".repeat(27)}-bcde`,
+    `${"a".repeat(27)}_bcde`,
+  ];
+  const names = owners.flatMap((owner) => {
+    const stage = parseStageName(`dev_${owner}`);
+    return [
+      frontendAppProps(stage, "api-worker", { version: "1.2.3" }).name,
+      publicSiteProps(stage, {}).name,
+    ];
+  });
+  expect(new Set(names).size).toBe(names.length);
+  for (const name of names) {
+    expect(name).toMatch(/^[a-z0-9-]{1,63}$/);
+    expect(name).not.toContain("--");
+  }
 });
 
 unitTest("exposes workers.dev per stage and never enables preview URLs", () => {
@@ -63,7 +86,20 @@ unitTest("builds the app in the matching Vite mode with only the deployed variab
     API: "api-worker",
     ENVIRONMENT: "production",
     VERSION: "1.2.3",
+    VITE_APP_URL: "",
   });
+});
+
+unitTest("declares the site URLs as build inputs so ambient values cannot leak in", () => {
+  const config = { appUrl: "https://app.example.test", publicSiteUrl: "https://example.test" };
+  expect(
+    frontendAppProps(stages.production, "api-worker", { version: "1.2.3", ...config }).env,
+  ).toMatchObject({ VITE_APP_URL: config.appUrl });
+  expect(publicSiteProps(stages.production, config).env).toEqual({
+    APP_URL: config.appUrl,
+    PUBLIC_SITE_URL: config.publicSiteUrl,
+  });
+  expect(publicSiteProps(stages.production, {}).env).toEqual({ APP_URL: "", PUBLIC_SITE_URL: "" });
 });
 
 unitTest("keeps the public site static, sessionless and prerendered with host variables", () => {
@@ -72,16 +108,20 @@ unitTest("keeps the public site static, sessionless and prerendered with host va
   expect(props.prerenderEnvironment).toBe("node");
   expect(props.assets).toEqual({ notFoundHandling: "404-page" });
   expect(props.astro).toEqual({ output: "static" });
-  expect(
-    publicSiteProps(stages.production, { publicSiteUrl: "https://example.test" }).astro,
-  ).toEqual({ output: "static", site: "https://example.test" });
 });
 
-const appUrl = "https://app.stand-in.example.test";
-const publicSiteUrl = "https://public.stand-in.example.test";
+const firstUrls = {
+  appUrl: "https://app.first.example.test",
+  publicSiteUrl: "https://public.first.example.test",
+};
+const nextAppUrl = "https://app.next.example.test";
+const nextPublicSiteUrl = "https://public.next.example.test";
+const ambientUrl = "https://ambient.example.test";
+let declaredUrls = firstUrls;
 const buildOutputs = ["frontend/app/dist", "frontend/public/dist"];
 const testEnvironment = {
-  APP_URL: appUrl,
+  APP_URL: ambientUrl,
+  PUBLIC_SITE_URL: ambientUrl,
   CLOUDFLARE_ACCOUNT_ID: "0".repeat(32),
   CLOUDFLARE_API_TOKEN: "stand-in-token",
   DO_NOT_TRACK: "1",
@@ -122,20 +162,28 @@ const frontendsStack = Alchemy.Stack(
       name: "meltiply-api-stand-in",
       script: "export default { fetch: () => new Response() };",
     });
-    const app = yield* frontendAppResource(stage, api, { version: "1.2.3" });
-    const site = yield* publicSiteResource(stage, { publicSiteUrl });
+    const { appUrl } = declaredUrls;
+    const app = yield* frontendAppResource(stage, api, { version: "1.2.3", appUrl });
+    const site = yield* publicSiteResource(stage, declaredUrls);
     return { app: app.workerName, site: site.workerName };
   }),
 );
 
+const appScripts = (name: string) =>
+  [...standIn.assets(name)]
+    .flatMap(([path, content]) => (path.endsWith(".js") ? [content] : []))
+    .join("\n");
+
+const landingPage = (name: string) => standIn.assets(name).get("/index.html") ?? "";
+
 test(
-  "builds and uploads both frontends through Alchemy",
+  "builds, uploads and rebuilds both frontends through Alchemy",
   Effect.gen(function* () {
     const output = yield* deploy(frontendsStack, { stage: "dev_openbot" });
     expect(standIn.unhandled).toEqual([]);
     expect(output).toEqual({
-      app: "meltiply-frontend-dev-openbot",
-      site: "meltiply-public-dev-openbot",
+      app: "meltiply-frontend-dev-openbot-e52f9746",
+      site: "meltiply-public-dev-openbot-e52f9746",
     });
 
     const app = standIn.uploads.get(output.app);
@@ -143,6 +191,7 @@ test(
       { type: "service", name: "API", service: "meltiply-api-stand-in" },
       { type: "plain_text", name: "ENVIRONMENT", text: "dev_openbot" },
       { type: "plain_text", name: "VERSION", text: "1.2.3" },
+      { type: "plain_text", name: "VITE_APP_URL", text: firstUrls.appUrl },
       { type: "assets", name: "ASSETS" },
     ]);
     expect(app).toMatchObject({
@@ -161,10 +210,12 @@ test(
         traces: { enabled: true, head_sampling_rate: 0.1, persist: true },
       },
     });
-    expect(standIn.assetPaths.get(output.app)).toContain("/index.html");
+    expect([...standIn.assets(output.app).keys()]).toContain("/index.html");
 
     const site = standIn.uploads.get(output.site);
     expect(site?.bindings.filter(({ name }) => !name?.startsWith("ALCHEMY_"))).toEqual([
+      { type: "plain_text", name: "APP_URL", text: firstUrls.appUrl },
+      { type: "plain_text", name: "PUBLIC_SITE_URL", text: firstUrls.publicSiteUrl },
       { type: "assets", name: "ASSETS" },
     ]);
     expect(site?.main_module).toBeUndefined();
@@ -172,7 +223,7 @@ test(
       compatibility_date: "2026-11-29",
       assets: { config: { not_found_handling: "404-page" } },
     });
-    expect(standIn.assetPaths.get(output.site)).toEqual(
+    expect([...standIn.assets(output.site).keys()]).toEqual(
       expect.arrayContaining(["/index.html", "/404.html", "/docs/index.html"]),
     );
 
@@ -180,14 +231,35 @@ test(
       expect(standIn.subdomains.get(name)).toEqual({ enabled: true, previews_enabled: false });
     }
 
-    const appScripts = readdirSync("frontend/app/dist/client/assets")
-      .filter((file) => file.endsWith(".js"))
-      .map((file) => readFileSync(`frontend/app/dist/client/assets/${file}`, "utf8"));
-    expect(appScripts.some((script) => script.includes(appUrl))).toBe(true);
+    expect(appScripts(output.app)).toContain(firstUrls.appUrl);
+    expect(appScripts(output.app)).not.toContain(ambientUrl);
+    expect(landingPage(output.site)).toContain(`href="${firstUrls.appUrl}`);
+    expect(landingPage(output.site)).toContain(
+      `rel="canonical" href="${firstUrls.publicSiteUrl}/"`,
+    );
 
-    const landingPage = readFileSync("frontend/public/dist/client/index.html", "utf8");
-    expect(landingPage).toContain(`href="${appUrl}`);
-    expect(landingPage).toContain(`rel="canonical" href="${publicSiteUrl}/"`);
+    const redeploy = Effect.fn(function* (urls: typeof firstUrls) {
+      declaredUrls = urls;
+      standIn.uploadedNames.length = 0;
+      yield* deploy(frontendsStack, { stage: "dev_openbot" });
+      return standIn.uploadedNames.toSorted();
+    });
+
+    expect(yield* redeploy(firstUrls)).toEqual([]);
+
+    const appUrlOnly = { ...firstUrls, appUrl: nextAppUrl };
+    expect(yield* redeploy(appUrlOnly)).toEqual([output.app, output.site]);
+    expect(appScripts(output.app)).toContain(nextAppUrl);
+    expect(appScripts(output.app)).not.toContain(firstUrls.appUrl);
+    expect(landingPage(output.site)).toContain(`href="${nextAppUrl}`);
+    expect(landingPage(output.site)).not.toContain(firstUrls.appUrl);
+
+    expect(yield* redeploy({ ...appUrlOnly, publicSiteUrl: nextPublicSiteUrl })).toEqual([
+      output.site,
+    ]);
+    expect(landingPage(output.site)).toContain(`rel="canonical" href="${nextPublicSiteUrl}/"`);
+    expect(landingPage(output.site)).not.toContain(firstUrls.publicSiteUrl);
+    expect(standIn.unhandled).toEqual([]);
   }),
-  { timeout: 240_000 },
+  { timeout: 600_000 },
 );

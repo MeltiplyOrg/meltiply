@@ -194,13 +194,17 @@ using `workers/state/wrangler.jsonc`.
 SPA with its Worker and the static public site. The stack does not include them
 until the API Worker layer provides the `API` service binding.
 
-Worker names cannot contain `_`, so both frontends replace it with `-`: stage
-`dev_openbot` deploys `meltiply-frontend-dev-openbot` and
-`meltiply-public-dev-openbot`.
+Worker names cannot contain `_`. A `dev_*` stage therefore gets the owner with
+`_` replaced by `-`, cut to 28 characters, then 8 hex characters of the stage
+name's SHA-256, so `dev_a_b` and `dev_a-b` stay apart. Stage `dev_openbot` deploys
+`meltiply-frontend-dev-openbot-e52f9746` and `meltiply-public-dev-openbot-e52f9746`.
 
-Set `APP_URL` in the deploy environment. Both sites read it while building, and
-the public site links to `https://app.meltiply.com` without it. An Alchemy build
-ignores a loopback `APP_URL`, so the deployed app uses its own origin.
+Pass `appUrl` to both frontends and `publicSiteUrl` to the public site. A change
+to either value rebuilds the sites that use it. Alchemy builds ignore `APP_URL`
+and `PUBLIC_SITE_URL` from the deploy environment and the root `.env`; read them
+in the stack and pass them in. Without `appUrl`, the app uses its own origin and
+the public site links to `https://app.meltiply.com`. The app also uses its own
+origin for a loopback `appUrl`; the public site links to it unchanged.
 
 The stack cannot run them under `alchemy dev` until it includes them. Use
 `bun run --filter frontend-app dev` and `bun run --filter frontend-public dev` for

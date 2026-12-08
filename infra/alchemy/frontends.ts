@@ -1,12 +1,15 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import { createHash } from "node:crypto";
 
 import type { ParsedStage } from "./stages";
 
 export type FrontendAppConfig = {
   readonly version: string;
+  readonly appUrl?: string;
 };
 
 export type PublicSiteConfig = {
+  readonly appUrl?: string;
   readonly publicSiteUrl?: string;
 };
 
@@ -18,7 +21,16 @@ const observability = {
   traces: { enabled: true, headSamplingRate: 0.1, persist: true },
 };
 
-const workerStageSuffix = (stage: ParsedStage) => stage.stage.replaceAll("_", "-");
+const trailingHyphensPattern = /-+$/;
+const workerStageSuffix = (stage: ParsedStage) => {
+  if (stage.kind !== "development") return stage.stage;
+  const owner = stage.owner.replaceAll("_", "-").slice(0, 28).replace(trailingHyphensPattern, "");
+  const digest = createHash("sha256").update(stage.stage).digest("hex").slice(0, 8);
+  return `dev-${owner}-${digest}`;
+};
+// Framework build processes inherit the deploy environment, so an unset URL is
+// declared as "" to keep an ambient value out of the build.
+const buildUrl = (url: string | undefined) => url?.trim() ?? "";
 
 const isEphemeral = (stage: ParsedStage) =>
   stage.kind === "development" || stage.kind === "pull-request";
@@ -42,7 +54,12 @@ export function frontendAppProps<const Api>(
       notFoundHandling: "single-page-application" as const,
       runWorkerFirst: ["/api", "/api/*", "/health", "/__frontend-telemetry"],
     },
-    env: { API: apiWorker, ENVIRONMENT: stage.stage, VERSION: config.version },
+    env: {
+      API: apiWorker,
+      ENVIRONMENT: stage.stage,
+      VERSION: config.version,
+      VITE_APP_URL: buildUrl(config.appUrl),
+    },
   };
 }
 
@@ -57,9 +74,10 @@ export function publicSiteProps(stage: ParsedStage, config: PublicSiteConfig) {
     workersDev: workersDev(isEphemeral(stage)),
     sessionKVBindingName: false as const,
     prerenderEnvironment: "node" as const,
-    astro: {
-      output: "static" as const,
-      ...(config.publicSiteUrl ? { site: config.publicSiteUrl } : {}),
+    astro: { output: "static" as const },
+    env: {
+      APP_URL: buildUrl(config.appUrl),
+      PUBLIC_SITE_URL: buildUrl(config.publicSiteUrl),
     },
     assets: { notFoundHandling: "404-page" as const },
   };

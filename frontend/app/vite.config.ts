@@ -9,6 +9,9 @@ import { previewContractPlugin } from "./preview-contract";
 
 const environmentAssignmentPattern = /^([^#=]+)=(.*)$/;
 const sourceExtensionPattern = /\.(tsx?|jsx?)$/;
+const trailingDotsPattern = /\.+$/;
+const loopbackHostPattern =
+  /^(?:(?:.*\.)?localhost|127(?:\.\d+){3}|\[::1\]|\[::ffff:7f[\da-f]{2}:[\da-f]{1,4}\])$/;
 
 // @cloudflare/vite-plugin only loads CLOUDFLARE_-prefixed vars from the app directory.
 const rootEnvFile = fileURLToPath(new URL("../../.env", import.meta.url));
@@ -122,11 +125,24 @@ function themeBootstrapPlugin(): Plugin {
   };
 }
 
-const isLoopbackUrl = (url: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+const isLoopbackUrl = (url: URL) =>
+  loopbackHostPattern.test(url.hostname.toLowerCase().replace(trailingDotsPattern, ""));
 
 function resolveAppUrl(rootFileEnv: ReturnType<typeof parseEnvFile>, alchemyManaged: boolean) {
   const url = process.env.APP_URL?.trim() || rootFileEnv.APP_URL?.trim() || undefined;
   return alchemyManaged && url && isLoopbackUrl(new URL(url)) ? undefined : url;
+}
+
+// Alchemy hands a Vite build only `VITE_`-prefixed env entries, as inline define values.
+function alchemyAppUrlPlugin(): Plugin {
+  return {
+    name: "meltiply-alchemy-app-url",
+    config({ define }) {
+      const url = String(JSON.parse(String(define?.["import.meta.env.VITE_APP_URL"] ?? '""')));
+      if (!url || isLoopbackUrl(new URL(url))) return {};
+      return { define: { "import.meta.env.APP_URL": JSON.stringify(url) } };
+    },
+  };
 }
 
 export default defineConfig(({ mode, command }) => {
@@ -135,6 +151,7 @@ export default defineConfig(({ mode, command }) => {
   const rootFileEnv = uiPreview ? {} : parseEnvFile(rootEnvFile);
   const frontendUrl = uiPreview ? undefined : resolveAppUrl(rootFileEnv, alchemyManaged);
   const canonical = frontendUrl ? new URL(frontendUrl) : undefined;
+  const bakedUrl = alchemyManaged ? undefined : frontendUrl;
   const rawLocalApiPort = process.env.WRANGLER_DEV_PORT || rootFileEnv.WRANGLER_DEV_PORT || "8787";
   const localApiPort = Number(rawLocalApiPort);
   if (!Number.isInteger(localApiPort) || localApiPort < 1 || localApiPort > 65535) {
@@ -144,8 +161,8 @@ export default defineConfig(({ mode, command }) => {
   return {
     define: uiPreview
       ? { "import.meta.env.APP_URL": JSON.stringify("") }
-      : frontendUrl
-        ? { "import.meta.env.APP_URL": JSON.stringify(frontendUrl) }
+      : bakedUrl
+        ? { "import.meta.env.APP_URL": JSON.stringify(bakedUrl) }
         : {},
     build: uiPreview ? { outDir: "dist/ui-preview" } : {},
     plugins: lazyPlugins(() => [
@@ -160,6 +177,7 @@ export default defineConfig(({ mode, command }) => {
       }),
       react(),
       uiPreview && previewContractPlugin(),
+      alchemyManaged && alchemyAppUrlPlugin(),
       !uiPreview &&
         !alchemyManaged &&
         cloudflare({

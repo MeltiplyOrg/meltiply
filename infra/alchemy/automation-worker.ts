@@ -90,7 +90,6 @@ export function automationWorkerResource(
       workersDev: ephemeralWorkersDev(stage),
       ...(config.localDevMode === "external" ? { dev: { mode: "external" as const } } : {}),
       limits: { cpuMs: 300_000 },
-      crons: ["0 * * * *", "0 0 * * *"],
       env: {
         ...runtimeEnv,
         DB_SYSTEM: dependencies.hyperdrive.system,
@@ -138,6 +137,7 @@ export function automationWorkerResource(
             Layer.mergeAll(
               Cloudflare.Queues.WriteQueueBinding,
               Cloudflare.Telemetry(),
+              Cloudflare.Workers.CronEventSourceLive,
               automationQueueEventSourceDeploy({
                 attachConsumers: dependencies.attachConsumers ?? false,
                 dev: dependencies.dev,

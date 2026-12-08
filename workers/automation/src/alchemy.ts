@@ -1,13 +1,9 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import { tracing } from "cloudflare:workers";
 import { Effect, Layer } from "effect";
-import { registerNativeTracing } from "@meltiply/observability";
 import { AutomationWorker, automationWorkerImplementation } from "./alchemy-worker";
 import { AutomationQueueEventSourceLive } from "./queue-event-source";
 
-export { MediaProcessorContainer, ReplyWorkflow } from "./index";
-
-registerNativeTracing(tracing);
+export { MediaProcessorContainer } from "./native-processor-container";
 
 export const AutomationWorkerLive = AutomationWorker.make(
   { main: import.meta.url },
@@ -17,6 +13,7 @@ export const AutomationWorkerLive = AutomationWorker.make(
         Cloudflare.Queues.WriteQueueBinding,
         Cloudflare.Telemetry(),
         AutomationQueueEventSourceLive,
+        Cloudflare.Workers.CronEventSourceLive,
       ),
     ),
   ),

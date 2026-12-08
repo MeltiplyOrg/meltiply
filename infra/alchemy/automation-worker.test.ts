@@ -47,6 +47,21 @@ const hyperdriveUrls = {
   devSystemUrl: Redacted.make("postgres://meltiply_system:local@127.0.0.1:5432/meltiply"),
 } satisfies HyperdriveUrls;
 
+const cronBindingExpressions = (node: unknown) => {
+  if (typeof node !== "object" || node === null || !("bindings" in node)) return [];
+  const bindings = (node as { bindings?: unknown }).bindings;
+  if (!Array.isArray(bindings)) return [];
+  return bindings.flatMap((binding) => {
+    if (typeof binding !== "object" || binding === null || !("data" in binding)) return [];
+    const data = (binding as { data?: unknown }).data;
+    if (typeof data !== "object" || data === null || !("crons" in data)) return [];
+    const crons = (data as { crons?: unknown }).crons;
+    return Array.isArray(crons)
+      ? crons.filter((cron): cron is string => typeof cron === "string")
+      : [];
+  });
+};
+
 const automationProgram = (
   config: AutomationWorkerConfig,
   options: { readonly attachConsumers?: boolean; readonly dev?: boolean } = {},
@@ -132,7 +147,8 @@ harness.test.provider(
       const props = propsOf(automationNode);
       const expectedStage = parseStageName(stageName);
       expect(props.name).toBe(automationWorkerName(expectedStage));
-      expect(props.crons).toEqual(["0 * * * *", "0 0 * * *"]);
+      expect(props.crons).toBeUndefined();
+      expect(cronBindingExpressions(automationNode)).toEqual(["0 * * * *", "0 0 * * *"]);
       expect(props.limits).toEqual({ cpuMs: 300000 });
       expect(props.dev).toEqual({ mode: "external" });
       const env = props.env;

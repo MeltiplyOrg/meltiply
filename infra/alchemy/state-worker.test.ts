@@ -128,11 +128,16 @@ test(
       expect(typeof callerUrl).toBe("string");
       if (!stateUrl || !callerUrl) throw new Error("Expected local workerd URLs");
 
-      // 1. Direct HTTP fetch returns the 404 JSON envelope.
-      const httpResponse = yield* Effect.promise(() => fetch(stateUrl));
-      expect(httpResponse.status).toBe(404);
-      const httpBody = yield* Effect.promise(() => httpResponse.json());
-      expect(httpBody).toEqual({
+      // 1. Direct HTTP fetches return the 404 JSON envelope with a fresh request_id per request.
+      const readRequestId = (body: unknown): string | undefined => {
+        if (typeof body !== "object" || body === null || !("error" in body)) return undefined;
+        const { error } = body;
+        if (typeof error !== "object" || error === null || !("request_id" in error)) {
+          return undefined;
+        }
+        return typeof error.request_id === "string" ? error.request_id : undefined;
+      };
+      const expectedNotFoundEnvelope = {
         error: {
           code: "not_found",
           details: [],
@@ -140,7 +145,16 @@ test(
           request_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
           retryable: false,
         },
-      });
+      };
+      const httpResponse = yield* Effect.promise(() => fetch(stateUrl));
+      expect(httpResponse.status).toBe(404);
+      const httpBody: unknown = yield* Effect.promise(() => httpResponse.json());
+      expect(httpBody).toEqual(expectedNotFoundEnvelope);
+      const secondHttpResponse = yield* Effect.promise(() => fetch(stateUrl));
+      expect(secondHttpResponse.status).toBe(404);
+      const secondHttpBody: unknown = yield* Effect.promise(() => secondHttpResponse.json());
+      expect(secondHttpBody).toEqual(expectedNotFoundEnvelope);
+      expect(readRequestId(secondHttpBody)).not.toBe(readRequestId(httpBody));
 
       // 2. Single-use OAuth state create + consume.
       const record = oauthRecord("do-consume-once");

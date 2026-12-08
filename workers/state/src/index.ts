@@ -30,7 +30,9 @@ const OAuthStateCoordinatorLive = OAuthStateCoordinator.make(
 const stateWorkerImplementation = Effect.gen(function* () {
   yield* OAuthStateCoordinator;
   return {
-    fetch: HttpServerResponse.json(stateWorkerNotFoundBody(), { status: 404 }),
+    fetch: Effect.suspend(() =>
+      HttpServerResponse.json(stateWorkerNotFoundBody(), { status: 404 }),
+    ),
   };
 }).pipe(Effect.provide(Layer.mergeAll(OAuthStateCoordinatorLive, Cloudflare.Telemetry())));
 

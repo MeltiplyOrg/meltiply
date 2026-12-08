@@ -206,7 +206,7 @@ const runtime = new Miniflare(
           new URL("../../workers/state/wrangler.jsonc", import.meta.url),
         ),
         compatibilityFlags: ["nodejs_compat"],
-        scriptPath: "workers/state/dist/index.js",
+        scriptPath: "workers/state/dist/selfhost.js",
         durableObjects: { OAUTH_STATE: { className: "OAuthStateCoordinator", useSQLite: true } },
         hyperdrives: {
           DB_AUTHENTICATED:

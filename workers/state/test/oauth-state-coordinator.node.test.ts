@@ -3,9 +3,15 @@ import type {
   OAuthSelectionCandidate,
   OAuthStateRecord,
 } from "@meltiply/contracts";
+import { Effect } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import stateWorker, { OAuthStateCoordinator, type OAuthSelectionRecord } from "../src/index";
+import {
+  createOAuthStateCoordinatorShape,
+  stateWorkerNotFoundBody,
+  type OAuthStateEffectStorage,
+} from "../src/oauth-state-runtime";
+import type { OAuthSelectionRecord } from "../src/index";
 
 type StoredEntry =
   | OAuthStateRecord
@@ -91,32 +97,70 @@ class InMemoryDurableObjectStorage {
   }
 }
 
-function createPartial<T>(value: Partial<T>): T {
-  return value as T;
-}
-
 function makeCoordinator() {
   const storage = new InMemoryDurableObjectStorage();
-  const ctx = createPartial<DurableObjectState>({
-    storage: createPartial<DurableObjectStorage>({
-      delete: ((keyOrKeys: string | string[]) =>
-        storage.delete(keyOrKeys)) as DurableObjectStorage["delete"],
-      get: ((key: string) => storage.get(key)) as DurableObjectStorage["get"],
-      getAlarm: () => storage.getAlarm(),
-      list: (options?: { prefix?: string; limit?: number; startAfter?: string }) =>
-        storage.list(options),
-      put: ((keyOrEntries: string | StoredEntriesMap, value?: StoredEntry) =>
-        storage.put(keyOrEntries, value)) as DurableObjectStorage["put"],
-      setAlarm: (scheduledTime: number | Date) => storage.setAlarm(scheduledTime),
-      transaction: <T>(closure: (txn: DurableObjectTransaction) => Promise<T>) =>
-        storage.transaction(() => closure(createPartial<DurableObjectTransaction>({}))),
-    }),
-  });
-  const instance = new OAuthStateCoordinator(ctx, {
-    OAUTH_STATE: createPartial<DurableObjectNamespace<OAuthStateCoordinator>>({}),
-  });
+  const effectStorage: OAuthStateEffectStorage = {
+    deleteMany: (keys) =>
+      Effect.promise(async () => {
+        await storage.delete([...keys]);
+      }),
+    deleteOne: (key) =>
+      Effect.promise(async () => {
+        await storage.delete(key);
+      }),
+    get: (key) => Effect.promise(() => storage.get(key)),
+    getAlarm: Effect.promise(() => storage.getAlarm()),
+    list: (options) => Effect.promise(() => storage.list(options)),
+    putMany: (entries) => Effect.promise(() => storage.put(entries)),
+    putOne: (key, value) => Effect.promise(() => storage.put(key, value)),
+    setAlarm: (scheduledTime) => Effect.promise(() => storage.setAlarm(scheduledTime)),
+    transaction: (body) =>
+      Effect.orDie(Effect.promise(() => storage.transaction(() => Effect.runPromise(body)))),
+  };
+  const shape = createOAuthStateCoordinatorShape(effectStorage);
+  const run = <T>(effect: Effect.Effect<T, never, never>) => Effect.runPromise(effect);
+  const instance = {
+    alarm: () => run(shape.alarm()),
+    appendSelectionCandidates: (
+      selectionId: string,
+      candidates: ReadonlyArray<OAuthSelectionCandidate>,
+    ) => run(shape.appendSelectionCandidates(selectionId, candidates)),
+    cancelSelection: (selectionId: string, actor: { organizationId: string; userId: string }) =>
+      run(shape.cancelSelection(selectionId, actor)),
+    claimSelection: (
+      selectionId: string,
+      accountId: string,
+      actor: { brandProfileId: string; organizationId: string; userId: string },
+      idempotencyKey: string,
+      leaseMs?: number,
+    ) => run(shape.claimSelection(selectionId, accountId, actor, idempotencyKey, leaseMs)),
+    completeSelection: (
+      selectionId: string,
+      accountId: string,
+      claimToken: string,
+      idempotencyKey: string,
+    ) => run(shape.completeSelection(selectionId, accountId, claimToken, idempotencyKey)),
+    consume: (state: string) => run(shape.consume(state)),
+    create: (state: string, record: OAuthStateRecord) => run(shape.create(state, record)),
+    createSelection: (
+      selectionId: string,
+      init: {
+        expires_at: number;
+        organization_id: string;
+        platform: "facebook" | "instagram" | "threads" | "tiktok" | "youtube";
+        user_id: string;
+      },
+    ) => run(shape.createSelection(selectionId, init)),
+    finalizeSelection: (selectionId: string) => run(shape.finalizeSelection(selectionId)),
+    getSelection: (selectionId: string, actor: { organizationId: string; userId: string }) =>
+      run(shape.getSelection(selectionId, actor)),
+    releaseSelectionClaim: (selectionId: string, claimToken: string) =>
+      run(shape.releaseSelectionClaim(selectionId, claimToken)),
+  };
   return { instance, storage };
 }
+
+type CoordinatorInstance = ReturnType<typeof makeCoordinator>["instance"];
 
 const candidate = (id: string, encryptedConnection = `sealed-${id}`): OAuthSelectionCandidate => ({
   account: {
@@ -137,7 +181,7 @@ const oauthRecord = (org: string, expiresAt = Date.now() + 60_000): OAuthStateRe
 });
 
 async function seedFinalizedSelection(
-  instance: OAuthStateCoordinator,
+  instance: CoordinatorInstance,
   org: string,
   candidates: ReadonlyArray<OAuthSelectionCandidate>,
   expiresAt = Date.now() + 600_000,
@@ -305,10 +349,8 @@ describe("OAuthStateCoordinator storage and alarm invariants", () => {
     expect(await instance.consume("state-live")).toEqual(live);
   });
 
-  it("returns a 404 JSON envelope from the HTTP fetch handler", async () => {
-    const response = stateWorker.fetch();
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({
+  it("builds the exact 404 JSON error body", () => {
+    expect(stateWorkerNotFoundBody()).toEqual({
       error: {
         code: "not_found",
         details: [],

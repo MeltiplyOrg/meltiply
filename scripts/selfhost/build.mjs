@@ -32,7 +32,7 @@ const metadata = {};
 for (const [name, entry] of Object.entries({
   api: "scripts/selfhost/api.ts",
   automation: "scripts/selfhost/automation.ts",
-  state: "workers/state/src/index.ts",
+  state: "workers/state/src/selfhost.ts",
   bindings: "scripts/selfhost/bindings.ts",
   diagnostics: "scripts/selfhost/diagnostics.ts",
   frontend: "frontend/app/src/worker.ts",

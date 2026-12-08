@@ -14,6 +14,7 @@ import {
   stateWorkerName,
   stateWorkerResource,
 } from "./state-worker";
+import { dnsStageSuffix } from "./dns-stage";
 import {
   ephemeralWorkersDev,
   meltiplyWorkerCompatibility,
@@ -86,7 +87,9 @@ test(
   Effect.sync(() => {
     expect(stateWorkerName(parseStageName("staging"))).toBe("meltiply-state");
     expect(stateWorkerName(parseStageName("production"))).toBe("meltiply-state-production");
-    expect(stateWorkerName(parseStageName("dev_openbot"))).toBe("meltiply-state-dev_openbot");
+    expect(stateWorkerName(parseStageName("dev_openbot"))).toBe(
+      `meltiply-state-${dnsStageSuffix(parseStageName("dev_openbot"))}`,
+    );
     expect(stateWorkerName(parseStageName("pr-42"))).toBe("meltiply-state-pr-42");
 
     expect(ephemeralWorkersDev(parseStageName("staging"))).toBe(false);
@@ -116,7 +119,9 @@ test(
   Effect.gen(function* () {
     const deployed = yield* deploy(stateHarnessStack, { stage: "dev_state_harness" });
     try {
-      expect(deployed.stateWorker.workerName).toBe("meltiply-state-dev_state_harness");
+      expect(deployed.stateWorker.workerName).toBe(
+        `meltiply-state-${dnsStageSuffix(parseStageName("dev_state_harness"))}`,
+      );
       const stateUrl = deployed.stateWorker.url;
       const callerUrl = deployed.callerWorker.url;
       expect(typeof stateUrl).toBe("string");

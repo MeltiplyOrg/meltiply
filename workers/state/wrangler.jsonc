@@ -3,7 +3,7 @@
   "name": "meltiply-state",
   "workers_dev": false,
   "preview_urls": false,
-  "main": "src/index.ts",
+  "main": "src/selfhost.ts",
   "compatibility_date": "2026-11-29",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {

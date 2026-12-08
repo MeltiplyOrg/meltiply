@@ -6,7 +6,8 @@ import { Context, Effect, Layer } from "effect";
 import type { BrandProfileApiService } from "../src/brand-profile-service";
 import type { CoreApiService, IdempotentResult } from "../src/core-types";
 import type { runWorkerEffect } from "../src/effect/runtime";
-import type { ApiWorkerEnv, OAuthStateStub } from "../src/env";
+import type { ApiWorkerEnv } from "../src/env";
+import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
 
 function unimplemented(name: string): () => never {
   return () => {
@@ -123,9 +124,9 @@ export function fakeDurableObjectNamespace<Stub extends Rpc.DurableObjectBranded
 }
 
 export function fakeOAuthStateNamespace(
-  stub: Partial<OAuthStateStub> | ((name: string) => Partial<OAuthStateStub>),
-): DurableObjectNamespace<OAuthStateStub> {
-  return fakeDurableObjectNamespace<OAuthStateStub>({
+  stub: Partial<OAuthStatePromiseStub> | ((name: string) => Partial<OAuthStatePromiseStub>),
+): DurableObjectNamespace<OAuthStatePromiseStub> {
+  return fakeDurableObjectNamespace<OAuthStatePromiseStub>({
     getByName: typeof stub === "function" ? stub : () => stub,
   });
 }

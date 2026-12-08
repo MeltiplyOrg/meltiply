@@ -22,12 +22,8 @@ import {
   recordWorkspaceAuditOnceBestEffort,
 } from "../audit";
 import { fromPromise } from "../effect/route";
-import {
-  applicationOrigin,
-  type ApiWorkerEnv,
-  type ApiWorkerEnvironment,
-  type OAuthStateStub,
-} from "../env";
+import { applicationOrigin, type ApiWorkerEnv, type ApiWorkerEnvironment } from "../env";
+import { oauthStateStub as selectOAuthStateStub } from "../oauth-state-client";
 import { tokenCipherFor } from "../token-credentials";
 import * as contract from "../contract/platforms";
 import { RedirectTo } from "../contract/operation";
@@ -107,11 +103,8 @@ async function pkceChallenge(verifier: string): Promise<string> {
   return base64Url(new Uint8Array(digest));
 }
 
-function oauthStateStub(env: ApiWorkerEnv, routingKey: string): OAuthStateStub {
-  if (!env.OAUTH_STATE) {
-    throw new CoreApiError(503, "service_unavailable", "OAuth state storage is unavailable.");
-  }
-  return env.OAUTH_STATE.getByName(routingKey);
+function oauthStateStub(env: ApiWorkerEnv, routingKey: string) {
+  return selectOAuthStateStub(env.OAUTH_STATE, routingKey);
 }
 
 function oauthCallbackUrl(env: ApiWorkerEnv, provider: Platform): string {

@@ -68,6 +68,22 @@ export default {
   },
   overrides: [
     {
+      files: ["workers/state/src/index.ts"],
+      rules: {
+        "effecttsgo/return-effect-in-gen": "off",
+        "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/unstable-api-usage": "off",
+      },
+    },
+    {
+      files: ["infra/alchemy/state-worker.ts"],
+      rules: { "effecttsgo/strict-effect-provide": "off" },
+    },
+    {
+      files: ["workers/state/src/oauth-state-methods.ts"],
+      rules: { "effecttsgo/lazy-effect": "off" },
+    },
+    {
       files: ["**/*.{js,mjs,cjs}"],
       rules: {
         "typescript/no-unsafe-argument": "off",

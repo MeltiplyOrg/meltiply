@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, type Plugin, lazyPlugins } from "vite-plus";
+import { isLoopbackUrl } from "../shared/loopback-url";
 import { renderThemeBootstrap, themeBootstrapMarker } from "../shared/theme-bootstrap-source";
 import { previewContractPlugin } from "./preview-contract";
 
@@ -122,25 +123,41 @@ function themeBootstrapPlugin(): Plugin {
   };
 }
 
+function resolveAppUrl(rootFileEnv: ReturnType<typeof parseEnvFile>, alchemyManaged: boolean) {
+  const url = process.env.APP_URL?.trim() || rootFileEnv.APP_URL?.trim() || undefined;
+  return alchemyManaged && url && isLoopbackUrl(new URL(url)) ? undefined : url;
+}
+
+// Alchemy hands a Vite build only `VITE_`-prefixed env entries, as inline define values.
+function alchemyAppUrlPlugin(): Plugin {
+  return {
+    name: "meltiply-alchemy-app-url",
+    config({ define }) {
+      const url = String(JSON.parse(String(define?.["import.meta.env.VITE_APP_URL"] ?? '""')));
+      if (!url || isLoopbackUrl(new URL(url))) return {};
+      return { define: { "import.meta.env.APP_URL": JSON.stringify(url) } };
+    },
+  };
+}
+
 export default defineConfig(({ mode, command }) => {
   const uiPreview = mode === "ui-preview";
+  const alchemyManaged = process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === "1";
   const rootFileEnv = uiPreview ? {} : parseEnvFile(rootEnvFile);
-  const frontendUrl = uiPreview
-    ? undefined
-    : process.env.APP_URL?.trim() || rootFileEnv.APP_URL?.trim() || undefined;
+  const frontendUrl = uiPreview ? undefined : resolveAppUrl(rootFileEnv, alchemyManaged);
   const canonical = frontendUrl ? new URL(frontendUrl) : undefined;
+  const bakedUrl = alchemyManaged ? undefined : frontendUrl;
   const rawLocalApiPort = process.env.WRANGLER_DEV_PORT || rootFileEnv.WRANGLER_DEV_PORT || "8787";
   const localApiPort = Number(rawLocalApiPort);
   if (!Number.isInteger(localApiPort) || localApiPort < 1 || localApiPort > 65535) {
     throw new Error(`Invalid WRANGLER_DEV_PORT: ${rawLocalApiPort}`);
   }
-  const localApp =
-    canonical !== undefined && ["localhost", "127.0.0.1", "[::1]"].includes(canonical.hostname);
+  const localApp = canonical !== undefined && isLoopbackUrl(canonical);
   return {
     define: uiPreview
       ? { "import.meta.env.APP_URL": JSON.stringify("") }
-      : frontendUrl
-        ? { "import.meta.env.APP_URL": JSON.stringify(frontendUrl) }
+      : bakedUrl
+        ? { "import.meta.env.APP_URL": JSON.stringify(bakedUrl) }
         : {},
     build: uiPreview ? { outDir: "dist/ui-preview" } : {},
     plugins: lazyPlugins(() => [
@@ -155,7 +172,9 @@ export default defineConfig(({ mode, command }) => {
       }),
       react(),
       uiPreview && previewContractPlugin(),
+      alchemyManaged && alchemyAppUrlPlugin(),
       !uiPreview &&
+        !alchemyManaged &&
         cloudflare({
           inspectorPort: 9230,
           viteEnvironment: { name: "frontend" },

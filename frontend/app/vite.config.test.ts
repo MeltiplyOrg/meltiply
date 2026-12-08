@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, PluginOption } from "vite";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import viteConfig from "./vite.config";
@@ -67,6 +67,83 @@ function invoke(
 }
 
 afterEach(() => vi.unstubAllEnvs());
+
+function flattenPlugins(option: PluginOption): Plugin[] {
+  if (Array.isArray(option)) return option.flatMap(flattenPlugins);
+  return option && "name" in option ? [option] : [];
+}
+
+async function alchemyDefine(plugins: Plugin[], appUrl: string) {
+  const plugin = plugins.find((candidate) => candidate.name === "meltiply-alchemy-app-url");
+  const hook = plugin?.config;
+  const handler = hook && "handler" in hook ? hook.handler : hook;
+  const result = await handler?.call(
+    {} as never,
+    { define: { "import.meta.env.VITE_APP_URL": JSON.stringify(appUrl) } },
+    { command: "build", mode: "test" },
+  );
+  return result?.define;
+}
+
+async function resolveBuild(appUrl: string, alchemyInjected: boolean) {
+  vi.stubEnv("APP_URL", alchemyInjected ? "https://ambient.example.test" : appUrl);
+  vi.stubEnv("ALCHEMY_CLOUDFLARE_VITE_INJECTED", alchemyInjected ? "1" : undefined);
+  const config = viteConfig({ command: "build", mode: "test" });
+  const plugins = flattenPlugins(config.plugins);
+  return {
+    define: { ...config.define, ...(await alchemyDefine(plugins, appUrl)) },
+    hasCloudflarePlugin: plugins.some(({ name }) => name.startsWith("vite-plugin-cloudflare")),
+  };
+}
+
+describe("Alchemy-managed builds", () => {
+  it("keeps the Cloudflare plugin for Vite+ commands", async () => {
+    expect((await resolveBuild("https://app.example.test", false)).hasCloudflarePlugin).toBe(true);
+  });
+
+  it("leaves the Cloudflare plugin to Alchemy when Alchemy injects its own", async () => {
+    expect((await resolveBuild("https://app.example.test", true)).hasCloudflarePlugin).toBe(false);
+  });
+
+  it.each([
+    "https://app.meltiply.com",
+    "http://128.0.0.1:3000",
+    "http://localhost.example.com",
+    "http://[::ffff:128.0.0.1]:3000",
+    "http://[::2]:3000",
+  ])("bakes the declared APP_URL %s instead of the ambient one", async (appUrl) => {
+    expect((await resolveBuild(appUrl, true)).define).toEqual({
+      "import.meta.env.APP_URL": JSON.stringify(appUrl),
+    });
+  });
+
+  it("bakes no APP_URL when Alchemy declares none", async () => {
+    expect((await resolveBuild("", true)).define).toEqual({});
+  });
+
+  it.each([
+    "http://localhost:3000",
+    "http://LOCALHOST:3000",
+    "http://localhost.:3000",
+    "http://sub.localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://127.2:3000",
+    "http://127.255.255.254:3000",
+    "http://[::1]:3000",
+    "http://[0:0:0:0:0:0:0:1]:3000",
+    "http://[::ffff:127.0.0.1]:3000",
+    "http://[::ffff:127.255.255.255]:3000",
+    "http://[::ffff:7f00:0]:3000",
+  ])("never bakes the loopback APP_URL %s into an Alchemy bundle", async (appUrl) => {
+    expect((await resolveBuild(appUrl, true)).define).toEqual({});
+  });
+
+  it("keeps a loopback APP_URL for local Vite+ builds", async () => {
+    expect((await resolveBuild("http://127.0.0.1:3000", false)).define).toEqual({
+      "import.meta.env.APP_URL": '"http://127.0.0.1:3000"',
+    });
+  });
+});
 
 describe("canonical frontend origin middleware", () => {
   it("308: redirects alternate-host HTML navigation to the canonical origin", async () => {

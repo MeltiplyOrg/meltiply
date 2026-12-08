@@ -188,6 +188,34 @@ adoption.
 Alchemy test harness (`bun run --filter @meltiply/state-worker test`), without
 using `workers/state/wrangler.jsonc`.
 
+## Frontends
+
+The stack declares `FrontendApp` (the app SPA with its Worker, bound to
+`ApiWorker` as `API`) and `PublicSite` (the static public site), and exports them
+as `frontendApp` and `publicSite`. Both are in
+[`infra/alchemy/frontends.ts`](../infra/alchemy/frontends.ts).
+
+Names are `meltiply-frontend-<stage>` and `meltiply-public-<stage>`, except the
+production public site, which is `meltiply-public`. A `dev_*` stage uses the same
+DNS-safe suffix as the other Workers, for example
+`meltiply-frontend-dev-openbot-e52f9746` for `dev_openbot`.
+
+`MeltiplyStackConfig.frontends` holds `version` and the optional `appUrl` and
+`publicSiteUrl`. A change to either URL rebuilds the sites that use it. Alchemy
+builds ignore `APP_URL` and `PUBLIC_SITE_URL` from the deploy environment and the
+root `.env`.
+
+Both URLs are unset by default. The app then uses its own origin, and the public
+site links to `https://app.meltiply.com`. The app sends its API requests to
+`appUrl`, so do not copy `api.appUrl` into it unless that URL serves this stage.
+
+The app ignores a loopback `appUrl`. Outside `alchemy dev`, the public site
+ignores loopback values for both URLs.
+
+Keep the `meltiply:unbundled-node-prerender` plugin in
+`frontend/public/astro.config.mjs`. Without it, `alchemy dev` can start with every
+public page blank.
+
 ## Offline verification
 
 These checks run without Cloudflare credentials:
@@ -206,7 +234,8 @@ validation, redaction of the test password, exact queue topology parity, both
 diff, conflict, adoption, and idempotent-delete behavior, Automation Worker
 naming/bindings/crons/CPU limits, secret-to-`secret_text` lowering, consumer
 dependency ordering, API Worker bindings/secrets/invariants, API health from the in-memory local
-worker, and deploy/destroy without a Docker build.
+worker, and deploy/destroy without a Docker build. It also builds both
+frontends and uploads them to an in-process stand-in for the Cloudflare API.
 
 ## Deferred live Cloudflare verification
 

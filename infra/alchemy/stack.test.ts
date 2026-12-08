@@ -1,12 +1,20 @@
-import { expect } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import * as Test from "@alchemy.run/test/Bun";
+import * as Alchemy from "alchemy";
 import { inMemoryState } from "alchemy";
 import * as Effect from "effect/Effect";
 
 import { defaultApiWorkerConfig, apiWorkerName } from "./api-worker";
 import { automationWorkerName, defaultAutomationWorkerConfig } from "./automation-worker";
+import { defaultFrontendsConfig } from "./frontends";
 import { parseStageName } from "./stages";
-import { defaultMeltiplyStackConfig, makeMeltiplyStack, meltiplyProviders } from "./stack";
+import {
+  defaultMeltiplyStackConfig,
+  makeMeltiplyStack,
+  meltiplyProviders,
+  meltiplyResources,
+} from "./stack";
+import { planForTest, propsOf, resourceFqn } from "./test-support/plan-test";
 
 process.env.MELTIPLY_AUTHENTICATED_DATABASE_URL =
   "postgres://meltiply_rls:test-secret-password@db.example.com:5432/meltiply";
@@ -26,6 +34,7 @@ const testStackConfig = {
   ...defaultMeltiplyStackConfig,
   automation: { ...defaultAutomationWorkerConfig, localDevMode: "external" as const },
   api: { ...defaultApiWorkerConfig, localDevMode: "external" as const },
+  frontends: { ...defaultFrontendsConfig, localDevMode: "external" as const },
 };
 
 const devHarness = makeHarness("dev_openbot");
@@ -45,6 +54,8 @@ devHarness.test(
       );
       expect(output.automationWorker.crons).toEqual(["0 * * * *", "0 0 * * *"]);
       expect(output.apiWorker.workerName).toBe(apiWorkerName(parseStageName("dev_openbot")));
+      expect(output.frontendApp.workerName).toBe("meltiply-frontend-dev-openbot-e52f9746");
+      expect(output.publicSite.workerName).toBe("meltiply-public-dev-openbot-e52f9746");
       expect(output.hyperdrive.authenticated.caching.disabled).toBe(true);
       expect(output.hyperdrive.system.caching.disabled).toBe(true);
       expect(output.hyperdrive.authenticated.originConnectionLimit).toBe(20);
@@ -86,6 +97,8 @@ stagingHarness.test(
       expect(output.stateWorker.workerName).toBe("meltiply-state");
       expect(output.automationWorker.workerName).toBe("meltiply-automation");
       expect(output.apiWorker.workerName).toBe("meltiply-api");
+      expect(output.frontendApp.workerName).toBe("meltiply-frontend-staging");
+      expect(output.publicSite.workerName).toBe("meltiply-public-staging");
     } finally {
       yield* stagingHarness.destroy(stack, { stage: "staging" });
     }
@@ -119,5 +132,57 @@ attachHarness.test(
       yield* attachHarness.destroy(stack, { stage: "dev_openbot" });
     }
   }),
+  { timeout: 30_000 },
+);
+
+const deploySecrets = [
+  "AUTH_SETUP_SECRET",
+  "BETTER_AUTH_SECRET",
+  "R2_ACCESS_KEY_ID",
+  "R2_SECRET_ACCESS_KEY",
+  "TOKEN_ENCRYPTION_KEY",
+];
+const previousSecrets = deploySecrets.map((name) => [name, process.env[name]] as const);
+
+beforeAll(() => {
+  for (const name of deploySecrets) process.env[name] = "0".repeat(32);
+});
+
+afterAll(() => {
+  for (const [name, value] of previousSecrets) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+});
+
+const loopbackUrl = "http://localhost:5173";
+const loopbackConfig = {
+  ...testStackConfig,
+  frontends: { ...testStackConfig.frontends, appUrl: loopbackUrl },
+};
+
+const resourcesAs = (dev: boolean) =>
+  Effect.gen(function* () {
+    const context = yield* Alchemy.AlchemyContext;
+    return yield* meltiplyResources(loopbackConfig, () => Effect.void).pipe(
+      Effect.provideService(Alchemy.AlchemyContext, { ...context, dev }),
+    );
+  }).pipe(Effect.orDie);
+
+const planHarness = makeHarness("dev_openbot");
+
+planHarness.test.provider(
+  "wires both frontends and drops a loopback app URL from the public site outside dev",
+  (stack) =>
+    Effect.gen(function* () {
+      const deployed = yield* planForTest(stack, resourcesAs(false));
+      const app = propsOf(deployed.resources["FrontendApp"]).env;
+      expect(resourceFqn(app?.API)).toBe("ApiWorker");
+      expect(app?.VERSION).toBe(defaultFrontendsConfig.version);
+      expect(propsOf(deployed.resources["PublicSite"]).env?.APP_URL).toBe("");
+
+      const local = yield* planForTest(stack, resourcesAs(true));
+      expect(propsOf(local.resources["PublicSite"]).env?.APP_URL).toBe(loopbackUrl);
+    }),
   { timeout: 30_000 },
 );

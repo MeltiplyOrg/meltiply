@@ -503,3 +503,17 @@ test("jsdom resolves an undici version inside its declared range", () => {
     `jsdom undici ${resolved[1]} does not satisfy ${declared[1]}`,
   );
 });
+
+test("the public site leaves the Node prerender environment unbundled in dev", async () => {
+  const { default: config } = await import("../frontend/public/astro.config.mjs");
+  const plugin = config.vite.plugins
+    .flat()
+    .find((candidate) => candidate.name === "meltiply:unbundled-node-prerender");
+
+  assert.equal(plugin?.apply, "serve");
+  assert.equal(plugin.enforce, "pre");
+  assert.deepEqual(plugin.configEnvironment("prerender"), {
+    optimizeDeps: { noDiscovery: true, include: [] },
+  });
+  assert.equal(plugin.configEnvironment("ssr"), undefined);
+});

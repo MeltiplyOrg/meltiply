@@ -48,6 +48,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.18.0"
+      - name: Reject vendored agent skills
+        run: node --test lint/vendored-skills.test.mjs
       - name: Scan full history for secrets
         run: |
           ./scripts/ci/install-quality-tool.sh gitleaks

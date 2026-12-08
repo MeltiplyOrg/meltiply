@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
@@ -302,17 +301,6 @@ test("motion stays on the v14 line without deprecated animation APIs", () => {
     offenders,
     [],
     `Use motion/react and current non-deprecated Motion APIs: ${offenders.join(", ")}`,
-  );
-});
-
-test("agent skills are not vendored", () => {
-  assert.equal(
-    execFileSync("git", ["ls-files", ".agents", ".claude/skills"], {
-      cwd: repositoryRoot,
-      encoding: "utf8",
-    }),
-    "",
-    "Install generic skills in your agent tool, not here; narrow this contract before adding a Meltiply-only skill",
   );
 });
 

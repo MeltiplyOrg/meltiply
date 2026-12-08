@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { test } from "node:test";
@@ -128,6 +128,41 @@ test("documentation-only PRs keep application and image lanes skipped", (t) => {
     ),
     "frontend=false\ncloudflare=false\nselfhost=false\n",
   );
+});
+
+test("skill-only PRs skip every lane, so the always-run baseline job rejects them", (t) => {
+  const guard = "lint/vendored-skills.test.mjs";
+  const workflow = readFileSync(resolve(root, ".github/workflows/ci.yml"), "utf8");
+  const baseline = workflow.match(/^ {2}baseline:\n(?:(?: {4}.*)?\n)+/mu)?.[0] ?? "";
+  assert.doesNotMatch(baseline, /^ {4}(?:if|needs):/mu);
+  assert.match(
+    baseline,
+    /^ {6}- name: Reject vendored agent skills\n {8}run: node --test lint\/vendored-skills\.test\.mjs\n {6}- /mu,
+  );
+  for (const path of [".agents/skills/pr/SKILL.md", ".claude/skills"]) {
+    const repo = fixture(t);
+    mkdirSync(resolve(repo.dir, "lint"));
+    copyFileSync(resolve(root, guard), resolve(repo.dir, guard));
+    repo.git("add", ".");
+    repo.git("commit", "-qm", "guard");
+    const base = repo.git("rev-parse", "HEAD");
+    const runGuard = () =>
+      spawnSync(process.execPath, [guard], {
+        cwd: repo.dir,
+        encoding: "utf8",
+        env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+      });
+    assert.equal(runGuard().status, 0, path);
+    const head = repo.commit(path);
+    assert.equal(
+      repo.route({ pull_request: { base: { sha: base }, head: { sha: head } } }, "pull_request"),
+      "frontend=false\ncloudflare=false\nselfhost=false\n",
+      path,
+    );
+    const rejected = runGuard();
+    assert.equal(rejected.status, 1, path);
+    assert.match(rejected.stdout, /Install generic skills/u, path);
+  }
 });
 
 test("renames out of a lane and deletions still schedule that lane", (t) => {

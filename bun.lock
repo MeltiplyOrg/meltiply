@@ -340,9 +340,11 @@
       "name": "@meltiply/state-worker",
       "version": "1.0.0-target.0",
       "dependencies": {
+        "@alchemy.run/cloudflare": "2.0.0-beta.88",
         "@meltiply/contracts": "workspace:*",
         "@meltiply/domain": "workspace:*",
         "@meltiply/observability": "workspace:*",
+        "alchemy": "2.0.0-beta.88",
         "effect": "4.2.0",
       },
       "devDependencies": {

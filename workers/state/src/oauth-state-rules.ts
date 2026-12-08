@@ -10,26 +10,9 @@ import type {
 } from "@meltiply/contracts";
 import { isPlatform } from "@meltiply/domain";
 
-export interface OAuthSelectionRecord {
-  readonly account_ids: ReadonlyArray<string>;
-  claim?: {
-    readonly brand_profile_id: string;
-    readonly expires_at: number;
-    readonly idempotency_key: string;
-    readonly token: string;
-  };
-  completed_account_id?: string;
-  completed_brand_profile_id?: string;
-  completed_idempotency_key?: string;
-  expires_at: number;
-  readonly id: string;
-  readonly organization_id: string;
-  pinned_account_id?: string;
-  readonly platform: string;
-  ready: boolean;
-  status: "pending" | "completed" | "cancelled";
-  readonly user_id: string;
-}
+import type { OAuthSelectionRecord, OAuthStateStorageEntry } from "./oauth-state-storage-entry";
+
+export type { OAuthSelectionRecord } from "./oauth-state-storage-entry";
 
 export const SELECTION_EVIDENCE_RETENTION_MS = 10 * 60 * 1_000;
 export const MAX_SELECTION_CANDIDATES = 1_000;
@@ -110,7 +93,7 @@ export function planCandidateAppend(
   candidates: ReadonlyArray<OAuthSelectionCandidate>,
   maxCandidates: number = MAX_SELECTION_CANDIDATES,
 ): Effect.Effect<
-  { entries: Record<string, unknown>; updated: OAuthSelectionRecord },
+  { entries: Record<string, OAuthStateStorageEntry>; updated: OAuthSelectionRecord },
   InvalidOAuthStateError
 > {
   if (!record || record.ready || record.status !== "pending") {
@@ -122,7 +105,7 @@ export function planCandidateAppend(
   }
   const newAccountIds: string[] = [];
   const seenAccountIds = new Set(record.account_ids);
-  const entries: Record<string, unknown> = {};
+  const entries: Record<string, OAuthStateStorageEntry> = {};
   for (const candidate of candidates) {
     if (!candidate.account.id || candidate.account.id.length > 255) {
       return Effect.fail(

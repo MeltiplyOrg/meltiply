@@ -412,6 +412,10 @@ ruleTester.run("meltiply/no-worker-effect-run", rule("no-worker-effect-run"), {
       filename: `${repositoryRoot}workers/state/src/index.ts`,
     },
     {
+      code: "Effect.runPromise(program);",
+      filename: `${repositoryRoot}workers/state/src/selfhost.ts`,
+    },
+    {
       code: "Effect.runPromiseExit(program);",
       filename: `${repositoryRoot}workers/api/src/effect/runtime.ts`,
     },

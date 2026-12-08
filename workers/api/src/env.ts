@@ -7,11 +7,8 @@ import {
   type WorkerEnvironment,
 } from "@meltiply/domain";
 import { mailSenderConfiguration } from "@meltiply/domain/mail-content";
-import type { OAuthStateCoordinatorStub } from "@meltiply/contracts";
-
+import type { OAuthStateNamespace } from "./oauth-state-client";
 import type { ResolvedActor } from "./actor-types";
-
-export interface OAuthStateStub extends Rpc.DurableObjectBranded, OAuthStateCoordinatorStub {}
 
 export interface AutomationRelayStub {
   relayOutbox(): Promise<{
@@ -53,7 +50,7 @@ export interface ApiWorkerEnv extends Partial<Record<ProviderOriginSetting, stri
   INSTAGRAM_CLIENT_SECRET?: string;
   INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED?: string;
   INSTAGRAM_LIVE_ACCEPTED?: string;
-  OAUTH_STATE?: DurableObjectNamespace<OAuthStateStub>;
+  OAUTH_STATE?: OAuthStateNamespace;
   OBJECT_STORAGE_PROVIDER?: string;
   OPERATOR_HOSTNAME?: string;
   R2_ACCESS_KEY_ID?: string;

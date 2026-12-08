@@ -3,7 +3,8 @@ import { createExecutionContext } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ApiWorkerEnv, AutomationRelayStub, OAuthStateStub } from "../src/env";
+import type { ApiWorkerEnv, AutomationRelayStub } from "../src/env";
+import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
 import { createApiApp, responseErrorCode } from "../src/app";
 import worker from "../src/index";
 import { logRecords } from "./log-records";
@@ -30,7 +31,7 @@ const stagingEnv = {
   MAIL: { send: vi.fn(async () => ({ messageId: "test-message" })) },
   MAIL_FROM_ADDRESS: "no-reply@staging.example.com",
   MAIL_FROM_NAME: "Meltiply Staging",
-  OAUTH_STATE: {} as DurableObjectNamespace<OAuthStateStub>,
+  OAUTH_STATE: {} as DurableObjectNamespace<OAuthStatePromiseStub>,
   R2_ACCESS_KEY_ID: "r2-access-key",
   R2_ACCOUNT_ID: "r2-account",
   R2_BUCKET_NAME: "assets",

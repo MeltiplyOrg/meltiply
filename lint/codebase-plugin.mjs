@@ -17,6 +17,7 @@ const sessionAdvisoryLockPattern = /\bpg_(?:try_)?advisory_lock\s*\(/i;
 const workerEffectRunAllowed = [
   "/workers/automation/src/effect/boundary.ts",
   "/workers/state/src/index.ts",
+  "/workers/state/src/selfhost.ts",
   "/workers/api/src/effect/runtime.ts",
   "/workers/api/src/current-user.ts",
   "/workers/api/src/reporting-routes.ts",
@@ -623,7 +624,7 @@ const codebasePlugin = {
     ),
 
     "no-worker-effect-run": rule(
-      "Effect.run* in workers and packages is restricted to approved boundary adapters (effect/runtime.ts, effect/boundary.ts, or workers/state/src/index.ts).",
+      "Effect.run* in workers and packages is restricted to approved boundary adapters (effect/runtime.ts, effect/boundary.ts, or workers/state boundary adapters).",
       (context, report) => {
         const filename = filenameOf(context);
         if (

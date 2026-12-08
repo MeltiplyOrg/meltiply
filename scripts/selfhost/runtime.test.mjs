@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { parseJsonc } from "../lib/jsonc.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -43,4 +43,17 @@ test("only the runtime adapter of the self-host image imports Miniflare", async 
   for (const path of new Set(shipped))
     if (/from "miniflare"/.test(await read(path))) importers.push(path);
   assert.deepEqual(importers, ["scripts/selfhost/runtime.mjs"]);
+});
+
+test("the OAuth connection smoke loads the state bundle Wrangler emits", async () => {
+  const stateConfig = parseJsonc(
+    await read("workers/state/wrangler.jsonc"),
+    "workers/state/wrangler.jsonc",
+  );
+  const expected = `workers/state/dist/${basename(stateConfig.main, ".ts")}.js`;
+  const smoke = await read("scripts/selfhost/oauth-connection-check.ts");
+  assert.ok(
+    smoke.includes(`scriptPath: "${expected}"`),
+    `oauth-connection-check.ts must load ${expected}`,
+  );
 });

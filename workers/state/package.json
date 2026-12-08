@@ -13,9 +13,11 @@
     "types": "wrangler types worker-configuration.d.ts --env-interface WranglerEnv"
   },
   "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@meltiply/contracts": "workspace:*",
     "@meltiply/domain": "workspace:*",
     "@meltiply/observability": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
     "effect": "4.2.0"
   },
   "devDependencies": {

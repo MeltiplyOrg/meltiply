@@ -1,7 +1,9 @@
-import { fileURLToPath } from "node:url";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import type { Input } from "alchemy/Input";
 
+import * as Effect from "effect/Effect";
+import StateWorkerLive, { StateWorker } from "../../workers/state/src/index";
+import { dnsStageSuffix } from "./dns-stage";
 import type { ParsedStage } from "./stages";
 import {
   ephemeralWorkersDev,
@@ -10,14 +12,10 @@ import {
 } from "./worker-defaults";
 
 export const oauthStateClassName = "OAuthStateCoordinator";
-const stateWorkerEntry = fileURLToPath(
-  new URL("../../workers/state/src/index.ts", import.meta.url),
-);
-
 export function stateWorkerName(stage: ParsedStage) {
   if (stage.kind === "staging") return "meltiply-state";
   if (stage.kind === "production") return "meltiply-state-production";
-  return `meltiply-state-${stage.stage}`;
+  return `meltiply-state-${dnsStageSuffix(stage)}`;
 }
 
 export function oauthStateDurableObject(scriptName?: Input<string>) {
@@ -28,14 +26,18 @@ export function oauthStateDurableObject(scriptName?: Input<string>) {
 }
 
 export function stateWorkerResource(stage: ParsedStage) {
-  return Cloudflare.Worker("StateWorker", {
-    name: stateWorkerName(stage),
-    main: stateWorkerEntry,
-    compatibility: meltiplyWorkerCompatibility,
-    observability: meltiplyWorkerObservability,
-    workersDev: ephemeralWorkersDev(stage),
-    env: {
-      OAUTH_STATE: oauthStateDurableObject(),
-    },
-  });
+  return Effect.gen(function* () {
+    const worker = yield* StateWorker;
+    worker.Props = {
+      ...worker.Props,
+      name: stateWorkerName(stage),
+      compatibility: meltiplyWorkerCompatibility,
+      observability: meltiplyWorkerObservability,
+      workersDev: ephemeralWorkersDev(stage),
+      env: {
+        OAUTH_STATE: oauthStateDurableObject(),
+      },
+    };
+    return worker;
+  }).pipe(Effect.provide(StateWorkerLive));
 }

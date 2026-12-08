@@ -7,7 +7,8 @@ import type { ResolvedActor } from "../src/actor-resolution";
 import { registerNativeTracing, resetNativeTracingForTests } from "@meltiply/observability";
 import { createApiApp, responseErrorCode } from "../src/app";
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv, AutomationRelayStub, OAuthStateStub } from "../src/env";
+import type { ApiWorkerEnv, AutomationRelayStub } from "../src/env";
+import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
 import { bindingStatuses, requiresEmailVerification, validateProductionBindings } from "../src/env";
 import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 import { logRecords } from "./log-records";
@@ -47,7 +48,7 @@ const stagingEnv = {
   MAIL: { send: vi.fn(async () => ({ messageId: "test-message" })) },
   MAIL_FROM_ADDRESS: "no-reply@staging.example.com",
   MAIL_FROM_NAME: "Meltiply Staging",
-  OAUTH_STATE: {} as DurableObjectNamespace<OAuthStateStub>,
+  OAUTH_STATE: {} as DurableObjectNamespace<OAuthStatePromiseStub>,
   R2_ACCESS_KEY_ID: "r2-access-key",
   R2_ACCOUNT_ID: "r2-account",
   R2_BUCKET_NAME: "assets",

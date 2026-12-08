@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 
 import { defaultApiWorkerConfig, apiWorkerName } from "./api-worker";
 import { automationWorkerName, defaultAutomationWorkerConfig } from "./automation-worker";
+import { dnsStageSuffix } from "./dns-stage";
 import { defaultFrontendsConfig } from "./frontends";
 import { parseStageName } from "./stages";
 import {
@@ -48,7 +49,9 @@ devHarness.test(
     const output = yield* devHarness.deploy(stack, { stage: "dev_openbot" });
     try {
       expect(output.stage).toBe("dev_openbot");
-      expect(output.stateWorker.workerName).toBe("meltiply-state-dev_openbot");
+      expect(output.stateWorker.workerName).toBe(
+        `meltiply-state-${dnsStageSuffix(parseStageName("dev_openbot"))}`,
+      );
       expect(output.automationWorker.workerName).toBe(
         automationWorkerName(parseStageName("dev_openbot")),
       );

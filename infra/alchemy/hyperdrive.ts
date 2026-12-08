@@ -131,6 +131,7 @@ export function hyperdriveConnectionResources(stage: ParsedStage, urls: Hyperdri
     name: hyperdriveName("authenticated", stage),
     origin: parsePostgresOrigin(urls.authenticatedUrl, "MELTIPLY_AUTHENTICATED_DATABASE_URL"),
     caching: { disabled: true },
+    originConnectionLimit: 20,
     dev: {
       ...parsePostgresOrigin(urls.devAuthenticatedUrl, "MELTIPLY_DEV_AUTHENTICATED_DATABASE_URL"),
       sslmode: "disable" as const,
@@ -140,6 +141,7 @@ export function hyperdriveConnectionResources(stage: ParsedStage, urls: Hyperdri
     name: hyperdriveName("system", stage),
     origin: parsePostgresOrigin(urls.systemUrl, "MELTIPLY_SYSTEM_DATABASE_URL"),
     caching: { disabled: true },
+    originConnectionLimit: 20,
     dev: {
       ...parsePostgresOrigin(urls.devSystemUrl, "MELTIPLY_DEV_SYSTEM_DATABASE_URL"),
       sslmode: "disable" as const,

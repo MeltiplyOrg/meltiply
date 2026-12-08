@@ -31,6 +31,8 @@ test(
     expect(output.stage).toBe("dev_openbot");
     expect(output.hyperdrive.authenticated.caching.disabled).toBe(true);
     expect(output.hyperdrive.system.caching.disabled).toBe(true);
+    expect(output.hyperdrive.authenticated.originConnectionLimit).toBe(20);
+    expect(output.hyperdrive.system.originConnectionLimit).toBe(20);
     expect(output.hyperdrive.authenticated.dev?.host).toBe("127.0.0.1");
     expect(output.hyperdrive.system.dev?.host).toBe("127.0.0.1");
     expect(output.hyperdrive.authenticated.dev?.sslmode).toBe("disable");

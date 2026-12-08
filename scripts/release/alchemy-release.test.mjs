@@ -278,6 +278,22 @@ test("fresh plan revalidation accepts the reviewed digest and rejects drift", as
   }
 });
 
+test("pull request stage control uses trusted default-branch triggers only", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/alchemy-pr-stages.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /pull_request_target:/);
+  assert.doesNotMatch(workflow, /^ {2}pull_request:\s*$/m);
+  assert.match(workflow, /types: \[unlabeled, closed\]/);
+  assert.match(workflow, /head_sha:/);
+  assert.match(workflow, /ref: \$\{\{ inputs\.head_sha \}\}/);
+  assert.match(workflow, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
+  assert.doesNotMatch(workflow, /ref: \$\{\{ github\.event\.pull_request\./);
+  assert.match(workflow, /required-reviewer protection/);
+});
+
 test("pull request stages are canonical positive pr stages", () => {
   assert.equal(validatePullRequestStage("pr-229"), "pr-229");
   assert.deepEqual(pullRequestStageCommands(229), {

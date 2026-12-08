@@ -1,15 +1,31 @@
 name: Alchemy pull request stages
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled, closed]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Pull request stage operation
+        required: true
+        type: choice
+        options: [deploy, destroy]
+      pull_request_number:
+        description: Same-repository pull request number
+        required: true
+        type: number
+      head_sha:
+        description: Reviewed 40-character pull request head SHA; required for deploy
+        required: false
+        type: string
+  pull_request_target:
+    types: [unlabeled, closed]
 
 permissions:
   actions: read
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: alchemy-pr-stage-${{ github.event.pull_request.number }}
+  group: alchemy-pr-stage-${{ github.event_name == 'workflow_dispatch' && inputs.pull_request_number || github.event.pull_request.number }}
   cancel-in-progress: true
 
 env:
@@ -19,28 +35,78 @@ env:
 
 jobs:
   preflight:
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      ((contains(github.event.pull_request.labels.*.name, 'alchemy-pr-stage') &&
-          contains(fromJSON('["opened","synchronize","reopened","labeled"]'), github.event.action)) ||
-        github.event.action == 'closed' ||
-        (github.event.action == 'unlabeled' && github.event.label.name == 'alchemy-pr-stage'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      action: ${{ steps.configure.outputs.action }}
+      enabled: ${{ steps.configure.outputs.enabled }}
+      stage: ${{ steps.configure.outputs.stage }}
     steps:
-      - name: Verify required reviewers protect pull-request secrets
+      - name: Validate trusted pull request stage control
+        id: configure
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_NUMBER: ${{ github.event.pull_request.number }}
+          INPUT_ACTION: ${{ inputs.action }}
+          INPUT_HEAD_SHA: ${{ inputs.head_sha }}
+          INPUT_NUMBER: ${{ inputs.pull_request_number }}
         run: |
-          protected_rules="$(gh api "repos/${{ github.repository }}/environments/pull-request" --jq '[.protection_rules[] | select(.type == "required_reviewers" and ((.reviewers // []) | length > 0))] | length')"
-          test "$protected_rules" = "1"
+          set -euo pipefail
+          enabled=0
+          action=""
+          number=""
+          protection_active() {
+            local rules
+            rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/pull-request" --jq '[.protection_rules[] | select(.type == "required_reviewers" and ((.reviewers // []) | length > 0))] | length')" && [ "$rules" = "1" ]
+          }
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            action="$INPUT_ACTION"
+            number="$INPUT_NUMBER"
+            [[ "$number" =~ ^[1-9][0-9]*$ ]] || { echo "pull_request_number must be a positive integer" >&2; exit 1; }
+            [ "$action" = "deploy" ] || [ "$action" = "destroy" ] || { echo "action must be deploy or destroy" >&2; exit 1; }
+            default_branch="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')"
+            [ "$GITHUB_REF_NAME" = "$default_branch" ] || { echo "PR stage control must run from the trusted default branch" >&2; exit 1; }
+            IFS=$'\t' read -r head_repo head_sha state label_count <<< "$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" --jq '[.head.repo.full_name, .head.sha, .state, ([.labels[].name | select(. == "alchemy-pr-stage")] | length)] | @tsv')"
+            [ "$head_repo" = "$GITHUB_REPOSITORY" ] || { echo "PR stage requires a same-repository pull request" >&2; exit 1; }
+            if [ "$action" = "deploy" ]; then
+              [[ "$INPUT_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "head_sha must be a 40-character lowercase commit SHA for deploy" >&2; exit 1; }
+              [ "$state" = "open" ] || { echo "PR stage deploy requires an open pull request" >&2; exit 1; }
+              [ "$head_sha" = "$INPUT_HEAD_SHA" ] || { echo "head_sha does not match the current pull request head" >&2; exit 1; }
+              [ "$label_count" = "1" ] || { echo "PR stage deploy requires the alchemy-pr-stage label" >&2; exit 1; }
+            fi
+            protection_active || { echo "The pull-request environment lacks active required-reviewer protection" >&2; exit 1; }
+            enabled=1
+          else
+            action="destroy"
+            number="$EVENT_NUMBER"
+            if [ "$EVENT_ACTION" = "closed" ] || { [ "$EVENT_ACTION" = "unlabeled" ] && [ "$EVENT_LABEL" = "alchemy-pr-stage" ]; }; then
+              head_repo="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" --jq '.head.repo.full_name')"
+              if [ "$head_repo" = "$GITHUB_REPOSITORY" ] && protection_active; then
+                enabled=1
+              else
+                echo "Pull-request stage teardown is not configured with protected credentials; skipping."
+              fi
+            else
+              echo "This label removal does not own a pull request stage; skipping."
+            fi
+          fi
+
+          {
+            echo "action=$action"
+            echo "enabled=$enabled"
+            echo "stage=pr-$number"
+          } >>"$GITHUB_OUTPUT"
 
   stage:
     needs: preflight
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(github.event.pull_request.labels.*.name, 'alchemy-pr-stage') &&
-      contains(fromJSON('["opened","synchronize","reopened","labeled"]'), github.event.action)
+      github.event_name == 'workflow_dispatch' &&
+      inputs.action == 'deploy' &&
+      needs.preflight.outputs.enabled == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: pull-request
@@ -48,14 +114,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
-      - name: Verify the approved pull request ref is current
+          ref: ${{ inputs.head_sha }}
+      - name: Verify the reviewed pull request ref is still current
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          expected="${{ github.event.pull_request.head.sha }}"
+          expected="${{ inputs.head_sha }}"
           checked_out="$(git rev-parse HEAD)"
-          current="$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" --jq .head.sha)"
+          current="$(gh api "repos/${{ github.repository }}/pulls/${{ inputs.pull_request_number }}" --jq .head.sha)"
           test "$checked_out" = "$expected"
           test "$current" = "$expected"
       - uses: ./.github/actions/install-workspace
@@ -83,14 +149,14 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
-        run: bun x alchemy deploy --stage "pr-${{ github.event.pull_request.number }}" --yes --no-input
+        run: bun x alchemy deploy --stage "${{ needs.preflight.outputs.stage }}" --yes --no-input
 
   destroy:
     needs: preflight
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action == 'closed' ||
-        (github.event.action == 'unlabeled' && github.event.label.name == 'alchemy-pr-stage'))
+      needs.preflight.outputs.enabled == '1' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.action == 'destroy') ||
+        github.event_name == 'pull_request_target')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: pull-request
@@ -108,4 +174,4 @@ jobs:
             echo "No Cloudflare credentials are configured; skipping PR stage destroy."
             exit 0
           fi
-          bun x alchemy destroy --stage "pr-${{ github.event.pull_request.number }}" --yes --no-input
+          bun x alchemy destroy --stage "${{ needs.preflight.outputs.stage }}" --yes --no-input

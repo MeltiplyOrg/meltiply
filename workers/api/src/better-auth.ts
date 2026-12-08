@@ -1,4 +1,5 @@
 import { createBetterAuth, type BetterAuthInstance } from "@meltiply/auth";
+import { Context } from "effect";
 import { isDevelopmentEnvironment, isRequestScopedDatabasePool } from "@meltiply/domain";
 import {
   DEVICE_CLIENT_ID,
@@ -10,8 +11,8 @@ import { requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { sha256Hex } from "./crypto";
 import { allowedOriginsFor } from "./verifier-cache";
 import { mailSenderConfiguration } from "@meltiply/domain/mail-content";
-import { createCloudflareMailSender } from "./mail";
 import { authPolicyHandler } from "./auth-policy";
+import { Database, OutboundMail, type DatabaseBinding } from "./bindings";
 import { lazySystemPoolFor } from "./database-module";
 import { clonedStringField } from "./request-json";
 
@@ -20,7 +21,7 @@ let betterAuthCached:
       baseURL: string | undefined;
       databaseConnectionString: string | undefined;
       environment: ApiWorkerEnv["ENVIRONMENT"];
-      mailBinding: SendEmail | undefined;
+      mailBinding: unknown;
       mailFromAddress: string | undefined;
       mailFromName: string | undefined;
       origins: string;
@@ -40,7 +41,12 @@ interface RateLimitHitRow extends Record<string, unknown> {
   retry_after: number | null;
 }
 
-export async function betterAuthFor(env: ApiWorkerEnv): Promise<BetterAuthInstance> {
+export async function betterAuthFor(
+  env: ApiWorkerEnv,
+  bindings: Context.Context<Database | OutboundMail>,
+): Promise<BetterAuthInstance> {
+  const databaseBinding = Context.get(bindings, Database);
+  const mail = Context.get(bindings, OutboundMail);
   const isLocalOrTest = isDevelopmentEnvironment(env.ENVIRONMENT);
   const requestOwnedPool = isRequestScopedDatabasePool(env);
   const secret =
@@ -50,13 +56,15 @@ export async function betterAuthFor(env: ApiWorkerEnv): Promise<BetterAuthInstan
   if (!secret) {
     throw new Error("BETTER_AUTH_SECRET must be configured in staging and production");
   }
+  if (!isLocalOrTest && secret.length < 32) {
+    throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters");
+  }
   const baseURL = env.APP_URL?.trim() || undefined;
   const deviceVerification = deviceVerificationUri(env);
   const origins = `${baseURL ?? ""}\n${env.ALLOWED_ORIGINS?.trim() || ""}`;
   const requireEmailVerification = requiresEmailVerification(env);
   const senderAddress = mailSenderConfiguration(env);
-  const mailUsable =
-    senderAddress !== undefined && env.MAIL !== undefined && typeof env.MAIL.send === "function";
+  const mailUsable = senderAddress !== undefined && mail.bound;
 
   if (requireEmailVerification && !mailUsable) {
     throw new Error(
@@ -64,7 +72,7 @@ export async function betterAuthFor(env: ApiWorkerEnv): Promise<BetterAuthInstan
     );
   }
 
-  const databaseConnectionString = env.DB_SYSTEM?.connectionString;
+  const databaseConnectionString = databaseBinding.system?.connectionString;
   if (
     !requestOwnedPool &&
     betterAuthCached &&
@@ -74,7 +82,7 @@ export async function betterAuthFor(env: ApiWorkerEnv): Promise<BetterAuthInstan
     betterAuthCached.environment === env.ENVIRONMENT &&
     betterAuthCached.requireEmailVerification === requireEmailVerification &&
     betterAuthCached.databaseConnectionString === databaseConnectionString &&
-    betterAuthCached.mailBinding === env.MAIL &&
+    betterAuthCached.mailBinding === mail.identity &&
     betterAuthCached.mailFromAddress === senderAddress?.email &&
     betterAuthCached.mailFromName === senderAddress?.name &&
     betterAuthCached.setupSecret === env.AUTH_SETUP_SECRET
@@ -83,9 +91,10 @@ export async function betterAuthFor(env: ApiWorkerEnv): Promise<BetterAuthInstan
   }
 
   const trustedOrigins = Array.from(allowedOriginsFor(env));
-  const database = await lazySystemPoolFor(env);
+  const database = await lazySystemPoolFor(databaseBinding);
   const auth = authPolicyHandler(
     env,
+    databaseBinding,
     await createBetterAuth({
       baseURL,
       database,
@@ -105,7 +114,7 @@ export async function betterAuthFor(env: ApiWorkerEnv): Promise<BetterAuthInstan
       ...(mailUsable
         ? {
             email: {
-              send: createCloudflareMailSender(env.MAIL, senderAddress).send,
+              send: mail.sender.send,
             },
           }
         : {}),
@@ -120,7 +129,7 @@ export async function betterAuthFor(env: ApiWorkerEnv): Promise<BetterAuthInstan
       baseURL,
       databaseConnectionString,
       environment: env.ENVIRONMENT,
-      mailBinding: env.MAIL,
+      mailBinding: mail.identity,
       mailFromAddress: senderAddress?.email,
       mailFromName: senderAddress?.name,
       origins,
@@ -172,12 +181,12 @@ const EMAIL_RATE_LIMIT_ACTIONS = new Set([
 ]);
 
 async function authRateLimitHit(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   action: string,
   subject: string,
   rule: AuthRateLimitRule,
 ): Promise<number | null> {
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   const client = await pool.connect();
   try {
     const result = await client.query<RateLimitHitRow>(
@@ -198,7 +207,7 @@ function clientIp(request: Request): string | undefined {
 }
 
 export async function checkAuthRateLimit(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   action: AuthRateLimitAction,
   request: Request,
 ): Promise<AuthRateLimitResult> {
@@ -207,14 +216,19 @@ export async function checkAuthRateLimit(
   const ipSubject = `ip:${await sha256Hex(ip ?? "unknown")}`;
 
   if (action === "device-token") {
-    const callerRetryAfter = await authRateLimitHit(env, action, ipSubject, DEVICE_TOKEN_IP_RULE);
+    const callerRetryAfter = await authRateLimitHit(
+      database,
+      action,
+      ipSubject,
+      DEVICE_TOKEN_IP_RULE,
+    );
     if (callerRetryAfter !== null) {
       return { retryAfterSeconds: callerRetryAfter, status: "limited" };
     }
     const deviceCode = await clonedStringField(request, "device_code");
     if (deviceCode) {
       const deviceRetryAfter = await authRateLimitHit(
-        env,
+        database,
         action,
         `device:${await sha256Hex(deviceCode)}`,
         rule,
@@ -235,7 +249,7 @@ export async function checkAuthRateLimit(
   }
   subjects.push({ rule, subject: ipSubject });
   for (const { rule: subjectRule, subject } of subjects) {
-    const retryAfterSeconds = await authRateLimitHit(env, action, subject, subjectRule);
+    const retryAfterSeconds = await authRateLimitHit(database, action, subject, subjectRule);
     if (retryAfterSeconds !== null) {
       return { retryAfterSeconds, status: "limited" };
     }

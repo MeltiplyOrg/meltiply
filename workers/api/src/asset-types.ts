@@ -13,6 +13,7 @@ import type { StorageService } from "@meltiply/storage";
 
 import type { CoreApiError } from "./api-errors";
 import type { ApiWorkerEnv } from "./env";
+import type { Database } from "./bindings";
 
 type Schemas = components["schemas"];
 
@@ -118,8 +119,8 @@ export type AssetServiceError =
 export type BoundAssetApiService = {
   [K in keyof AssetApiService]: AssetApiService[K] extends (
     ...args: infer Args
-  ) => Effect.Effect<infer Value, infer ServiceError, StorageService>
-    ? (...args: Args) => Effect.Effect<Value, ServiceError>
+  ) => Effect.Effect<infer Value, infer ServiceError, infer Services>
+    ? (...args: Args) => Effect.Effect<Value, ServiceError, Exclude<Services, StorageService>>
     : AssetApiService[K];
 };
 
@@ -129,7 +130,7 @@ export interface AssetApiService {
     session: SessionClaims,
     sessionId: string,
     idempotencyKey: string,
-  ): Effect.Effect<{ replayed: boolean }, AssetServiceError, StorageService>;
+  ): Effect.Effect<{ replayed: boolean }, AssetServiceError, Database | StorageService>;
   completeUploadSession(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -137,39 +138,47 @@ export interface AssetApiService {
     input: Schemas["CompleteUploadRequest"],
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<AssetResult, AssetServiceError, StorageService>;
+  ): Effect.Effect<AssetResult, AssetServiceError, Database | StorageService>;
   createUploadPartUrls(
     env: ApiWorkerEnv,
     session: SessionClaims,
     sessionId: string,
     input: Schemas["CreateUploadPartsRequest"],
     idempotencyKey: string,
-  ): Effect.Effect<Schemas["CreateUploadPartsResponse"], AssetServiceError, StorageService>;
+  ): Effect.Effect<
+    Schemas["CreateUploadPartsResponse"],
+    AssetServiceError,
+    Database | StorageService
+  >;
   createUploadSession(
     env: ApiWorkerEnv,
     session: SessionClaims,
     input: Schemas["CreateUploadSessionRequest"],
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<UploadSessionResult, AssetServiceError, StorageService>;
+  ): Effect.Effect<UploadSessionResult, AssetServiceError, Database | StorageService>;
   getAsset(
     env: ApiWorkerEnv,
     session: SessionClaims,
     assetId: string,
-  ): Effect.Effect<Schemas["Asset"], AssetServiceError>;
+  ): Effect.Effect<Schemas["Asset"], AssetServiceError, Database>;
   getAssetDownloadUrl(
     env: ApiWorkerEnv,
     session: SessionClaims,
     assetId: string,
-  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError, StorageService>;
+  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError, Database | StorageService>;
   getAssetPreviewUrl(
     env: ApiWorkerEnv,
     session: SessionClaims,
     assetId: string,
-  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError, StorageService>;
+  ): Effect.Effect<Schemas["SignedUrlResponse"], AssetServiceError, Database | StorageService>;
   getUploadSession(
     env: ApiWorkerEnv,
     session: SessionClaims,
     sessionId: string,
-  ): Effect.Effect<Schemas["UploadSessionDetailResponse"], AssetServiceError, StorageService>;
+  ): Effect.Effect<
+    Schemas["UploadSessionDetailResponse"],
+    AssetServiceError,
+    Database | StorageService
+  >;
 }

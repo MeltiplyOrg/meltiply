@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import type { JwtIdentity } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
@@ -6,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-p
 import { createThreadsAdapter, ProviderRegistry } from "@meltiply/providers";
 import { createApiApp } from "../src/app";
 import { authenticatedPoolFor, systemPoolFor } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 type Schemas = components["schemas"];
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -21,7 +22,7 @@ const env = {
   APP_URL: "http://localhost:3000",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 let profileId: string;
 const organizationId = randomUUID();
 const foreignOrganizationId = randomUUID();
@@ -92,11 +93,11 @@ function request(path: string, method = "GET", body?: unknown, key = randomUUID(
 }
 
 beforeAll(async () => {
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     "INSERT INTO organizations (id, name, slug) VALUES ($1, 'Queue regression', $2)",
     [organizationId, `queue-${organizationId}`],
   );
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     "INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'editor'), ($1, $4, 'viewer')",
     [
       organizationId,
@@ -105,11 +106,11 @@ beforeAll(async () => {
       members.auth_user_local_delta.userId,
     ],
   );
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     "INSERT INTO organizations (id, name, slug) VALUES ($1, 'Foreign Queue regression', $2)",
     [foreignOrganizationId, `queue-${foreignOrganizationId}`],
   );
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     "INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin')",
     [foreignOrganizationId, members.auth_user_local_alpha.userId],
   );
@@ -120,7 +121,7 @@ beforeAll(async () => {
   expect(response.status).toBe(201);
   const profile: Schemas["BrandProfile"] = await response.json();
   profileId = profile.id;
-  const channel = await systemPoolFor(env).query<{ id: string }>(
+  const channel = await systemPoolFor(databaseOf(env)).query<{ id: string }>(
     `INSERT INTO platform_accounts (org_id, brand_profile_id, platform, platform_user_id, display_name, access_token, scopes, connection_status)
      SELECT org_id, id, 'threads', $2, 'Queue HTTP Channel', 'queue-fixture-no-provider-call', ARRAY['publish'], 'connected'
      FROM brand_profiles WHERE id = $1 RETURNING id`,
@@ -129,11 +130,12 @@ beforeAll(async () => {
   channelId = channel.rows[0]!.id;
 });
 afterAll(async () => {
-  await systemPoolFor(env).query("DELETE FROM organizations WHERE id = ANY($1::uuid[])", [
-    [organizationId, foreignOrganizationId],
-  ]);
-  await authenticatedPoolFor(env).end();
-  await systemPoolFor(env).end();
+  await systemPoolFor(databaseOf(env)).query(
+    "DELETE FROM organizations WHERE id = ANY($1::uuid[])",
+    [[organizationId, foreignOrganizationId]],
+  );
+  await authenticatedPoolFor(databaseOf(env)).end();
+  await systemPoolFor(databaseOf(env)).end();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -295,7 +297,7 @@ describe("durable publishing Queues through authenticated HTTP", () => {
       scheduled_at: "2026-10-26T10:00:00Z",
     });
     expect(scheduled.status).toBe(200);
-    const locker = await systemPoolFor(env).connect();
+    const locker = await systemPoolFor(databaseOf(env)).connect();
     let assignment: Promise<Schemas["Post"]> | undefined;
     try {
       await locker.query("BEGIN");
@@ -303,7 +305,7 @@ describe("durable publishing Queues through authenticated HTTP", () => {
       await locker.query("SELECT id FROM distributions WHERE post_id = $1 FOR UPDATE", [post.id]);
       assignment = enqueue(post.id, plan.id);
       await vi.waitFor(async () => {
-        const waiting = await systemPoolFor(env).query<{ blocked: boolean }>(
+        const waiting = await systemPoolFor(databaseOf(env)).query<{ blocked: boolean }>(
           "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))) AS blocked",
           [process.rows[0]!.pid],
         );

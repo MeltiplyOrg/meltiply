@@ -5,7 +5,7 @@ import type { Hono } from "hono";
 import { CoreApiError } from "./api-errors";
 import { resolveOperatorDistribution } from "./contract/operator";
 import { registerMutation } from "./contract/register";
-import type { ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 import type { OperatorReconciliationService } from "./operator-resolution";
 
 export interface OperatorRouteDependencies {

@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { createHyperdrivePool } from "@meltiply/database";
 import type { JwtIdentity } from "@meltiply/auth";
@@ -6,7 +7,7 @@ import type { Hono } from "hono";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createApiApp } from "../src/app";
 import { systemPoolFor } from "../src/database";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../src/env";
+import type { ApiRuntimeEnv, ApiWorkerEnvironment } from "../src/bindings";
 import { sha256Hex } from "../src/crypto";
 
 const baseSystemConnectionString = integrationDatabaseUrl(
@@ -94,18 +95,18 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await systemPoolFor(env()).query(
+  await systemPoolFor(databaseOf(env())).query(
     `TRUNCATE ${truncatedTables.map((table) => `"${table}"`).join(", ")}`,
   );
 });
 
 afterAll(async () => {
-  await systemPoolFor(env()).end();
+  await systemPoolFor(databaseOf(env())).end();
   await adminPool.query(`DROP SCHEMA ${schema} CASCADE`);
   await adminPool.end();
 });
 
-function env(): ApiWorkerEnv {
+function env(): ApiRuntimeEnv {
   return {
     ALLOWED_ORIGINS: authOrigin,
     APP_URL: authOrigin,
@@ -115,7 +116,7 @@ function env(): ApiWorkerEnv {
     DB_SYSTEM: { connectionString: systemConnectionString } as Hyperdrive,
     ENVIRONMENT: "test",
     VERSION: "1.0.0-target.0",
-  } satisfies ApiWorkerEnv;
+  } satisfies ApiRuntimeEnv;
 }
 
 function appWith(identities: Record<string, JwtIdentity>) {
@@ -207,7 +208,7 @@ async function progressOf(response: Response): Promise<OnboardingProgressBody> {
 }
 
 async function sharedWorkspace(): Promise<{ id: string; name: string } | undefined> {
-  const result = await systemPoolFor(env()).query<{ id: string; name: string }>(
+  const result = await systemPoolFor(databaseOf(env())).query<{ id: string; name: string }>(
     "SELECT id, name FROM organizations WHERE is_shared",
   );
   return result.rows[0];
@@ -235,7 +236,7 @@ describe("first-run bootstrap through the auth surface", () => {
   it("applies the chosen Workspace name to the single canonical Workspace and resumes onboarding", async () => {
     const { app, token } = await bootstrapOwner();
 
-    const authUser = await systemPoolFor(env()).query<{ name: string }>(
+    const authUser = await systemPoolFor(databaseOf(env())).query<{ name: string }>(
       `SELECT name FROM "user" WHERE email = $1`,
       [owner.email],
     );
@@ -243,7 +244,7 @@ describe("first-run bootstrap through the auth surface", () => {
 
     const workspace = await sharedWorkspace();
     expect(workspace?.name).toBe(owner.workspaceName);
-    const ownerCount = await systemPoolFor(env()).query<{ count: string }>(
+    const ownerCount = await systemPoolFor(databaseOf(env())).query<{ count: string }>(
       "SELECT count(*)::text AS count FROM users WHERE installation_owner",
     );
     expect(ownerCount.rows[0]?.count).toBe("1");
@@ -291,7 +292,7 @@ describe("first-run bootstrap through the auth surface", () => {
       expect(response.status).toBe(400);
     }
 
-    const accounts = await systemPoolFor(env()).query<{ count: string }>(
+    const accounts = await systemPoolFor(databaseOf(env())).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "user"`,
     );
     expect(accounts.rows[0]?.count).toBe("0");
@@ -318,11 +319,11 @@ describe("first-run bootstrap through the auth surface", () => {
 
     const winner = responses.find((response) => response.status === 200)!;
     const subject = await signedUpSubject(winner);
-    const created = await systemPoolFor(env()).query<{ email: string }>(
+    const created = await systemPoolFor(databaseOf(env())).query<{ email: string }>(
       `SELECT email FROM "user" WHERE id = $1`,
       [subject],
     );
-    const accounts = await systemPoolFor(env()).query<{ count: string }>(
+    const accounts = await systemPoolFor(databaseOf(env())).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "user"`,
     );
     expect(accounts.rows[0]?.count).toBe("1");
@@ -359,10 +360,10 @@ describe("first-run bootstrap through the auth surface", () => {
     const workspace = await sharedWorkspace();
     const inviteToken = crypto.randomUUID() + crypto.randomUUID();
     const invitedEmail = "invited-editor@onboarding.test";
-    const internalOwner = await systemPoolFor(env()).query<{ id: string }>(
+    const internalOwner = await systemPoolFor(databaseOf(env())).query<{ id: string }>(
       `SELECT id FROM users WHERE installation_owner`,
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO workspace_invitations (org_id, email, role, invited_by, token_hash, expires_at)
        VALUES ($1, $2, 'editor', $3, $4, now() + interval '7 days')`,
       [workspace!.id, invitedEmail, internalOwner.rows[0]!.id, await sha256Hex(inviteToken)],
@@ -385,7 +386,7 @@ describe("first-run bootstrap through the auth surface", () => {
       error: { code: "installation_owner_required" },
     });
 
-    const membership = await systemPoolFor(env()).query<{ role: string }>(
+    const membership = await systemPoolFor(databaseOf(env())).query<{ role: string }>(
       `SELECT om.role FROM org_members om
        JOIN users u ON u.id = om.user_id
        WHERE u.auth_user_id = $1 AND om.org_id = $2`,
@@ -393,7 +394,7 @@ describe("first-run bootstrap through the auth surface", () => {
     );
     expect(membership.rows).toEqual([{ role: "editor" }]);
 
-    const progressRows = await systemPoolFor(env()).query<{ count: string }>(
+    const progressRows = await systemPoolFor(databaseOf(env())).query<{ count: string }>(
       "SELECT count(*)::text AS count FROM installation_onboarding",
     );
     expect(progressRows.rows[0]?.count).toBe("1");
@@ -461,26 +462,27 @@ describe("onboarding save and completion", () => {
     const workspace = await sharedWorkspace();
     const successorEmail = "successor@onboarding.test";
     const successorSubject = "successor-subject";
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, 'Successor', $2, TRUE)`,
       [successorSubject, successorEmail],
     );
     const successorId = "10000000-0000-4000-8000-000000009901";
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO users (id, auth_user_id, email, display_name)
        VALUES ($1, $2, $3, 'Successor')`,
       [successorId, successorSubject, successorEmail],
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin')`,
       [workspace!.id, successorId],
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       "UPDATE users SET installation_owner = FALSE WHERE installation_owner",
     );
-    await systemPoolFor(env()).query("UPDATE users SET installation_owner = TRUE WHERE id = $1", [
-      successorId,
-    ]);
+    await systemPoolFor(databaseOf(env())).query(
+      "UPDATE users SET installation_owner = TRUE WHERE id = $1",
+      [successorId],
+    );
 
     const successorApp = appWith({
       [successorSubject]: { email: successorEmail, name: "Successor", subject: successorSubject },
@@ -503,23 +505,23 @@ describe("onboarding save and completion", () => {
   it("reports an upgraded installation as not applicable instead of resuming setup", async () => {
     const subject = "legacy-owner-subject";
     const legacyEmail = "legacy-owner@onboarding.test";
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, 'Legacy Owner', $2, TRUE)`,
       [subject, legacyEmail],
     );
     const legacyId = "10000000-0000-4000-8000-000000009902";
     const workspaceId = "20000000-0000-4000-8000-000000009902";
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO users (id, auth_user_id, email, display_name, installation_owner)
        VALUES ($1, $2, $3, 'Legacy Owner', TRUE)`,
       [legacyId, subject, legacyEmail],
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO organizations (id, name, slug, is_shared)
        VALUES ($1, 'Legacy Workspace', 'legacy-workspace', TRUE)`,
       [workspaceId],
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin')`,
       [workspaceId, legacyId],
     );
@@ -648,12 +650,12 @@ describe("recoverable setup-name handoff", () => {
     expect(signUpResponse.status).toBe(200);
     const subject = await signedUpSubject(signUpResponse);
 
-    await systemPoolFor(env()).query("DELETE FROM installation_bootstrap");
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query("DELETE FROM installation_bootstrap");
+    await systemPoolFor(databaseOf(env())).query(
       "UPDATE installation_bootstrap_intent SET auth_user_id = NULL WHERE lower(email) = lower($1)",
       [owner.email],
     );
-    const intent = await systemPoolFor(env()).query<{ workspace_name: string | null }>(
+    const intent = await systemPoolFor(databaseOf(env())).query<{ workspace_name: string | null }>(
       "SELECT workspace_name FROM installation_bootstrap_intent WHERE lower(email) = lower($1)",
       [owner.email],
     );
@@ -671,10 +673,9 @@ describe("recoverable setup-name handoff", () => {
     });
     expect((await sharedWorkspace())?.name).toBe(owner.workspaceName);
 
-    const bootstrap = await systemPoolFor(env()).query<{ workspace_name: string | null }>(
-      "SELECT workspace_name FROM installation_bootstrap WHERE auth_user_id = $1",
-      [subject],
-    );
+    const bootstrap = await systemPoolFor(databaseOf(env())).query<{
+      workspace_name: string | null;
+    }>("SELECT workspace_name FROM installation_bootstrap WHERE auth_user_id = $1", [subject]);
     expect(bootstrap.rows[0]?.workspace_name).toBe(owner.workspaceName);
 
     const closed = await signUp(app, {
@@ -697,7 +698,7 @@ describe("recoverable setup-name handoff", () => {
     expect(rejected.status).toBeGreaterThanOrEqual(400);
     expect(rejected.status).toBeLessThan(500);
 
-    const intent = await systemPoolFor(env()).query(
+    const intent = await systemPoolFor(databaseOf(env())).query(
       "SELECT 1 FROM installation_bootstrap_intent WHERE lower(email) = lower($1)",
       ["rejected@onboarding.test"],
     );
@@ -707,21 +708,21 @@ describe("recoverable setup-name handoff", () => {
   it("never manufactures onboarding for a slow-path upgraded Owner", async () => {
     const subject = "upgraded-slow-path-subject";
     const email = "upgraded-slow@onboarding.test";
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, 'Old Name', $2, TRUE)`,
       [subject, email],
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO users (id, auth_user_id, email, display_name, installation_owner)
        VALUES ($1, $2, $3, 'Stale Name', TRUE)`,
       ["10000000-0000-4000-8000-000000009921", subject, email],
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       `INSERT INTO organizations (id, name, slug, is_shared)
        VALUES ($1, 'Upgraded Workspace', 'upgraded-slow-path', TRUE)`,
       ["20000000-0000-4000-8000-000000009921"],
     );
-    await systemPoolFor(env()).query(
+    await systemPoolFor(databaseOf(env())).query(
       "INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin')",
       ["20000000-0000-4000-8000-000000009921", "10000000-0000-4000-8000-000000009921"],
     );
@@ -734,7 +735,7 @@ describe("recoverable setup-name handoff", () => {
       status: "not_applicable",
       workspace_name: "Upgraded Workspace",
     });
-    const rows = await systemPoolFor(env()).query(
+    const rows = await systemPoolFor(databaseOf(env())).query(
       "SELECT 1 FROM installation_onboarding WHERE org_id = $1",
       ["20000000-0000-4000-8000-000000009921"],
     );

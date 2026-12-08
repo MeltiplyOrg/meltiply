@@ -21,6 +21,7 @@ import {
 import type { ApiWorkerEnv } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { withIdempotentMutation } from "./idempotent-mutation";
+import type { Database } from "./bindings";
 
 type Schemas = components["schemas"];
 type Platform = Schemas["Platform"];
@@ -155,11 +156,11 @@ export function createPlatformMethods(
     },
 
     listPlatformAccounts(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       brandProfileId?: string,
-    ): Effect.Effect<PlatformAccount[], CoreServiceError> {
-      return withTenantTransactionEffect(env, session, (client) =>
+    ): Effect.Effect<PlatformAccount[], CoreServiceError, Database> {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const result = yield* client.query<PlatformAccountRow>(
             `SELECT
@@ -189,14 +190,14 @@ export function createPlatformMethods(
     },
 
     disconnectPlatform(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       accountId: string,
       idempotencyKey: string,
-    ): Effect.Effect<IdempotentResult<undefined>, CoreServiceError> {
+    ): Effect.Effect<IdempotentResult<undefined>, CoreServiceError, Database> {
       return Effect.gen(function* () {
         const requestHash = yield* hashIdempotencyRequestEffect(accountId);
-        const result = yield* withTenantTransactionEffect(env, session, (client) =>
+        const result = yield* withTenantTransactionEffect(session, (client) =>
           Effect.gen(function* () {
             const organizationId = yield* activeOrganizationIdEffect(client);
             return yield* withIdempotentMutation<null, CoreServiceError>(

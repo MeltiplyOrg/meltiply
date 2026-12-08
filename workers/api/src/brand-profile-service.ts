@@ -21,6 +21,7 @@ import type {
 } from "./repositories/brand-profile-repository";
 import { postgresBrandProfileRepository } from "./repositories/postgres-brand-profile-repository";
 import { tenantIdempotentMutation } from "./repositories/tenant-repository";
+import type { Database } from "./bindings";
 
 type BrandProfileServiceError = CoreApiError | ActiveOrganizationRequiredError | DatabaseError;
 
@@ -28,41 +29,41 @@ export interface BrandProfileApiService {
   listBrandProfiles(
     env: ApiWorkerEnv,
     session: SessionClaims,
-  ): Effect.Effect<BrandProfile[], BrandProfileServiceError>;
+  ): Effect.Effect<BrandProfile[], BrandProfileServiceError, Database>;
   listDeletedBrandProfiles(
     env: ApiWorkerEnv,
     session: SessionClaims,
-  ): Effect.Effect<BrandProfile[], BrandProfileServiceError>;
+  ): Effect.Effect<BrandProfile[], BrandProfileServiceError, Database>;
   getBrandProfile(
     env: ApiWorkerEnv,
     session: SessionClaims,
     profileId: string,
-  ): Effect.Effect<BrandProfile, BrandProfileServiceError>;
+  ): Effect.Effect<BrandProfile, BrandProfileServiceError, Database>;
   createBrandProfile(
     env: ApiWorkerEnv,
     session: SessionClaims,
     input: CreateBrandProfileInput,
     idempotencyKey: string,
-  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError>;
+  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError, Database>;
   updateBrandProfile(
     env: ApiWorkerEnv,
     session: SessionClaims,
     profileId: string,
     input: UpdateBrandProfileInput,
     idempotencyKey: string,
-  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError>;
+  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError, Database>;
   deleteBrandProfile(
     env: ApiWorkerEnv,
     session: SessionClaims,
     profileId: string,
     idempotencyKey: string,
-  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError>;
+  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError, Database>;
   restoreBrandProfile(
     env: ApiWorkerEnv,
     session: SessionClaims,
     profileId: string,
     idempotencyKey: string,
-  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError>;
+  ): Effect.Effect<IdempotentResult<BrandProfile>, BrandProfileServiceError, Database>;
 }
 
 function requireWorkspaceAdmin(

@@ -1111,13 +1111,12 @@ export function createPostApiService(
   );
   return {
     createPost(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       input: CreatePostInput,
       idempotencyKey: string,
     ) {
       return withTenantIdempotentMutation<Post, PostServiceError>(
-        env,
         session,
         "create-post",
         idempotencyKey,
@@ -1170,8 +1169,8 @@ export function createPostApiService(
       );
     },
 
-    listPosts(env: ApiWorkerEnv, session: SessionClaims, filters: PostFilters) {
-      return withTenantTransactionEffect(env, session, (client) =>
+    listPosts(_env: ApiWorkerEnv, session: SessionClaims, filters: PostFilters) {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const values: unknown[] = [];
           const conditions: string[] = [
@@ -1218,8 +1217,8 @@ export function createPostApiService(
       );
     },
 
-    getPost(env: ApiWorkerEnv, session: SessionClaims, postId: string) {
-      return withTenantTransactionEffect(env, session, (client) =>
+    getPost(_env: ApiWorkerEnv, session: SessionClaims, postId: string) {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const result = yield* client.query<PostRow>(
             `SELECT ${postColumns}
@@ -1242,14 +1241,13 @@ export function createPostApiService(
     },
 
     updatePost(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       postId: string,
       input: UpdatePostInput,
       idempotencyKey: string,
     ) {
       return withTenantIdempotentMutation<Post, PostServiceError>(
-        env,
         session,
         "update-post",
         idempotencyKey,
@@ -1310,7 +1308,7 @@ export function createPostApiService(
     },
 
     schedulePost(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       postId: string,
       input: SchedulePostInput,
@@ -1318,7 +1316,6 @@ export function createPostApiService(
       correlation?: MutationCorrelation,
     ) {
       return withTenantIdempotentMutation<Post, PostServiceError>(
-        env,
         session,
         "schedule-post",
         idempotencyKey,
@@ -1547,14 +1544,13 @@ export function createPostApiService(
     },
 
     deletePost(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       postId: string,
       input: DeletePostInput,
       idempotencyKey: string,
     ) {
       return withTenantIdempotentMutation<Post, PostServiceError>(
-        env,
         session,
         "delete-post",
         idempotencyKey,

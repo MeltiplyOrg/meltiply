@@ -1,15 +1,15 @@
+import { Context as Services } from "effect";
 import type { Context } from "hono";
 
 import { runBackgroundContinuation } from "./background-continuation";
-
-import type { ApiWorkerEnvironment } from "./env";
+import { Automation, type ApiWorkerEnvironment } from "./bindings";
 
 const mutatingHttpMethods = new Set(["DELETE", "PATCH", "POST", "PUT"]);
 
 export function scheduleEagerOutboxRelay(c: Context<ApiWorkerEnvironment>): void {
   if (!mutatingHttpMethods.has(c.req.method)) return;
   if (c.res.status >= 400) return;
-  const automation = c.env.AUTOMATION;
+  const automation = Services.get(c.var.bindings, Automation).relay;
   if (!automation) return;
 
   runBackgroundContinuation(c, {

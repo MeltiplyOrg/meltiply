@@ -18,20 +18,21 @@ import type { ApiWorkerEnv } from "../env";
 import type { OAuthConnectionOwner } from "../oauth-connection";
 import type { PostApiService } from "../post-types";
 import type { PublishingPreferencesApiService } from "../publishing-preferences-service";
+import type { AssetBucket, Database } from "../bindings";
 
 export type OAuthConnectionRevoker = (
   env: ApiWorkerEnv,
   session: SessionClaims,
   accountId: string,
   registry: ProviderRegistry,
-) => Effect.Effect<void, DatabaseError | ProviderAdapterError, ProviderService>;
+) => Effect.Effect<void, DatabaseError | ProviderAdapterError, Database | ProviderService>;
 
 export type OAuthConnectionSaver = (
   env: ApiWorkerEnv,
   platform: Platform,
   owner: OAuthConnectionOwner,
   connection: OAuthConnection,
-) => Effect.Effect<void, CoreApiError | DatabaseError>;
+) => Effect.Effect<void, CoreApiError | DatabaseError, Database>;
 
 export type PublicationRequirementsReader = (
   env: ApiWorkerEnv,
@@ -39,7 +40,11 @@ export type PublicationRequirementsReader = (
   accountId: string,
   requestId: string,
   registry: ProviderRegistry,
-) => Effect.Effect<ProviderPublicationRequirements, CoreApiError | DatabaseError, ProviderService>;
+) => Effect.Effect<
+  ProviderPublicationRequirements,
+  CoreApiError | DatabaseError,
+  Database | ProviderService
+>;
 
 export interface CoreRouteServices {
   assets: () => Promise<AssetApiService>;
@@ -48,7 +53,7 @@ export interface CoreRouteServices {
   preferences: () => Promise<PublishingPreferencesApiService>;
   readPublicationRequirements: PublicationRequirementsReader;
   registry: () => ProviderRegistry;
-  resolveStorageLayer: (env: ApiWorkerEnv) => Layer.Layer<StorageService, never, never>;
+  resolveStorageLayer: (env: ApiWorkerEnv) => Layer.Layer<StorageService, never, AssetBucket>;
   revokeConnection: OAuthConnectionRevoker;
   saveConnection: OAuthConnectionSaver;
   service: () => Promise<CoreApiService>;

@@ -11,6 +11,7 @@ import {
 
 import { AnalyticsSummaryCache, type AnalyticsSummaryFlight } from "./analytics-summary-cache";
 import { CoreApiError } from "./api-errors";
+import { Database, type DatabaseBinding } from "./bindings";
 import { activeBrandProfilePredicate } from "./brand-profile-guard";
 import type {
   AnalyticsFilters,
@@ -316,8 +317,8 @@ function stableStringChecksum(value: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-function analyticsDeploymentNamespace(env: ApiWorkerEnv): string {
-  const connectionString = env.DB_AUTHENTICATED?.connectionString ?? "";
+function analyticsDeploymentNamespace(env: ApiWorkerEnv, database: DatabaseBinding): string {
+  const connectionString = database.authenticated?.connectionString ?? "";
   let dataSource = "unbound";
   if (connectionString) {
     try {
@@ -451,30 +452,34 @@ export function createAnalyticsMethods(
       env: ApiWorkerEnv,
       session: SessionClaims,
       filters: AnalyticsFilters,
-    ): Effect.Effect<AnalyticsSummary, CoreServiceError> {
+    ): Effect.Effect<AnalyticsSummary, CoreServiceError, Database> {
       return Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
+          const database = yield* Database;
           let flight: AnalyticsSummaryFlight | undefined;
           let computation: { key: string; namespace: string; completedAt: number } | undefined;
-          const transaction: Effect.Effect<AnalyticsSummaryTransactionResult, CoreServiceError> =
-            withTenantTransactionEffect(env, session, (client) =>
-              Effect.gen(function* () {
-                const access = yield* analyticsAccessEffect(client, filters.brandProfileId);
-                const namespace = `${analyticsDeploymentNamespace(env)}|${capabilityNamespace}`;
-                summaryCache.useNamespace(namespace);
-                const key = analyticsSummaryCacheKey(access, filters, namespace, session);
-                const cached = summaryCache.get(key, now().getTime());
-                if (cached !== undefined) return { kind: "ready", summary: cached } as const;
-                const acquired = summaryCache.acquire(key);
-                if (acquired && !acquired.leader) {
-                  return { kind: "pending", promise: acquired.promise } as const;
-                }
-                flight = acquired;
-                const summary = yield* computeAnalyticsSummaryEffect(client, capabilities, filters);
-                computation = { key, namespace, completedAt: now().getTime() };
-                return { kind: "ready", summary } as const;
-              }),
-            );
+          const transaction: Effect.Effect<
+            AnalyticsSummaryTransactionResult,
+            CoreServiceError,
+            Database
+          > = withTenantTransactionEffect(session, (client) =>
+            Effect.gen(function* () {
+              const access = yield* analyticsAccessEffect(client, filters.brandProfileId);
+              const namespace = `${analyticsDeploymentNamespace(env, database)}|${capabilityNamespace}`;
+              summaryCache.useNamespace(namespace);
+              const key = analyticsSummaryCacheKey(access, filters, namespace, session);
+              const cached = summaryCache.get(key, now().getTime());
+              if (cached !== undefined) return { kind: "ready", summary: cached } as const;
+              const acquired = summaryCache.acquire(key);
+              if (acquired && !acquired.leader) {
+                return { kind: "pending", promise: acquired.promise } as const;
+              }
+              flight = acquired;
+              const summary = yield* computeAnalyticsSummaryEffect(client, capabilities, filters);
+              computation = { key, namespace, completedAt: now().getTime() };
+              return { kind: "ready", summary } as const;
+            }),
+          );
           const exit = yield* Effect.exit(transaction);
           if (Exit.isFailure(exit)) {
             flight?.release();
@@ -504,11 +509,11 @@ export function createAnalyticsMethods(
     },
 
     analyticsPosts(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       filters: AnalyticsPostsFilters,
-    ): Effect.Effect<Schemas["AnalyticsPostsResponse"], CoreServiceError> {
-      return withTenantTransactionEffect(env, session, (client) =>
+    ): Effect.Effect<Schemas["AnalyticsPostsResponse"], CoreServiceError, Database> {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const result = yield* client.query<AnalyticsPostRow>(
             `WITH candidates AS (
@@ -586,11 +591,11 @@ export function createAnalyticsMethods(
     },
 
     dashboardAnalytics(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       filters: AnalyticsFilters,
-    ): Effect.Effect<Schemas["AnalyticsDashboard"], CoreServiceError> {
-      return withTenantTransactionEffect(env, session, (client) =>
+    ): Effect.Effect<Schemas["AnalyticsDashboard"], CoreServiceError, Database> {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const candidates = publishedDistributionCandidatesSql(
             `d.id, d.platform, d.published_at, ${analyticsFormatExpression("d")} AS format`,
@@ -999,12 +1004,12 @@ export function createAnalyticsMethods(
     },
 
     distributionAnalytics(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       distributionId: string,
       filters: SnapshotFilters,
-    ): Effect.Effect<AnalyticsSnapshot[], CoreServiceError> {
-      return withTenantTransactionEffect(env, session, (client) =>
+    ): Effect.Effect<AnalyticsSnapshot[], CoreServiceError, Database> {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const result = yield* client.query<DistributionAnalyticsRow>(
             `SELECT

@@ -1,13 +1,13 @@
+import { runnerFor } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 /* oxlint-disable @typescript-eslint/no-unnecessary-type-assertion */
 import type { JwtIdentity } from "@meltiply/auth";
-import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
 import { withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {
@@ -23,7 +23,8 @@ const env = {
   } as Hyperdrive,
   ENVIRONMENT: "test",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const runBound = runnerFor(env);
 
 const alpha: ResolvedActor = {
   authUserId: "auth_user_local_alpha",
@@ -110,8 +111,8 @@ async function tracedRequest(
 }
 
 async function deleteTracedRuns(): Promise<void> {
-  await Effect.runPromise(
-    withSystemTransactionEffect(env, (client) =>
+  await runBound(
+    withSystemTransactionEffect((client) =>
       client.query(
         `DELETE FROM flow_runs
          WHERE request_id = ANY($1::text[])

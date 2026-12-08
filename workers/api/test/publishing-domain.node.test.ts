@@ -1,3 +1,5 @@
+import { apiBindings } from "../src/bindings";
+import { runnerFor } from "../test-support/bindings";
 import type { SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 import { StorageUnavailableError } from "@meltiply/domain";
@@ -11,7 +13,7 @@ import {
   unreplayed,
 } from "../test-support/fakes";
 import type * as Database from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiBindingServices } from "../src/bindings";
 
 const database = vi.hoisted(() => ({
   activeOrganizationIdEffect: vi.fn<typeof Database.activeOrganizationIdEffect>(),
@@ -34,6 +36,7 @@ const accountId = "00000000-0000-4000-8000-000000000006";
 const assetId = "00000000-0000-4000-8000-000000000007";
 const sessionId = "00000000-0000-4000-8000-000000000008";
 const env = fakeEnv();
+const runBound = runnerFor(env);
 const claims = (organizationRole: string): SessionClaims => ({
   subject: "publishing-actor",
   userId: "00000000-0000-4000-8000-000000000009",
@@ -62,22 +65,18 @@ function scriptDatabase(answer: (sql: string, params: readonly unknown[]) => Rep
     ),
   );
   database.withTenantTransactionEffect.mockImplementation(
-    <A, E, R>(
-      _env: ApiWorkerEnv,
-      _claims: SessionClaims,
-      operation: (tx: typeof client) => Effect.Effect<A, E, R>,
-    ) => operation(client),
+    <A, E, R>(_claims: SessionClaims, operation: (tx: typeof client) => Effect.Effect<A, E, R>) =>
+      operation(client),
   );
   database.withSystemTransactionEffect.mockImplementation(
-    <A, E, R>(_env: ApiWorkerEnv, operation: (tx: typeof client) => Effect.Effect<A, E, R>) =>
-      operation(client),
+    <A, E, R>(operation: (tx: typeof client) => Effect.Effect<A, E, R>) => operation(client),
   );
   database.activeOrganizationIdEffect.mockImplementation(() => Effect.succeed(organizationId));
   return statements;
 }
 
-async function failure<A, E>(program: Effect.Effect<A, E>) {
-  const exit = await Effect.runPromiseExit(program);
+async function failure<A, E>(program: Effect.Effect<A, E, ApiBindingServices>) {
+  const exit = await Effect.runPromiseExit(Effect.provide(program, apiBindings(env)));
   if (!Exit.isFailure(exit)) throw new Error("Expected the program to fail");
   const error = Option.getOrThrow(Cause.findErrorOption(exit.cause));
   if (!(error instanceof CoreApiError)) throw new Error("Expected a typed CoreApiError");
@@ -168,7 +167,7 @@ describe("Post composition", () => {
       if (sql.includes("FROM posts")) return [postRow()];
       return [];
     });
-    await Effect.runPromise(
+    await runBound(
       createPostApiService().deletePost(
         env,
         claims("admin"),
@@ -224,7 +223,7 @@ describe("Post composition", () => {
       if (sql.includes("UPDATE distributions AS distribution")) return [{ id: distributionId }];
       return [];
     });
-    await Effect.runPromise(
+    await runBound(
       createPostApiService([threadsCapability]).schedulePost(
         env,
         claims("editor"),
@@ -310,7 +309,7 @@ describe("Upload session lifecycle", () => {
           order.push("deleted");
         }),
     });
-    await Effect.runPromise(
+    await runBound(
       createAssetApiService({ storageService }).abortUploadSession(
         env,
         claims("editor"),
@@ -484,7 +483,7 @@ describe("Distribution lifecycle", () => {
         ? [distributionRow(), distributionRow({ id: "00000000-0000-4000-8000-000000000011" })]
         : [],
     );
-    const page = await Effect.runPromise(
+    const page = await runBound(
       methods.listDistributions(env, claims("viewer"), {
         brandProfileId,
         platform: "threads",
@@ -515,7 +514,7 @@ describe("Distribution lifecycle", () => {
       }),
     ]);
     await expect(
-      Effect.runPromise(methods.getDistribution(env, claims("viewer"), distributionId)),
+      runBound(methods.getDistribution(env, claims("viewer"), distributionId)),
     ).resolves.toMatchObject({
       provider_reference: "live:broadcast",
       failure: { code: "distribution_failed", message: "Provider refused", retryable: true },
@@ -528,7 +527,7 @@ describe("Distribution lifecycle", () => {
       if (sql.includes("UPDATE distributions")) return [distributionRow({ status: "cancelled" })];
       return [];
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       methods.cancelDistribution(env, claims("editor"), distributionId, "cancel-pending"),
     );
     expect(result.status).toBe(204);
@@ -542,7 +541,7 @@ describe("Distribution lifecycle", () => {
         return [distributionRow({ status: "cancel_requested" })];
       return [];
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       methods.cancelDistribution(env, claims("editor"), distributionId, "cancel-flight"),
     );
     expect(result.status).toBe(202);
@@ -570,7 +569,7 @@ describe("Distribution lifecycle", () => {
       if (sql.includes("UPDATE distributions")) return [distributionRow()];
       return [];
     });
-    await Effect.runPromise(
+    await runBound(
       methods.updateDistribution(
         env,
         claims("editor"),
@@ -620,7 +619,7 @@ describe("Distribution lifecycle", () => {
       if (sql.includes("UPDATE distributions")) return [distributionRow({ status: "queued" })];
       return [];
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       methods.retryDistribution(env, claims("editor"), distributionId, "retry-live"),
     );
     expect(unreplayed(result).status).toBe("queued");
@@ -661,7 +660,7 @@ describe("Post reads and drafts", () => {
       if (sql.includes("FROM posts")) return [postRow()];
       return [];
     });
-    const post = await Effect.runPromise(service.getPost(env, claims("viewer"), postId));
+    const post = await runBound(service.getPost(env, claims("viewer"), postId));
     expect(post.analytics).toMatchObject({ likes: 2, views: 10, saves: null });
     expect(post.distribution_analytics).toHaveLength(1);
   });
@@ -674,7 +673,7 @@ describe("Post reads and drafts", () => {
         ? [postRow(), postRow({ id: "00000000-0000-4000-8000-000000000012" })]
         : [],
     );
-    const page = await Effect.runPromise(
+    const page = await runBound(
       service.listPosts(env, claims("viewer"), {
         brandProfileId,
         queueId,
@@ -705,7 +704,7 @@ describe("Post reads and drafts", () => {
       if (sql.includes("INSERT INTO posts")) return [postRow({ status: "draft" })];
       return [];
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       service.createPost(
         env,
         claims("editor"),
@@ -759,7 +758,7 @@ describe("Post reads and drafts", () => {
       if (sql.includes("FROM posts")) return [postRow()];
       return [];
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       service.updatePost(
         env,
         claims("editor"),
@@ -793,9 +792,9 @@ describe("Asset reads and upload grants", () => {
   it("projects numeric facts and hides a missing Asset", async () => {
     const service = createAssetApiService({ storageService: storage({}) });
     scriptDatabase(() => [assetRow()]);
-    await expect(
-      Effect.runPromise(service.getAsset(env, claims("viewer"), assetId)),
-    ).resolves.toMatchObject({ file_size: 10, height: 50, width: 100, failure: null });
+    await expect(runBound(service.getAsset(env, claims("viewer"), assetId))).resolves.toMatchObject(
+      { file_size: 10, height: 50, width: 100, failure: null },
+    );
     scriptDatabase(() => []);
     expect(await failure(service.getAsset(env, claims("viewer"), assetId))).toMatchObject({
       status: 404,
@@ -819,9 +818,7 @@ describe("Asset reads and upload grants", () => {
         ];
       return [];
     });
-    const result = await Effect.runPromise(
-      service.getAssetDownloadUrl(env, claims("viewer"), assetId),
-    );
+    const result = await runBound(service.getAssetDownloadUrl(env, claims("viewer"), assetId));
     expect(result.url).toBe("https://signed.example/object");
     expect(signDownload).toHaveBeenCalledWith(
       expect.objectContaining({ downloadFilename: "photo.png", key: "originals/object.png" }),
@@ -880,7 +877,7 @@ describe("Asset reads and upload grants", () => {
       }
       return { rows: [], rowCount: 1 };
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       service.createUploadSession(
         env,
         claims("editor"),
@@ -932,9 +929,7 @@ describe("Asset reads and upload grants", () => {
       if (sql.includes("FROM assets")) return [assetRow({ status: "failed" })];
       return { rows: [], rowCount: 1 };
     });
-    const detail = await Effect.runPromise(
-      service.getUploadSession(env, claims("editor"), sessionId),
-    );
+    const detail = await runBound(service.getUploadSession(env, claims("editor"), sessionId));
     expect(detail.upload_session.status).toBe("expired");
     expect(signUpload).not.toHaveBeenCalled();
     expect(
@@ -960,7 +955,7 @@ describe("Asset reads and upload grants", () => {
       if (sql.includes("FROM asset_upload_sessions")) return [multipart];
       return { rows: [], rowCount: 1 };
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       service.createUploadPartUrls(
         env,
         claims("editor"),
@@ -1021,7 +1016,7 @@ describe("Asset reads and upload grants", () => {
           version: "v1",
         }),
     });
-    const result = await Effect.runPromise(
+    const result = await runBound(
       createAssetApiService({ storageService }).completeUploadSession(
         env,
         claims("editor"),

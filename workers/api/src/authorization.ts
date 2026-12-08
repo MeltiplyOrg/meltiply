@@ -4,7 +4,7 @@ import type { Context } from "hono";
 
 import type { ResolvedActor } from "./actor-types";
 import { CoreApiError } from "./api-errors";
-import type { ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 import { errorResponse } from "./responses";
 
 export function normalizeWorkspaceRole(role: string): WorkspaceRole {

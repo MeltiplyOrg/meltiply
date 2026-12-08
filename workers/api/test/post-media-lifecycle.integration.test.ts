@@ -1,3 +1,4 @@
+import { databaseOf, runnerFor } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import type { JwtIdentity } from "@meltiply/auth";
 import { fakeDurableObjectNamespace, storageShapeFromLayer } from "../test-support/fakes";
@@ -20,7 +21,7 @@ import { createApiApp } from "../src/app";
 import { createAssetApiService } from "../src/asset-service";
 import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { createPostApiService } from "../src/post-service";
 import { createAssetJobProcessor, type AssetMaintenanceResult } from "../../automation/src/assets";
 import { systemPoolFor as automationSystemPoolFor } from "../../automation/src/database";
@@ -358,7 +359,8 @@ const apiEnv = {
   DB_SYSTEM: { connectionString: systemConnectionString } as Hyperdrive,
   ENVIRONMENT: "test",
   VERSION: "post-media-lifecycle-test",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const runBound = runnerFor(apiEnv);
 
 const automationEnv = {
   DB_SYSTEM: apiEnv.DB_SYSTEM,
@@ -408,11 +410,11 @@ const app = createApiApp({
 });
 
 function systemTransaction<T>(operation: (client: Queryable) => Promise<T>): Promise<T> {
-  return Effect.runPromise(
-    withSystemTransactionEffect(apiEnv, (client) =>
+  return runBound(
+    withSystemTransactionEffect((client) =>
       Effect.promise(() =>
         operation({
-          query: (text, values) => Effect.runPromise(client.query(text, values)),
+          query: (text, values) => runBound(client.query(text, values)),
         }),
       ),
     ),
@@ -670,12 +672,12 @@ function deliver(
   eventId?: string,
 ): Promise<"processed" | "skipped"> {
   return assetMessage(assetId, topic, eventId).then((message) =>
-    Effect.runPromise(processor.process(message)),
+    runBound(processor.process(message)),
   );
 }
 
 function runMaintenance(): Promise<AssetMaintenanceResult> {
-  return Effect.runPromise(processor.runMaintenance);
+  return runBound(processor.runMaintenance);
 }
 
 async function jobEventOutcome(eventId: string): Promise<string | null> {
@@ -1336,8 +1338,8 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
           WHERE aggregate_id = 'd0000000-0000-4000-8000-000000000008'`,
       );
     });
-    await authenticatedPoolFor(apiEnv).end();
-    await systemPoolFor(apiEnv).end();
+    await authenticatedPoolFor(databaseOf(apiEnv)).end();
+    await systemPoolFor(databaseOf(apiEnv)).end();
     await automationSystemPoolFor(automationEnv).end();
   });
 
@@ -1821,7 +1823,7 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
     expect(sweep.orphan_assets_claimed).toBeGreaterThanOrEqual(1);
     expect((await assetRow(assetId)).status).toBe("deleting");
     const heldMessage = await assetMessage(assetId, "asset.deletion.requested");
-    await expect(Effect.runPromise(processor.process(heldMessage))).resolves.toBe("skipped");
+    await expect(runBound(processor.process(heldMessage))).resolves.toBe("skipped");
 
     const held = (await objectRows(assetId))[0]!;
     expect(held.kind).toBe("staging");
@@ -1841,7 +1843,7 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
     expect((await assetRow(assetId)).status).toBe("deleted");
     expect(await residentCharge(assetId)).toBe(0n);
 
-    await expect(Effect.runPromise(processor.process(heldMessage))).rejects.toThrow(
+    await expect(runBound(processor.process(heldMessage))).rejects.toThrow(
       /already being processed/,
     );
     expect(await jobEventOutcome(heldMessage.event_id)).toBe("processing");
@@ -1852,7 +1854,7 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
       "asset.deletion.requested",
       crypto.randomUUID(),
     );
-    await expect(Effect.runPromise(processor.process(lateDuplicate))).resolves.toBe("skipped");
+    await expect(runBound(processor.process(lateDuplicate))).resolves.toBe("skipped");
     expect(await jobEventOutcome(lateDuplicate.event_id)).toBe("skipped");
     expect(await residentCharge(assetId)).toBe(0n);
   }, 120_000);
@@ -1878,7 +1880,7 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
 
     harness.deleteFailures.add(rendition.r2_key);
     const message = await assetMessage(upload.assetId, "asset.deletion.requested");
-    await expect(Effect.runPromise(processor.process(message))).rejects.toThrow(
+    await expect(runBound(processor.process(message))).rejects.toThrow(
       /injected storage delete failure/,
     );
 
@@ -1895,7 +1897,7 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
     expect((await assetRow(upload.assetId)).status).toBe("deleting");
 
     harness.deleteFailures.delete(rendition.r2_key);
-    await expect(Effect.runPromise(processor.process(message))).resolves.toBe("processed");
+    await expect(runBound(processor.process(message))).resolves.toBe("processed");
     expect(harness.keysFor(upload.assetId)).toEqual([]);
     expect((await assetRow(upload.assetId)).status).toBe("deleted");
     const settled = await objectRows(upload.assetId);
@@ -1904,7 +1906,7 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
     }
     expect(await recordedUsageBytes()).toBe(usageBefore - chargedBytes(claimable));
 
-    await expect(Effect.runPromise(processor.process(message))).resolves.toBe("skipped");
+    await expect(runBound(processor.process(message))).resolves.toBe("skipped");
     expect(await recordedUsageBytes()).toBe(usageBefore - chargedBytes(claimable));
   }, 120_000);
 
@@ -1957,7 +1959,7 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
       "asset.processing.requested",
       crypto.randomUUID(),
     );
-    await expect(Effect.runPromise(processor.process(replay))).resolves.toBe("skipped");
+    await expect(runBound(processor.process(replay))).resolves.toBe("skipped");
     expect(await jobEventOutcome(replay.event_id)).toBe("skipped");
     expect(engine.calls).toHaveLength(0);
     expect(harness.protectedKeysFor(upload.assetId)).toEqual(approvedKeys);
@@ -2190,13 +2192,13 @@ describeIntegration("post-owned media retention with PostgreSQL", () => {
     expect((await finalizeUpload(upload.sessionId)).status).toBe(202);
     const message = await assetMessage(upload.assetId, "asset.processing.requested");
 
-    await expect(Effect.runPromise(processor.process(message))).resolves.toBe("processed");
+    await expect(runBound(processor.process(message))).resolves.toBe("processed");
     expect((await assetRow(upload.assetId)).status).toBe("ready");
     expect(harness.protectedKeysFor(upload.assetId)).toHaveLength(2);
     expect(await jobEventOutcome(message.event_id)).toBe("succeeded");
 
     engine.calls.length = 0;
-    await expect(Effect.runPromise(processor.process(message))).resolves.toBe("skipped");
+    await expect(runBound(processor.process(message))).resolves.toBe("skipped");
     expect(engine.calls).toHaveLength(0);
     expect(await jobEventOutcome(message.event_id)).toBe("succeeded");
     expect((await assetRow(upload.assetId)).status).toBe("ready");

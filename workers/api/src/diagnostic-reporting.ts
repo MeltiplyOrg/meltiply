@@ -8,11 +8,11 @@ import {
   type OperationCategory,
   type ReportingServiceShape,
 } from "@meltiply/reporting";
-import { Cause, Effect, Option, Result } from "effect";
+import { Cause, Effect, Option, Result, Layer } from "effect";
 import type { Context } from "hono";
 
 import { runBackgroundContinuation } from "./background-continuation";
-import type { ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 import { reportingLayer } from "./reporting-layer";
 
 const operationPrefixes: readonly (readonly [string, OperationCategory])[] = [
@@ -79,7 +79,11 @@ function scheduleDiagnostic(c: Context<ApiWorkerEnvironment>, input: DiagnosticR
             yield* service.deliverPending({ limit: REPORTING_MAX_DELIVERY_BATCH });
             return { accepted: true, decision };
           }),
-        ).pipe(Effect.provide(reportingLayer(c.env))),
+        ).pipe(
+          Effect.provide(
+            reportingLayer(c.env).pipe(Layer.provideMerge(Layer.succeedContext(c.var.bindings))),
+          ),
+        ),
       ),
     onSuccess: (result) => ({
       diagnostic_accepted: result.accepted,

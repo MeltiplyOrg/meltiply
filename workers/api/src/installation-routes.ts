@@ -18,8 +18,9 @@ import { NoContentResult, VerbatimJson } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
 import { listWorkspaceAudit } from "./contract/workspace-audit";
 import { betterAuthFor, checkAuthRateLimit } from "./better-auth";
+import { Database, type OutboundMail, type ApiWorkerEnvironment } from "./bindings";
 import { withSystemTransactionEffect } from "./database";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnv } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
 import { firstRowEffect } from "./rows";
@@ -127,17 +128,19 @@ function reauthenticateEffect(
   env: ApiWorkerEnv,
   actor: ResolvedActor,
   password: string,
-): Effect.Effect<void, CoreApiError | DatabaseError> {
+): Effect.Effect<void, CoreApiError | DatabaseError, Database | OutboundMail> {
   return Effect.gen(function* () {
-    const auth = yield* Effect.promise(() => betterAuthFor(env));
+    const database = yield* Database;
+    const bindings = yield* Effect.context<Database | OutboundMail>();
+    const auth = yield* Effect.promise(() => betterAuthFor(env, bindings));
     const base = env.APP_URL?.trim() || "http://localhost";
     const request = new Request(`${base}/api/auth/sign-in/email`, {
       body: JSON.stringify({ email: actor.email, password }),
       headers: { "Content-Type": "application/json" },
       method: "POST",
     });
-    if (env.DB_SYSTEM?.connectionString) {
-      const limit = yield* Effect.promise(() => checkAuthRateLimit(env, "sign-in", request));
+    if (database.system?.connectionString) {
+      const limit = yield* Effect.promise(() => checkAuthRateLimit(database, "sign-in", request));
       if (limit.status === "limited") {
         return yield* Effect.fail(
           new CoreApiError(429, "rate_limited", "Too many authentication attempts. Retry later."),
@@ -153,7 +156,7 @@ function reauthenticateEffect(
     const payload = yield* Effect.promise(() => response.clone().json());
     const token = sessionTokenFrom(payload);
     if (token) {
-      yield* withSystemTransactionEffect(env, (client) =>
+      yield* withSystemTransactionEffect((client) =>
         client.query(`DELETE FROM "session" WHERE token = $1`, [token]),
       ).pipe(Effect.ignore);
     }
@@ -165,7 +168,7 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
     Effect.gen(function* () {
       const actor = requireActor(c);
       yield* requireWorkspaceAdminEffect(actor);
-      const body = yield* withSystemTransactionEffect(c.env, (client) =>
+      const body = yield* withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           const usage = yield* seatUsageEffect(client, actor.workspace.id);
           const owner = yield* client.query<{ id: string }>(
@@ -210,9 +213,9 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
   registerQuery(
     app,
     listWorkspaceAudit,
-    (c, { workspaceId }, { action, limit, offset, q: search, target_type: targetType }) =>
+    (_c, { workspaceId }, { action, limit, offset, q: search, target_type: targetType }) =>
       Effect.gen(function* () {
-        const entries = yield* withSystemTransactionEffect(c.env, (client) =>
+        const entries = yield* withSystemTransactionEffect((client) =>
           client
             .query<AuditRow>(
               `SELECT id, actor_email, actor_display_name, action, target_type,
@@ -283,7 +286,6 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
           JSON.stringify({ memberId, reason }),
         );
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.member.suspend",
           key,
@@ -345,7 +347,6 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
         const actor = requireActor(c);
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ memberId }));
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.member.reactivate",
           key,
@@ -401,7 +402,6 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
           JSON.stringify({ confirmEmail, memberId }),
         );
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.member.delete",
           key,
@@ -457,7 +457,6 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
         const actor = requireActor(c);
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ targetUserId }));
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.ownership.transfer",
           key,

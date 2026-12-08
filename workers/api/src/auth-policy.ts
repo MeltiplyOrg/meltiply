@@ -11,6 +11,7 @@ import {
   noStore,
 } from "./device-authorization";
 import { requiresEmailVerification, type ApiWorkerEnv } from "./env";
+import { Database, type DatabaseBinding } from "./bindings";
 import { clonedJsonRecord, clonedStringField } from "./request-json";
 import { workspaceName } from "./contract/fields";
 
@@ -19,8 +20,8 @@ const controlCharactersPattern = /[\x00-\x1F\x7F]/;
 // https://developers.cloudflare.com/hyperdrive/concepts/connection-pooling/
 const BOOTSTRAP_LOCK_KEY = 7_321_541;
 
-async function installationInitialized(env: ApiWorkerEnv): Promise<boolean> {
-  const pool = await lazySystemPoolFor(env);
+async function installationInitialized(database: DatabaseBinding): Promise<boolean> {
+  const pool = await lazySystemPoolFor(database);
   const result = await pool.query<{ initialized: boolean }>(
     `SELECT EXISTS (SELECT 1 FROM "user") AS initialized`,
   );
@@ -32,10 +33,10 @@ async function requestEmail(request: Request): Promise<string | undefined> {
 }
 
 async function pendingInvitationEmail(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   token: string,
 ): Promise<{ email: string } | null> {
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   const tokenHash = await sha256Hex(token);
   const result = await pool.query<{ email: string }>(
     `SELECT email
@@ -50,13 +51,16 @@ async function pendingInvitationEmail(
   return result.rows[0] ?? null;
 }
 
-async function withBootstrapLock<T>(env: ApiWorkerEnv, operation: () => Promise<T>): Promise<T> {
+async function withBootstrapLock<T>(
+  database: DatabaseBinding,
+  operation: () => Promise<T>,
+): Promise<T> {
   return Effect.runPromise(
-    lazyWithSystemTransactionEffect(env, (client) =>
+    lazyWithSystemTransactionEffect((client) =>
       client
         .query("SELECT pg_advisory_xact_lock($1)", [BOOTSTRAP_LOCK_KEY])
         .pipe(Effect.flatMap(() => Effect.promise(operation))),
-    ),
+    ).pipe(Effect.provideService(Database, database)),
   );
 }
 
@@ -130,12 +134,12 @@ async function signUpWorkspaceName(request: Request): Promise<string | undefined
 }
 
 async function recordBootstrapIntent(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   email: string,
   workspaceName: string | undefined,
 ): Promise<void> {
   if (!email) return;
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   await pool.query(
     `INSERT INTO installation_bootstrap_intent (email, workspace_name)
      VALUES ($1, $2)
@@ -145,9 +149,9 @@ async function recordBootstrapIntent(
   );
 }
 
-async function discardBootstrapIntent(env: ApiWorkerEnv, email: string): Promise<void> {
+async function discardBootstrapIntent(database: DatabaseBinding, email: string): Promise<void> {
   if (!email) return;
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   await pool.query(
     "DELETE FROM installation_bootstrap_intent WHERE email = $1 AND auth_user_id IS NULL",
     [email.toLowerCase()],
@@ -155,12 +159,12 @@ async function discardBootstrapIntent(env: ApiWorkerEnv, email: string): Promise
 }
 
 async function bindBootstrapIntent(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   email: string,
   authUserId: string,
 ): Promise<void> {
   if (!email) return;
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   await pool.query("UPDATE installation_bootstrap_intent SET auth_user_id = $2 WHERE email = $1", [
     email.toLowerCase(),
     authUserId,
@@ -168,12 +172,12 @@ async function bindBootstrapIntent(
 }
 
 async function recordBootstrap(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   authUserId: string | undefined,
   workspaceName: string | undefined,
 ): Promise<boolean> {
   if (!authUserId) return false;
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   await pool.query(
     `INSERT INTO installation_bootstrap (auth_user_id, workspace_name)
      VALUES ($1, $2)
@@ -201,12 +205,16 @@ async function signedUpSubject(response: Response): Promise<string | undefined> 
   return typeof user.id === "string" ? user.id : undefined;
 }
 
-export function authPolicyHandler(env: ApiWorkerEnv, auth: BetterAuthInstance): BetterAuthInstance {
+export function authPolicyHandler(
+  env: ApiWorkerEnv,
+  database: DatabaseBinding,
+  auth: BetterAuthInstance,
+): BetterAuthInstance {
   return {
     handler: async (request) => {
       const path = new URL(request.url).pathname;
       if (path === "/api/auth/setup-status" && request.method === "GET") {
-        const initialized = await installationInitialized(env);
+        const initialized = await installationInitialized(database);
         if (!initialized && (env.AUTH_SETUP_SECRET?.length ?? 0) < 32) {
           return Response.json(
             {
@@ -219,10 +227,10 @@ export function authPolicyHandler(env: ApiWorkerEnv, auth: BetterAuthInstance): 
         return Response.json({ initialized }, { headers: { "Cache-Control": "no-store" } });
       }
       if (path === "/api/auth/sign-up/email" && request.method === "POST") {
-        if (await installationInitialized(env)) {
+        if (await installationInitialized(database)) {
           const token = request.headers.get("X-Invitation-Token")?.trim() ?? "";
           if (!token) return invitationRequiredResponse();
-          const invitation = await pendingInvitationEmail(env, token);
+          const invitation = await pendingInvitationEmail(database, token);
           if (!invitation) {
             return Response.json(
               {
@@ -243,8 +251,8 @@ export function authPolicyHandler(env: ApiWorkerEnv, auth: BetterAuthInstance): 
             );
           }
         } else {
-          return withBootstrapLock(env, async () => {
-            if (await installationInitialized(env)) return invitationRequiredResponse();
+          return withBootstrapLock(database, async () => {
+            if (await installationInitialized(database)) return invitationRequiredResponse();
             if (!(await validSetupSecret(env, request))) {
               const configured = (env.AUTH_SETUP_SECRET?.length ?? 0) >= 32;
               return Response.json(
@@ -261,14 +269,14 @@ export function authPolicyHandler(env: ApiWorkerEnv, auth: BetterAuthInstance): 
             const invalidProfile = await profileValidationResponse(request);
             if (invalidProfile) return invalidProfile;
             const email = await requestEmail(request);
-            if (email) await recordBootstrapIntent(env, email, workspaceName);
+            if (email) await recordBootstrapIntent(database, email, workspaceName);
             const response = await auth.handler(await withoutWorkspaceName(request));
             if (response.ok) {
               const subject = await signedUpSubject(response);
-              await recordBootstrap(env, subject, workspaceName);
-              if (subject && email) await bindBootstrapIntent(env, email, subject);
+              await recordBootstrap(database, subject, workspaceName);
+              if (subject && email) await bindBootstrapIntent(database, email, subject);
             } else if (response.status < 500 && email) {
-              await discardBootstrapIntent(env, email);
+              await discardBootstrapIntent(database, email);
             }
             return response;
           });
@@ -287,16 +295,16 @@ export function authPolicyHandler(env: ApiWorkerEnv, auth: BetterAuthInstance): 
         return noStore(await auth.handler(sanitized));
       }
       if (path === "/api/auth/device" && request.method === "GET") {
-        return deviceVerificationRequest(env, auth, request);
+        return deviceVerificationRequest(database, auth, request);
       }
       if (
         request.method === "POST" &&
         (path === "/api/auth/device/approve" || path === "/api/auth/device/deny")
       ) {
-        return deviceDecisionRequest(env, auth, request);
+        return deviceDecisionRequest(database, auth, request);
       }
       if (path === "/api/auth/device/token" && request.method === "POST") {
-        return deviceTokenRequest(env, auth, request);
+        return deviceTokenRequest(env, database, auth, request);
       }
       const response = await auth.handler(request);
       if (path.startsWith("/api/auth/device") || path === "/api/auth/get-session") {
@@ -310,11 +318,12 @@ export function authPolicyHandler(env: ApiWorkerEnv, auth: BetterAuthInstance): 
 
 export async function activeIdentity(
   env: ApiWorkerEnv,
+  database: DatabaseBinding,
   identity: JwtIdentity,
 ): Promise<JwtIdentity> {
   if (!identity.sessionId)
     throw new CoreApiError(401, "authentication_required", "Authentication is required.");
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   const result = await pool.query<{
     client_channel: "web" | "cli" | "unknown";
     email: string;

@@ -47,7 +47,7 @@ import type { BrandProfileApiService } from "../src/brand-profile-service";
 import type { PostApiService } from "../src/post-types";
 import { CoreApiError } from "../src/api-errors";
 import { type CoreApiService } from "../src/core-types";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../src/env";
+import type { ApiWorkerEnvironment } from "../src/bindings";
 interface ExampleResponse {
   body?: unknown;
   headers?: Record<string, string>;
@@ -1136,7 +1136,6 @@ describe("API Worker OpenAPI conformance", () => {
       );
     withTenantTransactionEffect.mockImplementation(
       <A, E>(
-        _env: ApiWorkerEnv,
         _session: typeof actorFixture.claims,
         operation: (client: { query: typeof query }) => Effect.Effect<A, E>,
       ) => operation({ query }),

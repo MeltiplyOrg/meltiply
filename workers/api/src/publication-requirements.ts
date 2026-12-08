@@ -9,6 +9,7 @@ import {
 } from "@meltiply/providers";
 
 import { CoreApiError } from "./api-errors";
+import { Database } from "./bindings";
 import { withTenantTransactionEffect } from "./database";
 import type { ApiWorkerEnv } from "./env";
 import { SingleFlightGroup, type SingleFlight } from "./single-flight";
@@ -207,11 +208,15 @@ export function getPublicationRequirementsEffect(
   registry: ProviderRegistry,
   now = new Date(),
   options: PublicationRequirementsOptions = {},
-): Effect.Effect<ProviderPublicationRequirements, CoreApiError | DatabaseError, ProviderService> {
+): Effect.Effect<
+  ProviderPublicationRequirements,
+  CoreApiError | DatabaseError,
+  Database | ProviderService
+> {
   return Effect.gen(function* () {
     const account = options.loadAccount
       ? yield* options.loadAccount(accountId)
-      : yield* withTenantTransactionEffect(env, session, (client) =>
+      : yield* withTenantTransactionEffect(session, (client) =>
           Effect.gen(function* () {
             const result = yield* client.query<PublicationAccountRow>(
               `SELECT platform, platform_user_id, access_token, connection_status,
@@ -259,12 +264,13 @@ export function getPublicationRequirementsEffect(
           : tokenCipherFor(env).decrypt(account.access_token),
     });
     const providerRead = providerRequirementsEffect(account, accessToken, requestId);
+    const database = yield* Database;
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.suspend(() => {
         const flight = acquireRequirementRead(
           requirementReadNamespace(env, registry),
           requirementReadKey(session, accountId, account),
-          env.DB_AUTHENTICATED?.connectionString,
+          database.authenticated?.connectionString,
         );
         if (!flight) return restore(providerRead);
         if (flight.leader) return leadRequirementRead(flight, providerRead);

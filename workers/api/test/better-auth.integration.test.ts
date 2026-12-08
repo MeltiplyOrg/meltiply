@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createHmac } from "node:crypto";
 
@@ -10,7 +11,15 @@ import { createApiApp } from "../src/app";
 import { betterAuthFor, checkAuthRateLimit } from "../src/better-auth";
 import { sha256Hex } from "../src/crypto";
 import { systemPoolFor } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import { apiBindings, type ApiRuntimeEnv } from "../src/bindings";
+
+function authFor(env: ApiRuntimeEnv) {
+  return betterAuthFor(env, apiBindings(env));
+}
+
+function identityFor(env: ApiRuntimeEnv, identity: Parameters<typeof activeIdentity>[2]) {
+  return activeIdentity(env, databaseOf(env), identity);
+}
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {
@@ -65,7 +74,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await systemPoolFor(systemEnv()).query(
+  await systemPoolFor(databaseOf(systemEnv())).query(
     `TRUNCATE "user", "session", "account", "verification", "twoFactor", users, workspace_invitations, installation_bootstrap`,
   );
 });
@@ -103,7 +112,7 @@ function localTestEnv(mail: RecordingMail) {
     MAIL_FROM_ADDRESS: "no-reply@meltiply.test",
     MAIL_FROM_NAME: "Meltiply Test",
     VERSION: "1.0.0-target.0",
-  } satisfies ApiWorkerEnv;
+  } satisfies ApiRuntimeEnv;
 }
 
 function stagingEnv(mail: RecordingMail) {
@@ -118,7 +127,7 @@ function stagingEnv(mail: RecordingMail) {
     MAIL_FROM_ADDRESS: "no-reply@meltiply.test",
     MAIL_FROM_NAME: "Meltiply Test",
     VERSION: "1.0.0-target.0",
-  } satisfies ApiWorkerEnv;
+  } satisfies ApiRuntimeEnv;
 }
 
 function systemEnv() {
@@ -127,7 +136,7 @@ function systemEnv() {
     DB_SYSTEM: { connectionString: systemConnectionString } as Hyperdrive,
     ENVIRONMENT: "test",
     VERSION: "1.0.0-target.0",
-  } satisfies ApiWorkerEnv;
+  } satisfies ApiRuntimeEnv;
 }
 
 const baseURL = "https://auth.test";
@@ -193,7 +202,7 @@ function verificationJwt(email: string, expiresAtSeconds: number, secret: string
 }
 
 async function sessionRowsFor(userId: string): Promise<number> {
-  const pool = systemPoolFor(systemEnv());
+  const pool = systemPoolFor(databaseOf(systemEnv()));
   const result = await pool.query<{ count: string }>(
     `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
     [userId],
@@ -213,7 +222,7 @@ const emails = {
 };
 
 async function cleanupDatabase() {
-  const pool = systemPoolFor(systemEnv());
+  const pool = systemPoolFor(databaseOf(systemEnv()));
   const emailList = Object.values(emails);
   await pool.query(
     `DELETE FROM "verification" v USING "user" u
@@ -225,7 +234,7 @@ async function cleanupDatabase() {
 
 afterAll(async () => {
   await cleanupDatabase();
-  await systemPoolFor(systemEnv()).end();
+  await systemPoolFor(databaseOf(systemEnv())).end();
   await adminPool.query(`DROP SCHEMA auth_lifecycle CASCADE`);
   await adminPool.end();
 });
@@ -234,7 +243,7 @@ describe("betterAuthFor local/test policy", () => {
   it("keeps the historical default: unverified sign-in works, while sign-up still dispatches a verification email", async () => {
     const mail = recordingMailBinding();
     const env = localTestEnv(mail);
-    const auth = await betterAuthFor(env);
+    const auth = await authFor(env);
 
     const signUp = await authPost(auth, "/api/auth/sign-up/email", {
       email: emails.localUnverified,
@@ -263,7 +272,7 @@ describe("betterAuthFor local/test policy", () => {
 
 describe("betterAuthFor self-hosted policy", () => {
   it("allows unverified sign-in without mail only through the self-hosted opt-out", async () => {
-    const auth = await betterAuthFor({
+    const auth = await authFor({
       ...stagingEnv(recordingMailBinding()),
       ENVIRONMENT: "selfhost",
       MAIL: undefined,
@@ -295,12 +304,12 @@ describe.each(["staging", "production"] as const)("betterAuthFor %s policy", (EN
       ENVIRONMENT,
       REQUIRE_EMAIL_VERIFICATION: "false",
       VERSION: "1.0.0-target.0",
-    } satisfies ApiWorkerEnv;
-    await expect(betterAuthFor(env)).rejects.toThrow(/MAIL/);
+    } satisfies ApiRuntimeEnv;
+    await expect(authFor(env)).rejects.toThrow(/MAIL/);
 
     const malformedSender = stagingEnv(recordingMailBinding());
     await expect(
-      betterAuthFor({
+      authFor({
         ...malformedSender,
         ENVIRONMENT,
         MAIL_FROM_ADDRESS: "not an address",
@@ -310,7 +319,7 @@ describe.each(["staging", "production"] as const)("betterAuthFor %s policy", (EN
 
   it("requires verification before sign-in, honors the emailed link, and blocks invalid/expired tokens", async () => {
     const mail = recordingMailBinding();
-    const auth = await betterAuthFor({
+    const auth = await authFor({
       ...stagingEnv(mail),
       ENVIRONMENT,
       REQUIRE_EMAIL_VERIFICATION: "false",
@@ -371,7 +380,7 @@ describe.each(["staging", "production"] as const)("betterAuthFor %s policy", (EN
 describe("password recovery through the shared sender", () => {
   it("emails a usable reset link, signs in with the new password, and rejects expired/invalid tokens", async () => {
     const mail = recordingMailBinding();
-    const auth = await betterAuthFor(localTestEnv(mail));
+    const auth = await authFor(localTestEnv(mail));
 
     await authPost(auth, "/api/auth/sign-up/email", {
       email: emails.reset,
@@ -433,7 +442,7 @@ describe("password recovery through the shared sender", () => {
 
   it("rejects a reset token whose stored expiry has passed", async () => {
     const mail = recordingMailBinding();
-    const auth = await betterAuthFor(localTestEnv(mail));
+    const auth = await authFor(localTestEnv(mail));
 
     await authPost(auth, "/api/auth/sign-up/email", {
       email: emails.resetExpired,
@@ -452,7 +461,7 @@ describe("password recovery through the shared sender", () => {
     expect(resetMail).toBeTruthy();
     const token = new URL(actionLink(resetMail!)).pathname.split("/").pop()!;
 
-    await systemPoolFor(systemEnv()).query(
+    await systemPoolFor(databaseOf(systemEnv())).query(
       `UPDATE "verification" SET "expiresAt" = $1 WHERE identifier = $2`,
       [new Date(Date.now() - 60_000), `reset-password:${token}`],
     );
@@ -466,7 +475,7 @@ describe("password recovery through the shared sender", () => {
 
   it("does not reveal whether an email is registered", async () => {
     const mail = recordingMailBinding();
-    const auth = await betterAuthFor(localTestEnv(mail));
+    const auth = await authFor(localTestEnv(mail));
     const unknown = "nobody-here@example.test";
     const resetSubmissions = () =>
       mail.sent.filter((message) => message.subject === "Reset your Meltiply password");
@@ -520,7 +529,7 @@ describe("password recovery through the shared sender", () => {
 describe("session cookie, bearer JWT, and sign-out", () => {
   it("mints the session cookie and JWT, and sign-out revokes the stored session", async () => {
     const mail = recordingMailBinding();
-    const auth = await betterAuthFor(stagingEnv(mail));
+    const auth = await authFor(stagingEnv(mail));
 
     await authPost(auth, "/api/auth/sign-up/email", {
       email: emails.session,
@@ -578,7 +587,7 @@ describe("session cookie, bearer JWT, and sign-out", () => {
     expect(
       (await (await authGetWithCookie(auth, "/api/auth/get-session", cookie)).json()) === null,
     ).toBe(true);
-    await expect(activeIdentity(stagingEnv(mail), jwtClaims(payload))).rejects.toMatchObject({
+    await expect(identityFor(stagingEnv(mail), jwtClaims(payload))).rejects.toMatchObject({
       status: 401,
     });
     const published = recordOf(
@@ -602,7 +611,7 @@ describe("session cookie, bearer JWT, and sign-out", () => {
     expect(typeof (await verifier(jwt)).sessionId).toBe("string");
     let relays = 0;
     const app = createApiApp({
-      verifyJwtToken: async (env, token) => activeIdentity(env, await verifier(token)),
+      verifyJwtToken: async (env, token) => identityFor(env, await verifier(token)),
       resolveActor: async () => {
         throw new Error("Revoked authority reached actor resolution");
       },
@@ -632,7 +641,7 @@ describe("session cookie, bearer JWT, and sign-out", () => {
 
 describe("bootstrap and invite-only sign-up", () => {
   it("requires the setup secret, validates profile data, and closes public sign-up after bootstrap", async () => {
-    const auth = await betterAuthFor(localTestEnv(recordingMailBinding()));
+    const auth = await authFor(localTestEnv(recordingMailBinding()));
     const body = { email: emails.localUnverified, name: "Owner", password: crypto.randomUUID() };
     const noSecret = await authPost(auth, "/api/auth/sign-up/email", body, {
       "X-Setup-Secret": "",
@@ -643,7 +652,7 @@ describe("bootstrap and invite-only sign-up", () => {
     const first = await authPost(auth, "/api/auth/sign-up/email", body);
     expect(first.status).toBe(200);
 
-    await systemPoolFor(systemEnv()).query(
+    await systemPoolFor(databaseOf(systemEnv())).query(
       `INSERT INTO users (id, auth_user_id, email, display_name, installation_owner)
        VALUES ($1, $2, $3, 'Owner', TRUE)`,
       ["10000000-0000-4000-8000-000000000099", "auth_bootstrap_owner", "owner@example.test"],
@@ -661,7 +670,7 @@ describe("bootstrap and invite-only sign-up", () => {
 
     const token = crypto.randomUUID() + crypto.randomUUID();
     const tokenHash = await sha256Hex(token);
-    await systemPoolFor(systemEnv()).query(
+    await systemPoolFor(databaseOf(systemEnv())).query(
       `INSERT INTO workspace_invitations
          (org_id, email, role, invited_by, token_hash, expires_at)
        VALUES ($1, $2, 'editor', $3, $4, now() + interval '7 days')`,
@@ -689,7 +698,10 @@ describe("bootstrap and invite-only sign-up", () => {
     expect(wrongEmail.status).toBe(403);
     expect(await wrongEmail.json()).toMatchObject({ code: "INVITATION_EMAIL_MISMATCH" });
 
-    const stored = await systemPoolFor(systemEnv()).query<{ plaintext: boolean; stored: boolean }>(
+    const stored = await systemPoolFor(databaseOf(systemEnv())).query<{
+      plaintext: boolean;
+      stored: boolean;
+    }>(
       `SELECT password = $1 AS plaintext, password IS NOT NULL AS stored
        FROM "account"
        WHERE "providerId" = 'credential'
@@ -700,7 +712,7 @@ describe("bootstrap and invite-only sign-up", () => {
   });
 
   it("captures the chosen Workspace name as bootstrap data without storing it on the account", async () => {
-    const auth = await betterAuthFor(localTestEnv(recordingMailBinding()));
+    const auth = await authFor(localTestEnv(recordingMailBinding()));
     const body = {
       email: emails.localUnverified,
       name: "Owner",
@@ -712,12 +724,11 @@ describe("bootstrap and invite-only sign-up", () => {
     const subject = recordOf(recordOf(await created.json()).user).id;
     if (typeof subject !== "string") throw new Error("sign-up must return a user id");
 
-    const bootstrap = await systemPoolFor(systemEnv()).query<{ workspace_name: string }>(
-      "SELECT workspace_name FROM installation_bootstrap WHERE auth_user_id = $1",
-      [subject],
-    );
+    const bootstrap = await systemPoolFor(databaseOf(systemEnv())).query<{
+      workspace_name: string;
+    }>("SELECT workspace_name FROM installation_bootstrap WHERE auth_user_id = $1", [subject]);
     expect(bootstrap.rows).toEqual([{ workspace_name: "Acme Studio" }]);
-    const account = await systemPoolFor(systemEnv()).query<{ name: string }>(
+    const account = await systemPoolFor(databaseOf(systemEnv())).query<{ name: string }>(
       `SELECT name FROM "user" WHERE id = $1`,
       [subject],
     );
@@ -725,7 +736,7 @@ describe("bootstrap and invite-only sign-up", () => {
   });
 
   it("rejects an invalid Workspace name before any account or bootstrap row exists", async () => {
-    const auth = await betterAuthFor(localTestEnv(recordingMailBinding()));
+    const auth = await authFor(localTestEnv(recordingMailBinding()));
     const created = await authPost(auth, "/api/auth/sign-up/email", {
       email: emails.localUnverified,
       name: "Owner",
@@ -737,18 +748,18 @@ describe("bootstrap and invite-only sign-up", () => {
       message: expect.stringContaining("workspace_name"),
     });
 
-    const accounts = await systemPoolFor(systemEnv()).query<{ count: string }>(
+    const accounts = await systemPoolFor(databaseOf(systemEnv())).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "user"`,
     );
     expect(accounts.rows[0]?.count).toBe("0");
-    const bootstrap = await systemPoolFor(systemEnv()).query<{ count: string }>(
+    const bootstrap = await systemPoolFor(databaseOf(systemEnv())).query<{ count: string }>(
       "SELECT count(*)::text AS count FROM installation_bootstrap",
     );
     expect(bootstrap.rows[0]?.count).toBe("0");
   });
 
   it("serializes concurrent first registrations so only one account is created", async () => {
-    const auth = await betterAuthFor(localTestEnv(recordingMailBinding()));
+    const auth = await authFor(localTestEnv(recordingMailBinding()));
     const password = crypto.randomUUID();
     const responses = await Promise.all([
       authPost(auth, "/api/auth/sign-up/email", {
@@ -763,14 +774,14 @@ describe("bootstrap and invite-only sign-up", () => {
       }),
     ]);
     expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 403]);
-    const count = await systemPoolFor(systemEnv()).query<{ count: string }>(
+    const count = await systemPoolFor(databaseOf(systemEnv())).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "user"`,
     );
     expect(count.rows[0]?.count).toBe("1");
   });
 
   it("blocks sign-in for a suspended account", async () => {
-    const auth = await betterAuthFor(localTestEnv(recordingMailBinding()));
+    const auth = await authFor(localTestEnv(recordingMailBinding()));
     const email = emails.session;
     const password = crypto.randomUUID();
     const signUp = await authPost(auth, "/api/auth/sign-up/email", {
@@ -782,17 +793,18 @@ describe("bootstrap and invite-only sign-up", () => {
     const user = recordOf(await signUp.json()).user;
     const authUserId = recordOf(user).id;
     expect(typeof authUserId).toBe("string");
-    await systemPoolFor(systemEnv()).query(`DELETE FROM "session" WHERE "userId" = $1`, [
-      authUserId,
-    ]);
-    await systemPoolFor(systemEnv()).query(
+    await systemPoolFor(databaseOf(systemEnv())).query(
+      `DELETE FROM "session" WHERE "userId" = $1`,
+      [authUserId],
+    );
+    await systemPoolFor(databaseOf(systemEnv())).query(
       `INSERT INTO users (auth_user_id, email, display_name, suspended_at, suspension_reason)
        VALUES ($1, $2, 'Suspended Tester', now(), 'Sign-in policy test')`,
       [authUserId, email],
     );
     const signIn = await authPost(auth, "/api/auth/sign-in/email", { email, password });
     expect(signIn.status).toBe(401);
-    const sessions = await systemPoolFor(systemEnv()).query<{ count: string }>(
+    const sessions = await systemPoolFor(databaseOf(systemEnv())).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [authUserId],
     );
@@ -802,7 +814,7 @@ describe("bootstrap and invite-only sign-up", () => {
   it("revokes old bearer and cookie authority on password change and password reset", async () => {
     const mail = recordingMailBinding();
     const env = localTestEnv(mail);
-    const auth = await betterAuthFor(env);
+    const auth = await authFor(env);
     const password = crypto.randomUUID();
     const registered = await authPost(auth, "/api/auth/sign-up/email", {
       email: emails.reset,
@@ -820,7 +832,7 @@ describe("bootstrap and invite-only sign-up", () => {
       );
     };
     const first = await mintIdentity();
-    await activeIdentity(env, first);
+    await identityFor(env, first);
     const nextPassword = crypto.randomUUID();
     expect(
       (
@@ -832,7 +844,7 @@ describe("bootstrap and invite-only sign-up", () => {
         )
       ).status,
     ).toBe(200);
-    await expect(activeIdentity(env, first)).rejects.toMatchObject({ status: 401 });
+    await expect(identityFor(env, first)).rejects.toMatchObject({ status: 401 });
     expect(
       (await (await authGetWithCookie(auth, "/api/auth/get-session", cookie)).json()) === null,
     ).toBe(true);
@@ -858,7 +870,7 @@ describe("bootstrap and invite-only sign-up", () => {
         })
       ).status,
     ).toBe(200);
-    await expect(activeIdentity(env, second)).rejects.toMatchObject({ status: 401 });
+    await expect(identityFor(env, second)).rejects.toMatchObject({ status: 401 });
   });
 });
 
@@ -882,7 +894,7 @@ describe("optional authenticator lifecycle", () => {
   it("confirms enrollment, challenges sign-in, consumes backup codes once, regenerates and disables with password reauthentication", async () => {
     const mail = recordingMailBinding();
     const env = localTestEnv(mail);
-    const auth = await betterAuthFor(env);
+    const auth = await authFor(env);
     let password = crypto.randomUUID();
     const email = emails.session;
     const jar = new Map<string, string>();
@@ -907,7 +919,7 @@ describe("optional authenticator lifecycle", () => {
     if (typeof pending.totpURI !== "string" || !Array.isArray(pending.backupCodes))
       throw new Error("Expected real enrollment");
     const backups = pending.backupCodes;
-    const before = await systemPoolFor(systemEnv()).query<{ enabled: boolean }>(
+    const before = await systemPoolFor(databaseOf(systemEnv())).query<{ enabled: boolean }>(
       `SELECT "twoFactorEnabled" AS enabled FROM "user"`,
     );
     expect(before.rows[0]?.enabled).toBe(false);
@@ -1017,16 +1029,18 @@ describe("shared credential and delivery budgets", () => {
       });
     const admitted = await Promise.all(
       Array.from({ length: 10 }, (_, index) =>
-        checkAuthRateLimit({ ...env }, "sign-in", request(index)),
+        checkAuthRateLimit(databaseOf({ ...env }), "sign-in", request(index)),
       ),
     );
     expect(admitted.every((result) => result.status === "ok")).toBe(true);
-    const blocked = await checkAuthRateLimit({ ...env }, "sign-in", request(11));
+    const blocked = await checkAuthRateLimit(databaseOf({ ...env }), "sign-in", request(11));
     expect(blocked.status).toBe("limited");
     expect(blocked.retryAfterSeconds! > 0 && blocked.retryAfterSeconds! <= 600).toBe(true);
     const sends = [];
     for (let index = 20; index < 26; index++)
-      sends.push(await checkAuthRateLimit({ ...env }, "send-verification-email", request(index)));
+      sends.push(
+        await checkAuthRateLimit(databaseOf({ ...env }), "send-verification-email", request(index)),
+      );
     expect(sends.map((result) => result.status)).toEqual(["ok", "ok", "ok", "ok", "ok", "limited"]);
   });
 });

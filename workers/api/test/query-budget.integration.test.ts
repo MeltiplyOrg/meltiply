@@ -1,3 +1,4 @@
+import { databaseOf, runnerFor } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import type { JwtIdentity } from "@meltiply/auth";
 import type { TransactionClient } from "@meltiply/database";
@@ -10,10 +11,10 @@ import { createApiApp } from "../src/app";
 import { createAssetApiService } from "../src/asset-service";
 import { createCoreApiService } from "../src/core-service";
 import { createPostApiService } from "../src/post-service";
-import { loadCurrentUser } from "../src/current-user";
+import { loadCurrentUserEffect } from "../src/current-user";
 import { createThreadsAdapter, createYouTubeAdapter, ProviderRegistry } from "@meltiply/providers";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { storageShapeFromLayer, unreplayed, wrapPoolConnect } from "../test-support/fakes";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -34,7 +35,8 @@ const env = {
   ENVIRONMENT: "test",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const runBound = runnerFor(env);
 
 const alpha = {
   organizationId: "20000000-0000-4000-8000-000000000001",
@@ -139,7 +141,7 @@ function statementKind(text: string): QuerySample["kind"] {
 }
 
 async function measure(operation: () => Promise<RouteResult>): Promise<Measurement> {
-  const pool = authenticatedPoolFor(env);
+  const pool = authenticatedPoolFor(databaseOf(env));
   const queries: QuerySample[] = [];
   let acquireMs = 0;
   let transactionStartedAt = 0;
@@ -196,8 +198,8 @@ async function measure(operation: () => Promise<RouteResult>): Promise<Measureme
 }
 
 async function deleteFixture(): Promise<void> {
-  await Effect.runPromise(
-    withSystemTransactionEffect(env, (client) =>
+  await runBound(
+    withSystemTransactionEffect((client) =>
       Effect.gen(function* () {
         yield* client.query(
           "DELETE FROM organizations WHERE id = 'b2000000-0000-4000-8000-000000000001'",
@@ -210,8 +212,8 @@ async function deleteFixture(): Promise<void> {
 }
 
 async function deleteRangeFixture(): Promise<void> {
-  await Effect.runPromise(
-    withSystemTransactionEffect(env, (client) =>
+  await runBound(
+    withSystemTransactionEffect((client) =>
       Effect.gen(function* () {
         yield* client.query(
           "DELETE FROM organizations WHERE id = 'f2000000-0000-4000-8000-000000000001'",
@@ -285,8 +287,8 @@ describeIntegration("core API PostgreSQL query budgets", () => {
     `b4000000-0000-4000-8000-${String((index % 20) + 1).padStart(12, "0")}`;
 
   async function prepareMutationSample(): Promise<void> {
-    await Effect.runPromise(
-      withSystemTransactionEffect(env, (client) =>
+    await runBound(
+      withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           yield* client.query(
             "DELETE FROM assets WHERE org_id = $1 AND title LIKE 'Query budget upload %'",
@@ -304,8 +306,8 @@ describeIntegration("core API PostgreSQL query budgets", () => {
 
   beforeAll(async () => {
     await deleteFixture();
-    await Effect.runPromise(
-      withSystemTransactionEffect(env, (client) =>
+    await runBound(
+      withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `INSERT INTO "user" (id, name, email, "emailVerified")
@@ -565,12 +567,12 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       process.stdout.write(`query_budget_route ${JSON.stringify(report)}\n`);
     }
     await deleteFixture();
-    await authenticatedPoolFor(env).end();
-    await systemPoolFor(env).end();
+    await authenticatedPoolFor(databaseOf(env)).end();
+    await systemPoolFor(databaseOf(env)).end();
   });
 
   it("reuses an idle PostgreSQL connection across released managed-pool queries", async () => {
-    const pool = authenticatedPoolFor(env);
+    const pool = authenticatedPoolFor(databaseOf(env));
     const first = await pool.query<{ backend_pid: number }>(
       "SELECT pg_backend_pid() AS backend_pid",
     );
@@ -582,7 +584,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
   });
 
   it("resolves only the verified user's active organization identity", async () => {
-    await expect(loadCurrentUser(env, alpha)).resolves.toMatchObject({
+    await expect(runBound(loadCurrentUserEffect(alpha))).resolves.toMatchObject({
       active_organization: {
         id: "20000000-0000-4000-8000-000000000001",
         role: "admin",
@@ -591,12 +593,14 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       id: "10000000-0000-4000-8000-000000000001",
     });
     await expect(
-      loadCurrentUser(env, {
-        organizationId: "20000000-0000-4000-8000-000000000002",
-        organizationRole: "admin",
-        subject: "auth_user_local_beta",
-        userId: "10000000-0000-4000-8000-000000000002",
-      }),
+      runBound(
+        loadCurrentUserEffect({
+          organizationId: "20000000-0000-4000-8000-000000000002",
+          organizationRole: "admin",
+          subject: "auth_user_local_beta",
+          userId: "10000000-0000-4000-8000-000000000002",
+        }),
+      ),
     ).resolves.toMatchObject({
       active_organization: {
         id: "20000000-0000-4000-8000-000000000002",
@@ -606,12 +610,14 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       id: "10000000-0000-4000-8000-000000000002",
     });
     await expect(
-      loadCurrentUser(env, {
-        organizationId: "20000000-0000-4000-8000-000000000002",
-        organizationRole: "admin",
-        subject: "auth_user_local_alpha",
-        userId: "10000000-0000-4000-8000-000000000001",
-      }),
+      runBound(
+        loadCurrentUserEffect({
+          organizationId: "20000000-0000-4000-8000-000000000002",
+          organizationRole: "admin",
+          subject: "auth_user_local_alpha",
+          userId: "10000000-0000-4000-8000-000000000001",
+        }),
+      ),
     ).resolves.toBeNull();
   });
 
@@ -621,7 +627,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       (_, index) => `d1000000-0000-4000-8000-${String(index + 30).padStart(12, "0")}`,
     );
 
-    const listed = await Effect.runPromise(
+    const listed = await runBound(
       coreService.listDistributions(env, queryBudgetClaims, {
         end: windowEnd,
         limit: 100,
@@ -636,7 +642,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       [...expectedIds].reverse(),
     );
 
-    const calendarRows = await Effect.runPromise(
+    const calendarRows = await runBound(
       coreService.calendar(env, queryBudgetClaims, windowStart, windowEnd),
     );
     expect(calendarRows.map((row) => row.id)).toEqual(expectedIds);
@@ -650,7 +656,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "current user",
         run: async () => {
-          const body = await loadCurrentUser(env, queryBudgetClaims);
+          const body = await runBound(loadCurrentUserEffect(queryBudgetClaims));
           return { body, rows: body ? 1 : 0 };
         },
       },
@@ -660,9 +666,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "platform accounts",
         run: async () => {
-          const body = await Effect.runPromise(
-            coreService.listPlatformAccounts(env, queryBudgetClaims),
-          );
+          const body = await runBound(coreService.listPlatformAccounts(env, queryBudgetClaims));
           return { body, rows: body.length };
         },
       },
@@ -672,7 +676,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 100,
         name: "post list",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             postService.listPosts(env, queryBudgetClaims, {
               limit: 100,
               offset: 0,
@@ -690,7 +694,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "post detail",
         run: async () => {
-          const body = await Effect.runPromise(postService.getPost(env, queryBudgetClaims, postId));
+          const body = await runBound(postService.getPost(env, queryBudgetClaims, postId));
           expect(body.attachments[0]?.asset_id).toBe(assetId);
           return { body, rows: 1 };
         },
@@ -701,9 +705,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "asset detail",
         run: async () => {
-          const body = await Effect.runPromise(
-            assetService.getAsset(env, queryBudgetClaims, assetId),
-          );
+          const body = await runBound(assetService.getAsset(env, queryBudgetClaims, assetId));
           return { body, rows: 1 };
         },
       },
@@ -713,7 +715,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 100,
         name: "distribution list",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             coreService.listDistributions(env, queryBudgetClaims, {
               limit: 100,
               offset: 0,
@@ -731,7 +733,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 61,
         name: "distribution list window",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             coreService.listDistributions(env, queryBudgetClaims, {
               end: windowEnd,
               limit: 100,
@@ -749,7 +751,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "distribution detail",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             coreService.getDistribution(env, queryBudgetClaims, distributionId),
           );
           return { body, rows: 1 };
@@ -763,7 +765,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         run: async () => {
           const sample = createSample;
           createSample += 1;
-          const body = await Effect.runPromise(
+          const body = await runBound(
             postService.createPost(
               env,
               queryBudgetClaims,
@@ -786,7 +788,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         run: async () => {
           const sample = batchCreateSample;
           batchCreateSample += 1;
-          const body = await Effect.runPromise(
+          const body = await runBound(
             postService.schedulePost(
               env,
               queryBudgetClaims,
@@ -810,7 +812,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         run: async () => {
           const sample = scheduledBatchCreateSample;
           scheduledBatchCreateSample += 1;
-          const body = await Effect.runPromise(
+          const body = await runBound(
             postService.schedulePost(
               env,
               queryBudgetClaims,
@@ -865,9 +867,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 100,
         name: "calendar",
         run: async () => {
-          const body = await Effect.runPromise(
-            coreService.calendar(env, queryBudgetClaims, start, end),
-          );
+          const body = await runBound(coreService.calendar(env, queryBudgetClaims, start, end));
           return { body, rows: body.length };
         },
       },
@@ -877,7 +877,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "analytics summary",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             coreService.summaryAnalytics(env, queryBudgetClaims, {
               end,
               start,
@@ -892,7 +892,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "analytics dashboard",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             coreService.dashboardAnalytics(env, queryBudgetClaims, {
               end,
               start,
@@ -907,7 +907,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 1,
         name: "distribution analytics",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             coreService.distributionAnalytics(env, queryBudgetClaims, distributionId, {
               limit: 100,
             }),
@@ -921,7 +921,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
         minRows: 100,
         name: "inbox list",
         run: async () => {
-          const body = await Effect.runPromise(
+          const body = await runBound(
             coreService.inbox(env, queryBudgetClaims, {
               limit: 100,
               offset: 0,
@@ -1050,8 +1050,8 @@ describeIntegration("core API PostgreSQL query budgets", () => {
     });
 
     await deleteRangeFixture();
-    await Effect.runPromise(
-      withSystemTransactionEffect(env, (client) =>
+    await runBound(
+      withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `INSERT INTO "user" (id, name, email, "emailVerified")
@@ -1293,7 +1293,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
 
       const summarize = async () => {
         const coldService = createCoreApiService(configuredCapabilities);
-        const body = await Effect.runPromise(
+        const body = await runBound(
           coldService.summaryAnalytics(env, rangeClaims, {
             end: rangeEnd,
             start: rangeStart,
@@ -1387,7 +1387,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       const body = await measuredListPage(
         `post page at offset ${postOffset}`,
         () =>
-          Effect.runPromise(
+          runBound(
             postService.listPosts(env, queryBudgetClaims, {
               limit: pageSize,
               offset: postOffset,
@@ -1421,7 +1421,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       const body = await measuredListPage(
         `distribution page at offset ${distributionOffset}`,
         () =>
-          Effect.runPromise(
+          runBound(
             coreService.listDistributions(env, queryBudgetClaims, {
               limit: pageSize,
               offset: distributionOffset,
@@ -1447,7 +1447,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       const body = await measuredListPage(
         `inbox page at offset ${offset}`,
         () =>
-          Effect.runPromise(
+          runBound(
             coreService.inbox(env, queryBudgetClaims, {
               limit: pageSize,
               offset,

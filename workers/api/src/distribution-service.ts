@@ -33,6 +33,7 @@ import { hashIdempotencyRequestEffect } from "./idempotency";
 import { withIdempotentMutationStatus, withTenantIdempotentMutation } from "./idempotent-mutation";
 import { lockOrganizationEffect } from "./organization-lock";
 import { requireNoQueueMembershipEffect } from "./publishing-queue-store";
+import type { Database } from "./bindings";
 
 type Schemas = components["schemas"];
 type Distribution = Schemas["Distribution"];
@@ -440,14 +441,14 @@ export function createDistributionMethods(
 ) {
   return {
     calendar(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       start: Date,
       end: Date,
       limit = 500,
       brandProfileId?: string,
-    ): Effect.Effect<Schemas["CalendarEvent"][], CoreServiceError> {
-      return withTenantTransactionEffectOverride(env, session, (client) =>
+    ): Effect.Effect<Schemas["CalendarEvent"][], CoreServiceError, Database> {
+      return withTenantTransactionEffectOverride(session, (client) =>
         Effect.gen(function* () {
           const result = yield* client.query<CalendarRow>(
             `SELECT
@@ -480,7 +481,7 @@ export function createDistributionMethods(
       );
     },
     listDistributions(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       filters: DistributionFilters,
     ): Effect.Effect<
@@ -490,9 +491,10 @@ export function createDistributionMethods(
         limit: number;
         offset: number;
       },
-      CoreServiceError
+      CoreServiceError,
+      Database
     > {
-      return withTenantTransactionEffectOverride(env, session, (client) =>
+      return withTenantTransactionEffectOverride(session, (client) =>
         Effect.gen(function* () {
           const values: unknown[] = [];
           const conditions: string[] = [
@@ -542,11 +544,11 @@ export function createDistributionMethods(
     },
 
     getDistribution(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       id: string,
-    ): Effect.Effect<Distribution, CoreServiceError> {
-      return withTenantTransactionEffectOverride(env, session, (client) =>
+    ): Effect.Effect<Distribution, CoreServiceError, Database> {
+      return withTenantTransactionEffectOverride(session, (client) =>
         Effect.gen(function* () {
           const result = yield* client.query<DistributionRow>(
             `SELECT ${distributionColumns},
@@ -566,15 +568,14 @@ export function createDistributionMethods(
     },
 
     updateDistribution(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       id: string,
       patch: DistributionPatch,
       idempotencyKey: string,
       traceparent?: string,
-    ): Effect.Effect<IdempotentResult<Distribution>, CoreServiceError> {
+    ): Effect.Effect<IdempotentResult<Distribution>, CoreServiceError, Database> {
       return withTenantIdempotentMutation<Distribution, CoreServiceError>(
-        env,
         session,
         "update-distribution",
         idempotencyKey,
@@ -641,16 +642,16 @@ export function createDistributionMethods(
     },
 
     cancelDistribution(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       id: string,
       idempotencyKey: string,
       requestId?: string,
       traceparent?: string,
-    ): Effect.Effect<CancelDistributionResult, CoreServiceError> {
+    ): Effect.Effect<CancelDistributionResult, CoreServiceError, Database> {
       return Effect.gen(function* () {
         const requestHash = yield* hashIdempotencyRequestEffect(id);
-        const outcome = yield* withTenantTransactionEffectOverride(env, session, (client) =>
+        const outcome = yield* withTenantTransactionEffectOverride(session, (client) =>
           Effect.gen(function* () {
             const organizationId = yield* activeOrganizationIdEffect(client);
             return yield* withIdempotentMutationStatus<CancelOutcome>(
@@ -717,17 +718,16 @@ export function createDistributionMethods(
     },
 
     retryDistribution(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       id: string,
       idempotencyKey: string,
       requestId?: string,
       traceparent?: string,
-    ): Effect.Effect<IdempotentResult<Distribution>, CoreServiceError> {
+    ): Effect.Effect<IdempotentResult<Distribution>, CoreServiceError, Database> {
       return Effect.gen(function* () {
         const commandHash = yield* hashIdempotencyRequestEffect(idempotencyKey);
         return yield* withTenantIdempotentMutation<Distribution, CoreServiceError>(
-          env,
           session,
           "retry-distribution",
           idempotencyKey,

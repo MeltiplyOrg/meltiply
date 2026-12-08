@@ -109,7 +109,7 @@ export function createOperatorReconciliationService(): OperatorReconciliationSer
         const requestHash = yield* hashIdempotencyRequestEffect(
           distributionRequestHashValue(distributionId, input),
         );
-        return yield* withSystemTransactionEffect(env, (client) =>
+        return yield* withSystemTransactionEffect((client) =>
           Effect.gen(function* () {
             const prior = yield* lockAndFindReplay(
               client,

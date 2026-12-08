@@ -6,7 +6,7 @@ import { Context, Effect, Layer } from "effect";
 import type { BrandProfileApiService } from "../src/brand-profile-service";
 import type { CoreApiService, IdempotentResult } from "../src/core-types";
 import type { runWorkerEffect } from "../src/effect/runtime";
-import type { ApiWorkerEnv } from "../src/env";
+import { apiBindings, type ApiRuntimeEnv } from "../src/bindings";
 import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
 
 function unimplemented(name: string): () => never {
@@ -20,7 +20,7 @@ export function unreplayed<T>(result: IdempotentResult<T>): T {
   return result.value;
 }
 
-export function fakeEnv(overrides: Partial<ApiWorkerEnv> = {}): ApiWorkerEnv {
+export function fakeEnv(overrides: Partial<ApiRuntimeEnv> = {}): ApiRuntimeEnv {
   return {
     ENVIRONMENT: "test",
     VERSION: "test",
@@ -160,7 +160,7 @@ export function fakeExecutionContext(
 
 export function fakeHonoContext(options: {
   readonly actor?: unknown;
-  readonly env?: Partial<ApiWorkerEnv>;
+  readonly env?: Partial<ApiRuntimeEnv>;
   readonly executionCtx?: {
     readonly waitUntil?: (promise: Promise<unknown>) => void;
   };
@@ -176,12 +176,14 @@ export function fakeHonoContext(options: {
   ]);
   if (options.actor !== undefined) store.set("actor", options.actor);
   if (options.session !== undefined) store.set("session", options.session);
+  const env = fakeEnv(options.env);
   return workerContext({
-    env: fakeEnv(options.env),
+    env,
     executionCtx: options.executionCtx,
     get: (key: string) => store.get(key),
     req: { path: options.path, raw: { signal: options.signal } },
     set: (key: string, value: unknown) => store.set(key, value),
+    var: { bindings: apiBindings(env) },
   });
 }
 

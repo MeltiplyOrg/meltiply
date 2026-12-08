@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createApiApp } from "../src/app";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import type { OperatorReconciliationService } from "../src/operator-resolution";
 
 const distributionId = "93000000-0000-4000-8000-000000000020";
@@ -11,7 +11,7 @@ const env = {
   ENVIRONMENT: "test",
   OPERATOR_HOSTNAME: "ops.example.test",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const body = {
   confirm: `resolve ${distributionId} as published`,

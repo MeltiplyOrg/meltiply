@@ -8,7 +8,8 @@ import { scheduleBackgroundWork } from "../background-continuation";
 import type { IdempotentResult } from "../core-types";
 import { fromPromise } from "../effect/route";
 import { runRouteEffect } from "../effect/runtime";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../env";
+import type { ApiBindingServices, ApiWorkerEnvironment } from "../bindings";
+import type { ApiWorkerEnv } from "../env";
 import {
   conditionalJsonResponse,
   idempotencyHeaders,
@@ -184,11 +185,18 @@ interface MutationGuards<Params, Body, R> {
   ) => Effect.Effect<void, GuardFailure, R>;
 }
 
-interface QueryHooks<Params, Success, Failure, R> extends QueryGuards<Params, RequestContext | R> {
+interface QueryHooks<Params, Success, Failure, R> extends QueryGuards<
+  Params,
+  ApiBindingServices | RequestContext | R
+> {
   readonly onInvalidQuery?: (
     c: Context<ApiWorkerEnvironment>,
     params: Params,
-  ) => Effect.Effect<Success | RedirectTo | VerbatimJson, Failure, RequestContext | R>;
+  ) => Effect.Effect<
+    Success | RedirectTo | VerbatimJson,
+    Failure,
+    ApiBindingServices | RequestContext | R
+  >;
   readonly settleInBackground?: boolean;
 }
 
@@ -199,8 +207,12 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
     c: Context<ApiWorkerEnvironment>,
     params: Params,
     query: Query,
-  ) => Effect.Effect<Success | RedirectTo | VerbatimJson, Failure, RequestContext | R>,
-  resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, never>,
+  ) => Effect.Effect<
+    Success | RedirectTo | VerbatimJson,
+    Failure,
+    ApiBindingServices | RequestContext | R
+  >,
+  resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, ApiBindingServices>,
   hooks: QueryHooks<Params, Success, Failure, R> = {},
 ): void {
   app.on(operation.method.toUpperCase(), honoPath(operation.path, operation.base), (c) => {
@@ -268,10 +280,10 @@ export function registerMutation<Params, Body, Success, Failure, R = never>(
   ) => Effect.Effect<
     MutationResult<Success> | NoContentResult | VerbatimJson,
     Failure,
-    RequestContext | R
+    ApiBindingServices | RequestContext | R
   >,
-  resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, never>,
-  guards: MutationGuards<Params, Body, RequestContext | R> = {},
+  resolveLayer?: (env: ApiWorkerEnv) => Layer.Layer<R, never, ApiBindingServices>,
+  guards: MutationGuards<Params, Body, ApiBindingServices | RequestContext | R> = {},
 ): void {
   app.on(operation.method.toUpperCase(), honoPath(operation.path, operation.base), (c) =>
     runRouteEffect(

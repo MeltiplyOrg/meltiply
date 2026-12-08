@@ -30,9 +30,9 @@ function postgresTenantTransaction(client: EffectTransactionClient): TenantTrans
 export function postgresTenantRepository<Queries extends object>(
   queries: (client: EffectTransactionClient) => Queries,
 ): TenantRepositoryProvider<TenantTransaction & Queries> {
-  return (env) => ({
+  return () => ({
     transaction: (session, work) =>
-      withTenantTransactionEffect(env, session, (client) =>
+      withTenantTransactionEffect(session, (client) =>
         work({ ...postgresTenantTransaction(client), ...queries(client) }),
       ),
   });

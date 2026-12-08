@@ -1,10 +1,10 @@
 import { Buffer } from "node:buffer";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { accessVerifierFor, allowedOriginsFor, jwtVerifierFor } from "../src/verifier-cache";
 
-function env(overrides: Partial<ApiWorkerEnv> = {}): ApiWorkerEnv {
+function env(overrides: Partial<ApiRuntimeEnv> = {}): ApiRuntimeEnv {
   return {
     ACCESS_POLICY_AUD: "policy-aud",
     ACCESS_TEAM_DOMAIN: "https://example.cloudflareaccess.com",

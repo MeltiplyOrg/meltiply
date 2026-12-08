@@ -27,7 +27,7 @@ import type { AssetApiService } from "../src/asset-types";
 import type { BrandProfileApiService } from "../src/brand-profile-service";
 import { CoreApiError } from "../src/api-errors";
 import { type CoreApiService } from "../src/core-types";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import {
   fakeBrandProfileService,
   fakeOAuthStateNamespace,
@@ -47,7 +47,7 @@ const env = {
   ENVIRONMENT: "test",
   APP_URL: "http://localhost:3000",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const session = {
   organizationId: "00000000-0000-4000-8000-000000000001",
@@ -1949,7 +1949,7 @@ describe("core API routes", () => {
     const app = authenticatedApp(service({ platformCapabilities: () => registry.capabilities() }), {
       providerRegistry: registry,
     });
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       OAUTH_STATE: fakeOAuthStateNamespace({ create, consume: vi.fn() }),
     };
@@ -2834,7 +2834,7 @@ describe("OAuth Page selection flow", () => {
     const finalizeSelection = vi.fn(async (_selectionId: string) => undefined);
     const saveOAuthConnection = vi.fn(() => Effect.succeed(undefined));
     const routingKey = await oauthStateRoutingKey(actor.workspace.id);
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
       OAUTH_STATE: fakeOAuthStateNamespace({
@@ -2901,7 +2901,7 @@ describe("OAuth Page selection flow", () => {
       id: selectionId,
       platform: "facebook" as const,
     }));
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       OAUTH_STATE: fakeOAuthStateNamespace({ getSelection }),
     };
@@ -2936,7 +2936,7 @@ describe("OAuth Page selection flow", () => {
     const routingKey = await oauthStateRoutingKey(actor.workspace.id);
     const foreignKey = "foreign-routing-key-01";
     const getSelection = vi.fn(async () => null);
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       OAUTH_STATE: fakeOAuthStateNamespace({ getSelection }),
     };
@@ -2964,7 +2964,7 @@ describe("OAuth Page selection flow", () => {
     const selectionId = `${routingKey}.validnonce1234567890`;
     const cipher = tokenCipherFor({
       TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
-    } as ApiWorkerEnv);
+    } as ApiRuntimeEnv);
     const pageConnection = {
       accessToken: "fb-page-1-token",
       account: {
@@ -2986,7 +2986,7 @@ describe("OAuth Page selection flow", () => {
     }));
     const completeSelection = vi.fn(async () => true);
     const saveOAuthConnection = vi.fn(() => Effect.succeed(undefined));
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
       OAUTH_STATE: fakeOAuthStateNamespace({ claimSelection, completeSelection }),
@@ -3037,7 +3037,7 @@ describe("OAuth Page selection flow", () => {
       status: "replayed" as const,
     }));
     const saveOAuthConnection = vi.fn(() => Effect.succeed(undefined));
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       OAUTH_STATE: fakeOAuthStateNamespace({ claimSelection }),
     };
@@ -3070,7 +3070,7 @@ describe("OAuth Page selection flow", () => {
     const selectionId = `${routingKey}.validnonce1234567890`;
     const cipher = tokenCipherFor({
       TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
-    } as ApiWorkerEnv);
+    } as ApiRuntimeEnv);
     const pageConnection = {
       accessToken: "fb-page-1-token",
       account: { id: "fb-page-1", displayName: "Page 1" },
@@ -3092,7 +3092,7 @@ describe("OAuth Page selection flow", () => {
       "The platform connection limit is reached (2/2). Disconnect an account or upgrade the verified plan.",
     );
     const saveOAuthConnection = vi.fn(() => Effect.fail(quotaError));
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
       OAUTH_STATE: fakeOAuthStateNamespace({ claimSelection, releaseSelectionClaim }),
@@ -3140,7 +3140,7 @@ describe("OAuth Page selection flow", () => {
       const selectionId = `${routingKey}.validnonce1234567890`;
       const cipher = tokenCipherFor({
         TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
-      } as ApiWorkerEnv);
+      } as ApiRuntimeEnv);
       const sealed = await cipher.encrypt(
         JSON.stringify({
           accessToken: "fb-page-1-token",
@@ -3150,7 +3150,7 @@ describe("OAuth Page selection flow", () => {
       );
       const releaseSelectionClaim = vi.fn(async () => true);
       const completeSelection = vi.fn(async () => true);
-      const oauthEnv: ApiWorkerEnv = {
+      const oauthEnv: ApiRuntimeEnv = {
         ...env,
         TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
         OAUTH_STATE: fakeOAuthStateNamespace({
@@ -3214,7 +3214,7 @@ describe("OAuth Page selection flow", () => {
           "This selection was already confirmed for a different account. Restart authorization to choose another account.",
         status: "conflict" as const,
       });
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       OAUTH_STATE: fakeOAuthStateNamespace({ claimSelection }),
     };
@@ -3262,7 +3262,7 @@ describe("OAuth Page selection flow", () => {
         status: "conflict" as const,
       });
     const saveOAuthConnection = vi.fn(() => Effect.succeed(undefined));
-    const oauthEnv: ApiWorkerEnv = {
+    const oauthEnv: ApiRuntimeEnv = {
       ...env,
       OAUTH_STATE: fakeOAuthStateNamespace({ cancelSelection }),
     };
@@ -3327,7 +3327,7 @@ describe("provider media delivery route", () => {
     return `/api/v1/provider-media/${path}?expires=${expiresAt}&signature=${signature}`;
   }
 
-  function providerMediaEnv(get: (key: string) => Promise<object | null>): ApiWorkerEnv {
+  function providerMediaEnv(get: (key: string) => Promise<object | null>): ApiRuntimeEnv {
     return {
       ...env,
       ASSETS: fakeR2Bucket({ get }),

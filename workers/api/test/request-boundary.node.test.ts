@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import type { BetterAuthInstance, JwtIdentity } from "@meltiply/auth";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -6,7 +7,7 @@ import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
 import { authPolicyHandler } from "../src/auth-policy";
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 const database = vi.hoisted(() => ({
   pool: { connect: vi.fn(), query: vi.fn() },
@@ -25,11 +26,11 @@ const env = {
   AUTH_SETUP_SECRET: setupSecret,
   ENVIRONMENT: "test",
   VERSION: "test",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 const databaseEnv = {
   ...env,
   DB_SYSTEM: { connectionString: "postgres://system.example.test/meltiply" } as Hyperdrive,
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 const identity: JwtIdentity = { email: "owner@example.test", subject: "auth-owner" };
 const actor: ResolvedActor = {
   authUserId: "auth-owner",
@@ -109,7 +110,7 @@ describe("first-account bootstrap", () => {
       rows: text.includes('FROM "user"') ? [{ initialized: false }] : [],
     }));
     database.withSystemTransactionEffect.mockImplementation(
-      (_env: ApiWorkerEnv, operation: (client: unknown) => Effect.Effect<unknown>) =>
+      (operation: (client: unknown) => Effect.Effect<unknown>) =>
         operation({
           query: (text: string) =>
             Effect.sync(() => {
@@ -121,7 +122,7 @@ describe("first-account bootstrap", () => {
     const handler = vi.fn(async () => Response.json({ user: { id: "auth-owner" } }));
     const auth: BetterAuthInstance = { handler };
 
-    const response = await authPolicyHandler(env, auth).handler(
+    const response = await authPolicyHandler(env, databaseOf(env), auth).handler(
       new Request("https://app.example.test/api/auth/sign-up/email", {
         body: JSON.stringify({
           email: "owner@example.test",
@@ -143,7 +144,7 @@ describe("first-account bootstrap", () => {
 describe("flow explorer input", () => {
   beforeEach(() => {
     database.withSystemTransactionEffect.mockImplementation(
-      (_env: ApiWorkerEnv, operation: (client: unknown) => Effect.Effect<unknown>) =>
+      (operation: (client: unknown) => Effect.Effect<unknown>) =>
         operation({
           query: (_text: string, values: readonly unknown[] = []) => flowTransaction(values),
         }),

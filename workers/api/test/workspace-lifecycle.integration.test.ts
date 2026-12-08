@@ -1,3 +1,4 @@
+import { databaseOf, runnerFor } from "../test-support/bindings";
 import type { JwtIdentity } from "@meltiply/auth";
 import { MailSubmissionError } from "@meltiply/domain";
 import { Effect } from "effect";
@@ -8,7 +9,7 @@ import { integrationDatabaseUrl } from "../../../scripts/lib/integration-databas
 import { resolveActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
 import { withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { createMailServiceTest, type MailMessage } from "../src/mail";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -24,7 +25,8 @@ const env = {
   ENVIRONMENT: "test",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const runBound = runnerFor(env);
 
 const shared = "20000000-0000-4000-8000-000000000005";
 const foreign = "20000000-0000-4000-8000-000000000002";
@@ -51,7 +53,7 @@ function harness(failure: Failure = () => undefined) {
   const sent: MailMessage[] = [];
   const app = createApiApp({
     resolveActor: (environment, identity, request) =>
-      resolveActor(environment, identity, request, "workspace-lifecycle-test"),
+      resolveActor(databaseOf(environment), identity, request, "workspace-lifecycle-test"),
     verifyJwtToken: async (_environment, token) =>
       identities[token === "admin" || token === "editor" ? token : "owner"],
     workspaceLifecycle: {
@@ -98,8 +100,8 @@ const database = <A>(
   work: (query: (sql: string, values?: unknown[]) => Promise<void>) => Promise<A>,
 ) =>
   work((sql, values) =>
-    Effect.runPromise(
-      withSystemTransactionEffect(env, (client) => client.query(sql, values)).pipe(Effect.asVoid),
+    runBound(
+      withSystemTransactionEffect((client) => client.query(sql, values)).pipe(Effect.asVoid),
     ),
   );
 

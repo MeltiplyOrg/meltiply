@@ -1,5 +1,6 @@
 import type { DBAdapterInstance, GenericEndpointContext } from "better-auth";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
+import type { Pool } from "pg";
 
 import { passwordResetMail, verificationMail } from "./auth-mail";
 import { accessClaims, jwtClaims, type AccessClaims, type JwtIdentity } from "./claims";
@@ -93,18 +94,8 @@ export function createCloudflareAccessTokenVerifier(
   };
 }
 
-/** Minimal PostgreSQL pool surface Better Auth queries through; a `pg` Pool satisfies it. */
-export interface BetterAuthPostgresPool {
-  connect: () => Promise<{
-    query: (text: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }>;
-    release: () => void;
-  }>;
-  end: () => Promise<void>;
-  query: (text: string, values?: readonly unknown[]) => Promise<{ rows: unknown[] }>;
-}
-
 /** Database handed to Better Auth: the PostgreSQL pool in deployments, an adapter instance in tests. */
-export type BetterAuthDatabase = BetterAuthPostgresPool | DBAdapterInstance;
+export type BetterAuthDatabase = Pool | DBAdapterInstance;
 
 export interface BetterAuthConfig {
   baseURL?: string;

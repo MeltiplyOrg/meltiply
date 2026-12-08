@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { tokenCipherFor } from "../src/token-credentials";
 
 const primaryKey = "0123456789abcdef0123456789abcdef";
 const rotatedKey = "abcdef0123456789abcdef0123456789";
 
-function envWithKey(key?: string): ApiWorkerEnv {
-  return { TOKEN_ENCRYPTION_KEY: key } as ApiWorkerEnv;
+function envWithKey(key?: string): ApiRuntimeEnv {
+  return { TOKEN_ENCRYPTION_KEY: key } as ApiRuntimeEnv;
 }
 
 describe("tokenCipherFor", () => {

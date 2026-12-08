@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { createServer } from "node:http";
@@ -5,7 +6,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { z } from "zod";
 import { createApiApp } from "../src/app";
 import { systemPoolFor } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 const workspaceId = "20000000-0000-4000-8000-000000000005";
 const profileId = randomUUID();
@@ -22,7 +23,7 @@ const keyServer = createServer((_request, response) => {
   response.end(jwks);
 });
 const issuer = "https://analytics-history.test";
-const env: ApiWorkerEnv = {
+const env: ApiRuntimeEnv = {
   ENVIRONMENT: "test",
   ALLOWED_ORIGINS: issuer,
   VERSION: "analytics-history",
@@ -56,7 +57,7 @@ beforeAll(async () => {
     }),
   ).toString("base64url")}`;
   token = `${encoded}.${sign(null, Buffer.from(encoded), privateKey).toString("base64url")}`;
-  const database = systemPoolFor(env);
+  const database = systemPoolFor(databaseOf(env));
   await database.query(
     `INSERT INTO "session" (id, "userId", token, "expiresAt") VALUES ($1, 'auth_user_local_alpha', $1, now() + interval '1 hour')`,
     [sessionId],
@@ -87,9 +88,11 @@ beforeAll(async () => {
   );
 });
 afterAll(async () => {
-  await systemPoolFor(env).query("DELETE FROM brand_profiles WHERE id = $1", [profileId]);
-  await systemPoolFor(env).query('DELETE FROM "session" WHERE id = $1', [sessionId]);
-  await systemPoolFor(env).end();
+  await systemPoolFor(databaseOf(env)).query("DELETE FROM brand_profiles WHERE id = $1", [
+    profileId,
+  ]);
+  await systemPoolFor(databaseOf(env)).query('DELETE FROM "session" WHERE id = $1', [sessionId]);
+  await systemPoolFor(databaseOf(env)).end();
   await new Promise<void>((resolve, reject) => {
     keyServer.close((error) => (error ? reject(error) : resolve()));
     keyServer.closeAllConnections();

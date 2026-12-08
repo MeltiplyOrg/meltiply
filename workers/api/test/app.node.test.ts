@@ -7,9 +7,10 @@ import type { ResolvedActor } from "../src/actor-resolution";
 import { registerNativeTracing, resetNativeTracingForTests } from "@meltiply/observability";
 import { createApiApp, responseErrorCode } from "../src/app";
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv, AutomationRelayStub } from "../src/env";
+import { apiBindings, type ApiRuntimeEnv, type AutomationRelayStub } from "../src/bindings";
 import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
-import { bindingStatuses, requiresEmailVerification, validateProductionBindings } from "../src/env";
+import { requiresEmailVerification } from "../src/env";
+import { readinessComponents } from "../src/readiness";
 import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 import { logRecords } from "./log-records";
 
@@ -55,7 +56,7 @@ const stagingEnv = {
   R2_SECRET_ACCESS_KEY: "r2-secret",
   TOKEN_ENCRYPTION_KEY: "token-key",
   VERSION: "test",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const actor: ResolvedActor = {
   authUserId: "user_better_alpha",
@@ -115,42 +116,34 @@ const fakeBetterAuth = {
   }),
 };
 
+const components = (env: ApiRuntimeEnv) => readinessComponents(env, apiBindings(env));
+
+const unavailable = (env: ApiRuntimeEnv) =>
+  components(env)
+    .filter((component) => component.status === "unavailable")
+    .map((component) => component.name);
+
 describe("API Worker foundation", () => {
   it.each(["staging", "production"] as const)(
-    "validates every required binding in %s",
+    "reports every required binding in %s readiness",
     (ENVIRONMENT) => {
-      const env = {
-        ...stagingEnv,
-        ENVIRONMENT,
-        FACEBOOK_LIVE_ACCEPTED: "false",
-        INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED: "false",
-        INSTAGRAM_LIVE_ACCEPTED: "false",
-        THREADS_ENGAGEMENT_LIVE_ACCEPTED: "false",
-        THREADS_LIVE_ACCEPTED: "false",
-        TIKTOK_LIVE_ACCEPTED: "false",
-        YOUTUBE_LIVE_ACCEPTED: "false",
-      };
-      expect(() => validateProductionBindings(env)).not.toThrow();
-      expect(bindingStatuses(env)).toEqual(bindingStatuses(stagingEnv));
-      for (const binding of bindingStatuses(env)) {
-        expect(() => validateProductionBindings({ ...env, [binding.name]: undefined })).toThrow();
+      const env = { ...stagingEnv, ENVIRONMENT };
+      expect(unavailable(env)).toEqual([]);
+      for (const { name } of components(env)) {
+        expect(unavailable({ ...env, [name]: undefined })).toContain(name);
       }
-      expect(() => validateProductionBindings({ ...env, BETTER_AUTH_SECRET: "short" })).toThrow();
-      expect(() => validateProductionBindings({ ...env, AUTH_SETUP_SECRET: "short" })).toThrow();
-      expect(() => validateProductionBindings({ ...env, THREADS_LIVE_ACCEPTED: "true" })).toThrow(
-        "requires client ID and client secret",
-      );
+      expect(unavailable({ ...env, BETTER_AUTH_SECRET: "short" })).toEqual(["BETTER_AUTH_SECRET"]);
+      expect(unavailable({ ...env, AUTH_SETUP_SECRET: "short" })).toEqual(["AUTH_SETUP_SECRET"]);
     },
   );
 
   it.each(["local", "test"] as const)(
-    "keeps %s exempt from deployed validation and binding reports",
+    "keeps deployed-only components out of %s readiness",
     (ENVIRONMENT) => {
       const env = { ENVIRONMENT, VERSION: "test" };
-      expect(() => validateProductionBindings(env)).not.toThrow();
       expect(requiresEmailVerification(env)).toBe(false);
       for (const name of ["BETTER_AUTH_SECRET", "MAIL", "AUTOMATION"]) {
-        expect(bindingStatuses(env).map((binding) => binding.name)).not.toContain(name);
+        expect(components(env).map((component) => component.name)).not.toContain(name);
       }
     },
   );
@@ -221,177 +214,15 @@ describe("API Worker foundation", () => {
     }
   });
 
-  it("validates accepted provider bindings without making false mandatory", () => {
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        THREADS_LIVE_ACCEPTED: "false",
-      }),
-    ).not.toThrow();
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        AUTOMATION: undefined,
-      }),
-    ).toThrow("missing required Worker bindings: AUTOMATION");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        FACEBOOK_LIVE_ACCEPTED: "yes",
-      }),
-    ).toThrow("FACEBOOK_LIVE_ACCEPTED must be true or false");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        FACEBOOK_LIVE_ACCEPTED: "true",
-      }),
-    ).toThrow("Facebook provider requires client ID and client secret");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        FACEBOOK_CLIENT_ID: "facebook-client",
-        FACEBOOK_CLIENT_SECRET: "facebook-secret",
-        FACEBOOK_LIVE_ACCEPTED: "true",
-      }),
-    ).not.toThrow();
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        INSTAGRAM_LIVE_ACCEPTED: "yes",
-      }),
-    ).toThrow("INSTAGRAM_LIVE_ACCEPTED must be true or false");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED: "yes",
-      }),
-    ).toThrow("INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED must be true or false");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED: "true",
-        INSTAGRAM_LIVE_ACCEPTED: "false",
-      }),
-    ).toThrow("requires INSTAGRAM_LIVE_ACCEPTED=true");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        INSTAGRAM_LIVE_ACCEPTED: "true",
-      }),
-    ).toThrow("Instagram provider requires client ID and client secret");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        INSTAGRAM_CLIENT_ID: "instagram-client",
-        INSTAGRAM_CLIENT_SECRET: "instagram-secret",
-        INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED: "true",
-        INSTAGRAM_LIVE_ACCEPTED: "true",
-      }),
-    ).not.toThrow();
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        THREADS_LIVE_ACCEPTED: "yes",
-      }),
-    ).toThrow("must be true or false");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        THREADS_ENGAGEMENT_LIVE_ACCEPTED: "yes",
-        THREADS_LIVE_ACCEPTED: "false",
-      }),
-    ).toThrow("THREADS_ENGAGEMENT_LIVE_ACCEPTED must be true or false");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        THREADS_ENGAGEMENT_LIVE_ACCEPTED: "true",
-        THREADS_LIVE_ACCEPTED: "false",
-      }),
-    ).toThrow("requires THREADS_LIVE_ACCEPTED=true");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        THREADS_LIVE_ACCEPTED: "true",
-      }),
-    ).toThrow("requires client ID and client secret");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        THREADS_CLIENT_ID: "threads-client",
-        THREADS_CLIENT_SECRET: "threads-secret",
-        THREADS_LIVE_ACCEPTED: "true",
-      }),
-    ).not.toThrow();
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        TIKTOK_LIVE_ACCEPTED: "yes",
-      }),
-    ).toThrow("TIKTOK_LIVE_ACCEPTED must be true or false");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        YOUTUBE_LIVE_ACCEPTED: "yes",
-      }),
-    ).toThrow("YOUTUBE_LIVE_ACCEPTED must be true or false");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        YOUTUBE_LIVE_ACCEPTED: "true",
-      }),
-    ).toThrow("YouTube provider requires client ID and client secret");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        YOUTUBE_LIVE_ACCEPTED: "true",
-        YOUTUBE_SHORTS_CLIENT_ID: "youtube-client",
-        YOUTUBE_SHORTS_CLIENT_SECRET: "youtube-secret",
-      }),
-    ).not.toThrow();
-  });
-
-  it.each(["BETTER_AUTH_SECRET", "AUTH_SETUP_SECRET"] as const)(
-    "rejects missing or short %s in staging",
-    (name) => {
-      expect(() => validateProductionBindings({ ...stagingEnv, [name]: undefined })).toThrow();
-      expect(() => validateProductionBindings({ ...stagingEnv, [name]: "short" })).toThrow();
-    },
-  );
-
-  it("requires a usable mail binding and valid sender in staging", () => {
-    expect(() => validateProductionBindings({ ...stagingEnv, MAIL: undefined })).toThrow(
-      "MAIL must be an Email Sending binding",
-    );
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        MAIL: {} as ApiWorkerEnv["MAIL"],
-      }),
-    ).toThrow("MAIL must be an Email Sending binding");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        MAIL_FROM_ADDRESS: undefined,
-      }),
-    ).toThrow("MAIL_FROM_ADDRESS/MAIL_FROM_NAME must configure a valid sender");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        MAIL_FROM_ADDRESS: "Meltiply <no-reply@staging.example.com>",
-      }),
-    ).toThrow("MAIL_FROM_ADDRESS/MAIL_FROM_NAME must configure a valid sender");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        MAIL_FROM_ADDRESS: "no-reply@staging.example.com\r\nBcc: evil@x.test",
-      }),
-    ).toThrow("MAIL_FROM_ADDRESS/MAIL_FROM_NAME must configure a valid sender");
-    expect(() =>
-      validateProductionBindings({
-        ...stagingEnv,
-        MAIL_FROM_NAME: "Meltiply\nBcc: evil@x.test",
-      }),
-    ).toThrow("MAIL_FROM_ADDRESS/MAIL_FROM_NAME must configure a valid sender");
+  it("reports an unusable mail binding or sender as unavailable in staging", () => {
+    expect(unavailable({ ...stagingEnv, MAIL: {} as SendEmail })).toEqual(["MAIL"]);
+    for (const sender of [
+      { MAIL_FROM_ADDRESS: "Meltiply <no-reply@staging.example.com>" },
+      { MAIL_FROM_ADDRESS: "no-reply@staging.example.com\r\nBcc: evil@x.test" },
+      { MAIL_FROM_NAME: "Meltiply\nBcc: evil@x.test" },
+    ]) {
+      expect(unavailable({ ...stagingEnv, ...sender })).toEqual(["MAIL_FROM_ADDRESS"]);
+    }
   });
 
   it.each(["staging", "production"] as const)(
@@ -405,7 +236,7 @@ describe("API Worker foundation", () => {
         REQUIRE_EMAIL_VERIFICATION: "false",
       };
       expect(requiresEmailVerification(env)).toBe(true);
-      expect(() => validateProductionBindings(env)).toThrow("MAIL");
+      expect(unavailable(env)).toEqual(["MAIL", "MAIL_FROM_ADDRESS"]);
     },
   );
 
@@ -418,10 +249,8 @@ describe("API Worker foundation", () => {
       REQUIRE_EMAIL_VERIFICATION: "false",
     };
     expect(requiresEmailVerification(env)).toBe(false);
-    expect(() => validateProductionBindings(env)).not.toThrow();
-    expect(() => validateProductionBindings({ ...env, AUTOMATION: undefined })).toThrow(
-      "AUTOMATION",
-    );
+    expect(unavailable(env)).toEqual([]);
+    expect(unavailable({ ...env, AUTOMATION: undefined })).toEqual(["AUTOMATION"]);
     expect(requiresEmailVerification({ ...env, REQUIRE_EMAIL_VERIFICATION: undefined })).toBe(true);
   });
 
@@ -644,7 +473,7 @@ describe("API Worker foundation", () => {
   it("marks a failed Hyperdrive probe unavailable without exposing its error", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const probeDatabase = vi.fn(
-      async (_env: ApiWorkerEnv, component: "DB_SYSTEM" | "DB_AUTHENTICATED") => {
+      async (_env: ApiRuntimeEnv, component: "DB_SYSTEM" | "DB_AUTHENTICATED") => {
         if (component === "DB_AUTHENTICATED") {
           throw new Error("database password must stay private");
         }
@@ -865,7 +694,7 @@ describe("API Worker foundation", () => {
       ...stagingEnv,
       ALLOWED_ORIGINS: undefined,
       APP_URL: "https://first.example.com",
-    } satisfies ApiWorkerEnv;
+    } satisfies ApiRuntimeEnv;
 
     const first = await app.fetch(
       new Request("http://example.test/api/v1/health", {

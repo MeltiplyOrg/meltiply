@@ -5,7 +5,7 @@ import { requireActor } from "../authorization";
 import * as contract from "../contract/analytics";
 import type { AnalyticsFilters } from "../core-types";
 import { fromPromise } from "../effect/route";
-import type { ApiWorkerEnvironment } from "../env";
+import type { ApiWorkerEnvironment } from "../bindings";
 import { registerQuery } from "../contract/register";
 import type { CoreRouteServices } from "./shared";
 

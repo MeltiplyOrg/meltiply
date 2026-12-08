@@ -26,6 +26,7 @@ import type {
 } from "./repositories/publishing-queue-repository";
 import { requireSupportedTimezone } from "./repositories/tenant-repository";
 import type { QueueConfiguration } from "./contract/queues";
+import type { Database } from "./bindings";
 
 type Schemas = components["schemas"];
 type QueuePatchInput = Pick<QueueConfiguration, "brand_profile_id"> &
@@ -39,32 +40,32 @@ export interface PublishingQueueApiService {
     brandProfileId: string,
     limit: number,
     cursor?: string,
-  ): Effect.Effect<Schemas["QueueListResponse"], TenantServiceError>;
+  ): Effect.Effect<Schemas["QueueListResponse"], TenantServiceError, Database>;
   get(
     env: ApiWorkerEnv,
     session: SessionClaims,
     id: string,
-  ): Effect.Effect<PublishingQueue, TenantServiceError>;
+  ): Effect.Effect<PublishingQueue, TenantServiceError, Database>;
   createQueue(
     env: ApiWorkerEnv,
     session: SessionClaims,
     input: QueueConfiguration,
     key: string,
-  ): Effect.Effect<IdempotentResult<PublishingQueue>, TenantServiceError>;
+  ): Effect.Effect<IdempotentResult<PublishingQueue>, TenantServiceError, Database>;
   updateQueue(
     env: ApiWorkerEnv,
     session: SessionClaims,
     id: string,
     input: QueuePatchInput,
     key: string,
-  ): Effect.Effect<IdempotentResult<PublishingQueue>, TenantServiceError>;
+  ): Effect.Effect<IdempotentResult<PublishingQueue>, TenantServiceError, Database>;
   deleteQueue(
     env: ApiWorkerEnv,
     session: SessionClaims,
     id: string,
     input: QueueScopeInput,
     key: string,
-  ): Effect.Effect<IdempotentResult<null>, TenantServiceError>;
+  ): Effect.Effect<IdempotentResult<null>, TenantServiceError, Database>;
   removePost(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -72,7 +73,7 @@ export interface PublishingQueueApiService {
     postId: string,
     brandProfileId: string,
     key: string,
-  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, TenantServiceError>;
+  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, TenantServiceError, Database>;
 }
 
 function readQueue(tx: PublishingQueueTransaction, id: string, brandProfileId?: string) {
@@ -119,7 +120,7 @@ export function createPublishingQueueApiService({
       tx: PublishingQueueTransaction,
       organizationId: string,
     ) => Effect.Effect<Value, TenantServiceError>,
-  ): Effect.Effect<IdempotentResult<Value>, TenantServiceError> =>
+  ): Effect.Effect<IdempotentResult<Value>, TenantServiceError, Database> =>
     Effect.gen(function* () {
       const hash = yield* hashIdempotencyRequestEffect(JSON.stringify({ action, id, input }));
       return yield* repository(env).transaction(session, (tx) =>

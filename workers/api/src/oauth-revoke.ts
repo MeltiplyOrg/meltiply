@@ -10,6 +10,7 @@ import {
 import { withTenantTransactionEffect } from "./database";
 import type { ApiWorkerEnv } from "./env";
 import { tokenCipherFor } from "./token-credentials";
+import type { Database } from "./bindings";
 
 interface RevocableAccountRow extends Record<string, unknown> {
   access_token: string;
@@ -21,9 +22,9 @@ export function revokeOAuthConnectionEffect(
   session: SessionClaims,
   accountId: string,
   registry: ProviderRegistry,
-): Effect.Effect<void, DatabaseError | ProviderAdapterError, ProviderService> {
+): Effect.Effect<void, DatabaseError | ProviderAdapterError, Database | ProviderService> {
   return Effect.gen(function* () {
-    const account = yield* withTenantTransactionEffect(env, session, (client) =>
+    const account = yield* withTenantTransactionEffect(session, (client) =>
       Effect.gen(function* () {
         const result = yield* client.query<RevocableAccountRow>(
           `SELECT platform, access_token

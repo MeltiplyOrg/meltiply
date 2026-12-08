@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
-import type { ApiWorkerEnv, AutomationRelayStub } from "../src/env";
+import type { ApiRuntimeEnv, AutomationRelayStub } from "../src/bindings";
 import { fakeCoreService, fakeExecutionContext } from "../test-support/fakes";
 import { logRecords } from "./log-records";
 
@@ -13,7 +13,7 @@ const baseEnv = {
   APP_URL: "http://localhost:3000",
   ENVIRONMENT: "test",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const actor: ResolvedActor = {
   authUserId: "auth_user_alpha",

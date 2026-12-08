@@ -7,8 +7,8 @@ import {
   type DatabaseError,
 } from "@meltiply/domain";
 
+import type { Database } from "./bindings";
 import { withTenantTransactionEffect } from "./database";
-import type { ApiWorkerEnv } from "./env";
 
 type UserProfile = components["schemas"]["UserProfile"];
 
@@ -27,10 +27,9 @@ interface CurrentUserRow extends Record<string, unknown> {
 }
 
 export function loadCurrentUserEffect(
-  env: ApiWorkerEnv,
   claims: SessionClaims,
-): Effect.Effect<UserProfile | null, ActiveOrganizationRequiredError | DatabaseError> {
-  return withTenantTransactionEffect(env, claims, (client) =>
+): Effect.Effect<UserProfile | null, ActiveOrganizationRequiredError | DatabaseError, Database> {
+  return withTenantTransactionEffect(claims, (client) =>
     client
       .query<CurrentUserRow>(
         `SELECT
@@ -75,11 +74,4 @@ export function loadCurrentUserEffect(
         }),
       ),
   );
-}
-
-export async function loadCurrentUser(
-  env: ApiWorkerEnv,
-  claims: SessionClaims,
-): Promise<UserProfile | null> {
-  return Effect.runPromise(loadCurrentUserEffect(env, claims));
 }

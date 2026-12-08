@@ -8,7 +8,7 @@ import * as contract from "../contract/distributions";
 import { NoContentResult } from "../contract/operation";
 import { registerMutation, registerQuery } from "../contract/register";
 import { fromPromise } from "../effect/route";
-import type { ApiWorkerEnvironment } from "../env";
+import type { ApiWorkerEnvironment } from "../bindings";
 import type { CoreRouteServices } from "./shared";
 
 function patch(body: contract.UpdateDistributionInput) {

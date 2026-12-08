@@ -10,7 +10,7 @@ import * as onboarding from "./contract/onboarding";
 import { VerbatimJson } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
 import { withSystemTransactionEffect } from "./database";
-import type { ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
 
@@ -150,7 +150,7 @@ export function registerOnboardingRoutes(app: Hono<ApiWorkerEnvironment>): void 
     (c) =>
       Effect.gen(function* () {
         const actor = requireActor(c);
-        return yield* withSystemTransactionEffect(c.env, (client) =>
+        return yield* withSystemTransactionEffect((client) =>
           onboardingProgressEffect(client, actor),
         );
       }),
@@ -166,7 +166,6 @@ export function registerOnboardingRoutes(app: Hono<ApiWorkerEnvironment>): void 
         const actor = requireActor(c);
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ step }));
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.onboarding.save",
           key,
@@ -191,7 +190,6 @@ export function registerOnboardingRoutes(app: Hono<ApiWorkerEnvironment>): void 
         const actor = requireActor(c);
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({}));
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.onboarding.complete",
           key,

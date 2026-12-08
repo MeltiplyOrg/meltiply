@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 const workspaceId = "00000000-0000-4000-8000-000000000001";
 const runId = "00000000-0000-4000-8000-000000000777";
@@ -22,15 +22,15 @@ const actor: ResolvedActor = {
   userId: "00000000-0000-4000-8000-000000000011",
   workspace: { id: workspaceId, name: "Workspace", slug: "workspace" },
 };
-const environment = (name: ApiWorkerEnv["ENVIRONMENT"]) =>
+const environment = (name: ApiRuntimeEnv["ENVIRONMENT"]) =>
   ({
     ALLOWED_ORIGINS: "http://localhost:3000",
     APP_URL: "http://localhost:3000",
     ENVIRONMENT: name,
     VERSION: "test",
-  }) satisfies ApiWorkerEnv;
+  }) satisfies ApiRuntimeEnv;
 
-const get = (path: string, env: ApiWorkerEnv) =>
+const get = (path: string, env: ApiRuntimeEnv) =>
   createApiApp({
     resolveActor: async () => actor,
     verifyJwtToken: async () => ({ email: "owner@example.test", subject: "auth-owner" }),

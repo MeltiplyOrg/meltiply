@@ -12,8 +12,8 @@ import { ProviderAdapterError } from "@meltiply/providers";
 import type { components } from "@meltiply/contracts/schema";
 
 import { CoreApiError } from "../api-errors";
+import type { ApiBindings, ApiBindingServices, ApiWorkerEnvironment } from "../bindings";
 import { scheduleInvocationFailureDiagnostic } from "../diagnostic-reporting";
-import type { ApiWorkerEnvironment } from "../env";
 import { errorResponse, jsonResponse } from "../responses";
 type Schemas = components["schemas"];
 
@@ -112,6 +112,7 @@ function getExecutionCtx(c: Context<ApiWorkerEnvironment>):
 }
 
 interface RequestScope {
+  readonly bindings: ApiBindings;
   readonly executionCtx: { waitUntil?: (promise: Promise<unknown>) => void } | undefined;
   readonly logContext: LogContext;
   readonly requestId: string;
@@ -155,6 +156,7 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
   );
 
   return {
+    bindings: c.var.bindings,
     executionCtx,
     logContext,
     requestId,
@@ -165,8 +167,8 @@ function requestScope(c: Context<ApiWorkerEnvironment>): RequestScope {
 
 async function runRequestExit<A, E, R>(
   scope: RequestScope,
-  effect: Effect.Effect<A, E, RequestContext | R>,
-  routeLayer: Layer.Layer<R, never, never> | undefined,
+  effect: Effect.Effect<A, E, ApiBindingServices | RequestContext | R>,
+  routeLayer: Layer.Layer<R, never, ApiBindingServices> | undefined,
 ): Promise<Exit.Exit<A, E>> {
   if (scope.signal?.aborted) {
     return Exit.interrupt();
@@ -174,7 +176,9 @@ async function runRequestExit<A, E, R>(
   const exit = await Effect.runPromiseExit(
     Effect.provide(
       effect,
-      Layer.mergeAll(scope.runtimeLayer, ...(routeLayer === undefined ? [] : [routeLayer])),
+      Layer.mergeAll(scope.runtimeLayer, ...(routeLayer === undefined ? [] : [routeLayer])).pipe(
+        Layer.provideMerge(Layer.succeedContext(scope.bindings)),
+      ),
     ),
     {
       signal: scope.signal,
@@ -288,10 +292,10 @@ function failureToResponse(
 
 async function executeEffect<A, E, R>(
   c: Context<ApiWorkerEnvironment>,
-  effect: Effect.Effect<A, E, RequestContext | R>,
+  effect: Effect.Effect<A, E, ApiBindingServices | RequestContext | R>,
   onSuccess: (value: A, scope: RequestScope) => Response,
   headers: HeadersInit | undefined,
-  routeLayer: Layer.Layer<R, never, never> | undefined,
+  routeLayer: Layer.Layer<R, never, ApiBindingServices> | undefined,
 ): Promise<Response> {
   const scope = requestScope(c);
   const exit = await runRequestExit(scope, effect, routeLayer);
@@ -313,8 +317,8 @@ async function executeEffect<A, E, R>(
 
 export function runWorkerEffect<A, E, R = never>(
   c: Context<ApiWorkerEnvironment>,
-  effect: Effect.Effect<A, E, RequestContext | R>,
-  options?: RunWorkerEffectOptions & { layer?: Layer.Layer<R, never, never> },
+  effect: Effect.Effect<A, E, ApiBindingServices | RequestContext | R>,
+  options?: RunWorkerEffectOptions & { layer?: Layer.Layer<R, never, ApiBindingServices> },
 ): Promise<Response> {
   return executeEffect(
     c,
@@ -328,8 +332,8 @@ export function runWorkerEffect<A, E, R = never>(
 
 export function runRouteEffect<E, R = never>(
   c: Context<ApiWorkerEnvironment>,
-  effect: Effect.Effect<Response, E, RequestContext | R>,
-  routeLayer?: Layer.Layer<R, never, never>,
+  effect: Effect.Effect<Response, E, ApiBindingServices | RequestContext | R>,
+  routeLayer?: Layer.Layer<R, never, ApiBindingServices>,
 ): Promise<Response> {
   return executeEffect(c, effect, (response) => response, undefined, routeLayer);
 }

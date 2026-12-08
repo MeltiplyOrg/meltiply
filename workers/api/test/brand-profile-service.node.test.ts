@@ -1,3 +1,5 @@
+import type { ApiBindingServices } from "../src/bindings";
+import { runnerFor } from "../test-support/bindings";
 import type { SessionClaims } from "@meltiply/auth";
 import { ActiveOrganizationRequiredError, DatabaseError } from "@meltiply/domain";
 import { Effect } from "effect";
@@ -15,6 +17,7 @@ const NOW = new Date("2026-02-01T00:00:00.000Z");
 const ORG = "org-1";
 const NEW_ID = "profile-new";
 const env = fakeEnv();
+const runBound = runnerFor(env);
 
 const claims = (subject: string): SessionClaims => ({
   organizationId: ORG,
@@ -88,9 +91,10 @@ function setup(now = NOW) {
   return { service, store };
 }
 
-const run = <Value, Failure>(program: Effect.Effect<Value, Failure>) => Effect.runPromise(program);
-const failure = <Value, Failure>(program: Effect.Effect<Value, Failure>) =>
-  Effect.runPromise(Effect.flip(program));
+const run = <Value, Failure>(program: Effect.Effect<Value, Failure, ApiBindingServices>) =>
+  runBound(program);
+const failure = <Value, Failure>(program: Effect.Effect<Value, Failure, ApiBindingServices>) =>
+  runBound(Effect.flip(program));
 
 describe("BrandProfileService", () => {
   describe("listBrandProfiles", () => {

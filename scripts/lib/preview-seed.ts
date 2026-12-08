@@ -15,6 +15,7 @@ import { mapAsset } from "../../workers/api/src/asset-types";
 import { createCoreApiService, mapSnapshot } from "../../workers/api/src/core-service";
 import { mapQueue } from "../../workers/api/src/publishing-queue-rules";
 import { seatUsageEffect } from "../../workers/api/src/seats";
+import { Database } from "../../workers/api/src/bindings";
 import {
   previewObjectSchema,
   type PreviewObject,
@@ -106,8 +107,16 @@ async function compileSeedSnapshot(): Promise<SeedSnapshot> {
     const capabilities = new ProviderRegistry().capabilities();
     const core = createCoreApiService(capabilities, {
       now: () => now,
-      tenantTransaction: (_env, _claims, operation) => operation(client),
+      tenantTransaction: (_claims, operation) => operation(client),
     });
+    const run = <A, E>(effect: Effect.Effect<A, E, Database>) =>
+      Effect.runPromise(
+        Effect.provideService(effect, Database, {
+          authenticated: undefined,
+          pooling: env,
+          system: undefined,
+        }),
+      );
     const postRows = await db.query<Parameters<typeof assemblePostsEffect>[1][number]>(
       `SELECT id, org_id, brand_profile_id, title, default_text, status, revision, created_at, updated_at,
       (SELECT jsonb_build_object('queue_id', membership.queue_id, 'queue_name', membership.queue_name, 'assigned_at', membership.assigned_at)
@@ -124,7 +133,7 @@ async function compileSeedSnapshot(): Promise<SeedSnapshot> {
       [orgId],
     );
     const assets = assetRows.rows.map(mapAsset);
-    const accounts = await Effect.runPromise(core.listPlatformAccounts(env, claims));
+    const accounts = await run(core.listPlatformAccounts(env, claims));
     const profiles = await rows(
       "SELECT id, org_id, name, description, color, deleted_at, purge_at, created_at, updated_at FROM brand_profiles WHERE org_id = $1 AND deleted_at IS NULL ORDER BY created_at, id",
       [orgId],
@@ -144,12 +153,12 @@ async function compileSeedSnapshot(): Promise<SeedSnapshot> {
     );
     const snapshots = snapshotRows.rows.map(mapSnapshot);
     const range = { start: new Date(now.getTime() - 30 * 86400000), end: now };
-    const summary = await Effect.runPromise(core.summaryAnalytics(env, claims, range));
-    const dashboard = await Effect.runPromise(core.dashboardAnalytics(env, claims, range));
-    const analyticsPosts = await Effect.runPromise(
+    const summary = await run(core.summaryAnalytics(env, claims, range));
+    const dashboard = await run(core.dashboardAnalytics(env, claims, range));
+    const analyticsPosts = await run(
       core.analyticsPosts(env, claims, { ...range, limit: 1000, offset: 0, metric: "views" }),
     );
-    const calendar = await Effect.runPromise(
+    const calendar = await run(
       core.calendar(
         env,
         claims,

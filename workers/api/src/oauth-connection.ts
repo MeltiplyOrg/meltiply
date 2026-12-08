@@ -10,6 +10,7 @@ import {
   type OAuthConnectionRepository,
 } from "./repositories/oauth-connection-repository";
 import { tokenCipherFor } from "./token-credentials";
+import type { Database } from "./bindings";
 
 export interface OAuthConnectionOwner {
   brandProfileId: string;
@@ -37,8 +38,8 @@ export function saveOAuthConnectionEffect(
   owner: OAuthConnectionOwner,
   connection: OAuthConnection,
   options: SaveOAuthConnectionOptions = {},
-): Effect.Effect<void, CoreApiError | DatabaseError> {
-  const repository = options.repository ?? createPostgresOAuthConnectionRepository(env);
+): Effect.Effect<void, CoreApiError | DatabaseError, Database> {
+  const repository = options.repository ?? createPostgresOAuthConnectionRepository();
   const now = options.now ?? (() => new Date());
   return Effect.gen(function* () {
     const prepared = yield* Effect.try({

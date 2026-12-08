@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createHmac } from "node:crypto";
 
@@ -18,8 +19,17 @@ import { createApiApp } from "../src/app";
 import { betterAuthFor } from "../src/better-auth";
 import { CoreApiError } from "../src/api-errors";
 import { systemPoolFor } from "../src/database";
-import { applicationOrigin, type ApiWorkerEnv } from "../src/env";
+import { apiBindings, type ApiRuntimeEnv } from "../src/bindings";
+import { applicationOrigin } from "../src/env";
 import { logRecords } from "./log-records";
+
+function authFor(env: ApiRuntimeEnv) {
+  return betterAuthFor(env, apiBindings(env));
+}
+
+function identityFor(env: ApiRuntimeEnv, identity: Parameters<typeof activeIdentity>[2]) {
+  return activeIdentity(env, databaseOf(env), identity);
+}
 
 const authenticatedConnectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!authenticatedConnectionString) {
@@ -97,7 +107,7 @@ const env = {
   ENVIRONMENT: "test",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const verifiedMailBinding: SendEmail = {
   send: async () => ({ messageId: "device-verification-test" }),
@@ -112,14 +122,14 @@ const verificationEnv = {
   MAIL: verifiedMailBinding,
   MAIL_FROM_ADDRESS: "no-reply@meltiply.test",
   MAIL_FROM_NAME: "Meltiply Test",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 const verificationApp = createApiApp();
 
 let localJwtVerifier: ((token: string) => Promise<JwtIdentity>) | undefined;
 
 async function jwtVerifier(): Promise<(token: string) => Promise<JwtIdentity>> {
   if (localJwtVerifier) return localJwtVerifier;
-  const auth = await betterAuthFor(env);
+  const auth = await authFor(env);
   const published = recordOf(
     await (await auth.handler(new Request(`${authOrigin}/api/auth/jwks`))).json(),
   );
@@ -149,7 +159,7 @@ const app = createApiApp({
     } catch {
       throw new CoreApiError(401, "authentication_required", "Authentication is required.");
     }
-    return activeIdentity(requestEnv, identity);
+    return identityFor(requestEnv, identity);
   },
 });
 
@@ -391,7 +401,7 @@ async function createDedicatedAccount(input: {
   emailVerified?: boolean;
   role?: "admin" | "editor" | "viewer";
 }): Promise<void> {
-  const pool = systemPoolFor(env);
+  const pool = systemPoolFor(databaseOf(env));
   await pool.query(
     `INSERT INTO "user" (id, name, email, "emailVerified", "twoFactorEnabled")
      VALUES ($1, $2, $3, $4, FALSE)
@@ -430,7 +440,7 @@ async function createDedicatedAccount(input: {
 }
 
 async function deleteDedicatedAccount(authUserId: string): Promise<void> {
-  const pool = systemPoolFor(env);
+  const pool = systemPoolFor(databaseOf(env));
   await pool.query(`DELETE FROM users WHERE auth_user_id = $1`, [authUserId]);
   await pool.query(`DELETE FROM "user" WHERE id = $1`, [authUserId]);
 }
@@ -438,7 +448,7 @@ async function deleteDedicatedAccount(authUserId: string): Promise<void> {
 let priorSessionIds: string[] = [];
 
 async function trackedSessionIds(): Promise<string[]> {
-  const result = await systemPoolFor(env).query<{ id: string }>(
+  const result = await systemPoolFor(databaseOf(env)).query<{ id: string }>(
     `SELECT id FROM "session" WHERE "userId" = ANY($1::text[])`,
     [trackedAuthUserIds],
   );
@@ -446,7 +456,9 @@ async function trackedSessionIds(): Promise<string[]> {
 }
 
 async function advanceTokenPollingWindow(): Promise<void> {
-  await systemPoolFor(env).query(`DELETE FROM auth_rate_limits WHERE action = 'device-token'`);
+  await systemPoolFor(databaseOf(env)).query(
+    `DELETE FROM auth_rate_limits WHERE action = 'device-token'`,
+  );
 }
 
 beforeAll(async () => {
@@ -459,7 +471,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  const pool = systemPoolFor(env);
+  const pool = systemPoolFor(databaseOf(env));
   const present = await pool.query<{ present: boolean }>(
     `SELECT to_regclass('public."deviceCode"') IS NOT NULL AS present`,
   );
@@ -499,7 +511,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
-  const pool = systemPoolFor(env);
+  const pool = systemPoolFor(databaseOf(env));
   await pool.query(
     `DELETE FROM "session"
      WHERE "userId" = ANY($1::text[])
@@ -721,7 +733,7 @@ describe("browser verification and consent ownership", () => {
     const { cookie } = await signIn(gammaEmail);
     const expiredViewCode = await issueDeviceCode();
     const expiredTokenCode = await issueDeviceCode();
-    const pool = systemPoolFor(env);
+    const pool = systemPoolFor(databaseOf(env));
     await pool.query(
       `UPDATE "deviceCode" SET "expiresAt" = now() - interval '1 second'
        WHERE "deviceCode" = ANY($1::text[])`,
@@ -777,7 +789,7 @@ describe("browser verification and consent ownership", () => {
     expect((await verifyDeviceCode(cookie, userCode)).status).toBe(200);
     expect((await decideDeviceCode(cookie, "approve", userCode)).status).toBe(200);
 
-    const sessionsBefore = await systemPoolFor(env).query<{ count: string }>(
+    const sessionsBefore = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [gammaAuthUserId],
     );
@@ -792,7 +804,7 @@ describe("browser verification and consent ownership", () => {
     const rejectionError = await deviceError(rejection);
     expect(["invalid_grant", "slow_down"]).toContain(rejectionError.error);
 
-    const sessionsAfter = await systemPoolFor(env).query<{ count: string }>(
+    const sessionsAfter = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [gammaAuthUserId],
     );
@@ -806,14 +818,14 @@ describe("browser verification and consent ownership", () => {
     const deviceCode = stringField(body, "device_code");
     expect((await verifyDeviceCode(browser.cookie, userCode)).status).toBe(200);
 
-    const sessionsBefore = await systemPoolFor(env).query<{ count: string }>(
+    const sessionsBefore = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [gammaAuthUserId],
     );
     const pendingPoll = await redeemDeviceCode(deviceCode);
     expect(pendingPoll.status).toBe(400);
     expect(await deviceError(pendingPoll)).toMatchObject({ error: "authorization_pending" });
-    const afterPending = await systemPoolFor(env).query<{ count: string }>(
+    const afterPending = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [gammaAuthUserId],
     );
@@ -821,7 +833,7 @@ describe("browser verification and consent ownership", () => {
 
     expect((await decideDeviceCode(browser.cookie, "approve", userCode)).status).toBe(200);
     await advanceTokenPollingWindow();
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE "deviceCode" SET "lastPolledAt" = NULL WHERE "deviceCode" = $1`,
       [deviceCode],
     );
@@ -831,7 +843,7 @@ describe("browser verification and consent ownership", () => {
     const session = await getSessionWithBearer(accessToken);
     expect(session.status).toBe(200);
     expect(stringField(recordOf(recordOf(await session.json()).user), "email")).toBe(gammaEmail);
-    const afterApproval = await systemPoolFor(env).query<{ count: string }>(
+    const afterApproval = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [gammaAuthUserId],
     );
@@ -901,17 +913,17 @@ describe("native session transport and revocation", () => {
       );
     }
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE "session" SET "expiresAt" = now() + interval '1 hour' WHERE id = $1`,
       [cliId],
     );
     const renewed = await getSessionWithBearer(accessToken);
     const renewedJwt = renewed.headers.get("set-auth-jwt");
     expect(renewedJwt).toBeTruthy();
-    expect(
-      (await activeIdentity(env, await (await jwtVerifier())(renewedJwt!))).clientChannel,
-    ).toBe("cli");
-    await systemPoolFor(env).query(
+    expect((await identityFor(env, await (await jwtVerifier())(renewedJwt!))).clientChannel).toBe(
+      "cli",
+    );
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE "session" SET "clientChannel" = 'unknown' WHERE id = $1`,
       [cliId],
     );
@@ -989,7 +1001,7 @@ describe("native session transport and revocation", () => {
     const session = await getSessionWithBearer(replacement);
     const jwt = session.headers.get("set-auth-jwt");
     expect(jwt).toBeTruthy();
-    const identity = await activeIdentity(env, await (await jwtVerifier())(jwt!));
+    const identity = await identityFor(env, await (await jwtVerifier())(jwt!));
     expect(identity.clientChannel).toBe("cli");
     expect((await tenantRequest("/api/v1/users/me", `Bearer ${jwt}`)).status).toBe(200);
     expect((await tenantRequest("/api/v1/users/me", `Bearer ${originalJwt}`)).status).toBe(401);
@@ -1022,7 +1034,7 @@ describe("native session transport and revocation", () => {
     expect(typeof jwtClaims(payload).sessionId).toBe("string");
 
     const sessionId = stringField(sessionUser, "id");
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE "session" SET "expiresAt" = now() + interval '1 hour' WHERE id = $1`,
       [sessionId],
     );
@@ -1106,7 +1118,7 @@ describe("native session transport and revocation", () => {
     expect(jwt).toBeTruthy();
     const sessionId = stringField(recordOf(recordOf(await sessionResponse.json()).session), "id");
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE "session" SET "expiresAt" = now() - interval '1 second' WHERE id = $1`,
       [sessionId],
     );
@@ -1205,12 +1217,12 @@ describe("native session transport and revocation", () => {
     expect((await verifyDeviceCode(suspended.cookie, userCode)).status).toBe(200);
     expect((await decideDeviceCode(suspended.cookie, "approve", userCode)).status).toBe(200);
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE users SET suspended_at = now(), suspension_reason = 'Device test'
        WHERE id = $1`,
       [suspendedInternalUserId],
     );
-    const sessionsBefore = await systemPoolFor(env).query<{ count: string }>(
+    const sessionsBefore = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [suspendedAuthUserId],
     );
@@ -1219,7 +1231,7 @@ describe("native session transport and revocation", () => {
     expect(denied.status).toBeGreaterThanOrEqual(400);
     expect(denied.status).not.toBe(200);
 
-    const sessionsAfter = await systemPoolFor(env).query<{ count: string }>(
+    const sessionsAfter = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [suspendedAuthUserId],
     );
@@ -1343,7 +1355,7 @@ describe("existing credential policy", () => {
     expect(await blockedSignIn.json()).toMatchObject({ code: "EMAIL_NOT_VERIFIED" });
     expect(await (await getSessionWithCookie(cookieHeaderFor(blockedSignIn))).json()).toBeNull();
 
-    const sessionsBefore = await systemPoolFor(env).query<{ count: string }>(
+    const sessionsBefore = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [unverifiedAuthUserId],
     );
@@ -1354,7 +1366,7 @@ describe("existing credential policy", () => {
     });
     expect(denied.status).toBe(403);
     expect(await deviceError(denied)).toMatchObject({ error: "access_denied" });
-    const sessionsAfter = await systemPoolFor(env).query<{ count: string }>(
+    const sessionsAfter = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM "session" WHERE "userId" = $1`,
       [unverifiedAuthUserId],
     );
@@ -1436,7 +1448,7 @@ describe("distributed device abuse controls", () => {
     const first = await redeemDeviceCode(deviceCode, { ip });
     expect(await deviceError(first)).toMatchObject({ error: "authorization_pending" });
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE auth_rate_limits
        SET attempt_count = 117
        WHERE action = 'device-token'
@@ -1460,7 +1472,7 @@ describe("distributed device abuse controls", () => {
 describe("installation origin policy", () => {
   it("fails closed on a non-loopback plaintext installation origin", async () => {
     await expect(
-      betterAuthFor({
+      authFor({
         ...env,
         APP_URL: "http://insecure.example",
         ENVIRONMENT: "staging",

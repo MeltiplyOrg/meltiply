@@ -5,14 +5,14 @@ import {
   verifyProviderMediaSignature,
   type ConfiguredObjectStore,
 } from "@meltiply/storage";
-import { Effect } from "effect";
+import { Effect, Context as Services } from "effect";
 import type { Hono } from "hono";
 
 import { requireActor } from "../authorization";
+import { AssetBucket, objectStorageEnv, type ApiWorkerEnvironment } from "../bindings";
 import * as contract from "../contract/assets";
 import { registerMutation, registerQuery } from "../contract/register";
 import { fromPromise } from "../effect/route";
-import type { ApiWorkerEnvironment } from "../env";
 import { errorResponse } from "../responses";
 import type { CoreRouteServices } from "./shared";
 
@@ -70,7 +70,9 @@ export function registerAssetRoutes(
     }
     let store: ConfiguredObjectStore | undefined;
     try {
-      store = createObjectStoreFromEnv(c.env);
+      store = createObjectStoreFromEnv(
+        objectStorageEnv(c.env, Services.get(c.var.bindings, AssetBucket)),
+      );
     } catch {
       return errorResponse(
         c.get("requestId"),

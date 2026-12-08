@@ -1,3 +1,4 @@
+import { databaseOf, runnerFor, layerFor } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import {
   DatabaseError,
@@ -20,7 +21,7 @@ import {
 import type { JwtIdentity } from "@meltiply/auth";
 import type { TransactionClient } from "@meltiply/database";
 import { storageShapeFromLayer, unreplayed, wrapPoolConnect } from "../test-support/fakes";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import {
   createStorageServiceTest,
   type EffectMultipartUpload,
@@ -64,7 +65,7 @@ import {
   type EffectTransactionClient,
 } from "../src/database";
 
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { createMailServiceTest, type MailMessage, type MailServiceShape } from "../src/mail";
 import { saveOAuthConnectionEffect } from "../src/oauth-connection";
 import { revokeOAuthConnectionEffect } from "../src/oauth-revoke";
@@ -73,7 +74,7 @@ import { createOperatorReconciliationService } from "../src/operator-reconciliat
 import { tokenCipherFor } from "../src/token-credentials";
 
 function saveOAuthConnection(...args: Parameters<typeof saveOAuthConnectionEffect>): Promise<void> {
-  return Effect.runPromise(saveOAuthConnectionEffect(...args));
+  return runBound(saveOAuthConnectionEffect(...args));
 }
 
 function revokeOAuthConnection(
@@ -83,7 +84,7 @@ function revokeOAuthConnection(
   return Effect.runPromise(
     Effect.provide(
       revokeOAuthConnectionEffect(env, session, accountId, registry),
-      createProviderServiceLive(registry),
+      Layer.provideMerge(createProviderServiceLive(registry), bindingsLayer),
     ),
   );
 }
@@ -93,16 +94,15 @@ function getPublicationRequirements(...args: Parameters<typeof getPublicationReq
   return Effect.runPromise(
     Effect.provide(
       getPublicationRequirementsEffect(env, session, accountId, requestId, registry, now),
-      createProviderServiceLive(registry),
+      Layer.provideMerge(createProviderServiceLive(registry), bindingsLayer),
     ),
   );
 }
 
 function systemTransaction<A, E>(
-  env: ApiWorkerEnv,
   operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
 ): Promise<A> {
-  return Effect.runPromise(withSystemTransactionEffect(env, operation));
+  return runBound(withSystemTransactionEffect(operation));
 }
 
 function errorCodeFrom(value: unknown): string | undefined {
@@ -135,11 +135,11 @@ function actorRequest(headers: Record<string, string> = {}): Request {
 }
 
 function resolveActor(
-  env: ApiWorkerEnv,
+  env: ApiRuntimeEnv,
   identity: JwtIdentity,
   request: Request,
 ): Promise<ResolvedActor> {
-  return resolveActorWithRequestId(env, identity, request, "core-service-test-request");
+  return resolveActorWithRequestId(databaseOf(env), identity, request, "core-service-test-request");
 }
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -158,7 +158,9 @@ const env = {
   APP_URL: "http://localhost:3000",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const runBound = runnerFor(env);
+const bindingsLayer = layerFor(env);
 
 const bearerAuthorization = "Bearer test-only.jwt";
 const personalActorUserId = "auth_user_worker_actor_personal_test";
@@ -285,7 +287,7 @@ const assetTestPeriod = "2026-07";
 let usageBeforeAssetTests: { storage_bytes: string; uploads: string } | undefined;
 
 async function seedLifecycleUser(subject: string, email: string, name: string): Promise<void> {
-  await systemTransaction(env, (client) =>
+  await systemTransaction((client) =>
     client.query(
       `INSERT INTO "user" (id, name, email, "emailVerified")
        VALUES ($1, $2, $3, TRUE)
@@ -497,7 +499,7 @@ const analyticsCacheEnd = new Date("2031-05-31T23:59:59Z");
 async function seedAnalyticsCacheFixture(
   owner = { organizationId: alpha.organizationId, brandProfileId: alphaBrandProfileId },
 ): Promise<void> {
-  await systemTransaction(env, (client) =>
+  await systemTransaction((client) =>
     Effect.gen(function* () {
       yield* insertFixturePost(client, {
         postId: analyticsCachePostId,
@@ -533,7 +535,7 @@ async function addAnalyticsCacheSnapshot(values: {
   shares: number;
   views: number;
 }): Promise<void> {
-  await systemTransaction(env, (client) =>
+  await systemTransaction((client) =>
     client.query(
       `INSERT INTO analytics_snapshots
          (distribution_id, org_id, views, likes, comments, shares, snapshot_at)
@@ -551,7 +553,7 @@ async function addAnalyticsCacheSnapshot(values: {
 }
 
 async function removeAnalyticsCacheFixture(): Promise<void> {
-  await systemTransaction(env, (client) =>
+  await systemTransaction((client) =>
     Effect.gen(function* () {
       yield* client.query("DELETE FROM distributions WHERE post_id = $1", [analyticsCachePostId]);
       yield* client.query("DELETE FROM posts WHERE id = $1", [analyticsCachePostId]);
@@ -561,7 +563,7 @@ async function removeAnalyticsCacheFixture(): Promise<void> {
 
 describeIntegration("Worker core service with PostgreSQL RLS", () => {
   beforeAll(async () => {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query("DELETE FROM organizations WHERE id = $1", [organizationActorOrgId]);
         yield* client.query('DELETE FROM "user" WHERE id = ANY($1::text[])', [
@@ -585,7 +587,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   });
 
   afterAll(async () => {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `DELETE FROM outbox_events
@@ -695,12 +697,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ]);
       }),
     );
-    await authenticatedPoolFor(env).end();
-    await systemPoolFor(env).end();
+    await authenticatedPoolFor(databaseOf(env)).end();
+    await systemPoolFor(databaseOf(env)).end();
   });
 
   it("rolls back provisioning when a first identity has no workspace membership", async () => {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       client.query(
         `INSERT INTO "user" (id, name, email, "emailVerified")
          VALUES ($1, 'Actor Personal', 'actor-personal@meltiply.local', TRUE)
@@ -719,7 +721,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       status: 403,
     });
 
-    const identity = await systemTransaction(env, (client) =>
+    const identity = await systemTransaction((client) =>
       client.query<{ membership_count: string; user_count: string }>(
         `SELECT COUNT(DISTINCT u.id)::text AS user_count,
                 COUNT(DISTINCT om.id)::text AS membership_count
@@ -733,7 +735,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   });
 
   it("resolves the seeded shared workspace and rejects a non-shared selection", async () => {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `INSERT INTO "user" (id, name, email, "emailVerified")
@@ -762,7 +764,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       status: 403,
     });
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         const user = yield* client.query<{ id: string }>(
           "SELECT id FROM users WHERE auth_user_id = $1",
@@ -794,13 +796,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       resolveActor(env, actorIdentity, actorRequest({ "x-workspace-id": organizationActorOrgId })),
     ).rejects.toMatchObject({ code: "workspace_forbidden", status: 403 });
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       client.query("DELETE FROM users WHERE auth_user_id = $1", [organizationActorUserId]),
     );
   });
 
   it("accepts a pending invitation on the first authenticated request", async () => {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `INSERT INTO "user" (id, name, email, "emailVerified")
@@ -839,7 +841,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       workspace: { id: "20000000-0000-4000-8000-000000000005" },
     });
 
-    const accepted = await systemTransaction(env, (client) =>
+    const accepted = await systemTransaction((client) =>
       client.query<{ accepted: boolean; membership_count: string }>(
         `SELECT
            (SELECT accepted_at IS NOT NULL FROM workspace_invitations
@@ -853,7 +855,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     expect(accepted.rows).toEqual([{ accepted: true, membership_count: "1" }]);
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query("DELETE FROM users WHERE auth_user_id = $1", [personalProvisionUserId]);
         yield* client.query(
@@ -922,7 +924,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   );
 
   it("lists platform accounts only for the authenticated tenant", async () => {
-    const alphaAccounts = await Effect.runPromise(service.listPlatformAccounts(env, alpha));
+    const alphaAccounts = await runBound(service.listPlatformAccounts(env, alpha));
     expect(
       alphaAccounts
         .map((account) => account.platform_user_id)
@@ -951,7 +953,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       true,
     );
 
-    await expect(Effect.runPromise(service.listPlatformAccounts(env, beta))).resolves.toEqual([]);
+    await expect(runBound(service.listPlatformAccounts(env, beta))).resolves.toEqual([]);
   });
 
   it("denies every alpha-owned mutation target from the beta tenant", async () => {
@@ -971,28 +973,28 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       {
         expectedStatus: 404,
         name: "asset read",
-        run: () => Effect.runPromise(asset.getAsset(env, beta, alphaAssetId)),
+        run: () => runBound(asset.getAsset(env, beta, alphaAssetId)),
       },
       {
         expectedStatus: 404,
         name: "asset download URL",
-        run: () => Effect.runPromise(asset.getAssetDownloadUrl(env, beta, alphaAssetId)),
+        run: () => runBound(asset.getAssetDownloadUrl(env, beta, alphaAssetId)),
       },
       {
         expectedStatus: 404,
         name: "asset preview URL",
-        run: () => Effect.runPromise(asset.getAssetPreviewUrl(env, beta, alphaAssetId)),
+        run: () => runBound(asset.getAssetPreviewUrl(env, beta, alphaAssetId)),
       },
       {
         expectedStatus: 404,
         name: "post read",
-        run: () => Effect.runPromise(posts.getPost(env, beta, alphaPostId)),
+        run: () => runBound(posts.getPost(env, beta, alphaPostId)),
       },
       {
         expectedStatus: 404,
         name: "post draft save",
         run: () =>
-          Effect.runPromise(
+          runBound(
             posts.updatePost(
               env,
               beta,
@@ -1009,7 +1011,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expectedStatus: 404,
         name: "post scheduling",
         run: () =>
-          Effect.runPromise(
+          runBound(
             posts.schedulePost(
               env,
               beta,
@@ -1027,7 +1029,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expectedStatus: 404,
         name: "post deletion",
         run: () =>
-          Effect.runPromise(
+          runBound(
             posts.deletePost(
               env,
               beta,
@@ -1040,13 +1042,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       {
         expectedStatus: 404,
         name: "distribution read",
-        run: () => Effect.runPromise(distribution.getDistribution(env, beta, alphaDistributionId)),
+        run: () => runBound(distribution.getDistribution(env, beta, alphaDistributionId)),
       },
       {
         expectedStatus: 404,
         name: "distribution analytics",
         run: () =>
-          Effect.runPromise(
+          runBound(
             distribution.distributionAnalytics(env, beta, alphaDistributionId, {
               limit: 20,
             }),
@@ -1056,7 +1058,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expectedStatus: 404,
         name: "distribution update",
         run: () =>
-          Effect.runPromise(
+          runBound(
             distribution.updateDistribution(
               env,
               beta,
@@ -1070,7 +1072,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expectedStatus: 404,
         name: "distribution cancellation",
         run: () =>
-          Effect.runPromise(
+          runBound(
             distribution.cancelDistribution(
               env,
               beta,
@@ -1083,7 +1085,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expectedStatus: 404,
         name: "distribution retry",
         run: () =>
-          Effect.runPromise(
+          runBound(
             distribution.retryDistribution(
               env,
               beta,
@@ -1096,7 +1098,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expectedStatus: 404,
         name: "platform disconnect",
         run: () =>
-          Effect.runPromise(
+          runBound(
             service.disconnectPlatform(
               env,
               beta,
@@ -1109,7 +1111,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expectedStatus: 404,
         name: "comment reply",
         run: () =>
-          Effect.runPromise(
+          runBound(
             service.replyToComment(
               env,
               beta,
@@ -1141,7 +1143,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         });
       }
 
-      const betaPost = await Effect.runPromise(
+      const betaPost = await runBound(
         posts.createPost(
           env,
           beta,
@@ -1176,7 +1178,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ).resolves.toBeUndefined();
       expect(revoke).not.toHaveBeenCalled();
 
-      const rows = await systemTransaction(env, (client) =>
+      const rows = await systemTransaction((client) =>
         client.query<{
           alpha_post_count: string;
           asset_status: string;
@@ -1201,7 +1203,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         platform_account_count: "1",
       });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             "DELETE FROM posts WHERE title = 'Integration cross-tenant beta post'",
@@ -1218,7 +1220,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const publishedId = "93000000-0000-4000-8000-000000000020";
     const failedId = "93000000-0000-4000-8000-000000000021";
     const cancelledId = "93000000-0000-4000-8000-000000000022";
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* insertFixturePost(client, {
           accountId: alphaYoutubeAccountId,
@@ -1309,7 +1311,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     };
 
     const concurrentResults = await Promise.all([
-      Effect.runPromise(
+      runBound(
         operator.resolveDistribution(
           env,
           actor,
@@ -1319,7 +1321,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "request-operator-published",
         ),
       ),
-      Effect.runPromise(
+      runBound(
         operator.resolveDistribution(
           env,
           actor,
@@ -1337,7 +1339,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const replayed = concurrentResults.find((result) => result.replayed)!;
     expect(replayed).toEqual({ ...published, replayed: true });
     await expect(
-      Effect.runPromise(
+      runBound(
         operator.resolveDistribution(
           env,
           actor,
@@ -1352,7 +1354,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     ).rejects.toMatchObject({ code: "idempotency_conflict", status: 409 });
 
-    await Effect.runPromise(
+    await runBound(
       operator.resolveDistribution(
         env,
         actor,
@@ -1370,9 +1372,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     );
     await expect(
-      Effect.runPromise(
-        service.retryDistribution(env, alpha, failedId, "integration-operator-retry"),
-      ),
+      runBound(service.retryDistribution(env, alpha, failedId, "integration-operator-retry")),
     ).resolves.toMatchObject({ value: { status: "queued" } });
 
     const cancelledInput = {
@@ -1384,7 +1384,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       retryable: false,
     };
     await expect(
-      Effect.runPromise(
+      runBound(
         operator.resolveDistribution(
           env,
           actor,
@@ -1398,7 +1398,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       code: "cancellation_evidence_required",
       status: 409,
     });
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `UPDATE provider_operations
@@ -1410,7 +1410,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         );
       }),
     );
-    await Effect.runPromise(
+    await runBound(
       operator.resolveDistribution(
         env,
         actor,
@@ -1421,7 +1421,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     );
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `UPDATE distributions
@@ -1479,7 +1479,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const end = new Date("2026-10-31T23:59:59Z");
     const posts = createPostApiService();
     try {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           for (const postId of postIds) {
             yield* insertFixturePost(client, { postId, title: "Integration calendar deletion" });
@@ -1505,12 +1505,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           );
         }),
       );
-      const before = await Effect.runPromise(service.calendar(env, alpha, start, end));
+      const before = await runBound(service.calendar(env, alpha, start, end));
       expect(
         before.filter((event) => postIds.includes(event.post_id)).map((event) => event.id),
       ).toEqual([publishedId, scheduledId]);
       for (const [index, postId] of postIds.entries()) {
-        await Effect.runPromise(
+        await runBound(
           posts.deletePost(
             env,
             alpha,
@@ -1519,17 +1519,17 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
             keys[index]!,
           ),
         );
-        await expect(Effect.runPromise(posts.getPost(env, alpha, postId))).rejects.toMatchObject({
+        await expect(runBound(posts.getPost(env, alpha, postId))).rejects.toMatchObject({
           status: 404,
         });
       }
-      const after = await Effect.runPromise(service.calendar(env, alpha, start, end));
+      const after = await runBound(service.calendar(env, alpha, start, end));
       expect(after.filter((event) => postIds.includes(event.post_id))).toEqual([]);
       await expect(
-        Effect.runPromise(service.distributionAnalytics(env, alpha, publishedId, { limit: 1 })),
+        runBound(service.distributionAnalytics(env, alpha, publishedId, { limit: 1 })),
       ).resolves.toEqual([]);
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query("DELETE FROM distributions WHERE post_id = ANY($1::uuid[])", [
             postIds,
@@ -1560,7 +1560,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     ];
     const posts = createPostApiService();
     try {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           for (const postId of postIds) {
             yield* insertFixturePost(client, { postId, title: "Integration Post analytics" });
@@ -1603,7 +1603,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           );
         }),
       );
-      const page = await Effect.runPromise(posts.listPosts(env, alpha, { limit: 100, offset: 0 }));
+      const page = await runBound(posts.listPosts(env, alpha, { limit: 100, offset: 0 }));
       expect(page.posts.find((post) => post.id === postIds[0])?.analytics).toEqual({
         likes: 17,
         comments: 2,
@@ -1674,11 +1674,11 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           platform: "youtube",
         },
       ]);
-      await expect(Effect.runPromise(posts.getPost(env, beta, postIds[0]!))).rejects.toMatchObject({
+      await expect(runBound(posts.getPost(env, beta, postIds[0]!))).rejects.toMatchObject({
         status: 404,
       });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query("DELETE FROM distributions WHERE post_id = ANY($1::uuid[])", [
             postIds,
@@ -1693,7 +1693,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const start = new Date("2026-07-01T00:00:00Z");
     const end = new Date("2026-07-31T23:59:59Z");
 
-    const alphaCalendar = await Effect.runPromise(service.calendar(env, alpha, start, end));
+    const alphaCalendar = await runBound(service.calendar(env, alpha, start, end));
     expect(alphaCalendar).toHaveLength(1);
     expect(alphaCalendar[0]).toMatchObject({
       platform: "youtube",
@@ -1701,14 +1701,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       post_title: "Alpha launch",
       status: "published",
     });
-    await expect(Effect.runPromise(service.calendar(env, beta, start, end))).resolves.toEqual([]);
+    await expect(runBound(service.calendar(env, beta, start, end))).resolves.toEqual([]);
 
     const analyticsService = createCoreApiService(
       new ProviderRegistry()
         .capabilities()
         .map((capability) => ({ ...capability, analytics: capability.platform !== "youtube" })),
     );
-    const analytics = await Effect.runPromise(
+    const analytics = await runBound(
       analyticsService.summaryAnalytics(env, alpha, {
         end,
         start,
@@ -1732,7 +1732,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       }),
     ]);
 
-    const inbox = await Effect.runPromise(
+    const inbox = await runBound(
       service.inbox(env, alpha, {
         limit: 20,
         offset: 0,
@@ -1744,7 +1744,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       reply_status: "not_replied",
     });
 
-    const alphaDistributions = await Effect.runPromise(
+    const alphaDistributions = await runBound(
       service.listDistributions(env, alpha, {
         limit: 20,
         offset: 0,
@@ -1754,7 +1754,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     for (const distribution of alphaDistributions.distributions) {
       expect(distribution.org_id).toBe("20000000-0000-4000-8000-000000000001");
     }
-    const forPost = await Effect.runPromise(
+    const forPost = await runBound(
       service.listDistributions(env, alpha, {
         limit: 20,
         offset: 0,
@@ -1766,7 +1766,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         post_id: "48000000-0000-4000-8000-000000000001",
       }),
     ]);
-    const forProfile = await Effect.runPromise(
+    const forProfile = await runBound(
       service.listDistributions(env, alpha, {
         brandProfileId: alphaBrandProfileId,
         limit: 20,
@@ -1779,16 +1779,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     ).toBe(true);
     await expect(
-      Effect.runPromise(service.listDistributions(env, beta, { limit: 20, offset: 0 })),
+      runBound(service.listDistributions(env, beta, { limit: 20, offset: 0 })),
     ).resolves.toEqual({
       distributions: [],
       has_more: false,
       limit: 20,
       offset: 0,
     });
-    await expect(
-      Effect.runPromise(service.inbox(env, beta, { limit: 20, offset: 0 })),
-    ).resolves.toEqual({
+    await expect(runBound(service.inbox(env, beta, { limit: 20, offset: 0 }))).resolves.toEqual({
       comments: [],
       has_more: false,
       limit: 20,
@@ -1803,7 +1801,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const futureSnapshotId = "70000000-0000-4000-8000-000000000002";
     const snapshotlessId = "60000000-0000-4000-8000-000000000002";
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* insertFixturePost(client, {
           accountId: alphaYoutubeAccountId,
@@ -1843,7 +1841,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
 
     try {
-      const july = await Effect.runPromise(
+      const july = await runBound(
         service.summaryAnalytics(env, alpha, {
           end: julyEnd,
           start,
@@ -1858,7 +1856,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       });
       expect(july.last_synced_at).toBe("2026-07-18T13:00:00.000Z");
 
-      const throughAugust = await Effect.runPromise(
+      const throughAugust = await runBound(
         service.summaryAnalytics(env, alpha, {
           end: augustEnd,
           start,
@@ -1873,7 +1871,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       });
       expect(throughAugust.last_synced_at).toBe("2026-08-15T13:00:00.000Z");
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query("DELETE FROM analytics_snapshots WHERE id = $1", [futureSnapshotId]);
           yield* client.query("DELETE FROM distributions WHERE id = $1", [snapshotlessId]);
@@ -1907,7 +1905,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const excerptText = `  Launch   notes\n\n${"x".repeat(160)}`;
     const expectedExcerpt = ("Launch notes " + "x".repeat(160)).slice(0, 140);
     try {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           for (const [key, postId] of Object.entries(postIds)) {
             yield* insertFixturePost(client, {
@@ -1968,9 +1966,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
 
-      const summary = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, { end, start }),
-      );
+      const summary = await runBound(analyticsService.summaryAnalytics(env, alpha, { end, start }));
       expect(summary.totals).toMatchObject({
         comments: 3,
         likes: 40,
@@ -1996,13 +1992,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       ]);
 
-      const instagramSummary = await Effect.runPromise(
+      const instagramSummary = await runBound(
         analyticsService.summaryAnalytics(env, alpha, { end, platform: "instagram", start }),
       );
       expect(instagramSummary.partial).toBe(false);
       expect(instagramSummary.unsupported_platforms).toEqual([]);
 
-      const byMetric = await Effect.runPromise(
+      const byMetric = await runBound(
         analyticsService.analyticsPosts(env, alpha, {
           end,
           limit: 10,
@@ -2047,7 +2043,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         views: 0,
       });
 
-      const byLikes = await Effect.runPromise(
+      const byLikes = await runBound(
         analyticsService.analyticsPosts(env, alpha, {
           end,
           limit: 10,
@@ -2061,7 +2057,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         postIds.mixed,
       ]);
 
-      const firstPage = await Effect.runPromise(
+      const firstPage = await runBound(
         analyticsService.analyticsPosts(env, alpha, {
           end,
           limit: 2,
@@ -2072,7 +2068,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(firstPage.has_more).toBe(true);
       expect(firstPage.posts).toHaveLength(2);
-      const secondPage = await Effect.runPromise(
+      const secondPage = await runBound(
         analyticsService.analyticsPosts(env, alpha, {
           end,
           limit: 2,
@@ -2084,7 +2080,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(secondPage.has_more).toBe(false);
       expect(secondPage.posts.map((post) => post.post_id)).toEqual([postIds.awaiting]);
 
-      const instagramOnly = await Effect.runPromise(
+      const instagramOnly = await runBound(
         analyticsService.analyticsPosts(env, alpha, {
           end,
           limit: 10,
@@ -2103,7 +2099,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
 
       await expect(
-        Effect.runPromise(
+        runBound(
           analyticsService.analyticsPosts(env, alpha, {
             brandProfileId: betaBrandProfileId,
             end,
@@ -2115,7 +2111,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).resolves.toMatchObject({ has_more: false, posts: [] });
       await expect(
-        Effect.runPromise(
+        runBound(
           analyticsService.analyticsPosts(env, beta, {
             end,
             limit: 10,
@@ -2126,10 +2122,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).resolves.toMatchObject({ has_more: false, posts: [] });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("UPDATE posts SET deleted_at = now() WHERE id = $1", [postIds.mixed]),
       );
-      const afterPostDelete = await Effect.runPromise(
+      const afterPostDelete = await runBound(
         analyticsService.analyticsPosts(env, alpha, {
           end,
           limit: 10,
@@ -2143,7 +2139,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         postIds.awaiting,
       ]);
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE brand_profiles
            SET deleted_at = now(), purge_at = now() + INTERVAL '7 days'
@@ -2152,7 +2148,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       try {
-        const afterProfileDelete = await Effect.runPromise(
+        const afterProfileDelete = await runBound(
           analyticsService.analyticsPosts(env, alpha, {
             end,
             limit: 10,
@@ -2163,7 +2159,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         );
         expect(afterProfileDelete.posts).toEqual([]);
       } finally {
-        await systemTransaction(env, (client) =>
+        await systemTransaction((client) =>
           client.query(
             "UPDATE brand_profiles SET deleted_at = NULL, purge_at = NULL WHERE id = $1",
             [alphaBrandProfileId],
@@ -2171,7 +2167,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         );
       }
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query("DELETE FROM distributions WHERE post_id = ANY($1::uuid[])", [
             Object.values(postIds),
@@ -2198,7 +2194,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         .map((capability) => ({ ...capability, analytics: true })),
     );
     try {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* insertFixturePost(client, {
             postId,
@@ -2228,9 +2224,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           }
         }),
       );
-      const summary = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, { end, start }),
-      );
+      const summary = await runBound(analyticsService.summaryAnalytics(env, alpha, { end, start }));
       expect(summary.partial).toBe(false);
       expect(summary.unsupported_platforms).toEqual([]);
       expect(summary.by_platform.map((row) => row.platform)).toEqual([...platforms]);
@@ -2241,7 +2235,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         shares: 15,
         views: 50,
       });
-      const ranked = await Effect.runPromise(
+      const ranked = await runBound(
         analyticsService.analyticsPosts(env, alpha, {
           end,
           limit: 10,
@@ -2259,7 +2253,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         views: 50,
       });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query("DELETE FROM distributions WHERE post_id = $1", [postId]);
           yield* client.query("DELETE FROM posts WHERE id = $1", [postId]);
@@ -2274,7 +2268,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     try {
       await seedAnalyticsCacheFixture();
       const range = { end: analyticsCacheEnd, start: analyticsCacheStart };
-      const first = await Effect.runPromise(analyticsService.summaryAnalytics(env, alpha, range));
+      const first = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(first.totals).toMatchObject({
         comments: 1,
         likes: 10,
@@ -2286,21 +2280,17 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
       await addAnalyticsCacheSnapshot({ comments: 4, likes: 40, shares: 8, views: 400 });
       clock.current = new Date("2031-06-01T00:00:10.000Z");
-      const retained = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, range),
-      );
+      const retained = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(retained.totals.views).toBe(100);
       expect(retained.last_synced_at).toBe("2031-05-06T12:00:00.000Z");
 
       clock.current = new Date("2031-06-01T00:00:29.000Z");
       await expect(
-        Effect.runPromise(analyticsService.summaryAnalytics(env, alpha, range)),
+        runBound(analyticsService.summaryAnalytics(env, alpha, range)),
       ).resolves.toMatchObject({ totals: { views: 100 } });
 
       clock.current = new Date("2031-06-01T00:00:31.000Z");
-      const recomputed = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, range),
-      );
+      const recomputed = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(recomputed.totals).toMatchObject({
         comments: 4,
         likes: 40,
@@ -2316,7 +2306,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
   it("shares a cold authorized summary and releases follower transactions before waiting", async () => {
     const service = createCoreApiService();
-    const pool = authenticatedPoolFor(env);
+    const pool = authenticatedPoolFor(databaseOf(env));
     let restoreConnect: (() => void) | undefined;
     let releaseAggregation!: () => void;
     let aggregationStarted!: () => void;
@@ -2354,10 +2344,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         return { query, release: () => client.release() };
       });
       const range = { start: analyticsCacheStart, end: analyticsCacheEnd };
-      const first = Effect.runPromise(service.summaryAnalytics(env, alpha, range));
+      const first = runBound(service.summaryAnalytics(env, alpha, range));
       running.push(first);
       await started;
-      const second = Effect.runPromise(service.summaryAnalytics(env, alpha, range));
+      const second = runBound(service.summaryAnalytics(env, alpha, range));
       running.push(second);
       await committed;
       expect(aggregations).toBe(1);
@@ -2381,42 +2371,40 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     try {
       await seedAnalyticsCacheFixture();
       const range = { end: analyticsCacheEnd, start: analyticsCacheStart };
-      const base = await Effect.runPromise(analyticsService.summaryAnalytics(env, alpha, range));
+      const base = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(base.totals.views).toBe(100);
 
       await addAnalyticsCacheSnapshot({ comments: 4, likes: 40, shares: 8, views: 400 });
-      const stillRetained = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, range),
-      );
+      const stillRetained = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(stillRetained.totals.views).toBe(100);
 
-      const platformScoped = await Effect.runPromise(
+      const platformScoped = await runBound(
         analyticsService.summaryAnalytics(env, alpha, { ...range, platform: "instagram" }),
       );
       expect(platformScoped.totals.views).toBe(400);
-      const otherPlatform = await Effect.runPromise(
+      const otherPlatform = await runBound(
         analyticsService.summaryAnalytics(env, alpha, { ...range, platform: "youtube" }),
       );
       expect(otherPlatform.by_platform).toEqual([]);
       expect(otherPlatform.totals.views).toBe(0);
 
-      const textFormat = await Effect.runPromise(
+      const textFormat = await runBound(
         analyticsService.summaryAnalytics(env, alpha, { ...range, format: "text" }),
       );
       expect(textFormat.totals.views).toBe(400);
-      const videoFormat = await Effect.runPromise(
+      const videoFormat = await runBound(
         analyticsService.summaryAnalytics(env, alpha, { ...range, format: "video" }),
       );
       expect(videoFormat.by_platform).toEqual([]);
 
-      const profileScoped = await Effect.runPromise(
+      const profileScoped = await runBound(
         analyticsService.summaryAnalytics(env, alpha, {
           ...range,
           brandProfileId: alphaBrandProfileId,
         }),
       );
       expect(profileScoped.totals.views).toBe(400);
-      const accountScoped = await Effect.runPromise(
+      const accountScoped = await runBound(
         analyticsService.summaryAnalytics(env, alpha, {
           ...range,
           accountId: "94000000-0000-4000-8000-000000000099",
@@ -2424,9 +2412,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(accountScoped.by_platform).toEqual([]);
 
-      const betaScoped = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, beta, range),
-      );
+      const betaScoped = await runBound(analyticsService.summaryAnalytics(env, beta, range));
       expect(betaScoped.by_platform).toEqual([]);
       expect(betaScoped.totals.views).toBe(0);
 
@@ -2437,14 +2423,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         })),
         { now: () => clock.current },
       );
-      const unsupported = await Effect.runPromise(
-        unsupportedService.summaryAnalytics(env, alpha, range),
-      );
+      const unsupported = await runBound(unsupportedService.summaryAnalytics(env, alpha, range));
       expect(unsupported.totals.views).toBe(400);
       expect(unsupported.partial).toBe(true);
       expect(unsupported.unsupported_platforms).toEqual(["instagram"]);
 
-      const baseAfterScopedReads = await Effect.runPromise(
+      const baseAfterScopedReads = await runBound(
         analyticsService.summaryAnalytics(env, alpha, range),
       );
       expect(baseAfterScopedReads.totals.views).toBe(100);
@@ -2459,18 +2443,16 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     try {
       await seedAnalyticsCacheFixture();
       const range = { end: analyticsCacheEnd, start: analyticsCacheStart };
-      const warm = await Effect.runPromise(analyticsService.summaryAnalytics(env, alpha, range));
+      const warm = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(warm.totals.views).toBe(100);
       await addAnalyticsCacheSnapshot({ comments: 4, likes: 40, shares: 8, views: 400 });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("UPDATE brand_profiles SET updated_at = now() WHERE id = $1", [
           alphaBrandProfileId,
         ]),
       );
-      const recomputed = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, range),
-      );
+      const recomputed = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(recomputed.totals.views).toBe(400);
     } finally {
       await removeAnalyticsCacheFixture();
@@ -2484,21 +2466,19 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const range = { end: analyticsCacheEnd, start: analyticsCacheStart };
     try {
       await seedAnalyticsCacheFixture();
-      const warmAll = await Effect.runPromise(firstInstance.summaryAnalytics(env, alpha, range));
-      const warmExplicit = await Effect.runPromise(
+      const warmAll = await runBound(firstInstance.summaryAnalytics(env, alpha, range));
+      const warmExplicit = await runBound(
         firstInstance.summaryAnalytics(env, alpha, {
           ...range,
           brandProfileId: alphaBrandProfileId,
         }),
       );
-      const warmSecondInstance = await Effect.runPromise(
-        secondInstance.summaryAnalytics(env, alpha, range),
-      );
+      const warmSecondInstance = await runBound(secondInstance.summaryAnalytics(env, alpha, range));
       expect(warmAll.totals.views).toBe(100);
       expect(warmExplicit.totals.views).toBe(100);
       expect(warmSecondInstance.totals.views).toBe(100);
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE brand_profiles
            SET deleted_at = now(), purge_at = now() + INTERVAL '7 days'
@@ -2507,22 +2487,22 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       try {
-        const hidden = await Effect.runPromise(firstInstance.summaryAnalytics(env, alpha, range));
+        const hidden = await runBound(firstInstance.summaryAnalytics(env, alpha, range));
         expect(hidden.by_platform).toEqual([]);
         expect(hidden.totals.views).toBe(0);
-        const hiddenExplicit = await Effect.runPromise(
+        const hiddenExplicit = await runBound(
           firstInstance.summaryAnalytics(env, alpha, {
             ...range,
             brandProfileId: alphaBrandProfileId,
           }),
         );
         expect(hiddenExplicit.by_platform).toEqual([]);
-        const hiddenSecondInstance = await Effect.runPromise(
+        const hiddenSecondInstance = await runBound(
           secondInstance.summaryAnalytics(env, alpha, range),
         );
         expect(hiddenSecondInstance.by_platform).toEqual([]);
       } finally {
-        await systemTransaction(env, (client) =>
+        await systemTransaction((client) =>
           client.query(
             `UPDATE brand_profiles
              SET deleted_at = NULL, purge_at = NULL, updated_at = now()
@@ -2532,21 +2512,21 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         );
       }
 
-      const restored = await Effect.runPromise(firstInstance.summaryAnalytics(env, alpha, range));
-      const restoredExplicit = await Effect.runPromise(
+      const restored = await runBound(firstInstance.summaryAnalytics(env, alpha, range));
+      const restoredExplicit = await runBound(
         firstInstance.summaryAnalytics(env, alpha, {
           ...range,
           brandProfileId: alphaBrandProfileId,
         }),
       );
-      const restoredSecondInstance = await Effect.runPromise(
+      const restoredSecondInstance = await runBound(
         secondInstance.summaryAnalytics(env, alpha, range),
       );
       expect(restored.totals.views).toBe(100);
       expect(restoredExplicit.totals.views).toBe(100);
       expect(restoredSecondInstance.totals.views).toBe(100);
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("DELETE FROM org_members WHERE org_id = $1 AND user_id = $2", [
           alpha.organizationId,
           alpha.userId,
@@ -2555,10 +2535,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       try {
         await addAnalyticsCacheSnapshot({ comments: 4, likes: 40, shares: 8, views: 400 });
         await expect(
-          Effect.runPromise(firstInstance.summaryAnalytics(env, alpha, range)),
+          runBound(firstInstance.summaryAnalytics(env, alpha, range)),
         ).rejects.toMatchObject({ code: "active_organization_required" });
       } finally {
-        await systemTransaction(env, (client) =>
+        await systemTransaction((client) =>
           client.query(
             `INSERT INTO org_members (org_id, user_id, role)
              VALUES ($1, $2, 'admin')
@@ -2567,12 +2547,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           ),
         );
       }
-      const afterReauthorization = await Effect.runPromise(
+      const afterReauthorization = await runBound(
         firstInstance.summaryAnalytics(env, alpha, range),
       );
       expect(afterReauthorization.totals.views).toBe(100);
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE brand_profiles
@@ -2598,7 +2578,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     try {
       await seedAnalyticsCacheFixture();
       const range = { end: analyticsCacheEnd, start: analyticsCacheStart };
-      const warm = await Effect.runPromise(analyticsService.summaryAnalytics(env, alpha, range));
+      const warm = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(warm.totals.views).toBe(100);
       await addAnalyticsCacheSnapshot({ comments: 4, likes: 40, shares: 8, views: 400 });
 
@@ -2606,12 +2586,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       for (let index = 0; index < 64; index += 1) {
         const start = new Date(emptyStart + index * 24 * 60 * 60 * 1_000);
         const end = new Date(start.getTime() + 60 * 60 * 1_000);
-        await Effect.runPromise(analyticsService.summaryAnalytics(env, alpha, { end, start }));
+        await runBound(analyticsService.summaryAnalytics(env, alpha, { end, start }));
       }
 
-      const recomputed = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, range),
-      );
+      const recomputed = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(recomputed.totals.views).toBe(400);
     } finally {
       await removeAnalyticsCacheFixture();
@@ -2624,19 +2602,15 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     try {
       await seedAnalyticsCacheFixture();
       const range = { end: analyticsCacheEnd, start: analyticsCacheStart };
-      const warm = await Effect.runPromise(analyticsService.summaryAnalytics(env, alpha, range));
+      const warm = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(warm.totals.views).toBe(100);
       await addAnalyticsCacheSnapshot({ comments: 4, likes: 40, shares: 8, views: 400 });
 
       const variantEnv = { ...env, VERSION: "1.0.0-target.1" };
-      const variant = await Effect.runPromise(
-        analyticsService.summaryAnalytics(variantEnv, alpha, range),
-      );
+      const variant = await runBound(analyticsService.summaryAnalytics(variantEnv, alpha, range));
       expect(variant.totals.views).toBe(400);
 
-      const replaced = await Effect.runPromise(
-        analyticsService.summaryAnalytics(env, alpha, range),
-      );
+      const replaced = await runBound(analyticsService.summaryAnalytics(env, alpha, range));
       expect(replaced.totals.views).toBe(400);
     } finally {
       await removeAnalyticsCacheFixture();
@@ -2653,7 +2627,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         alphaIdentity,
         new Request("https://api.meltiply.test"),
       );
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           "INSERT INTO brand_profiles (id, org_id, name, color) VALUES ($1, $2, 'Suspension cache fixture', '#1d4ed8')",
           [sharedProfileId, actor.workspace.id],
@@ -2680,7 +2654,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(warm.status).toBe(200);
       expect(await warm.json()).toMatchObject({ totals: { views: 100 } });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("UPDATE users SET suspended_at = now() WHERE id = $1", [alpha.userId]),
       );
       try {
@@ -2688,7 +2662,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expect(blocked.status).toBe(403);
         expect(errorCodeFrom(await blocked.json())).toBe("account_suspended");
       } finally {
-        await systemTransaction(env, (client) =>
+        await systemTransaction((client) =>
           client.query("UPDATE users SET suspended_at = NULL WHERE id = $1", [alpha.userId]),
         );
       }
@@ -2697,11 +2671,11 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(resumed.status).toBe(200);
       expect(await resumed.json()).toMatchObject({ totals: { views: 100 } });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("UPDATE users SET suspended_at = NULL WHERE id = $1", [alpha.userId]),
       );
       await removeAnalyticsCacheFixture();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("DELETE FROM brand_profiles WHERE id = $1", [sharedProfileId]),
       );
     }
@@ -2742,7 +2716,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
   it("returns not-found instead of exposing another tenant's distribution", async () => {
     await expect(
-      Effect.runPromise(
+      runBound(
         service.distributionAnalytics(env, beta, "60000000-0000-4000-8000-000000000001", {
           limit: 100,
         }),
@@ -2754,7 +2728,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   });
 
   it("persists and filters replies that need reconciliation", async () => {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       client.query(
         `UPDATE comments
          SET reply_status = 'needs_reconciliation', updated_at = now()
@@ -2763,7 +2737,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
 
     try {
-      const inbox = await Effect.runPromise(
+      const inbox = await runBound(
         service.inbox(env, alpha, {
           limit: 20,
           offset: 0,
@@ -2773,7 +2747,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(inbox.comments).toHaveLength(1);
       expect(inbox.comments[0]?.reply_status).toBe("needs_reconciliation");
       await expect(
-        Effect.runPromise(
+        runBound(
           service.inbox(env, alpha, {
             limit: 20,
             offset: 0,
@@ -2782,7 +2756,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).resolves.toMatchObject({ comments: [], has_more: false });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE comments
            SET reply_status = 'none', updated_at = now()
@@ -2802,7 +2776,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   const alphaAssetId = "40000000-0000-4000-8000-000000000001";
 
   async function seedPostCompositionFixtures(): Promise<void> {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `INSERT INTO assets
@@ -2865,7 +2839,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   }
 
   async function currentUsageCount(): Promise<number> {
-    const rows = await systemTransaction(env, (client) =>
+    const rows = await systemTransaction((client) =>
       client.query<{ distributions: string }>(
         `SELECT distributions::text
        FROM usage_records
@@ -2877,7 +2851,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   }
 
   function restoreUsageCount(value: number) {
-    return systemTransaction(env, (client) =>
+    return systemTransaction((client) =>
       client.query(
         `UPDATE usage_records
        SET distributions = $2, updated_at = now()
@@ -2888,7 +2862,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   }
 
   async function purgeIntegrationPosts(postIds: string[], keys: string[]): Promise<void> {
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         const distributions = yield* client.query<{ id: string }>(
           "SELECT id FROM distributions WHERE post_id = ANY($1::uuid[])",
@@ -2926,7 +2900,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     },
     key: string,
   ) {
-    return Effect.runPromise(
+    return runBound(
       posts.createPost(
         env,
         alpha,
@@ -2947,7 +2921,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     scheduledAt: Date | null,
     key: string,
   ) {
-    return Effect.runPromise(
+    return runBound(
       posts.schedulePost(
         env,
         alpha,
@@ -3005,19 +2979,15 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(unreplayed(second).id).not.toBe(postId);
       secondPostId = unreplayed(second).id;
 
-      await expect(Effect.runPromise(posts.getPost(env, alpha, postId))).resolves.toEqual(
-        created.value,
-      );
-      const listed = await Effect.runPromise(
-        posts.listPosts(env, alpha, { limit: 100, offset: 0 }),
-      );
+      await expect(runBound(posts.getPost(env, alpha, postId))).resolves.toEqual(created.value);
+      const listed = await runBound(posts.listPosts(env, alpha, { limit: 100, offset: 0 }));
       expect(listed.posts.map((post) => post.id)).toContain(postId);
       expect(listed.has_more).toBe(false);
-      const draftsOnly = await Effect.runPromise(
+      const draftsOnly = await runBound(
         posts.listPosts(env, alpha, { limit: 100, offset: 0, status: "draft" }),
       );
       expect(draftsOnly.posts.map((post) => post.id)).toContain(postId);
-      const activesOnly = await Effect.runPromise(
+      const activesOnly = await runBound(
         posts.listPosts(env, alpha, {
           limit: 100,
           offset: 0,
@@ -3056,7 +3026,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(unreplayed(textOnly).attachments).toEqual([]);
       expect(unreplayed(textOnly).default_text).toBe("Words only");
 
-      const reordered = await Effect.runPromise(
+      const reordered = await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -3076,7 +3046,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(unreplayed(reordered).revision).toBe(1);
       expect(unreplayed(reordered).default_text).toBe("");
 
-      const trimmed = await Effect.runPromise(
+      const trimmed = await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -3092,9 +3062,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         alphaAssetId,
       ]);
 
-      await expect(
-        Effect.runPromise(posts.getPost(env, alpha, unreplayed(mediaOnly).id)),
-      ).resolves.toEqual(trimmed.value);
+      await expect(runBound(posts.getPost(env, alpha, unreplayed(mediaOnly).id))).resolves.toEqual(
+        trimmed.value,
+      );
 
       await expect(
         createAlphaPost(posts, { attachmentIds: [], defaultText: "" }, "integration-post-empty"),
@@ -3103,7 +3073,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 422,
       });
       await expect(
-        Effect.runPromise(
+        runBound(
           posts.updatePost(
             env,
             alpha,
@@ -3159,7 +3129,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         message: "One of the attachments has no verified media ready to publish.",
         status: 409,
       });
-      const untouched = await Effect.runPromise(posts.getPost(env, alpha, postId));
+      const untouched = await runBound(posts.getPost(env, alpha, postId));
       expect(untouched.status).toBe("draft");
       expect(untouched.distributions).toEqual([]);
     } finally {
@@ -3204,7 +3174,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ],
         status: 422,
       });
-      const reserved = await systemTransaction(env, (client) =>
+      const reserved = await systemTransaction((client) =>
         client.query<{ reservations: number }>(
           `SELECT COUNT(*)::int AS reservations
            FROM idempotency_keys
@@ -3320,7 +3290,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       });
 
       const distributionIds = unreplayed(scheduled).distributions.map(({ id }) => id);
-      const durable = await systemTransaction(env, (client) =>
+      const durable = await systemTransaction((client) =>
         client.query<{
           outbox_count: number | string;
           post_count: string;
@@ -3342,7 +3312,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         post_count: "1",
         usage_distributions: String(usageBefore + 2),
       });
-      const invalidArtifacts = await systemTransaction(env, (client) =>
+      const invalidArtifacts = await systemTransaction((client) =>
         client.query<{ count: number | string }>(
           `SELECT COUNT(*)::int AS count
            FROM idempotency_keys
@@ -3365,7 +3335,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         code: "quota_exceeded",
         status: 403,
       });
-      const quotaState = await systemTransaction(env, (client) =>
+      const quotaState = await systemTransaction((client) =>
         client.query<{ distributions: string; idempotency_count: number }>(
           `SELECT distributions::text,
              (SELECT COUNT(*)::int FROM idempotency_keys WHERE idempotency_key = $2)
@@ -3438,7 +3408,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "integration-post-history-first",
       );
       const publishedId = unreplayed(first).distributions[0]!.id;
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE distributions
            SET status = 'published', published_at = now(),
@@ -3482,7 +3452,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       const addedId = unreplayed(second).distributions.find(
         ({ platform_account_id }) => platform_account_id === alphaSecondAccountId,
       )!.id;
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `INSERT INTO outbox_events
              (org_id, topic, aggregate_type, aggregate_id, dedupe_key, payload,
@@ -3520,7 +3490,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         { platform_account_id: alphaYoutubeAccountId, status: "published" },
         { platform_account_id: alphaSecondAccountId, status: "cancelled" },
       ]);
-      const commands = await systemTransaction(env, (client) =>
+      const commands = await systemTransaction((client) =>
         client.query<{ aggregate_id: string; commands: string }>(
           `SELECT outbox.aggregate_id,
              (SELECT COUNT(*)::text FROM outbox_events
@@ -3540,7 +3510,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           [addedId, "0"],
         ]),
       );
-      const retained = await systemTransaction(env, (client) =>
+      const retained = await systemTransaction((client) =>
         client.query<{ state: string; topic: string }>(
           `SELECT topic, state FROM outbox_events
            WHERE aggregate_id = $1 ORDER BY topic, state`,
@@ -3587,7 +3557,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "integration-post-settled-first",
       );
       const publishedId = distributionIdForChannel(unreplayed(first), alphaYoutubeAccountId);
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE distributions
@@ -3641,7 +3611,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: "scheduled",
       });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE platform_accounts
            SET connection_status = 'connected', revoked_at = NULL,
@@ -3711,7 +3681,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           },
         ],
       };
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE distributions
@@ -3734,7 +3704,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
 
-      await Effect.runPromise(
+      await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -3767,16 +3737,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           },
         ],
       };
-      const reloaded = await Effect.runPromise(posts.getPost(env, alpha, postId));
+      const reloaded = await runBound(posts.getPost(env, alpha, postId));
       expect(reloaded.default_text).toBe("Edited caption after publish");
       const embedded = reloaded.distributions.find(({ id }) => id === publishedId);
       expect(embedded).toMatchObject({
         publication,
         status: "published",
       });
-      const direct = await Effect.runPromise(
-        distributionService.getDistribution(env, alpha, publishedId),
-      );
+      const direct = await runBound(distributionService.getDistribution(env, alpha, publishedId));
       expect(direct).toMatchObject({
         publication,
         status: "published",
@@ -3893,7 +3861,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(unreplayed(second).id).toBe(postId);
       expect(unreplayed(second).status).toBe("active");
 
-      const stored = await systemTransaction(env, (client) =>
+      const stored = await systemTransaction((client) =>
         client.query<{
           attachment_ids: string[] | null;
           platform_account_id: string;
@@ -3919,7 +3887,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         },
       ]);
 
-      const saved = await systemTransaction(env, (client) =>
+      const saved = await systemTransaction((client) =>
         client.query<{
           attachment_ids: string[] | null;
           hashtags: string[] | null;
@@ -3945,7 +3913,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         },
       ]);
 
-      const commands = await systemTransaction(env, (client) =>
+      const commands = await systemTransaction((client) =>
         client.query<{ commands: string; distribution_id: string }>(
           `SELECT distribution.id AS distribution_id,
                   (SELECT COUNT(*)::text FROM outbox_events
@@ -4024,7 +3992,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ]),
       );
       const secondId = ids.get(alphaSecondAccountId)!;
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE distributions
               SET status = 'published', published_at = now(),
@@ -4049,7 +4017,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-readd-drop",
       );
-      const dropped = await systemTransaction(env, (client) =>
+      const dropped = await systemTransaction((client) =>
         client.query<{ platform_account_id: string; status: string }>(
           `SELECT platform_account_id, status
              FROM distributions
@@ -4094,7 +4062,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         },
       ]);
 
-      const durable = await systemTransaction(env, (client) =>
+      const durable = await systemTransaction((client) =>
         client.query<{ commands: string; rows: string }>(
           `SELECT
              (SELECT COUNT(*)::text FROM distributions WHERE post_id = $1) AS rows,
@@ -4137,7 +4105,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           status: "scheduled",
         },
       ]);
-      const rekeyed = await systemTransaction(env, (client) =>
+      const rekeyed = await systemTransaction((client) =>
         client.query<{ dedupe_key: string }>(
           `SELECT dedupe_key
              FROM outbox_events
@@ -4189,7 +4157,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 422,
       });
 
-      const withTarget = await Effect.runPromise(
+      const withTarget = await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -4203,7 +4171,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(unreplayed(withTarget).targets).toHaveLength(1);
 
-      const cleared = await Effect.runPromise(
+      const cleared = await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -4214,9 +4182,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(unreplayed(cleared).targets).toEqual([]);
 
-      const reloaded = await Effect.runPromise(posts.getPost(env, { ...alpha }, postId));
+      const reloaded = await runBound(posts.getPost(env, { ...alpha }, postId));
       expect(reloaded.targets).toEqual([]);
-      const saved = await systemTransaction(env, (client) =>
+      const saved = await systemTransaction((client) =>
         client.query<{ targets: string }>(
           "SELECT COUNT(*)::text AS targets FROM post_targets WHERE post_id = $1",
           [postId],
@@ -4232,7 +4200,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 422,
       });
       await expect(
-        Effect.runPromise(
+        runBound(
           posts.schedulePost(
             env,
             alpha,
@@ -4281,7 +4249,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       const publishedId = distributionIdForChannel(unreplayed(scheduled), alphaYoutubeAccountId);
       const queuedId = distributionIdForChannel(unreplayed(scheduled), alphaSecondAccountId);
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE distributions
@@ -4299,7 +4267,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
 
-      const deleted = await Effect.runPromise(
+      const deleted = await runBound(
         posts.deletePost(
           env,
           alpha,
@@ -4311,7 +4279,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(deleted.replayed).toBe(false);
       expect(unreplayed(deleted).id).toBe(postId);
 
-      const outcomes = await systemTransaction(env, (client) =>
+      const outcomes = await systemTransaction((client) =>
         client.query<{ pending_commands: string; status: string }>(
           `SELECT distribution.status,
              (SELECT COUNT(*)::text FROM outbox_events
@@ -4329,15 +4297,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         { pending_commands: "0", status: "cancelled" },
       ]);
 
-      await expect(Effect.runPromise(posts.getPost(env, alpha, postId))).rejects.toMatchObject({
+      await expect(runBound(posts.getPost(env, alpha, postId))).rejects.toMatchObject({
         code: "post_not_found",
         status: 404,
       });
-      const listed = await Effect.runPromise(
-        posts.listPosts(env, alpha, { limit: 100, offset: 0 }),
-      );
+      const listed = await runBound(posts.listPosts(env, alpha, { limit: 100, offset: 0 }));
       expect(listed.posts.map((post) => post.id)).not.toContain(postId);
-      const attachments = await systemTransaction(env, (client) =>
+      const attachments = await systemTransaction((client) =>
         client.query<{ attachments: string; targets: string }>(
           `SELECT
              (SELECT COUNT(*)::text FROM post_attachments WHERE post_id = $1) AS attachments,
@@ -4346,7 +4312,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       expect(attachments.rows[0]).toEqual({ attachments: "0", targets: "0" });
-      const assetState = await systemTransaction(env, (client) =>
+      const assetState = await systemTransaction((client) =>
         client.query<{
           orphan_delete_after: Date | null;
           orphaned_at: Date | null;
@@ -4357,7 +4323,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         orphaned_at: null,
       });
       await expect(
-        Effect.runPromise(
+        runBound(
           posts.deletePost(
             env,
             alpha,
@@ -4404,7 +4370,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         post_id: unreplayed(draft).id,
         status: "queued",
       });
-      const outbox = await systemTransaction(env, (client) =>
+      const outbox = await systemTransaction((client) =>
         client.query<{ state: string }>(
           "SELECT state FROM outbox_events WHERE aggregate_id = $1 AND topic = 'distribution.publish.requested'",
           [distributionId],
@@ -4412,7 +4378,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(outbox.rows).toHaveLength(1);
 
-      const cancelled = await Effect.runPromise(
+      const cancelled = await runBound(
         distributionService.cancelDistribution(
           env,
           alpha,
@@ -4421,7 +4387,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       expect(cancelled.status).toBe(204);
-      const remaining = await systemTransaction(env, (client) =>
+      const remaining = await systemTransaction((client) =>
         client.query<{ count: string; status: string }>(
           `SELECT
              (SELECT COUNT(*)::text FROM outbox_events
@@ -4433,7 +4399,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(remaining.rows[0]).toEqual({ count: "0", status: "cancelled" });
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.cancelDistribution(
             env,
             alpha,
@@ -4474,7 +4440,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const distributionId = unreplayed(scheduled).distributions[0]!.id;
 
     try {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE outbox_events
            SET state = 'leased', lease_expires_at = now() + INTERVAL '5 minutes'
@@ -4485,7 +4451,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.cancelDistribution(
             env,
             alpha,
@@ -4494,7 +4460,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           ),
         ),
       ).resolves.toMatchObject({ status: 204 });
-      const remaining = await systemTransaction(env, (client) =>
+      const remaining = await systemTransaction((client) =>
         client.query<{ state: string }>(
           `SELECT state FROM outbox_events
            WHERE aggregate_id = $1
@@ -4545,7 +4511,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ) as [string, string, string];
 
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.updateDistribution(
             env,
             alpha,
@@ -4556,14 +4522,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).resolves.toMatchObject({ replayed: false });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE distributions SET status = 'awaiting_provider', updated_at = now()
            WHERE id = ANY($1::uuid[])`,
           [[inflight, published]],
         ),
       );
-      const cancelling = await Effect.runPromise(
+      const cancelling = await runBound(
         distributionService.cancelDistribution(
           env,
           alpha,
@@ -4576,7 +4542,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         value: { status: "cancel_requested" },
       });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE distributions
            SET status = 'published', published_at = now(), updated_at = now()
@@ -4585,7 +4551,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.updateDistribution(
             env,
             alpha,
@@ -4599,7 +4565,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 409,
       });
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.cancelDistribution(
             env,
             alpha,
@@ -4609,7 +4575,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).rejects.toMatchObject({ code: "invalid_state", status: 409 });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE distributions
            SET status = 'failed', failure_code = 'provider_rejected',
@@ -4620,7 +4586,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.retryDistribution(
             env,
             alpha,
@@ -4672,14 +4638,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         `${prefix}-draft`,
       );
       try {
-        const reopened = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
+        const reopened = await runBound(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(reopened.targets[0]?.provider_options).toEqual(
           missingChoice === "visibility"
             ? { youtube: { made_for_kids: false } }
             : { youtube: { privacy_status: "public" } },
         );
         await expect(
-          Effect.runPromise(
+          runBound(
             posts.schedulePost(
               env,
               alpha,
@@ -4693,7 +4659,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
             ),
           ),
         ).rejects.toMatchObject({ code: "validation_error", status: 422 });
-        const unchanged = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
+        const unchanged = await runBound(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(unchanged.distributions).toEqual([]);
         expect(unchanged.targets).toEqual(reopened.targets);
       } finally {
@@ -4737,7 +4703,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         `${prefix}-draft`,
       );
       try {
-        const reopened = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
+        const reopened = await runBound(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(reopened.targets[0]?.provider_options).toEqual(
           platform === "youtube"
             ? { youtube: { privacy_status: "private" } }
@@ -4756,7 +4722,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
               },
         );
         await expect(
-          Effect.runPromise(
+          runBound(
             posts.schedulePost(
               env,
               alpha,
@@ -4766,7 +4732,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
             ),
           ),
         ).rejects.toMatchObject({ code: "validation_error", status: 422 });
-        const unchanged = await Effect.runPromise(posts.getPost(env, alpha, unreplayed(draft).id));
+        const unchanged = await runBound(posts.getPost(env, alpha, unreplayed(draft).id));
         expect(unchanged.distributions).toEqual([]);
         expect(unchanged.targets).toEqual(reopened.targets);
       } finally {
@@ -4849,7 +4815,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         null,
         "integration-post-tiktok-schedule",
       );
-      const stored = await systemTransaction(env, (client) =>
+      const stored = await systemTransaction((client) =>
         client.query<{ provider_options: unknown }>(
           "SELECT provider_options FROM distributions WHERE id = $1",
           [unreplayed(scheduled).distributions[0]!.id],
@@ -4888,7 +4854,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const distributionId = unreplayed(scheduled).distributions[0]!.id;
     const failPendingWork = () =>
-      systemTransaction(env, (client) =>
+      systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE outbox_events
@@ -4909,7 +4875,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     try {
       await failPendingWork();
-      const firstRetry = await Effect.runPromise(
+      const firstRetry = await runBound(
         distributionService.retryDistribution(
           env,
           alpha,
@@ -4922,7 +4888,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         value: { status: "queued" },
       });
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.retryDistribution(
             env,
             alpha,
@@ -4934,7 +4900,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
       await failPendingWork();
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.retryDistribution(
             env,
             alpha,
@@ -4944,7 +4910,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).resolves.toMatchObject({ replayed: false });
 
-      const outbox = await systemTransaction(env, (client) =>
+      const outbox = await systemTransaction((client) =>
         client.query<{ dedupe_key: string }>(
           `SELECT dedupe_key
            FROM outbox_events
@@ -4994,7 +4960,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         scheduled_at: scheduledAt.toISOString(),
         status: "scheduled",
       });
-      const outbox = await systemTransaction(env, (client) =>
+      const outbox = await systemTransaction((client) =>
         client.query<{
           dedupe_key: string;
           payload: Record<string, unknown>;
@@ -5047,7 +5013,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       `distribution:${distributionId}:distribution.publish.requested:at:${instant.getTime()}`;
     const pendingKeys = async () =>
       (
-        await systemTransaction(env, (client) =>
+        await systemTransaction((client) =>
           client.query<{ dedupe_key: string }>(
             `SELECT dedupe_key
              FROM outbox_events
@@ -5062,7 +5028,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     try {
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.updateDistribution(
             env,
             alpha,
@@ -5078,7 +5044,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ]);
 
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.updateDistribution(
             env,
             alpha,
@@ -5091,7 +5057,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(await pendingKeys()).toContain(commandKey(new Date(start + 86_400_000)));
 
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.updateDistribution(
             env,
             alpha,
@@ -5105,14 +5071,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         commandKey(new Date(start + 86_400_000 + 3_600_000)),
       );
       await expect(
-        Effect.runPromise(distributionService.getDistribution(env, alpha, distributionId)),
+        runBound(distributionService.getDistribution(env, alpha, distributionId)),
       ).resolves.toMatchObject({
         status: "scheduled",
         scheduled_at: new Date(start + 86_400_000 + 3_600_000).toISOString(),
       });
 
       await expect(
-        Effect.runPromise(
+        runBound(
           distributionService.cancelDistribution(
             env,
             alpha,
@@ -5169,7 +5135,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ]);
       const commandKey = (id: string) =>
         `distribution:${id}:distribution.publish.requested:at:${inHorizonAt.getTime()}`;
-      const inHorizonRows = await systemTransaction(env, (client) =>
+      const inHorizonRows = await systemTransaction((client) =>
         client.query<{ aggregate_id: string; dedupe_key: string }>(
           `SELECT aggregate_id, dedupe_key
            FROM outbox_events
@@ -5198,7 +5164,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "scheduled",
         "scheduled",
       ]);
-      const beyondCommands = await systemTransaction(env, (client) =>
+      const beyondCommands = await systemTransaction((client) =>
         client.query<{ count: string }>(
           `SELECT COUNT(*)::text AS count
            FROM outbox_events
@@ -5226,7 +5192,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   it("admits only one schedule at the final concurrent quota slot", async () => {
     const posts = postServiceWith(["youtube", "instagram"]);
     const period = currentUsagePeriod;
-    const initial = await systemTransaction(env, (client) =>
+    const initial = await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{
           distributions: string;
@@ -5285,7 +5251,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         code: "quota_exceeded",
         status: 403,
       });
-      const state = await systemTransaction(env, (client) =>
+      const state = await systemTransaction((client) =>
         client.query<{ distributions: string; outbox_count: string }>(
           `SELECT usage.distributions::text,
              (SELECT COUNT(*)::text FROM outbox_events
@@ -5310,7 +5276,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-post-quota-b",
         ],
       );
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE usage_records
@@ -5346,17 +5312,17 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-post-injection",
         ),
       ).resolves.toEqual({ ...draft, replayed: true });
-      await expect(Effect.runPromise(posts.getPost(env, beta, postId))).rejects.toMatchObject({
+      await expect(runBound(posts.getPost(env, beta, postId))).rejects.toMatchObject({
         code: "post_not_found",
         status: 404,
       });
-      await expect(Effect.runPromise(posts.getPost(env, alpha, postId))).resolves.toMatchObject({
+      await expect(runBound(posts.getPost(env, alpha, postId))).resolves.toMatchObject({
         default_text: injectionText,
         title: injectionTitle,
       });
 
       await expect(
-        Effect.runPromise(
+        runBound(
           posts.deletePost(
             env,
             alpha,
@@ -5366,11 +5332,11 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           ),
         ),
       ).resolves.toMatchObject({ replayed: false });
-      await expect(Effect.runPromise(posts.getPost(env, alpha, postId))).rejects.toMatchObject({
+      await expect(runBound(posts.getPost(env, alpha, postId))).rejects.toMatchObject({
         code: "post_not_found",
         status: 404,
       });
-      const rows = await systemTransaction(env, (client) =>
+      const rows = await systemTransaction((client) =>
         client.query<{ deleted: boolean }>(
           "SELECT deleted_at IS NOT NULL AS deleted FROM posts WHERE id = $1",
           [postId],
@@ -5403,7 +5369,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const pendingId = distributionIdForChannel(unreplayed(scheduled), alphaSecondAccountId);
 
     try {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE outbox_events
@@ -5418,7 +5384,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           );
         }),
       );
-      await Effect.runPromise(
+      await runBound(
         posts.deletePost(
           env,
           alpha,
@@ -5427,7 +5393,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-post-claim-delete",
         ),
       );
-      const outcomes = await systemTransaction(env, (client) =>
+      const outcomes = await systemTransaction((client) =>
         client.query<{ commands: string; status: string }>(
           `SELECT distribution.status,
              (SELECT COUNT(*)::text FROM outbox_events
@@ -5470,7 +5436,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const postId = unreplayed(draft).id;
     const orphanState = async () =>
       (
-        await systemTransaction(env, (client) =>
+        await systemTransaction((client) =>
           client.query<{ orphaned_at: Date | null }>(
             "SELECT orphaned_at FROM assets WHERE id = $1",
             [alphaSecondAssetId],
@@ -5480,7 +5446,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     try {
       expect(await orphanState()).toBeNull();
-      await Effect.runPromise(
+      await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -5494,7 +5460,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       expect(await orphanState()).toBeNull();
-      await Effect.runPromise(
+      await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -5507,7 +5473,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       expect(await orphanState()).toBeInstanceOf(Date);
-      await Effect.runPromise(
+      await runBound(
         posts.updatePost(
           env,
           alpha,
@@ -5536,47 +5502,42 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   it("scopes single-Asset reads and signs media only for verified bytes", async () => {
     const harness = assetServiceHarness([]);
     const asset = harness.service;
-    await expect(
-      Effect.runPromise(asset.getAsset(env, alpha, alphaSecondAssetId)),
-    ).resolves.toMatchObject({
+    await expect(runBound(asset.getAsset(env, alpha, alphaSecondAssetId))).resolves.toMatchObject({
       asset_type: "image",
       brand_profile_id: alphaBrandProfileId,
       id: alphaSecondAssetId,
       status: "ready",
     });
 
-    const preview = await Effect.runPromise(
-      asset.getAssetPreviewUrl(env, alpha, alphaSecondAssetId),
-    );
+    const preview = await runBound(asset.getAssetPreviewUrl(env, alpha, alphaSecondAssetId));
     expect(preview.url).toContain("preview");
     expect(harness.signedGets[0]).not.toHaveProperty("downloadFilename");
-    const download = await Effect.runPromise(
-      asset.getAssetDownloadUrl(env, alpha, alphaSecondAssetId),
-    );
+    const download = await runBound(asset.getAssetDownloadUrl(env, alpha, alphaSecondAssetId));
     expect(download.url).toContain("download");
     expect(harness.signedGets[1]).toMatchObject({
       downloadFilename: "second.png",
     });
 
     await expect(
-      Effect.runPromise(asset.getAssetPreviewUrl(env, alpha, alphaProcessingAssetId)),
+      runBound(asset.getAssetPreviewUrl(env, alpha, alphaProcessingAssetId)),
     ).rejects.toMatchObject({ code: "invalid_state", status: 409 });
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       client.query(
         `UPDATE brand_profiles SET deleted_at = now(), purge_at = now() + INTERVAL '7 days'
          WHERE id = '${alphaBrandProfileId}'`,
       ),
     );
     try {
+      await expect(runBound(asset.getAsset(env, alpha, alphaSecondAssetId))).rejects.toMatchObject({
+        code: "not_found",
+        status: 404,
+      });
       await expect(
-        Effect.runPromise(asset.getAsset(env, alpha, alphaSecondAssetId)),
-      ).rejects.toMatchObject({ code: "not_found", status: 404 });
-      await expect(
-        Effect.runPromise(asset.getAssetDownloadUrl(env, alpha, alphaSecondAssetId)),
+        runBound(asset.getAssetDownloadUrl(env, alpha, alphaSecondAssetId)),
       ).rejects.toMatchObject({ code: "not_found", status: 404 });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE brand_profiles SET deleted_at = NULL, purge_at = NULL
            WHERE id = '${alphaBrandProfileId}'`,
@@ -5596,7 +5557,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     for (let index = 0; index < sampleCount; index += 1) {
       const idempotencyKey = `integration-quota-budget-${index}`;
       const startedAt = performance.now();
-      const created = await Effect.runPromise(
+      const created = await runBound(
         harness.service.createUploadSession(
           env,
           alpha,
@@ -5612,7 +5573,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       );
       durations.push(performance.now() - startedAt);
-      await Effect.runPromise(
+      await runBound(
         harness.service.abortUploadSession(
           env,
           alpha,
@@ -5630,7 +5591,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
   it("serializes concurrent upload-count and storage-byte reservations", async () => {
     const period = assetTestPeriod;
-    const initial = await systemTransaction(env, (client) =>
+    const initial = await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{
           storage_bytes: string;
@@ -5649,7 +5610,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
 
     const quotaState = () =>
-      systemTransaction(env, (client) =>
+      systemTransaction((client) =>
         Effect.gen(function* () {
           const result = yield* client.query<{
             reservation_bytes: string;
@@ -5681,7 +5642,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
     const setUsage = (uploads: number, storageBytes: number) =>
-      systemTransaction(env, (client) =>
+      systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `INSERT INTO usage_records (org_id, period, uploads, storage_bytes)
@@ -5696,7 +5657,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
     const cleanupRace = (keyPrefix: string, title: string) =>
-      systemTransaction(env, (client) =>
+      systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `DELETE FROM outbox_events
@@ -5721,8 +5682,8 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         title,
       };
       const results = await Promise.allSettled([
-        Effect.runPromise(harness.service.createUploadSession(env, alpha, input, `${keyPrefix}-a`)),
-        Effect.runPromise(harness.service.createUploadSession(env, alpha, input, `${keyPrefix}-b`)),
+        runBound(harness.service.createUploadSession(env, alpha, input, `${keyPrefix}-a`)),
+        runBound(harness.service.createUploadSession(env, alpha, input, `${keyPrefix}-b`)),
       ]);
       expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
       const rejected = results.find(
@@ -5732,7 +5693,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         code: "quota_exceeded",
         status: 422,
       });
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const state = yield* client.query<{
             assets: string;
@@ -5782,7 +5743,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         1024;
       expect(storagePadding).toBeGreaterThanOrEqual(0);
       await setUsage(0, 0);
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `INSERT INTO assets
@@ -5826,7 +5787,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     } finally {
       await cleanupRace("integration-upload-quota", uploadTitle);
       await cleanupRace("integration-storage-quota", storageTitle);
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query("DELETE FROM asset_objects WHERE asset_id = $1", [
             alphaStoragePaddingAssetId,
@@ -5834,7 +5795,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           yield* client.query("DELETE FROM assets WHERE id = $1", [alphaStoragePaddingAssetId]);
         }),
       );
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE usage_records AS usage
@@ -5851,7 +5812,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   });
   it("releases abandoned upload reservations lazily on the next usage read for retry within quota", async () => {
     const period = assetTestPeriod;
-    const initial = await systemTransaction(env, (client) =>
+    const initial = await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{
           storage_bytes: string;
@@ -5872,7 +5833,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const titleA = "Integration asset abandon first upload";
     const titleB = "Integration asset abandon retry upload";
     const cleanup = () =>
-      systemTransaction(env, (client) =>
+      systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `DELETE FROM outbox_events
@@ -5890,7 +5851,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     try {
       await cleanup();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `INSERT INTO usage_records (org_id, period, uploads, storage_bytes)
@@ -5910,7 +5871,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "91000000-0000-4000-8000-000000000124",
       ]);
 
-      const first = await Effect.runPromise(
+      const first = await runBound(
         harness.service.createUploadSession(
           env,
           alpha,
@@ -5927,7 +5888,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(first.replayed).toBe(false);
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE asset_upload_sessions
@@ -5938,7 +5899,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
 
-      const second = await Effect.runPromise(
+      const second = await runBound(
         harness.service.createUploadSession(
           env,
           alpha,
@@ -5955,7 +5916,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
       expect(second.replayed).toBe(false);
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const rows = yield* client.query<{
             asset_status: string;
@@ -5993,7 +5954,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
     } finally {
       await cleanup();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE usage_records AS usage
@@ -6011,7 +5972,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
   it("never releases active unexpired upload reservations on usage reads", async () => {
     const period = assetTestPeriod;
-    const initial = await systemTransaction(env, (client) =>
+    const initial = await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{
           storage_bytes: string;
@@ -6032,7 +5993,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const titleActive = "Integration asset active upload reservation";
     const titleBlocked = "Integration asset blocked upload reservation";
     const cleanup = () =>
-      systemTransaction(env, (client) =>
+      systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `DELETE FROM outbox_events
@@ -6053,7 +6014,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     try {
       await cleanup();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `INSERT INTO usage_records (org_id, period, uploads, storage_bytes)
@@ -6073,7 +6034,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "91000000-0000-4000-8000-000000000134",
       ]);
 
-      const active = await Effect.runPromise(
+      const active = await runBound(
         harness.service.createUploadSession(
           env,
           alpha,
@@ -6091,7 +6052,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(active.replayed).toBe(false);
 
       await expect(
-        Effect.runPromise(
+        runBound(
           harness.service.createUploadSession(
             env,
             alpha,
@@ -6111,7 +6072,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 422,
       });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const row = yield* client.query<{
             asset_status: string;
@@ -6137,7 +6098,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
     } finally {
       await cleanup();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE usage_records AS usage
@@ -6155,7 +6116,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
   it("handles concurrent usage reads over stale reservations without double-releasing or deadlocking", async () => {
     const period = assetTestPeriod;
-    const initial = await systemTransaction(env, (client) =>
+    const initial = await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{
           storage_bytes: string;
@@ -6175,7 +6136,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     const titlePrefix = "Integration asset concurrent lazy quota";
     const cleanup = () =>
-      systemTransaction(env, (client) =>
+      systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `DELETE FROM outbox_events
@@ -6193,7 +6154,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     try {
       await cleanup();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `INSERT INTO usage_records (org_id, period, uploads, storage_bytes)
@@ -6210,7 +6171,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "91000000-0000-4000-8000-000000000140",
         "91000000-0000-4000-8000-000000000141",
       ]);
-      const seeded = await Effect.runPromise(
+      const seeded = await runBound(
         seedHarness.service.createUploadSession(
           env,
           alpha,
@@ -6225,7 +6186,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           "integration-concurrent-lazy-seed",
         ),
       );
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE asset_upload_sessions
@@ -6247,7 +6208,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         "91000000-0000-4000-8000-000000000149",
       ]);
       const attempts = [0, 1, 2, 3].map((index) =>
-        Effect.runPromise(
+        runBound(
           concurrentHarness.service.createUploadSession(
             env,
             alpha,
@@ -6276,7 +6237,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         });
       }
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const state = yield* client.query<{
             active_reservations: string;
@@ -6300,7 +6261,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       );
     } finally {
       await cleanup();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE usage_records AS usage
@@ -6329,7 +6290,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       tags: ["integration"],
       title: "Integration asset upload",
     };
-    const created = await Effect.runPromise(
+    const created = await runBound(
       harness.service.createUploadSession(
         env,
         alpha,
@@ -6357,15 +6318,13 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     expect(harness.uploadKeys).toHaveLength(1);
     await expect(
-      Effect.runPromise(
-        harness.service.createUploadSession(env, alpha, input, "integration-asset-upload"),
-      ),
+      runBound(harness.service.createUploadSession(env, alpha, input, "integration-asset-upload")),
     ).resolves.toMatchObject({ replayed: true });
     await expect(
-      Effect.runPromise(harness.service.getUploadSession(env, beta, sessionId)),
+      runBound(harness.service.getUploadSession(env, beta, sessionId)),
     ).rejects.toMatchObject({ code: "not_found", status: 404 });
     await expect(
-      Effect.runPromise(harness.service.getUploadSession(env, alpha, sessionId)),
+      runBound(harness.service.getUploadSession(env, alpha, sessionId)),
     ).resolves.toMatchObject({
       upload_session: {
         id: sessionId,
@@ -6386,7 +6345,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       size: 1024,
       uploadedAt: new Date("2026-07-18T12:01:00.000Z"),
     });
-    const completed = await Effect.runPromise(
+    const completed = await runBound(
       harness.service.completeUploadSession(
         env,
         alpha,
@@ -6405,7 +6364,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
     });
     await expect(
-      Effect.runPromise(
+      runBound(
         harness.service.completeUploadSession(
           env,
           alpha,
@@ -6417,7 +6376,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     ).resolves.toEqual({ ...completed, replayed: true });
 
     const promotedKey = readyObjectKey(alpha.organizationId, assetId, "original");
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           "UPDATE assets SET status = 'ready', updated_at = now() WHERE id = $1",
@@ -6453,12 +6412,8 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         );
       }),
     );
-    const preview = await Effect.runPromise(
-      harness.service.getAssetPreviewUrl(env, alpha, assetId),
-    );
-    const download = await Effect.runPromise(
-      harness.service.getAssetDownloadUrl(env, alpha, assetId),
-    );
+    const preview = await runBound(harness.service.getAssetPreviewUrl(env, alpha, assetId));
+    const download = await runBound(harness.service.getAssetDownloadUrl(env, alpha, assetId));
     expect(preview).toEqual({
       expires_at: "2026-07-18T12:15:00.000Z",
       url: expect.stringMatching(/^https:\/\/r2\.example\/preview\//),
@@ -6479,10 +6434,10 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       },
     ]);
     await expect(
-      Effect.runPromise(harness.service.getAssetPreviewUrl(env, beta, assetId)),
+      runBound(harness.service.getAssetPreviewUrl(env, beta, assetId)),
     ).rejects.toMatchObject({ code: "not_found", status: 404 });
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{
           processing_events: string;
@@ -6535,7 +6490,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       "91000000-0000-4000-8000-000000000009",
       "91000000-0000-4000-8000-000000000010",
     ]);
-    const created = await Effect.runPromise(
+    const created = await runBound(
       harness.service.createUploadSession(
         env,
         alpha,
@@ -6561,7 +6516,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       strategy: "multipart",
     });
     await expect(
-      Effect.runPromise(
+      runBound(
         harness.service.createUploadSession(
           env,
           alpha,
@@ -6582,7 +6537,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       `create:${harness.multipartKeys[1]}`,
       `abort:${harness.multipartKeys[1]}`,
     ]);
-    const urls = await Effect.runPromise(
+    const urls = await runBound(
       harness.service.createUploadPartUrls(
         env,
         alpha,
@@ -6596,7 +6551,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     expect(harness.multipartKeys).toHaveLength(2);
 
     await expect(
-      Effect.runPromise(
+      runBound(
         harness.service.completeUploadSession(
           env,
           alpha,
@@ -6620,7 +6575,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       size: fileSize,
       uploadedAt: new Date("2026-07-18T12:02:00.000Z"),
     });
-    const completed = await Effect.runPromise(
+    const completed = await runBound(
       harness.service.completeUploadSession(
         env,
         alpha,
@@ -6638,7 +6593,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       file_size: fileSize,
       status: "processing",
     });
-    const detail = await Effect.runPromise(harness.service.getUploadSession(env, alpha, sessionId));
+    const detail = await runBound(harness.service.getUploadSession(env, alpha, sessionId));
     expect(detail.uploaded_parts).toHaveLength(4);
     expect(detail.uploaded_parts[3]?.size).toBe(1024 * 1024 + 1);
   });
@@ -6656,7 +6611,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       filename: "Integration asset abort.png",
       title: "Integration asset abort",
     };
-    const aborted = await Effect.runPromise(
+    const aborted = await runBound(
       abortedHarness.service.createUploadSession(
         env,
         alpha,
@@ -6665,7 +6620,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     );
     await expect(
-      Effect.runPromise(
+      runBound(
         abortedHarness.service.abortUploadSession(
           env,
           alpha,
@@ -6675,7 +6630,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     ).resolves.toEqual({ replayed: false });
     await expect(
-      Effect.runPromise(
+      runBound(
         abortedHarness.service.abortUploadSession(
           env,
           alpha,
@@ -6690,7 +6645,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       "91000000-0000-4000-8000-000000000011",
       "91000000-0000-4000-8000-000000000012",
     ]);
-    const expiring = await Effect.runPromise(
+    const expiring = await runBound(
       expiredHarness.service.createUploadSession(
         env,
         alpha,
@@ -6703,7 +6658,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     );
     expiredHarness.setNow("2026-07-19T12:00:01.000Z");
-    const detail = await Effect.runPromise(
+    const detail = await runBound(
       expiredHarness.service.getUploadSession(env, alpha, expiring.value.upload_session.id),
     );
     expect(detail).toMatchObject({
@@ -6714,7 +6669,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       upload_session: { single_upload: null, status: "expired" },
     });
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{ state: string }>(
           `SELECT state
@@ -6741,7 +6696,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
           : "91000000-0000-4000-8000-000000000154";
       const idempotencyKey = `integration-asset-cleanup-failure-${strategy}`;
       const harness = assetServiceHarness([assetId, sessionId]);
-      const created = await Effect.runPromise(
+      const created = await runBound(
         harness.service.createUploadSession(
           env,
           alpha,
@@ -6794,7 +6749,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(response.status).toBe(204);
       expect(await response.text()).toBe("");
       expect(cleanup).toHaveBeenCalledTimes(1);
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const result = yield* client.query<{
             asset_status: string;
@@ -6838,7 +6793,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const assetId = "91000000-0000-4000-8000-000000000013";
     const sessionId = "91000000-0000-4000-8000-000000000014";
     const harness = assetServiceHarness([assetId, sessionId]);
-    await Effect.runPromise(
+    await runBound(
       harness.service.createUploadSession(
         env,
         alpha,
@@ -6854,7 +6809,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ),
     );
     await expect(
-      Effect.runPromise(
+      runBound(
         harness.service.completeUploadSession(
           env,
           alpha,
@@ -6874,7 +6829,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       uploadedAt: new Date("2026-07-18T12:02:00.000Z"),
     });
     await expect(
-      Effect.runPromise(
+      runBound(
         harness.service.completeUploadSession(
           env,
           alpha,
@@ -6893,7 +6848,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const assetId = "91000000-0000-4000-8000-000000000003";
     const sessionId = "91000000-0000-4000-8000-000000000004";
     const harness = assetServiceHarness([assetId, sessionId]);
-    const created = await Effect.runPromise(
+    const created = await runBound(
       harness.service.createUploadSession(
         env,
         alpha,
@@ -6919,7 +6874,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       await expect(
-        Effect.runPromise(
+        runBound(
           harness.service.completeUploadSession(
             env,
             alpha,
@@ -6933,16 +6888,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 422,
       });
     }
-    await expect(
-      Effect.runPromise(harness.service.getAsset(env, alpha, assetId)),
-    ).resolves.toMatchObject({
+    await expect(runBound(harness.service.getAsset(env, alpha, assetId))).resolves.toMatchObject({
       failure: {
         code: "metadata_mismatch",
         retryable: false,
       },
       status: "failed",
     });
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{ state: string }>(
           `SELECT state
@@ -6957,7 +6910,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
 
   it("rejects replies before mutation when the provider capability is unavailable", async () => {
     await expect(
-      Effect.runPromise(
+      runBound(
         service.replyToComment(
           env,
           alpha,
@@ -6986,7 +6939,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
     const replyService = createCoreApiService(capabilities);
     try {
-      const first = await Effect.runPromise(
+      const first = await runBound(
         replyService.replyToComment(
           env,
           alpha,
@@ -7005,7 +6958,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         },
       });
 
-      const replay = await Effect.runPromise(
+      const replay = await runBound(
         replyService.replyToComment(
           env,
           alpha,
@@ -7018,7 +6971,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(replay).toEqual({ ...first, replayed: true });
 
       await expect(
-        Effect.runPromise(
+        runBound(
           replyService.replyToComment(
             env,
             alpha,
@@ -7033,7 +6986,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 409,
       });
       await expect(
-        Effect.runPromise(
+        runBound(
           replyService.replyToComment(
             env,
             beta,
@@ -7045,7 +6998,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).rejects.toMatchObject({ code: "not_found", status: 404 });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const result = yield* client.query<{
             count: string;
@@ -7064,7 +7017,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           yield* client.query(
             `UPDATE comments
@@ -7091,7 +7044,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const accountId = "50000000-0000-4000-8000-000000000009";
     const distributionId = "60000000-0000-4000-8000-000000000009";
     const inFlightDistributionId = "60000000-0000-4000-8000-000000000010";
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `INSERT INTO platform_accounts
@@ -7157,23 +7110,19 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     );
 
     await expect(
-      Effect.runPromise(
+      runBound(
         service.disconnectPlatform(env, beta, accountId, "integration-cross-tenant-disconnect"),
       ),
     ).rejects.toMatchObject({ code: "not_found", status: 404 });
 
     await expect(
-      Effect.runPromise(
-        service.disconnectPlatform(env, alpha, accountId, "integration-disconnect"),
-      ),
+      runBound(service.disconnectPlatform(env, alpha, accountId, "integration-disconnect")),
     ).resolves.toEqual({ replayed: false, value: undefined });
     await expect(
-      Effect.runPromise(
-        service.disconnectPlatform(env, alpha, accountId, "integration-disconnect"),
-      ),
+      runBound(service.disconnectPlatform(env, alpha, accountId, "integration-disconnect")),
     ).resolves.toEqual({ replayed: true, value: undefined });
 
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         const result = yield* client.query<{
           account_exists: boolean;
@@ -7237,7 +7186,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(rejected?.reason).toMatchObject({ code: "quota_exceeded", status: 403 });
       const accepted = candidates[results.findIndex((result) => result.status === "fulfilled")]!;
       await expect(connection(accepted.id, accepted.platform)).resolves.toBeUndefined();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const result = yield* client.query<{ count: string }>(
             "SELECT COUNT(*)::text AS count FROM platform_accounts WHERE org_id = $1",
@@ -7252,7 +7201,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         const community = await vi.importActual<typeof Domain>("@meltiply/domain");
         communityLimits.current = community.COMMUNITY_LIMITS;
         await Promise.all(candidates.map(({ id, platform }) => connection(id, platform)));
-        await systemTransaction(env, (client) =>
+        await systemTransaction((client) =>
           Effect.gen(function* () {
             const result = yield* client.query<{ count: string }>(
               "SELECT COUNT(*)::text AS count FROM platform_accounts WHERE org_id = $1",
@@ -7265,7 +7214,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         communityLimits.current = boundedPolicy;
       }
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           "DELETE FROM platform_accounts WHERE org_id = $1 AND platform_user_id = ANY($2::text[])",
           [beta.organizationId, [...baselineIds, ...accountIds]],
@@ -7297,12 +7246,12 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         },
       );
       expect(
-        (await Effect.runPromise(service.listPlatformAccounts(env, beta))).find(
+        (await runBound(service.listPlatformAccounts(env, beta))).find(
           (account) => account.platform_user_id === "integration-oauth-user",
         ),
       ).toMatchObject({ username: "integration-handle" });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const result = yield* client.query<{
             access_token: string;
@@ -7349,7 +7298,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 409,
       });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           "DELETE FROM platform_accounts WHERE platform_user_id = 'integration-oauth-user'",
         ),
@@ -7382,7 +7331,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         status: 409,
       });
       await expect(connection(acceptedId)).resolves.toBeUndefined();
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         Effect.gen(function* () {
           const result = yield* client.query<{ count: string; platform_user_id: string }>(
             `SELECT COUNT(*)::text AS count, MIN(platform_user_id) AS platform_user_id
@@ -7394,7 +7343,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         }),
       );
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("DELETE FROM platform_accounts WHERE platform_user_id IN ($1, $2)", [
           acceptedId,
           rejectedId,
@@ -7416,7 +7365,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     });
     const accountId = "50000000-0000-4000-8000-000000000001";
     const encrypted = await tokenCipherFor(env).encrypt("local-only-not-a-provider-credential");
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       client.query("UPDATE platform_accounts SET access_token = $2 WHERE id = $1", [
         accountId,
         encrypted,
@@ -7433,7 +7382,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         expect.any(Object),
       );
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           "UPDATE platform_accounts SET access_token = 'local-only-not-a-provider-credential' WHERE id = $1",
           [accountId],
@@ -7473,7 +7422,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       transferModes: [],
     });
     const encrypted = await tokenCipherFor(env).encrypt("integration-tiktok-access");
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
           `INSERT INTO brand_profiles (id, org_id, name, color)
@@ -7558,7 +7507,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         ),
       ).rejects.toMatchObject({ code: "unsupported_capability", status: 422 });
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           "UPDATE platform_accounts SET connection_status = 'reconnect_required' WHERE id = $1",
           [accountId],
@@ -7576,7 +7525,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       ).rejects.toMatchObject({ code: "invalid_state", status: 409 });
       expect(readRequirements).toHaveBeenCalledTimes(3);
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("DELETE FROM brand_profiles WHERE id = $1", [credentialProfileId]),
       );
     }
@@ -7696,7 +7645,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         active_organization: { role: "viewer" },
       });
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE org_members SET role = 'editor'
            WHERE org_id = $1 AND user_id = '10000000-0000-4000-8000-000000000003'`,
@@ -7711,7 +7660,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       method: "PATCH",
     });
     expect(renamed.status).toBe(200);
-    await systemTransaction(env, (client) =>
+    await systemTransaction((client) =>
       client.query("UPDATE organizations SET name = 'Alpha Creator''s workspace' WHERE id = $1", [
         sharedWorkspaceId,
       ]),
@@ -7751,7 +7700,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     const emailFor = (index: number) => `seat-limit-${run}-${index}@meltiply.local`;
     const created: { id: string; email: string }[] = [];
     try {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `DELETE FROM workspace_invitations
            WHERE org_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL`,
@@ -7777,7 +7726,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(overflow.status).toBe(409);
       expect(errorCodeFrom(await overflow.json())).toBe("seat_limit_reached");
 
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `UPDATE workspace_invitations SET expires_at = now() - interval '1 day'
            WHERE id = $1`,
@@ -7803,7 +7752,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(renew.status).toBe(409);
       expect(errorCodeFrom(await renew.json())).toBe("seat_limit_reached");
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("DELETE FROM workspace_invitations WHERE email LIKE $1", [
           `seat-limit-${run}-%`,
         ]),
@@ -7856,7 +7805,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(errorCodeFrom(await resend.json())).toBe("email_delivery_failed");
       expect(sent).toHaveLength(2);
 
-      const pending = await systemTransaction(env, (client) =>
+      const pending = await systemTransaction((client) =>
         client.query<{ revoked_at: Date | string | null }>(
           "SELECT revoked_at FROM workspace_invitations WHERE id = $1",
           [invitationId],
@@ -7875,7 +7824,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(retry.status).toBe(200);
       expect(sent).toHaveLength(3);
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query("DELETE FROM workspace_invitations WHERE id = $1", [invitationId]),
       );
     }
@@ -7921,7 +7870,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       expect(selfDelete.status).toBe(409);
       expect(errorCodeFrom(await selfDelete.json())).toBe("owner_self_removal");
     } finally {
-      await systemTransaction(env, (client) =>
+      await systemTransaction((client) =>
         client.query(
           `INSERT INTO org_members (org_id, user_id, role)
            VALUES ($1, '10000000-0000-4000-8000-000000000002', 'admin')
@@ -7993,7 +7942,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       method: "DELETE",
     });
     expect(deleted.status).toBe(204);
-    const remaining = await systemTransaction(env, (client) =>
+    const remaining = await systemTransaction((client) =>
       client.query<{ count: string }>(
         "SELECT count(*)::text AS count FROM users WHERE auth_user_id = $1",
         [subject],
@@ -8004,9 +7953,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
   it("builds the multi-chart dashboard aggregates with delta series and format breakdowns", async () => {
     const start = new Date("2026-07-01T00:00:00Z");
     const end = new Date("2026-07-31T23:59:59Z");
-    const dashboard = await Effect.runPromise(
-      service.dashboardAnalytics(env, alpha, { end, start }),
-    );
+    const dashboard = await runBound(service.dashboardAnalytics(env, alpha, { end, start }));
     expect(dashboard.range).toEqual({
       end: end.toISOString(),
       start: start.toISOString(),
@@ -8019,7 +7966,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     expect(dashboard.unavailable_metrics).toContain("saves");
     expect(dashboard.unavailable_metrics).toContain("clicks");
 
-    const videosOnly = await Effect.runPromise(
+    const videosOnly = await runBound(
       service.dashboardAnalytics(env, alpha, { end, format: "video", start }),
     );
     expect(videosOnly.formats.every((row) => row.format === "video")).toBe(true);

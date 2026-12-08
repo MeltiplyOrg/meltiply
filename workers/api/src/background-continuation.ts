@@ -7,7 +7,7 @@ import {
 } from "@meltiply/observability";
 import type { Context } from "hono";
 
-import type { ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 
 interface BackgroundContinuationOperation<T = unknown> {
   errorCode: string;

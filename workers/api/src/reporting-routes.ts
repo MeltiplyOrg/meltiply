@@ -1,5 +1,4 @@
 import { Context as EffectContext, Effect, Layer } from "effect";
-import type { EffectTransactionClient } from "@meltiply/database";
 import {
   reportingConfiguration,
   REPORTING_MAX_DELIVERY_BATCH,
@@ -17,10 +16,14 @@ import { runBackgroundContinuation } from "./background-continuation";
 import * as reporting from "./contract/reporting";
 import { VerbatimJson } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
-import { reportingLayer, type ReportingDependencies } from "./reporting-layer";
+import {
+  reportingClientLayer,
+  reportingLayer,
+  type ReportingDependencies,
+} from "./reporting-layer";
 
 interface CategoryBody {
   decision_at: string | null;
@@ -84,13 +87,11 @@ function feedbackBody(state: ReportingFeedbackState): FeedbackBody {
   };
 }
 
-function withReporting<A, E>(
-  env: ApiWorkerEnv,
-  dependencies: ReportingDependencies,
+function withReportingLayer<A, E, R>(
+  layer: Layer.Layer<ReportingService, never, R>,
   program: (service: ReportingServiceShape) => Effect.Effect<A, E>,
-  client?: EffectTransactionClient,
-): Effect.Effect<A, E> {
-  return Layer.build(reportingLayer(env, dependencies, client)).pipe(
+) {
+  return Layer.build(layer).pipe(
     Effect.flatMap((context) => program(EffectContext.get(context, ReportingService))),
     Effect.scoped,
   );
@@ -103,7 +104,10 @@ export function registerReportingRoutes(
   registerQuery(app, reporting.getReportingPolicy, (c) =>
     Effect.gen(function* () {
       const actor = requireActor(c);
-      const policy = yield* withReporting(c.env, dependencies, (service) => service.policy);
+      const policy = yield* withReportingLayer(
+        reportingLayer(c.env, dependencies),
+        (service) => service.policy,
+      );
       return policyBody(policy, actor.isInstallationOwner);
     }),
   );
@@ -118,18 +122,15 @@ export function registerReportingRoutes(
           JSON.stringify({ diagnostics, usage }),
         );
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.reporting.update",
           key,
           requestHash,
           (client) =>
             Effect.gen(function* () {
-              const updated = yield* withReporting(
-                c.env,
-                dependencies,
+              const updated = yield* withReportingLayer(
+                reportingClientLayer(c.env, client),
                 (service) => service.setPreferences({ diagnostics, usage }),
-                client,
               );
               if (updated.changed) {
                 yield* recordWorkspaceAuditEffect(client, {
@@ -161,7 +162,7 @@ export function registerReportingRoutes(
     reporting.getReportingFeedback,
     (c) =>
       Effect.map(
-        withReporting(c.env, dependencies, (service) => service.feedbackState),
+        withReportingLayer(reportingLayer(c.env, dependencies), (service) => service.feedbackState),
         feedbackBody,
       ),
     undefined,
@@ -178,18 +179,15 @@ export function registerReportingRoutes(
           JSON.stringify({ discovery_source: source }),
         );
         const result = yield* idempotentInstallationMutation(
-          c.env,
           actor.workspace.id,
           "installation.reporting.feedback",
           key,
           requestHash,
           (client) =>
             Effect.gen(function* () {
-              const state = yield* withReporting(
-                c.env,
-                dependencies,
+              const state = yield* withReportingLayer(
+                reportingClientLayer(c.env, client),
                 (service) => service.submitFeedback(source),
-                client,
               );
               if (state.shared) {
                 yield* recordWorkspaceAuditEffect(client, {
@@ -216,7 +214,7 @@ export function registerReportingRoutes(
 
   registerMutation(app, reporting.ingestDiagnosticReport, (c, { body }) =>
     Effect.gen(function* () {
-      const queued = yield* withReporting(c.env, dependencies, (service) =>
+      const queued = yield* withReportingLayer(reportingLayer(c.env, dependencies), (service) =>
         service.enqueueDiagnostic({
           category: body.category,
           ...(body.provider_failure_class === undefined
@@ -251,9 +249,9 @@ function scheduleReportingDelivery(
     event: "reporting_delivery",
     perform: () =>
       Effect.runPromise(
-        withReporting(c.env, dependencies, (service) =>
+        withReportingLayer(reportingLayer(c.env, dependencies), (service) =>
           service.deliverPending({ limit: REPORTING_MAX_DELIVERY_BATCH }),
-        ),
+        ).pipe(Effect.provide(c.var.bindings)),
       ),
   });
 }

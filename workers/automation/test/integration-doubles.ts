@@ -6,7 +6,7 @@ import {
 } from "@meltiply/providers";
 
 import { automationReportingLayer } from "../src/effect/scope";
-import { queuePublisherLive } from "../src/effect/services";
+import { createQueuePublisherLive } from "../src/effect/services";
 import type { AutomationEnv, MediaProcessorStub } from "../src/env";
 
 export function integrationJobLayer(env: AutomationEnv, registry?: ProviderRegistry) {
@@ -14,7 +14,7 @@ export function integrationJobLayer(env: AutomationEnv, registry?: ProviderRegis
     createProviderServiceLive({
       get: (platform) => (registry ?? cachedProviderRegistryFromEnvironment(env)).get(platform),
     }),
-    queuePublisherLive,
+    createQueuePublisherLive(env),
     automationReportingLayer(env).layer,
   );
 }

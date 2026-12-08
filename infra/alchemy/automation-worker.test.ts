@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import * as Test from "@alchemy.run/test/Bun";
 import { inMemoryState } from "alchemy";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
@@ -15,7 +16,8 @@ import {
 import { cloudflareDnsNamePattern } from "./dns-stage";
 import { hyperdriveConnectionResources, type HyperdriveUrls } from "./hyperdrive";
 import { planForTest, propsOf, resourceFqn, wireBindingType } from "./test-support/plan-test";
-import { attachWorkerConsumers, queueResources } from "./queues";
+import { attachWorkerConsumers, queueResources, workloadNames, workloadSettings } from "./queues";
+import { workloadLogicalId } from "../../workers/automation/src/queue-workloads";
 import { defaultMeltiplyStackConfig, makeMeltiplyStack, meltiplyProviders } from "./stack";
 import { parseStageName } from "./stages";
 import { assetsBucketResource, defaultStorageConfig } from "./storage";
@@ -45,7 +47,10 @@ const hyperdriveUrls = {
   devSystemUrl: Redacted.make("postgres://meltiply_system:local@127.0.0.1:5432/meltiply"),
 } satisfies HyperdriveUrls;
 
-const automationProgram = (config: AutomationWorkerConfig) =>
+const automationProgram = (
+  config: AutomationWorkerConfig,
+  options: { readonly attachConsumers?: boolean; readonly dev?: boolean } = {},
+) =>
   Effect.orDie(
     Effect.gen(function* () {
       const stage = parseStageName(stageName);
@@ -57,7 +62,10 @@ const automationProgram = (config: AutomationWorkerConfig) =>
         hyperdrive,
         queues: queueTopology,
         config,
-        dev: true,
+        dev: options.dev ?? true,
+        ...(options.attachConsumers === undefined
+          ? {}
+          : { attachConsumers: options.attachConsumers }),
       });
       return { assets, hyperdrive, queueTopology, worker };
     }),
@@ -343,6 +351,39 @@ harness.test.provider(
         "TokenRefreshWorkerConsumer",
       ]) {
         expect(automationNode?.downstream).toContain(consumer);
+      }
+    }),
+  { timeout: 30_000 },
+);
+
+harness.test.provider(
+  "automation worker event source attaches all 12 custom QueueConsumers with visibilityTimeoutMs when dev is false",
+  (stack) =>
+    Effect.gen(function* () {
+      const plan = yield* planForTest(
+        stack,
+        automationProgram(externalTestConfig, { attachConsumers: true, dev: false }),
+      ).pipe(
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnvRecord({
+            R2_ACCESS_KEY_ID: "0".repeat(32),
+            R2_SECRET_ACCESS_KEY: "0".repeat(32),
+            TOKEN_ENCRYPTION_KEY: "0".repeat(32),
+          }),
+        ),
+      );
+      const automationNode = plan.resources["AutomationWorker"];
+      for (const workload of workloadNames) {
+        const consumerId = workloadLogicalId(workload, "WorkerConsumer");
+        const node = plan.resources[consumerId];
+        expect(node).toBeDefined();
+        expect(plan.cycleMembers.has(consumerId)).toBe(false);
+        expect(automationNode?.downstream).toContain(consumerId);
+        const consumerProps = propsOf(node);
+        expect(consumerProps.type).toBe("worker");
+        expect(consumerProps.settings).toEqual(workloadSettings(workload));
+        expect(consumerProps.deadLetterQueue).toBeDefined();
       }
     }),
   { timeout: 30_000 },

@@ -123,14 +123,9 @@ attachHarness.test(
     const output = yield* attachHarness.deploy(stack, { stage: "dev_openbot" });
     try {
       expect(output.queues).toHaveLength(12);
-      for (const workload of output.queues) {
-        expect(workload.workerConsumer?.type).toBe("worker");
-        expect(workload.workerConsumer?.scriptName).toBe(
-          automationWorkerName(parseStageName("dev_openbot")),
-        );
-        expect(workload.workerConsumer?.deadLetterQueue).toBe(workload.dlq.queueName);
-        expect(workload.workerConsumer?.settings).toEqual(workload.settings);
-      }
+      expect(output.automationWorker.workerName).toBe(
+        automationWorkerName(parseStageName("dev_openbot")),
+      );
     } finally {
       yield* attachHarness.destroy(stack, { stage: "dev_openbot" });
     }

@@ -6,11 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createAssetJobProcessor, rearmStuckAssetJobs } from "../src/assets";
 import { withSystemTransactionEffect } from "../src/database";
 import { enqueueDueDistributions } from "../src/distribution";
-import { createPublishQueueResolverLive, queuePublisherLive } from "../src/effect/index";
+import { PublishQueueResolverLive, createQueuePublisherLive } from "../src/effect/index";
 import type { AutomationEnv } from "../src/env";
 import { relayOutbox } from "../src/outbox";
 import { armDistributionReconcile } from "../src/outbox-commands";
-import { publishingQueueFor } from "../src/publish-queues";
 import { runSystemTransaction } from "./system-transaction";
 
 const organizationId = "9c000000-0000-4000-8000-000000000001";
@@ -150,10 +149,7 @@ describe("queue recovery with PostgreSQL", () => {
     await Effect.runPromise(
       Effect.provide(
         relayOutbox(env, 100),
-        Layer.mergeAll(
-          queuePublisherLive,
-          createPublishQueueResolverLive((platform) => publishingQueueFor(env, platform)),
-        ),
+        Layer.mergeAll(createQueuePublisherLive(env), PublishQueueResolverLive),
       ),
     );
 

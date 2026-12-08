@@ -1,6 +1,6 @@
 import type { Platform } from "@meltiply/domain";
 
-import { ProviderHttpClient } from "./http";
+import { ProviderHttpClient, type ProviderFetch } from "./http";
 import { exactRedirectUri, required } from "./values";
 
 const clientIdMaxChars = 255;
@@ -8,7 +8,7 @@ const clientIdMaxChars = 255;
 export interface ProviderAdapterOptions {
   clientId: string;
   clientSecret: string;
-  fetch?: typeof fetch;
+  fetch?: ProviderFetch;
   now?: () => Date;
   redirectUri: string;
   timeoutMilliseconds?: number;

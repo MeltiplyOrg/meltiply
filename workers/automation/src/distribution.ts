@@ -597,7 +597,7 @@ function providerRetryDelaySeconds(
 
 function engagementTriggerEffect(
   env: AutomationEnv,
-  queue: Queue<unknown> | undefined,
+  queue: "analytics" | "comments" | undefined,
   workload: "analytics" | "comments",
   distributionId: string,
   eventId: string | null | undefined,
@@ -638,21 +638,9 @@ function dispatchInitialEngagementTriggers(
   commentsEventId: string | null | undefined,
 ): Effect.Effect<void, never, QueuePublisher> {
   return Effect.gen(function* () {
-    yield* engagementTriggerEffect(
-      env,
-      env.ANALYTICS_QUEUE,
-      "analytics",
-      distributionId,
-      analyticsEventId,
-    );
+    yield* engagementTriggerEffect(env, "analytics", "analytics", distributionId, analyticsEventId);
     if (recurringCommentsEnabled(env)) {
-      yield* engagementTriggerEffect(
-        env,
-        env.COMMENTS_QUEUE,
-        "comments",
-        distributionId,
-        commentsEventId,
-      );
+      yield* engagementTriggerEffect(env, "comments", "comments", distributionId, commentsEventId);
     }
   });
 }

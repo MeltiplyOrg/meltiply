@@ -61,11 +61,16 @@ export function overriddenUrl(url: string, overrides: ReadonlyMap<string, string
   return replacement ? `${replacement}${parsed.pathname}${parsed.search}` : url;
 }
 
+type FetchCall = (
+  input: Parameters<typeof fetch>[0],
+  init?: Parameters<typeof fetch>[1],
+) => ReturnType<typeof fetch>;
+
 /** Sends requests for overridden origins elsewhere, after every allowlist check has run on the real URL. */
 export function redirectingFetch(
   overrides: ReadonlyMap<string, string>,
-  send: typeof fetch,
-): typeof fetch {
+  send: FetchCall,
+): FetchCall {
   return (input, init) =>
     send.call(
       globalThis,

@@ -6,80 +6,21 @@ import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import { QueueConsumer } from "./queue-consumer";
 import type { ParsedStage } from "./stages";
 
-export type WorkloadSettings = {
-  readonly batchSize: number;
-  readonly maxConcurrency: number;
-  readonly maxRetries: number;
-  readonly maxWaitTimeMs: number;
-  readonly retryDelay: number;
-  readonly visibilityTimeoutMs: number;
-};
+import {
+  workloadLogicalId,
+  workloadNames,
+  workloadQueueName,
+  workloadSettings,
+  type WorkloadName as SharedWorkloadName,
+  type WorkloadSettings,
+} from "../../workers/automation/src/queue-workloads";
 
-const defaults = {
-  maxWaitTimeMs: 5000,
-  retryDelay: 5,
-  visibilityTimeoutMs: 30000,
-} as const;
+export { workloadNames, workloadSettings } from "../../workers/automation/src/queue-workloads";
+export type { WorkloadName, WorkloadSettings } from "../../workers/automation/src/queue-workloads";
 
-const workloads = {
-  analytics: { batchSize: 10, maxConcurrency: 3, maxRetries: 3, visibilityTimeoutMs: 120000 },
-  "asset-processing": { batchSize: 5, maxConcurrency: 4, maxRetries: 3 },
-  "channel-revocation": { batchSize: 10, maxConcurrency: 3, maxRetries: 3 },
-  comments: { batchSize: 10, maxConcurrency: 3, maxRetries: 3, visibilityTimeoutMs: 120000 },
-  notifications: { batchSize: 10, maxConcurrency: 2, maxRetries: 5 },
-  "publish-facebook": {
-    batchSize: 5,
-    maxConcurrency: 1,
-    maxRetries: 5,
-    visibilityTimeoutMs: 300000,
-  },
-  "publish-instagram": {
-    batchSize: 5,
-    maxConcurrency: 1,
-    maxRetries: 5,
-    visibilityTimeoutMs: 300000,
-  },
-  "publish-threads": {
-    batchSize: 5,
-    maxConcurrency: 1,
-    maxRetries: 5,
-    visibilityTimeoutMs: 300000,
-  },
-  "publish-tiktok": { batchSize: 5, maxConcurrency: 1, maxRetries: 5, visibilityTimeoutMs: 300000 },
-  "publish-youtube": {
-    batchSize: 5,
-    maxConcurrency: 1,
-    maxRetries: 5,
-    visibilityTimeoutMs: 300000,
-  },
-  replies: { batchSize: 10, maxConcurrency: 3, maxRetries: 3 },
-  "token-refresh": { batchSize: 10, maxConcurrency: 2, maxRetries: 3, visibilityTimeoutMs: 120000 },
-} as const;
-
-export type WorkloadName = keyof typeof workloads;
-export const workloadNames: readonly WorkloadName[] = [
-  "analytics",
-  "asset-processing",
-  "channel-revocation",
-  "comments",
-  "notifications",
-  "publish-facebook",
-  "publish-instagram",
-  "publish-threads",
-  "publish-tiktok",
-  "publish-youtube",
-  "replies",
-  "token-refresh",
-];
-
-export const workloadSettings = (name: WorkloadName): WorkloadSettings => ({
-  ...defaults,
-  ...workloads[name],
-});
-
-export const queueName = (workload: string, stage: ParsedStage) =>
-  `meltiply-${workload}-${stage.stage}`;
-export const dlqName = (workload: string, stage: ParsedStage) =>
+export const queueName = (workload: SharedWorkloadName, stage: ParsedStage) =>
+  workloadQueueName(workload, stage.stage);
+export const dlqName = (workload: SharedWorkloadName, stage: ParsedStage) =>
   `${queueName(workload, stage)}-dlq`;
 const requiresLongVisibility = (name: string) =>
   name === "analytics" || name === "comments" || name === "token-refresh";
@@ -117,12 +58,6 @@ export const defaultQueueTopologyConfig = {
   deliveryPaused: true,
 } satisfies QueueTopologyConfig;
 
-const logicalId = (workload: string, suffix: string) =>
-  `${workload
-    .split("-")
-    .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
-    .join("")}${suffix}`;
-
 export const queueResources = (
   stage: ParsedStage,
   config: QueueTopologyConfig = defaultQueueTopologyConfig,
@@ -134,23 +69,26 @@ export const queueResources = (
         const settings = workloadSettings(workload);
         assertValidWorkloadSettings(workload, settings);
         const protectedStage = stage.kind === "staging" || stage.kind === "production";
-        const queue = yield* Cloudflare.Queues.Queue(logicalId(workload, "Queue"), {
+        const queue = yield* Cloudflare.Queues.Queue(workloadLogicalId(workload, "Queue"), {
           name: queueName(workload, stage),
           deliveryDelay: 0,
           deliveryPaused: config.deliveryPaused,
           messageRetentionPeriod: 1209600,
         }).pipe(RemovalPolicy.retain(protectedStage));
-        const dlq = yield* Cloudflare.Queues.Queue(logicalId(workload, "Dlq"), {
+        const dlq = yield* Cloudflare.Queues.Queue(workloadLogicalId(workload, "Dlq"), {
           name: dlqName(workload, stage),
           deliveryDelay: 0,
           deliveryPaused: false,
           messageRetentionPeriod: 1209600,
         }).pipe(RemovalPolicy.retain(protectedStage));
-        const dlqPullConsumer = yield* QueueConsumer(logicalId(workload, "DlqPullConsumer"), {
-          queueId: dlq.queueId,
-          type: "http_pull",
-          settings: { batchSize: 100, retryDelay: 60, visibilityTimeoutMs: 300000 },
-        });
+        const dlqPullConsumer = yield* QueueConsumer(
+          workloadLogicalId(workload, "DlqPullConsumer"),
+          {
+            queueId: dlq.queueId,
+            type: "http_pull",
+            settings: { batchSize: 100, retryDelay: 60, visibilityTimeoutMs: 300000 },
+          },
+        );
         return { workload, settings, queue, dlq, workerConsumer: undefined, dlqPullConsumer };
       }),
     { concurrency: 1 },
@@ -166,13 +104,16 @@ export const attachWorkerConsumers = (
     topology,
     (entry) =>
       Effect.gen(function* () {
-        const workerConsumer = yield* QueueConsumer(logicalId(entry.workload, "WorkerConsumer"), {
-          queueId: entry.queue.queueId,
-          type: "worker",
-          scriptName,
-          deadLetterQueue: entry.dlq.queueName,
-          settings: entry.settings,
-        });
+        const workerConsumer = yield* QueueConsumer(
+          workloadLogicalId(entry.workload, "WorkerConsumer"),
+          {
+            queueId: entry.queue.queueId,
+            type: "worker",
+            scriptName,
+            deadLetterQueue: entry.dlq.queueName,
+            settings: entry.settings,
+          },
+        );
         return { ...entry, workerConsumer };
       }),
     { concurrency: 1 },

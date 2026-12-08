@@ -1035,6 +1035,7 @@
   "Posting as {name}": "Publication en tant que {name}",
   "Disclose commercial content": "Déclarer du contenu commercial",
   "Branded content cannot be private.": "Le contenu de marque ne peut pas être privé.",
+  "TikTok has not audited this app yet. Direct Post works only if the TikTok account is private and Privacy Level is “Private (Self Only)”. Change both and create a new post, or use Send to TikTok inbox.": "TikTok n'a pas encore audité cette application. La publication directe ne fonctionne que si le compte TikTok est privé et si le niveau de confidentialité est « Privé (vous uniquement) ». Modifiez les deux et créez une nouvelle publication, ou utilisez « Envoyer dans la boîte de réception TikTok ».",
   "Choose your brand, branded content, or both.": "Choisissez votre marque, du contenu de marque ou les deux.",
   "Your post will be labeled Paid partnership.": "Votre publication portera la mention Partenariat rémunéré.",
   "Your post will be labeled Promotional content.": "Votre publication portera la mention Contenu promotionnel.",

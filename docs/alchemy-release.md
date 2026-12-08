@@ -100,10 +100,10 @@ The trusted control paths are:
    `master`. It never deploys and never checks out pull-request code. When the
    protected `pull-request` environment is configured, the destroy job checks
    out only `master` and destroys exactly `pr-<n>`. Teardown skips cleanly
-   only when the environment does not exist or has no non-empty reviewer rule;
-   API failures and incomplete protection fail loudly. Missing Cloudflare
-   credentials inside the protected environment produce a skipped, successful
-   destroy rather than a false failure.
+   only when the environment does not exist or has no required-reviewer rule;
+   an empty reviewer rule, API failures, and incomplete protection fail loudly.
+   Missing Cloudflare credentials inside the protected environment produce a
+   skipped, successful destroy rather than a false failure.
 
 GitHub may block `pull_request_target` on public repositories under the
 default Actions event policy. A repository administrator should allow

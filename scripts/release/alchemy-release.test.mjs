@@ -269,6 +269,11 @@ test("GitHub environment protection requires self-review prevention and branch r
     ],
     [
       protectedEnvironment,
+      { total_count: 1, branch_policies: [{ name: "master" }] },
+      /expected one of/,
+    ],
+    [
+      protectedEnvironment,
       {
         total_count: 2,
         branch_policies: [

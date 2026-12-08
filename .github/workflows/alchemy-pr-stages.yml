@@ -116,7 +116,7 @@ jobs:
               return 1
             fi
             rm -f "$error"
-            jq -e '.total_count == 1 and ([.branch_policies[] | select((.type // "branch") == "branch") | .name] == ["master"])' <<<"$branch_body" >/dev/null || {
+            jq -e '.total_count == 1 and ([.branch_policies[] | select(.type == "branch") | .name] == ["master"])' <<<"$branch_body" >/dev/null || {
               echo 'The pull-request environment custom deployment branches must be exactly "master"' >&2
               return 1
             }

@@ -32,7 +32,7 @@ const deploymentBranchPoliciesSchema = z.object({
     z
       .object({
         name: z.string().min(1),
-        type: z.enum(["branch", "tag"]).optional(),
+        type: z.enum(["branch", "tag"]),
       })
       .loose(),
   ),
@@ -79,7 +79,7 @@ export function assertDeploymentBranchRestriction(policy, branchPoliciesPayload)
       );
     }
     const policies = deploymentBranchPoliciesSchema.parse(branchPoliciesPayload);
-    const branchRules = policies.branch_policies.filter((rule) => rule.type !== "tag");
+    const branchRules = policies.branch_policies.filter((rule) => rule.type === "branch");
     if (
       policies.total_count !== 1 ||
       branchRules.length !== 1 ||

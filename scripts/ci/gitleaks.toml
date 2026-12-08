@@ -40,7 +40,7 @@ regexes = [
 [[rules]]
 id = "curl-auth-header"
 [[rules.allowlists]]
-description = "Upstream Argo documentation uses the literal YOUR_API_TOKEN placeholder"
+description = "Removed Argo documentation, still in commit history, uses the literal YOUR_API_TOKEN placeholder"
 condition = "AND"
 paths = ['''^\.agents/skills/cloudflare/references/argo-smart-routing/api\.md$''']
 regexes = ['''^YOUR_API_TOKEN$''']

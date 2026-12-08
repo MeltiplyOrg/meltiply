@@ -111,7 +111,6 @@ export function findAlchemyPinViolations(manifests) {
 }
 
 const skippedDirectories = new Set([
-  ".agents",
   ".alchemy",
   ".astro",
   ".claude",

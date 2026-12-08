@@ -27,7 +27,7 @@ commit hashes.
   ARM64 on native runners and smoke the exact artifacts. Nothing is published.
 - `ci-gate`: requires baseline and every selected lane; rejects failures or cancellations.
 
-Lanes run independently after routing. Docs-, PR-template-, and skill-only PRs run
+Lanes run independently after routing. Docs- and PR-template-only PRs run
 baseline and the final gate without installing dependencies. The router
 ([`github-routing.mjs`](../scripts/ci/github-routing.mjs)) reads
 [`github-paths.json`](../scripts/ci/github-paths.json). Default-branch pushes compare
@@ -59,8 +59,8 @@ capability expiry must not let it outlive the persisted write hold.
 ## Manual lanes
 
 [`extended.yml`](../.github/workflows/extended.yml) exposes manually selected lanes.
-The `lint-guardrails` lane isolates lint diagnostics, focused regressions, and
-pinned managed-skill verification from runtime acceptance. `composer-guardrails` runs the full application gate followed
+The `lint-guardrails` lane isolates lint diagnostics and focused regressions from
+runtime acceptance. `composer-guardrails` runs the full application gate followed
 by composer save and recovery acceptance. All lanes run on GitHub-hosted machines without deployment
 secrets. A passing `ci-gate` does not imply a manual lane ran.
 

@@ -1,0 +1,83 @@
+name: Alchemy release
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Managed environment to release
+        required: true
+        type: choice
+        options: [staging, production]
+      percentage:
+        description: API rollout percentage
+        required: true
+        type: choice
+        options: ["5", "25", "50", "100"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alchemy-release-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  CI: "true"
+  WRANGLER_SEND_METRICS: "false"
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      percentage: ${{ steps.release.outputs.percentage }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+      - name: Validate and plan the Alchemy release
+        id: release
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node scripts/release/alchemy-release.mjs plan "${{ inputs.environment }}" "${{ github.sha }}" "${{ inputs.percentage }}" | tee alchemy-release-plan.json
+          echo "percentage=${{ inputs.percentage }}" >>"$GITHUB_OUTPUT"
+          bun x alchemy plan --stage "${{ inputs.environment }}" --detailed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alchemy-release-plan-${{ inputs.environment }}-${{ inputs.percentage }}-${{ github.run_id }}
+          path: alchemy-release-plan.json
+          retention-days: 30
+          if-no-files-found: error
+
+  deploy:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+      - name: Deploy the reviewed stage through Alchemy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MELTIPLY_API_ROLLOUT_PERCENTAGE: ${{ inputs.percentage }}
+          MELTIPLY_ATTACH_QUEUE_CONSUMERS: "true"
+          MELTIPLY_QUEUE_DELIVERY_PAUSED: ${{ inputs.percentage == '100' && 'false' || 'true' }}
+          MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
+          MELTIPLY_SYSTEM_DATABASE_URL: ${{ secrets.MELTIPLY_SYSTEM_DATABASE_URL }}
+          AUTH_SETUP_SECRET: ${{ secrets.AUTH_SETUP_SECRET }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+        run: bun x alchemy deploy --stage "${{ inputs.environment }}" --yes
+      - name: Smoke the deployed health contract
+        run: |
+          url="${{ inputs.environment == 'production' && 'https://app.meltiply.com' || 'https://staging.meltiply.com' }}/api/v1/health"
+          response="$(curl --fail --silent --show-error --max-time 20 "$url")"
+          node -e 'const body=JSON.parse(process.argv[1]); if (!body || body.status !== "ok") throw new Error("health smoke failed")' "$response"

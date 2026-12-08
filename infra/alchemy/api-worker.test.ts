@@ -4,7 +4,12 @@ import { inMemoryState } from "alchemy";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
-import { apiWorkerName, apiWorkerResource, defaultApiWorkerConfig } from "./api-worker";
+import {
+  apiRolloutVersion,
+  apiWorkerName,
+  apiWorkerResource,
+  defaultApiWorkerConfig,
+} from "./api-worker";
 import type { ApiWorkerConfig } from "./api-worker";
 import { automationWorkerResource, defaultAutomationWorkerConfig } from "./automation-worker";
 import { cloudflareDnsNamePattern } from "./dns-stage";
@@ -98,6 +103,18 @@ test("api worker names and workers.dev settings match managed environment conven
     enabled: false,
     previewsEnabled: true,
   });
+});
+
+test("api worker validates and declares gradual rollout traffic", () => {
+  expect(apiRolloutVersion({ ...defaultApiWorkerConfig, rolloutTraffic: 25 })).toEqual({
+    version: { traffic: 25 },
+  });
+  expect(apiRolloutVersion(defaultApiWorkerConfig)).toEqual({});
+  for (const rolloutTraffic of [-1, 101, 12.5]) {
+    expect(() => apiRolloutVersion({ ...defaultApiWorkerConfig, rolloutTraffic })).toThrow(
+      "rolloutTraffic",
+    );
+  }
 });
 
 harness.test.provider(

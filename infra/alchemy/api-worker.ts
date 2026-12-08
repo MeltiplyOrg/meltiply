@@ -42,6 +42,7 @@ export type ApiWorkerConfig = ManagedWorkerRuntimeConfig & {
   readonly allowedOrigins?: readonly string[];
   readonly localDevMode?: "worker" | "external";
   readonly operatorHostname?: string;
+  readonly rolloutTraffic?: number;
 };
 
 export const defaultApiWorkerConfig = {
@@ -120,6 +121,18 @@ const accessEnv = (config: ApiWorkerConfig): WorkerBindingProps => {
   };
 };
 
+export function apiRolloutVersion(config: ApiWorkerConfig) {
+  if (config.rolloutTraffic === undefined) return {};
+  if (
+    !Number.isInteger(config.rolloutTraffic) ||
+    config.rolloutTraffic < 0 ||
+    config.rolloutTraffic > 100
+  ) {
+    throw new TypeError("api worker rolloutTraffic must be an integer from 0 through 100");
+  }
+  return { version: { traffic: config.rolloutTraffic } };
+}
+
 export function apiWorkerResource(
   stage: ParsedStage,
   dependencies: {
@@ -179,6 +192,7 @@ export function apiWorkerResource(
       ...localDevServer(config.local),
       ...(config.localDevMode === "external" ? { dev: { mode: "external" as const } } : {}),
       limits: { cpuMs: 30_000 },
+      ...apiRolloutVersion(config),
       ...(dependencies.domain === undefined ? {} : { domain: dependencies.domain }),
       env: {
         ...runtimeEnv,

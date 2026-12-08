@@ -1,3 +1,6 @@
-import { meltiplyStack } from "./infra/alchemy/stack";
+import * as Cloudflare from "@alchemy.run/cloudflare";
 
-export default meltiplyStack;
+import { meltiplyStackConfigFromEnv } from "./infra/alchemy/release-config";
+import { makeMeltiplyStack } from "./infra/alchemy/stack";
+
+export default makeMeltiplyStack(Cloudflare.state(), meltiplyStackConfigFromEnv());

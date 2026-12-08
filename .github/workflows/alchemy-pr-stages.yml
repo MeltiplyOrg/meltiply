@@ -1,0 +1,47 @@
+name: Alchemy pull request stages
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alchemy-pr-stage-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  WRANGLER_SEND_METRICS: "false"
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: pull-request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+      - name: Validate the isolated stage
+        run: node scripts/release/alchemy-release.mjs pr-stage "${{ github.event.pull_request.number }}"
+      - name: Deploy the pull request stage
+        if: github.event.action != 'closed'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
+          MELTIPLY_SYSTEM_DATABASE_URL: ${{ secrets.MELTIPLY_SYSTEM_DATABASE_URL }}
+          AUTH_SETUP_SECRET: ${{ secrets.AUTH_SETUP_SECRET }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+        run: bun x alchemy deploy --stage "pr-${{ github.event.pull_request.number }}" --yes
+      - name: Destroy the closed pull request stage
+        if: github.event.action == 'closed'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bun x alchemy destroy --stage "pr-${{ github.event.pull_request.number }}" --yes

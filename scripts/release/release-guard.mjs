@@ -22,18 +22,6 @@ const approvalKeys = new Set([
 ]);
 const approvalJobKeys = new Set(["approved_by", "id", "name", "status"]);
 
-export function assertReleaseBound(evidence, name, spec) {
-  const record = plainObject(evidence, name);
-  if (
-    record.schema_version !== 1 ||
-    record.release_id !== spec.release_id ||
-    record.git_sha !== spec.git_sha
-  ) {
-    throw new TypeError(`${name} does not match the release`);
-  }
-  return record;
-}
-
 export function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -192,31 +180,7 @@ export async function verifyReleaseCheckout({ repoRoot, runCommand, spec }) {
   return currentSha;
 }
 
-export async function authorizeMutation({
-  apply,
-  approvalPaths,
-  confirm,
-  expectedApprovalNames,
-  planDigest,
-  repoRoot,
-  runCommand,
-  spec,
-}) {
-  const currentSha = await verifyReleaseCheckout({
-    repoRoot,
-    runCommand,
-    spec,
-  });
-  assertMutatingIntent({ apply, confirm, currentSha, planDigest, spec });
-  return loadApprovalMetadata({
-    expectedNames: expectedApprovalNames,
-    paths: approvalPaths,
-    planDigest,
-    spec,
-  });
-}
-
-export const iacPhaseStates = Object.freeze({
+const iacPhaseStates = Object.freeze({
   active: [true, true, false],
   "consumers-paused": [false, true, true],
   "domains-paused": [true, true, true],

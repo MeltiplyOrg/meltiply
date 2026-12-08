@@ -1,15 +1,64 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
+
 import {
+  buildAlchemyReleaseInput,
   buildAlchemyReleaseSteps,
+  deploymentEnvironment,
   pullRequestStageCommands,
   rolloutPercentages,
+  smokeAlchemyRelease,
+  validateAlchemyReleaseSpec,
   validatePullRequestStage,
+  writeApprovalEvidence,
 } from "./alchemy-release.mjs";
 
 const sha = "a".repeat(40);
+const digest = "b".repeat(64);
 
-test("release steps deploy through Alchemy with migration first and smoke after each rollout", () => {
+function spec(overrides = {}) {
+  return validateAlchemyReleaseSpec({
+    app_url: "https://staging.meltiply.com",
+    deployment_mode: "update",
+    environment: "staging",
+    git_sha: sha,
+    neon_branch_id: "br-test",
+    neon_project_id: "project-test",
+    release_id: `staging-${sha.slice(0, 12)}`,
+    restore_point_expires_at: new Date(Date.now() + 14 * 86400000).toISOString(),
+    schema_version: 2,
+    ...overrides,
+  });
+}
+
+test("Alchemy release input is canonical, slim, and rejects legacy or malformed values", () => {
+  const input = spec();
+  assert.equal(input.schema_version, 2);
+  assert.equal(input.app_url, "https://staging.meltiply.com");
+  assert.throws(() => spec({ environment: "preview" }), /environment/);
+  assert.throws(() => spec({ git_sha: "bad" }), /git_sha/);
+  assert.throws(() => spec({ runtime: {} }), /Unrecognized key/);
+  assert.throws(() => spec({ app_url: "https://user:pw@staging.meltiply.com" }), /app_url/);
+});
+
+test("input builder derives release id and restore expiry", () => {
+  const input = buildAlchemyReleaseInput({
+    appUrl: "https://app.meltiply.com",
+    deploymentMode: "update",
+    environment: "production",
+    gitSha: sha,
+    neonBranchId: "br-prod",
+    neonProjectId: "prod-project",
+    now: () => Date.parse("2026-01-01T00:00:00.000Z"),
+  });
+  assert.equal(input.release_id, `production-${sha.slice(0, 12)}`);
+  assert.equal(input.restore_point_expires_at, "2026-01-15T00:00:00.000Z");
+});
+
+test("release steps are migration, Alchemy deployment, then smoke for every rollout step", () => {
   for (const percentage of rolloutPercentages) {
     const steps = buildAlchemyReleaseSteps({ environment: "production", gitSha: sha, percentage });
     assert.deepEqual(
@@ -20,30 +69,89 @@ test("release steps deploy through Alchemy with migration first and smoke after 
         `smoke-${percentage === 100 ? "full" : `p${percentage}`}`,
       ],
     );
-    assert.deepEqual(steps[1].command, [
-      "bun",
-      "x",
-      "alchemy",
-      "deploy",
-      "--stage",
-      "production",
-      "--yes",
-    ]);
-    assert.equal(steps[1].env.MELTIPLY_API_ROLLOUT_PERCENTAGE, String(percentage));
+  }
+  assert.throws(
+    () => buildAlchemyReleaseSteps({ environment: "staging", gitSha: sha, percentage: 10 }),
+    /percentage/,
+  );
+});
+
+test("deployment environment wires gradual rollout, domain attachment, consumers, and queue pause state", () => {
+  assert.deepEqual(deploymentEnvironment({ percentage: 25, spec: spec() }), {
+    MELTIPLY_API_ROLLOUT_PERCENTAGE: "25",
+    MELTIPLY_APP_URL: "https://staging.meltiply.com",
+    MELTIPLY_ATTACH_CUSTOM_DOMAINS: "true",
+    MELTIPLY_ATTACH_QUEUE_CONSUMERS: "true",
+    MELTIPLY_QUEUE_DELIVERY_PAUSED: "true",
+    MELTIPLY_VERSION: sha,
+  });
+  assert.equal(
+    deploymentEnvironment({ percentage: 100, spec: spec() }).MELTIPLY_QUEUE_DELIVERY_PAUSED,
+    "false",
+  );
+});
+
+test("GitHub approval evidence is bound to environment, commit, and plan digest", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-approval-"));
+  try {
+    const approval = await writeApprovalEvidence({
+      environment: {
+        GITHUB_ACTIONS: "true",
+        GITHUB_ACTOR: "release-operator",
+        GITHUB_REPOSITORY: "MeltiplyOrg/meltiply",
+        GITHUB_RUN_ATTEMPT: "1",
+        GITHUB_RUN_ID: "12345",
+      },
+      outDir,
+      planDigest: digest,
+      spec: spec(),
+    });
+    assert.equal(approval.kind, "github-environment-protection");
+    assert.equal(approval.plan_digest, digest);
+    const persisted = JSON.parse(
+      await readFile(path.join(outDir, "alchemy-approval.json"), "utf8"),
+    );
+    assert.equal(persisted.actor, "release-operator");
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
   }
 });
 
-test("release input rejects legacy environments, malformed shas, and non-step percentages", () => {
-  for (const input of [
-    { environment: "preview", gitSha: sha, percentage: 5 },
-    { environment: "staging", gitSha: "bad", percentage: 5 },
-    { environment: "staging", gitSha: sha, percentage: 10 },
-  ]) {
-    assert.throws(() => buildAlchemyReleaseSteps(input), /environment|gitSha|percentage/);
+test("smoke accepts the health contract and requires the release commit at 100 percent", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-smoke-"));
+  try {
+    const health = {
+      contract_version: "v1",
+      environment: "staging",
+      status: "ok",
+      version: sha,
+    };
+    const response = new Response(JSON.stringify(health), { status: 200 });
+    const evidence = await smokeAlchemyRelease({
+      fetchImpl: async () => response.clone(),
+      outDir,
+      percentage: 100,
+      spec: spec(),
+    });
+    assert.equal(evidence.status, "passed");
+    assert.equal(evidence.health.version, sha);
+    const oldVersion = { ...health, version: "c".repeat(40) };
+    await assert.rejects(
+      smokeAlchemyRelease({
+        fetchImpl: async () => new Response(JSON.stringify(oldVersion), { status: 200 }),
+        outDir,
+        pause: async () => {},
+        percentage: 100,
+        spec: spec(),
+      }),
+      /100% rollout/,
+    );
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
   }
 });
 
-test("pull request stages are positive canonical pr stages with deploy and destroy commands", () => {
+test("pull request stages are canonical positive pr stages", () => {
   assert.equal(validatePullRequestStage("pr-229"), "pr-229");
   assert.deepEqual(pullRequestStageCommands(229), {
     stage: "pr-229",

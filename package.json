@@ -79,16 +79,11 @@
     "iac:check": "./scripts/infra/check.sh",
     "queue:metrics": "node scripts/infra/queue-ops.mjs metrics",
     "queue:replay": "node scripts/infra/queue-ops.mjs replay-dlq",
-    "release:approve": "node scripts/release/approve.mjs",
+    "release:approve": "node scripts/release/release.mjs approve",
     "release:preflight": "node scripts/release/release.mjs preflight",
     "release:preflight:offline": "node scripts/release/release.mjs preflight --offline",
-    "release:render": "node scripts/release/release.mjs render",
-    "release:cron": "node scripts/release/release.mjs cron",
     "release:deploy": "node scripts/release/release.mjs deploy",
-    "release:restore-point": "node scripts/release/release.mjs restore-point",
-    "release:secrets": "node scripts/release/release.mjs secrets",
     "release:smoke": "node scripts/release/release.mjs smoke",
-    "release:manifest": "node scripts/release/release.mjs manifest",
     "release:migrate": "node scripts/release/release.mjs migrate",
     "release:test": "node --test scripts/release/*.test.mjs",
     "storage:s3:check": "bun scripts/selfhost/s3-check.ts",
@@ -110,7 +105,9 @@
     "local:teardown": "./scripts/cloudflare-local/teardown.sh",
     "verify:trace": "bun scripts/observability/connected-trace-check.ts",
     "alchemy:type-check": "tsc --project infra/alchemy/tsconfig.json",
-    "test:alchemy": "bun test infra/alchemy"
+    "test:alchemy": "bun test infra/alchemy",
+    "release:input": "node scripts/release/release.mjs input",
+    "release:plan": "node scripts/release/release.mjs plan"
   },
   "dependencies": {
     "pg": "catalog:"

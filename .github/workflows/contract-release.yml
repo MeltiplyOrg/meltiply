@@ -58,7 +58,7 @@ jobs:
       - name: Format changed contract surfaces
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         run: |
-          bunx --no-install vp fmt package.json packages/contracts/scripts/*.mjs packages/contracts/src/index.ts packages/contracts/src/generated/version.ts packages/contracts/README.md packages/contracts/CHANGELOG.md packages/contracts/release.json packages/contracts/evidence/get-health/*.json packages/contracts/operation-readiness.json packages/contracts/endpoint-readiness.md packages/contracts/openapi.yaml packages/contracts/examples/operations.yaml workers/api/src/app.ts workers/api/test/app.test.ts scripts/release/release-smoke.mjs scripts/release/release-smoke.test.mjs scripts/release/release-manifest.mjs scripts/release/release-manifest.test.mjs .github/workflows/contract-release.yml .github/workflows/extended.yml docs/public-ci.md
+          bunx --no-install vp fmt package.json packages/contracts/scripts/*.mjs packages/contracts/src/index.ts packages/contracts/src/generated/version.ts packages/contracts/README.md packages/contracts/CHANGELOG.md packages/contracts/release.json packages/contracts/evidence/get-health/*.json packages/contracts/operation-readiness.json packages/contracts/endpoint-readiness.md packages/contracts/openapi.yaml packages/contracts/examples/operations.yaml workers/api/src/app.ts workers/api/test/app.test.ts scripts/release/alchemy-release.mjs scripts/release/alchemy-release.test.mjs .github/workflows/contract-release.yml .github/workflows/extended.yml docs/public-ci.md
           mkdir -p artifacts
           git add --intent-to-add packages/contracts/release.json
           git diff --binary > artifacts/contract-preparation.patch

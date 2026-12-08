@@ -6,10 +6,7 @@ import * as Layer from "effect/Layer";
 
 import { releaseCredentialsResources, type ReleaseCredentialsConfig } from "./credentials";
 
-export const releaseCredentialsProviders = Layer.mergeAll(
-  Cloudflare.providers(),
-  GitHub.providers(),
-);
+const releaseCredentialsProviders = Layer.mergeAll(Cloudflare.providers(), GitHub.providers());
 
 export const makeReleaseCredentialsStack = <Requirements extends Alchemy.StackServices>(
   state: Layer.Layer<State, never, Requirements>,

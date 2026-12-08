@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "environment": "staging",
+  "deployment_mode": "update",
+  "git_sha": "0000000000000000000000000000000000000000",
+  "release_id": "staging-000000000000",
+  "neon_project_id": "replace-with-neon-project-id",
+  "neon_branch_id": "replace-with-neon-branch-id",
+  "restore_point_expires_at": "REPLACE_WITH_7_TO_30_DAY_RFC3339",
+  "app_url": "https://staging.meltiply.com"
+}

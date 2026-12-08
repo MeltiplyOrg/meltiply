@@ -27,7 +27,7 @@ const repositoryNamePattern = /^[A-Za-z0-9_.-]+$/;
 const repositoryOwnerPattern = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const secretEnvironmentPattern = /^(staging|production)$/;
 
-export type ReleaseCredentialEnvironment = "staging" | "production";
+type ReleaseCredentialEnvironment = "staging" | "production";
 
 export type ReleaseCredentialsConfig = {
   readonly accountId: string;
@@ -87,7 +87,7 @@ export function releaseTokenPolicies(accountId: string, zoneId?: string) {
   ];
 }
 
-const tokenSecretName = (_environment: ReleaseCredentialEnvironment) => "CLOUDFLARE_API_TOKEN";
+const tokenSecretName = () => "CLOUDFLARE_API_TOKEN";
 
 export function releaseCredentialsResources(config: ReleaseCredentialsConfig) {
   return Effect.gen(function* () {
@@ -108,10 +108,10 @@ export function releaseCredentialsResources(config: ReleaseCredentialsConfig) {
         owner: config.owner,
         repository: config.repository,
         environment,
-        name: tokenSecretName(environment),
+        name: tokenSecretName(),
         value: token.value,
       });
-      tokens.push({ environment, secret, secretName: tokenSecretName(environment), token });
+      tokens.push({ environment, secret, secretName: tokenSecretName(), token });
     }
     return { tokens };
   });

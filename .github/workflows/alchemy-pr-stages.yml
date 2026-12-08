@@ -18,6 +18,9 @@ env:
 
 jobs:
   stage:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'alchemy-pr-stage')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: pull-request
@@ -26,10 +29,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
-      - name: Validate the isolated stage
-        run: node scripts/release/alchemy-release.mjs pr-stage "${{ github.event.pull_request.number }}"
+      - name: Check pull request stage credentials
+        id: credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
+          MELTIPLY_SYSTEM_DATABASE_URL: ${{ secrets.MELTIPLY_SYSTEM_DATABASE_URL }}
+        run: |
+          missing=0
+          for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN MELTIPLY_AUTHENTICATED_DATABASE_URL MELTIPLY_SYSTEM_DATABASE_URL; do
+            if [ -z "${!name}" ]; then echo "missing $name"; missing=1; fi
+          done
+          echo "enabled=$((1-missing))" >>"$GITHUB_OUTPUT"
+          if [ "$missing" = 1 ]; then echo "PR stage is enabled but credentials are incomplete; skipping without failing CI."; fi
       - name: Deploy the pull request stage
-        if: github.event.action != 'closed'
+        if: github.event.action != 'closed' && steps.credentials.outputs.enabled == '1'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
@@ -39,9 +53,14 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
-        run: bun x alchemy deploy --stage "pr-${{ github.event.pull_request.number }}" --yes
+        run: bun x alchemy deploy --stage "pr-${{ github.event.pull_request.number }}" --yes --no-input
       - name: Destroy the closed pull request stage
-        if: github.event.action == 'closed'
+        if: github.event.action == 'closed' && env.CLOUDFLARE_ACCOUNT_ID != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: bun x alchemy destroy --stage "pr-${{ github.event.pull_request.number }}" --yes
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "No Cloudflare token is configured; skipping PR stage destroy."
+            exit 0
+          fi
+          bun x alchemy destroy --stage "pr-${{ github.event.pull_request.number }}" --yes --no-input

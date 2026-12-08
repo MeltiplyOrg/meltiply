@@ -7,6 +7,74 @@ const booleanEnv = (value: string | undefined, name: string) => {
   throw new TypeError(`${name} must be true or false`);
 };
 
+const optional = (value: string | undefined) => {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+};
+
+const providerFlag = (env: NodeJS.ProcessEnv, name: string) => booleanEnv(env[name], name) ?? false;
+
+function runtimeConfigFromEnv(env: NodeJS.ProcessEnv) {
+  const objectStorageProvider = optional(env.MELTIPLY_OBJECT_STORAGE_PROVIDER) ?? "r2";
+  if (objectStorageProvider !== "r2" && objectStorageProvider !== "s3") {
+    throw new TypeError("MELTIPLY_OBJECT_STORAGE_PROVIDER must be r2 or s3");
+  }
+  const s3 =
+    objectStorageProvider === "s3"
+      ? {
+          bucket: optional(env.MELTIPLY_S3_BUCKET) ?? "",
+          endpoint: optional(env.MELTIPLY_S3_ENDPOINT) ?? "",
+          forcePathStyle:
+            booleanEnv(env.MELTIPLY_S3_FORCE_PATH_STYLE, "MELTIPLY_S3_FORCE_PATH_STYLE") ?? true,
+          region: optional(env.MELTIPLY_S3_REGION) ?? "us-east-1",
+        }
+      : undefined;
+  if (s3 && (!s3.bucket || !s3.endpoint)) {
+    throw new TypeError("S3 object storage requires MELTIPLY_S3_BUCKET and MELTIPLY_S3_ENDPOINT");
+  }
+  return {
+    appUrl: optional(env.MELTIPLY_APP_URL) ?? defaultMeltiplyStackConfig.api.appUrl,
+    version: optional(env.MELTIPLY_VERSION) ?? defaultMeltiplyStackConfig.api.version,
+    mailFromAddress:
+      optional(env.MELTIPLY_MAIL_FROM_ADDRESS) ?? defaultMeltiplyStackConfig.api.mailFromAddress,
+    mailFromName:
+      optional(env.MELTIPLY_MAIL_FROM_NAME) ?? defaultMeltiplyStackConfig.api.mailFromName,
+    objectStorageProvider,
+    ...(s3 ? { s3 } : {}),
+    reportingForcedOff:
+      booleanEnv(env.MELTIPLY_REPORTING_FORCED_OFF, "MELTIPLY_REPORTING_FORCED_OFF") ?? false,
+    ...(optional(env.MELTIPLY_REPORTING_POSTHOG_HOST)
+      ? { reportingPosthogHost: optional(env.MELTIPLY_REPORTING_POSTHOG_HOST) }
+      : {}),
+    ...(optional(env.MELTIPLY_REPORTING_POSTHOG_PROJECT_TOKEN)
+      ? { reportingPosthogProjectToken: optional(env.MELTIPLY_REPORTING_POSTHOG_PROJECT_TOKEN) }
+      : {}),
+    ...(optional(env.MELTIPLY_TIKTOK_MEDIA_URL_PREFIX)
+      ? { tiktokMediaUrlPrefix: optional(env.MELTIPLY_TIKTOK_MEDIA_URL_PREFIX) }
+      : {}),
+    providerAcceptance: {
+      facebook: providerFlag(env, "FACEBOOK_LIVE_ACCEPTED"),
+      instagram: providerFlag(env, "INSTAGRAM_LIVE_ACCEPTED"),
+      instagramEngagement: providerFlag(env, "INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED"),
+      threads: providerFlag(env, "THREADS_LIVE_ACCEPTED"),
+      threadsEngagement: providerFlag(env, "THREADS_ENGAGEMENT_LIVE_ACCEPTED"),
+      tiktok: providerFlag(env, "TIKTOK_LIVE_ACCEPTED"),
+      youtube: providerFlag(env, "YOUTUBE_LIVE_ACCEPTED"),
+    },
+    providerClientIds: {
+      ...(optional(env.FACEBOOK_CLIENT_ID) ? { facebook: optional(env.FACEBOOK_CLIENT_ID) } : {}),
+      ...(optional(env.INSTAGRAM_CLIENT_ID)
+        ? { instagram: optional(env.INSTAGRAM_CLIENT_ID) }
+        : {}),
+      ...(optional(env.THREADS_CLIENT_ID) ? { threads: optional(env.THREADS_CLIENT_ID) } : {}),
+      ...(optional(env.TIKTOK_CLIENT_KEY) ? { tiktok: optional(env.TIKTOK_CLIENT_KEY) } : {}),
+      ...(optional(env.YOUTUBE_SHORTS_CLIENT_ID)
+        ? { youtubeShorts: optional(env.YOUTUBE_SHORTS_CLIENT_ID) }
+        : {}),
+    },
+  } as const;
+}
+
 export function meltiplyStackConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): MeltiplyStackConfig {
@@ -39,13 +107,52 @@ export function meltiplyStackConfigFromEnv(
       ...(attachConsumers === undefined ? {} : { attachConsumers }),
     },
     api: {
-      ...defaultMeltiplyStackConfig.api,
+      ...runtimeConfigFromEnv(env),
       ...(rolloutTraffic === undefined ? {} : { rolloutTraffic }),
+    },
+    automation: {
+      ...runtimeConfigFromEnv(env),
+    },
+    frontends: {
+      version: optional(env.MELTIPLY_VERSION) ?? defaultMeltiplyStackConfig.frontends.version,
+      ...(optional(env.MELTIPLY_FRONTEND_APP_URL)
+        ? { appUrl: optional(env.MELTIPLY_FRONTEND_APP_URL) }
+        : {}),
+      ...(optional(env.MELTIPLY_PUBLIC_SITE_URL)
+        ? { publicSiteUrl: optional(env.MELTIPLY_PUBLIC_SITE_URL) }
+        : {}),
     },
     edge: {
       ...defaultMeltiplyStackConfig.edge,
       ...(attachCustomDomains === undefined ? {} : { attachCustomDomains }),
       ...(env.CLOUDFLARE_ZONE_ID ? { zoneId: env.CLOUDFLARE_ZONE_ID } : {}),
+      ...(booleanEnv(env.MELTIPLY_MANAGE_ZONE_SECURITY, "MELTIPLY_MANAGE_ZONE_SECURITY") ===
+      undefined
+        ? {}
+        : {
+            manageZoneSecurity: booleanEnv(
+              env.MELTIPLY_MANAGE_ZONE_SECURITY,
+              "MELTIPLY_MANAGE_ZONE_SECURITY",
+            ),
+          }),
+      ...(optional(env.MELTIPLY_MANAGED_WAF_RULESET_ID)
+        ? { managedWafRulesetId: optional(env.MELTIPLY_MANAGED_WAF_RULESET_ID) }
+        : {}),
+      operatorAccess: {
+        enabled:
+          booleanEnv(env.MELTIPLY_OPERATOR_ACCESS_ENABLED, "MELTIPLY_OPERATOR_ACCESS_ENABLED") ??
+          false,
+        ...(optional(env.MELTIPLY_OPERATOR_HOSTNAME)
+          ? { hostname: optional(env.MELTIPLY_OPERATOR_HOSTNAME) }
+          : {}),
+        ...(optional(env.MELTIPLY_OPERATOR_EMAIL_DOMAINS)
+          ? {
+              emailDomains: optional(env.MELTIPLY_OPERATOR_EMAIL_DOMAINS)
+                ?.split(",")
+                .map((domain) => domain.trim()),
+            }
+          : {}),
+      },
     },
   };
 }

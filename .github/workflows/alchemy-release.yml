@@ -8,6 +8,12 @@ on:
         required: true
         type: choice
         options: [staging, production]
+      deployment_mode:
+        description: Migration phase for this release
+        required: true
+        type: choice
+        default: update
+        options: [update, bootstrap]
       percentage:
         description: API rollout percentage
         required: true
@@ -25,59 +31,148 @@ env:
   CI: "true"
   WRANGLER_SEND_METRICS: "false"
   CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+  CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+  MELTIPLY_APP_URL: ${{ vars.MELTIPLY_APP_URL }}
+  MELTIPLY_FRONTEND_APP_URL: ${{ vars.MELTIPLY_FRONTEND_APP_URL }}
+  MELTIPLY_PUBLIC_SITE_URL: ${{ vars.MELTIPLY_PUBLIC_SITE_URL }}
+  MELTIPLY_MAIL_FROM_ADDRESS: ${{ vars.MELTIPLY_MAIL_FROM_ADDRESS }}
+  MELTIPLY_MAIL_FROM_NAME: ${{ vars.MELTIPLY_MAIL_FROM_NAME }}
+  MELTIPLY_NEON_PROJECT_ID: ${{ vars.MELTIPLY_NEON_PROJECT_ID }}
+  MELTIPLY_NEON_BRANCH_ID: ${{ vars.MELTIPLY_NEON_BRANCH_ID }}
+  MELTIPLY_OBJECT_STORAGE_PROVIDER: ${{ vars.MELTIPLY_OBJECT_STORAGE_PROVIDER }}
+  MELTIPLY_S3_BUCKET: ${{ vars.MELTIPLY_S3_BUCKET }}
+  MELTIPLY_S3_ENDPOINT: ${{ vars.MELTIPLY_S3_ENDPOINT }}
+  MELTIPLY_S3_FORCE_PATH_STYLE: ${{ vars.MELTIPLY_S3_FORCE_PATH_STYLE }}
+  MELTIPLY_S3_REGION: ${{ vars.MELTIPLY_S3_REGION }}
+  MELTIPLY_REPORTING_FORCED_OFF: ${{ vars.MELTIPLY_REPORTING_FORCED_OFF }}
+  MELTIPLY_REPORTING_POSTHOG_HOST: ${{ vars.MELTIPLY_REPORTING_POSTHOG_HOST }}
+  MELTIPLY_REPORTING_POSTHOG_PROJECT_TOKEN: ${{ secrets.MELTIPLY_REPORTING_POSTHOG_PROJECT_TOKEN }}
+  MELTIPLY_TIKTOK_MEDIA_URL_PREFIX: ${{ vars.MELTIPLY_TIKTOK_MEDIA_URL_PREFIX }}
+  MELTIPLY_MANAGE_ZONE_SECURITY: ${{ vars.MELTIPLY_MANAGE_ZONE_SECURITY }}
+  MELTIPLY_MANAGED_WAF_RULESET_ID: ${{ vars.MELTIPLY_MANAGED_WAF_RULESET_ID }}
+  MELTIPLY_OPERATOR_ACCESS_ENABLED: ${{ vars.MELTIPLY_OPERATOR_ACCESS_ENABLED }}
+  MELTIPLY_OPERATOR_HOSTNAME: ${{ vars.MELTIPLY_OPERATOR_HOSTNAME }}
+  MELTIPLY_OPERATOR_EMAIL_DOMAINS: ${{ vars.MELTIPLY_OPERATOR_EMAIL_DOMAINS }}
+  FACEBOOK_LIVE_ACCEPTED: ${{ vars.FACEBOOK_LIVE_ACCEPTED }}
+  INSTAGRAM_LIVE_ACCEPTED: ${{ vars.INSTAGRAM_LIVE_ACCEPTED }}
+  INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED: ${{ vars.INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED }}
+  THREADS_LIVE_ACCEPTED: ${{ vars.THREADS_LIVE_ACCEPTED }}
+  THREADS_ENGAGEMENT_LIVE_ACCEPTED: ${{ vars.THREADS_ENGAGEMENT_LIVE_ACCEPTED }}
+  TIKTOK_LIVE_ACCEPTED: ${{ vars.TIKTOK_LIVE_ACCEPTED }}
+  YOUTUBE_LIVE_ACCEPTED: ${{ vars.YOUTUBE_LIVE_ACCEPTED }}
+  FACEBOOK_CLIENT_ID: ${{ vars.FACEBOOK_CLIENT_ID }}
+  INSTAGRAM_CLIENT_ID: ${{ vars.INSTAGRAM_CLIENT_ID }}
+  THREADS_CLIENT_ID: ${{ vars.THREADS_CLIENT_ID }}
+  TIKTOK_CLIENT_KEY: ${{ vars.TIKTOK_CLIENT_KEY }}
+  YOUTUBE_SHORTS_CLIENT_ID: ${{ vars.YOUTUBE_SHORTS_CLIENT_ID }}
 
 jobs:
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    outputs:
-      percentage: ${{ steps.release.outputs.percentage }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/install-workspace
-      - name: Validate and plan the Alchemy release
-        id: release
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          node scripts/release/alchemy-release.mjs plan "${{ inputs.environment }}" "${{ github.sha }}" "${{ inputs.percentage }}" | tee alchemy-release-plan.json
-          echo "percentage=${{ inputs.percentage }}" >>"$GITHUB_OUTPUT"
-          bun x alchemy plan --stage "${{ inputs.environment }}" --detailed
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: alchemy-release-plan-${{ inputs.environment }}-${{ inputs.percentage }}-${{ github.run_id }}
-          path: alchemy-release-plan.json
-          retention-days: 30
-          if-no-files-found: error
-
-  deploy:
-    needs: plan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
     environment: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-workspace
-      - name: Deploy the reviewed stage through Alchemy
+      - name: Generate the release input and reviewable Alchemy plan
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          MELTIPLY_API_ROLLOUT_PERCENTAGE: ${{ inputs.percentage }}
-          MELTIPLY_ATTACH_QUEUE_CONSUMERS: "true"
-          MELTIPLY_QUEUE_DELIVERY_PAUSED: ${{ inputs.percentage == '100' && 'false' || 'true' }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
           MELTIPLY_SYSTEM_DATABASE_URL: ${{ secrets.MELTIPLY_SYSTEM_DATABASE_URL }}
           AUTH_SETUP_SECRET: ${{ secrets.AUTH_SETUP_SECRET }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
-        run: bun x alchemy deploy --stage "${{ inputs.environment }}" --yes
-      - name: Smoke the deployed health contract
+          FACEBOOK_CLIENT_SECRET: ${{ secrets.FACEBOOK_CLIENT_SECRET }}
+          INSTAGRAM_CLIENT_SECRET: ${{ secrets.INSTAGRAM_CLIENT_SECRET }}
+          THREADS_CLIENT_SECRET: ${{ secrets.THREADS_CLIENT_SECRET }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          YOUTUBE_SHORTS_CLIENT_SECRET: ${{ secrets.YOUTUBE_SHORTS_CLIENT_SECRET }}
         run: |
-          url="${{ inputs.environment == 'production' && 'https://app.meltiply.com' || 'https://staging.meltiply.com' }}/api/v1/health"
-          response="$(curl --fail --silent --show-error --max-time 20 "$url")"
-          node -e 'const body=JSON.parse(process.argv[1]); if (!body || body.status !== "ok") throw new Error("health smoke failed")' "$response"
+          mkdir -p .release
+          node scripts/release/release.mjs input \
+            --environment "${{ inputs.environment }}" \
+            --deployment-mode "${{ inputs.deployment_mode }}" \
+            --git-sha "${{ github.sha }}" \
+            --app-url "$MELTIPLY_APP_URL" \
+            --neon-project-id "$MELTIPLY_NEON_PROJECT_ID" \
+            --neon-branch-id "$MELTIPLY_NEON_BRANCH_ID" \
+            --output .release/release-input.json
+          node scripts/release/release.mjs plan \
+            --input .release/release-input.json \
+            --out-dir .release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alchemy-release-plan-${{ inputs.environment }}-${{ inputs.percentage }}-${{ github.run_id }}
+          path: .release/
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+      - uses: actions/download-artifact@e95c52a2363a4be5a7fddb5c7341b7d4df418534 # v7.0.1
+        with:
+          name: alchemy-release-plan-${{ inputs.environment }}-${{ inputs.percentage }}-${{ github.run_id }}
+          path: .release
+      - name: Approve, migrate, deploy, and smoke the reviewed Alchemy release
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
+          MELTIPLY_SYSTEM_DATABASE_URL: ${{ secrets.MELTIPLY_SYSTEM_DATABASE_URL }}
+          AUTH_SETUP_SECRET: ${{ secrets.AUTH_SETUP_SECRET }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
+          FACEBOOK_CLIENT_SECRET: ${{ secrets.FACEBOOK_CLIENT_SECRET }}
+          INSTAGRAM_CLIENT_SECRET: ${{ secrets.INSTAGRAM_CLIENT_SECRET }}
+          THREADS_CLIENT_SECRET: ${{ secrets.THREADS_CLIENT_SECRET }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          YOUTUBE_SHORTS_CLIENT_SECRET: ${{ secrets.YOUTUBE_SHORTS_CLIENT_SECRET }}
+        run: |
+          plan_digest="$(node -p 'JSON.parse(require("node:fs").readFileSync(".release/alchemy-plan-evidence.json","utf8")).plan_digest')"
+          node scripts/release/release.mjs approve \
+            --input .release/release-input.json \
+            --out-dir .release \
+            --plan-digest "$plan_digest" \
+            --apply
+          node scripts/release/release.mjs preflight --input .release/release-input.json
+          node scripts/release/release.mjs migrate \
+            --input .release/release-input.json \
+            --out-dir .release \
+            --plan-digest "$plan_digest"
+          node scripts/release/release.mjs deploy \
+            --input .release/release-input.json \
+            --out-dir .release \
+            --plan-digest "$plan_digest" \
+            --percentage "${{ inputs.percentage }}" \
+            --confirm "release ${{ inputs.environment }} ${{ github.sha }}" \
+            --apply
+          node scripts/release/release.mjs smoke \
+            --input .release/release-input.json \
+            --out-dir .release \
+            --percentage "${{ inputs.percentage }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: alchemy-release-evidence-${{ inputs.environment }}-${{ inputs.percentage }}-${{ github.run_id }}
+          path: .release/
+          retention-days: 90
+          if-no-files-found: error

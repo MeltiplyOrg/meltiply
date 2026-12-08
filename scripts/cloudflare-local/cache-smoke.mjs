@@ -6,7 +6,7 @@ import { managedOwnerCookie } from "../../frontend/app/e2e/cache-smoke.mjs";
 import { cacheSmoke } from "../lib/cache-smoke.mjs";
 import { LOCAL_ADMIN_URL } from "../lib/integration-database.ts";
 
-const apiPort = process.env.WRANGLER_DEV_PORT ?? "8787";
+const apiPort = process.env.MELTIPLY_API_PORT ?? "8787";
 const frontendPort = "3000";
 const origin = `http://127.0.0.1:${apiPort}`;
 const frontendOrigin = `http://127.0.0.1:${frontendPort}`;
@@ -48,9 +48,9 @@ async function ready(url, child) {
 
 try {
   await pool.query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
-  const backend = start("bash", ["scripts/cloudflare-local/dev-backend.sh"], {
-    WRANGLER_DEV_ALLOWED_ORIGINS: frontendOrigin,
-    WRANGLER_DEV_APP_URL: frontendOrigin,
+  const backend = start("bash", ["scripts/cloudflare-local/dev-stack.sh", "backend"], {
+    ALLOWED_ORIGINS: frontendOrigin,
+    APP_URL: frontendOrigin,
   });
   await ready(`${origin}/api/v1/ready`, backend);
   const frontend = start("bun", [

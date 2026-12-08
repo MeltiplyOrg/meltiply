@@ -2,20 +2,21 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-bun="${BUN:-bun}"
+# shellcheck source=local-env.sh
+source "$repo_root/scripts/cloudflare-local/local-env.sh"
 service_pids=()
 cleanup_pids=()
 cleanup_started=0
-tunnel_log_dir="$repo_root/.wrangler/logs"
+tunnel_log_dir="$repo_root/.alchemy/logs"
 tunnel_mode="none"
 declare -A tunnel_urls=()
-stack_lock="$repo_root/.wrangler/dev.lock"
-stack_owner="$repo_root/.wrangler/dev.pid"
+stack_lock="$repo_root/.alchemy/dev.lock"
+stack_owner="$repo_root/.alchemy/dev.pid"
 owns_stack=0
 
 claim_stack() {
-  mkdir -p "$repo_root/.wrangler"
-  exec 8>"$repo_root/.wrangler/dev-start.lock"
+  mkdir -p "$repo_root/.alchemy"
+  exec 8>"$repo_root/.alchemy/dev-start.lock"
   flock -x 8
   exec 9>"$stack_lock"
   if ! flock -n 9; then
@@ -48,47 +49,14 @@ claim_stack() {
 }
 
 load_stack_environment() {
-  local -a caller_overrides=()
-  local name
-  for name in APP_URL PUBLIC_SITE_URL ALLOWED_ORIGINS \
-    MELTIPLY_DEV_HOST MELTIPLY_DEV_TUNNEL MELTIPLY_DEV_TUNNEL_MODE \
-    MELTIPLY_CLOUDFLARED_BIN TUNNEL_TRANSPORT_PROTOCOL \
-    MELTIPLY_TUNNEL_NAME MELTIPLY_TUNNEL_NAME_PREFIX MELTIPLY_TUNNEL_SHARED \
-    MELTIPLY_TUNNEL_DOMAIN MELTIPLY_TUNNEL_DEV_LABEL \
-    MELTIPLY_TUNNEL_HOST_STYLE MELTIPLY_TUNNEL_BRANCH; do
-    [[ -n "${!name:-}" ]] && caller_overrides+=("$name=${!name}")
-  done
+  load_local_env "$repo_root/.env"
+  configure_local_network "$repo_root"
 
-  set -a
-  [[ ! -f "$repo_root/.env" ]] || source "$repo_root/.env"
-  set +a
-
-  for name in "${caller_overrides[@]}"; do
-    export "$name"
-  done
-
-  local api_port="${WRANGLER_DEV_PORT:-8787}"
-  local frontend_port="${MELTIPLY_FRONTEND_PORT:-3000}"
-  local public_port="${PUBLIC_SITE_DEV_PORT:-4321}"
-  local dev_host
-  dev_host="$(node "$repo_root/scripts/cloudflare-local/development-host.mjs")"
-  local bind_host="127.0.0.1"
-  [[ "$dev_host" == "127.0.0.1" || "$dev_host" == "localhost" ]] || bind_host="0.0.0.0"
-
-  export WRANGLER_DEV_IP="${WRANGLER_DEV_IP:-$bind_host}"
-  export FRONTEND_DEV_HOST="${FRONTEND_DEV_HOST:-$bind_host}"
-  export WRANGLER_DEV_PORT="$api_port"
-  export ALLOWED_ORIGINS="${ALLOWED_ORIGINS:-${APP_URL:-http://$dev_host:$frontend_port}}"
-  export APP_URL="${APP_URL:-http://$dev_host:$frontend_port}"
-  export PUBLIC_SITE_URL="${PUBLIC_SITE_URL:-http://$dev_host:$public_port}"
-  export WRANGLER_DEV_ALLOWED_ORIGINS="$ALLOWED_ORIGINS"
-  export WRANGLER_DEV_APP_URL="$APP_URL"
-
-  api_dev_port="$api_port"
-  frontend_dev_port="$frontend_port"
-  public_dev_port="$public_port"
+  api_dev_port="$MELTIPLY_API_PORT"
+  frontend_dev_port="$MELTIPLY_FRONTEND_PORT"
+  public_dev_port="$PUBLIC_SITE_DEV_PORT"
   local_frontend_origin="$APP_URL"
-  local_api_origin="http://$dev_host:$api_port"
+  local_api_origin="http://$local_dev_host:$api_dev_port"
   local_public_origin="$PUBLIC_SITE_URL"
   DEV_TUNNEL_DOMAIN="${MELTIPLY_TUNNEL_DOMAIN:-}"
 }
@@ -157,8 +125,6 @@ apply_tunnel_origins() {
 
   export APP_URL="$app_url"
   export ALLOWED_ORIGINS="$local_frontend_origin,$app_url"
-  export WRANGLER_DEV_ALLOWED_ORIGINS="$ALLOWED_ORIGINS"
-  export WRANGLER_DEV_APP_URL="$app_url"
   export PUBLIC_SITE_URL="$public_url"
 }
 
@@ -293,7 +259,6 @@ exit_after_signal() {
 }
 
 load_stack_environment
-"$repo_root/scripts/cloudflare-local/frontend-api-origin.sh" "$api_dev_port"
 trap cleanup EXIT
 trap 'exit_after_signal 130' INT
 trap 'exit_after_signal 143' TERM
@@ -309,14 +274,7 @@ if [[ -n "${tunnel_urls[app]+published}" ]]; then
 fi
 print_stack_summary
 
-setsid "$repo_root/scripts/cloudflare-local/dev-backend.sh" 9>&- &
-service_pids+=("$!")
-setsid bash -c 'cd "$1"; exec "$2" run --no-install dev --port "$3" --strictPort' _ \
-  "$repo_root/frontend/app" "$bun" "$frontend_dev_port" 9>&- &
-service_pids+=("$!")
-# Astro self-daemonizes in agentic shells unless ASTRO_DEV_BACKGROUND is set.
-setsid bash -c 'cd "$1"; exec env ASTRO_DEV_BACKGROUND=1 "$2" run --no-install dev --host "$3" --port "$4"' _ \
-  "$repo_root/frontend/public" "$bun" "$FRONTEND_DEV_HOST" "$public_dev_port" 9>&- &
+setsid "$repo_root/scripts/cloudflare-local/dev-stack.sh" full 9>&- &
 service_pids+=("$!")
 
 set +e

@@ -36,6 +36,11 @@ export const automationQueueEventSourceDeploy = (options: {
       const host = yield* Worker;
       const service: EventSourceService = (queue, props, _process) =>
         Effect.gen(function* () {
+          // Bind each queue's physical name into the Worker's runtime env so
+          // AutomationQueueEventSourceLive matches `batch.queue` when
+          // `ENVIRONMENT` differs from the Alchemy stage (such as `local`).
+          const queueNameBinding = yield* queue.queueName;
+          void queueNameBinding;
           if (!options.attachConsumers) return;
           const workload = workloadForLogicalId(queue.LogicalId);
           if (!workload) {

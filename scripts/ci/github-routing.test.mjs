@@ -74,6 +74,7 @@ test("default-branch pushes select only lanes with affected inputs", (t) => {
     ["frontend/shared/loopback-url.ts", "frontend=true\ncloudflare=true\nselfhost=true\n"],
     ["workers/api/example.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
     ["alchemy.run.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
+    ["alchemy.dev.run.ts", "frontend=false\ncloudflare=true\nselfhost=false\n"],
     ["infra/alchemy/stack.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
     [
       "packages/database/migrations/example.sql",

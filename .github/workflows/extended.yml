@@ -418,13 +418,12 @@ jobs:
         if: inputs.lane == 'device-authorization'
         env:
           APP_URL: http://127.0.0.1:3000
-          WRANGLER_DEV_ALLOWED_ORIGINS: http://127.0.0.1:3000
-          WRANGLER_DEV_APP_URL: http://127.0.0.1:3000
-          WRANGLER_DEV_ENABLE_CONTAINERS: "false"
+          ALLOWED_ORIGINS: http://127.0.0.1:3000
+          MELTIPLY_DEV_CONTAINERS: "false"
         run: |
           mkdir -p artifacts/device-auth
           bun run --cwd frontend/app build:production
-          setsid ./scripts/cloudflare-local/dev-backend.sh >artifacts/device-auth/backend.log 2>&1 &
+          setsid ./scripts/cloudflare-local/dev-stack.sh backend >artifacts/device-auth/backend.log 2>&1 &
           echo $! > "$RUNNER_TEMP/device-backend.pid"
           setsid bun run --cwd frontend/app --no-install vp preview --host 127.0.0.1 --port 3000 --strictPort >artifacts/device-auth/frontend.log 2>&1 &
           echo $! > "$RUNNER_TEMP/device-frontend.pid"
@@ -776,7 +775,7 @@ jobs:
           bun run test:integration
           timeout --signal=TERM --kill-after=30s 180s bun run local:smoke
           mkdir -p artifacts/performance
-          setsid ./scripts/cloudflare-local/dev-backend.sh >artifacts/performance/k6-backend.log 2>&1 &
+          setsid ./scripts/cloudflare-local/dev-stack.sh backend >artifacts/performance/k6-backend.log 2>&1 &
           backend_pid=$!
           trap 'kill -TERM -- "-$backend_pid" 2>/dev/null || true' EXIT
           bun run local:k6:ci
@@ -852,7 +851,6 @@ jobs:
         run: |
           bun run format-check
           bun run type-check
-          bun run cf-typegen:check
           bun run lint
           bun run audit
           bun run test --coverage
@@ -881,11 +879,11 @@ jobs:
         if: inputs.lane == 'frontend-full'
         working-directory: frontend/app
         env:
-          WRANGLER_DEV_ALLOWED_ORIGINS: http://127.0.0.1:3000
-          WRANGLER_DEV_APP_URL: http://127.0.0.1:3000
+          ALLOWED_ORIGINS: http://127.0.0.1:3000
+          APP_URL: http://127.0.0.1:3000
         run: |
           mkdir -p ../../artifacts/performance
-          setsid ../../scripts/cloudflare-local/dev-backend.sh >../../artifacts/performance/backend.log 2>&1 &
+          setsid ../../scripts/cloudflare-local/dev-stack.sh backend >../../artifacts/performance/backend.log 2>&1 &
           backend_pid=$!
           # Cloudflare compresses text assets at the edge; the Vite preview does not.
           setsid node ../../scripts/ci/lighthouse-preview.mjs --root dist/client --port 3000 >../../artifacts/performance/preview.log 2>&1 &

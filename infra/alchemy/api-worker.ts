@@ -11,6 +11,7 @@ import { dnsStageSuffix } from "./dns-stage";
 import {
   assertRedactedSecretLength,
   defaultManagedWorkerRuntimeConfig,
+  localDevServer,
   managedRuntimeEnv,
   managedRuntimePlainVars,
   redactedSecretValue,
@@ -30,7 +31,7 @@ type ApiPlatformResources = {
     readonly AUTOMATION: Worker;
     readonly DB_AUTHENTICATED: Connection;
     readonly DB_SYSTEM: Connection;
-    readonly MAIL: Cloudflare.Email.SendEmail;
+    readonly MAIL: Cloudflare.Email.SendEmail | undefined;
     readonly OAUTH_STATE: ReturnType<typeof oauthStateDurableObject>;
   }[Name];
 };
@@ -56,7 +57,7 @@ export function apiWorkerName(stage: ParsedStage) {
 const loopbackHostname = (hostname: string) =>
   hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
 
-const canonicalOrigin = (value: string, label: string, allowLoopbackHttp: boolean) => {
+const canonicalOrigin = (value: string, label: string, http: "never" | "loopback" | "any") => {
   let url: URL;
   try {
     url = new URL(value);
@@ -75,19 +76,22 @@ const canonicalOrigin = (value: string, label: string, allowLoopbackHttp: boolea
       `${label} must be a canonical origin without credentials, path, query, or fragment`,
     );
   }
-  if (
-    url.protocol !== "https:" &&
-    !(allowLoopbackHttp && url.protocol === "http:" && loopbackHostname(url.hostname))
-  ) {
+  const httpAllowed = http === "any" || (http === "loopback" && loopbackHostname(url.hostname));
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && httpAllowed)) {
     throw new TypeError(`${label} must use HTTPS outside loopback-only development`);
   }
   return canonical;
 };
 
 function apiAllowedOrigins(config: ApiWorkerConfig) {
-  const appOrigin = canonicalOrigin(config.appUrl, "api worker APP_URL", true);
+  const local = config.local !== undefined;
+  const appOrigin = canonicalOrigin(
+    config.appUrl,
+    "api worker APP_URL",
+    local ? "any" : "loopback",
+  );
   const additional = (config.allowedOrigins ?? []).map((origin, index) =>
-    canonicalOrigin(origin, `api worker ALLOWED_ORIGINS[${index}]`, false),
+    canonicalOrigin(origin, `api worker ALLOWED_ORIGINS[${index}]`, local ? "any" : "never"),
   );
   return [...new Set([appOrigin, ...additional])].sort().join(",");
 }
@@ -108,7 +112,7 @@ const accessEnv = (config: ApiWorkerConfig): WorkerBindingProps => {
   ) {
     throw new TypeError("api worker operator Access configuration is incomplete");
   }
-  canonicalOrigin(config.accessTeamDomain, "api worker ACCESS_TEAM_DOMAIN", false);
+  canonicalOrigin(config.accessTeamDomain, "api worker ACCESS_TEAM_DOMAIN", "never");
   return {
     ACCESS_POLICY_AUD: config.accessPolicyAud,
     ACCESS_TEAM_DOMAIN: config.accessTeamDomain,
@@ -151,10 +155,13 @@ export function apiWorkerResource(
     );
     assertRedactedSecretLength("BETTER_AUTH_SECRET", betterAuthSecret, 32);
     assertRedactedSecretLength("AUTH_SETUP_SECRET", authSetupSecret, 32);
-    const mail = yield* Cloudflare.Email.SendEmail("MAIL", {
-      allowedSenderAddresses: [config.mailFromAddress],
-    });
-    const { ASSETS, ...platform } = {
+    const mail =
+      config.local?.mail === false
+        ? undefined
+        : yield* Cloudflare.Email.SendEmail("MAIL", {
+            allowedSenderAddresses: [config.mailFromAddress],
+          });
+    const { ASSETS, MAIL, ...platform } = {
       ASSETS: config.objectStorageProvider === "s3" ? undefined : dependencies.assets,
       AUTOMATION: dependencies.automationWorker,
       DB_AUTHENTICATED: dependencies.hyperdrive.authenticated,
@@ -165,10 +172,11 @@ export function apiWorkerResource(
 
     return {
       name: apiWorkerName(stage),
-      main: new URL("../../workers/api/src/alchemy.ts", import.meta.url).href,
+      main: config.local?.main ?? new URL("../../workers/api/src/alchemy.ts", import.meta.url).href,
       compatibility: meltiplyWorkerCompatibility,
       observability: meltiplyWorkerObservability,
       workersDev: apiWorkersDev(stage),
+      ...localDevServer(config.local),
       ...(config.localDevMode === "external" ? { dev: { mode: "external" as const } } : {}),
       limits: { cpuMs: 30_000 },
       ...(dependencies.domain === undefined ? {} : { domain: dependencies.domain }),
@@ -176,11 +184,13 @@ export function apiWorkerResource(
         ...runtimeEnv,
         ...platform,
         ...(ASSETS ? { ASSETS } : {}),
+        ...(MAIL ? { MAIL } : {}),
         ...managedRuntimePlainVars(stage, config),
         ALLOWED_ORIGINS: apiAllowedOrigins(config),
         ...accessEnv(config),
         BETTER_AUTH_SECRET: betterAuthSecret,
         AUTH_SETUP_SECRET: authSetupSecret,
+        ...config.local?.vars,
       },
     };
   });

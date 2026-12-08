@@ -89,7 +89,6 @@ jobs:
         run: |
           bun run --cwd frontend/app format-check
           bun run --cwd frontend/app type-check
-          bun run --cwd frontend/app cf-typegen:check
           bun run --cwd frontend/app lint
           bun run --cwd frontend/app test --coverage
           bun run --cwd frontend/app build:production
@@ -156,7 +155,6 @@ jobs:
         run: |
           bun run test:tooling
           bun run test:local-setup
-          bun run test:wrangler-env
           bun run test:teardown
           bun run test:doctor
           bun run test:k6-runner

@@ -2,6 +2,11 @@ import { mkdir, readFile, writeFile, rm, cp } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { parseJsonc } from "../lib/jsonc.mjs";
+import {
+  workloadBindingNames,
+  workloadNames,
+  workloadSettings,
+} from "../../workers/automation/src/queue-workloads.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 const output = resolve(root, "dist/selfhost");
@@ -10,19 +15,16 @@ await mkdir(output, { recursive: true });
 const automation = parseJsonc(
   await readFile(resolve(root, "workers/automation/wrangler.jsonc"), "utf8"),
 );
-const local = parseJsonc(
-  await readFile(resolve(root, "workers/automation/wrangler.local.jsonc"), "utf8"),
-);
 const queues = {};
 for (const producer of automation.queues.producers) {
-  const localProducer = local.queues.producers.find((entry) => entry.binding === producer.binding);
-  const consumer = local.queues.consumers.find((entry) => entry.queue === localProducer?.queue);
-  if (!consumer) throw new Error(`Missing queue policy for ${producer.binding}`);
+  const workload = workloadNames.find((name) => workloadBindingNames[name] === producer.binding);
+  if (!workload) throw new Error(`Missing queue policy for ${producer.binding}`);
+  const { batchSize, maxRetries, retryDelay } = workloadSettings(workload);
   queues[producer.queue.replace(/-staging$/, "-selfhost")] = {
     binding: producer.binding,
-    maxBatchSize: consumer.max_batch_size,
-    maxRetries: consumer.max_retries,
-    retryDelay: consumer.retry_delay ?? 5,
+    maxBatchSize: batchSize,
+    maxRetries,
+    retryDelay,
     deadLetterQueue: producer.queue.replace(/-staging$/, "-selfhost-dlq"),
   };
 }

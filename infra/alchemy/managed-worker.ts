@@ -24,7 +24,26 @@ type ProviderClientIds = {
   readonly youtubeShorts?: string;
 };
 
+export type LocalWorkerRuntime = {
+  readonly host: string;
+  readonly port?: number;
+  readonly main?: string;
+  readonly mail: boolean;
+  readonly vars: Readonly<Record<string, string | Redacted.Redacted<string>>>;
+};
+
+export function localDevServer(local: LocalWorkerRuntime | undefined) {
+  if (local === undefined) return {};
+  return {
+    dev: {
+      host: local.host,
+      ...(local.port === undefined ? {} : { port: local.port, strictPort: true }),
+    },
+  };
+}
+
 export type ManagedWorkerRuntimeConfig = {
+  readonly local?: LocalWorkerRuntime;
   readonly appUrl: string;
   readonly version: string;
   readonly mailFromAddress: string;

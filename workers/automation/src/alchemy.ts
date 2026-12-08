@@ -5,8 +5,6 @@ import { tracing } from "cloudflare:workers";
 import { registerNativeTracing } from "@meltiply/observability";
 import { AutomationQueueEventSourceLive } from "./queue-event-source";
 
-export { MediaProcessorContainer } from "./native-processor-container";
-
 registerNativeTracing(tracing);
 
 export const AutomationWorkerLive = AutomationWorker.make(

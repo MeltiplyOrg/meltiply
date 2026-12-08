@@ -6,13 +6,20 @@ import { defaultManagedWorkerRuntimeConfig } from "./managed-worker";
 import type { ParsedStage } from "./stages";
 import { meltiplyWorkerCompatibility, meltiplyWorkerObservability } from "./worker-defaults";
 
+export type LocalSiteServer = {
+  readonly host: string;
+  readonly port: number;
+};
+
 export type FrontendAppConfig = {
+  readonly localApp?: LocalSiteServer;
   readonly version: string;
   readonly appUrl?: string;
   readonly localDevMode?: "worker" | "external";
 };
 
 export type PublicSiteConfig = {
+  readonly localPublicSite?: LocalSiteServer;
   readonly appUrl?: string;
   readonly publicSiteUrl?: string;
   readonly localDevMode?: "worker" | "external";
@@ -26,8 +33,10 @@ export const defaultFrontendsConfig = {
 
 const compatibility = { date: meltiplyWorkerCompatibility.date };
 
-const localDev = (mode: "worker" | "external" | undefined) =>
-  mode === "external" ? { dev: { mode: "external" as const } } : {};
+const localDev = (mode: "worker" | "external" | undefined, server: LocalSiteServer | undefined) => {
+  if (mode === "external") return { dev: { mode: "external" as const } };
+  return server === undefined ? {} : { dev: { ...server, strictPort: true } };
+};
 
 // Framework build processes inherit the deploy environment, so an unset URL is
 // declared as "" to keep an ambient value out of the build.
@@ -56,7 +65,7 @@ export function frontendAppProps<const Api>(
     compatibility,
     observability: meltiplyWorkerObservability,
     workersDev: workersDev(stage.kind !== "production"),
-    ...localDev(config.localDevMode),
+    ...localDev(config.localDevMode, config.localApp),
     assets: {
       notFoundHandling: "single-page-application" as const,
       runWorkerFirst: ["/api", "/api/*", "/health", "/__frontend-telemetry"],
@@ -77,7 +86,7 @@ export function publicSiteProps(stage: ParsedStage, config: PublicSiteConfig, de
     rootDir: "frontend/public",
     compatibility,
     workersDev: workersDev(isEphemeral(stage)),
-    ...localDev(config.localDevMode),
+    ...localDev(config.localDevMode, config.localPublicSite),
     sessionKVBindingName: false as const,
     prerenderEnvironment: "node" as const,
     astro: { output: "static" as const },

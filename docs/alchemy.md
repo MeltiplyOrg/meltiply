@@ -13,6 +13,39 @@ cleared the repository's dependency cooldown. Never write `^`, `~`, `latest`,
 or `catalog:` for `alchemy` or `@alchemy.run/*`: `bun run lint` rejects ranges
 and divergent Alchemy versions.
 
+## Local development
+
+`make dev` starts PostgreSQL, the API, automation, and state Workers, the app,
+and the public site. It runs [`alchemy.dev.run.ts`](../alchemy.dev.run.ts)
+through `scripts/cloudflare-local/dev-stack.sh`, which also has narrower scopes:
+
+| Command                   | Starts                                           |
+| ------------------------- | ------------------------------------------------ |
+| `dev-stack.sh full`       | everything above                                 |
+| `dev-stack.sh backend`    | PostgreSQL and the three backend Workers         |
+| `dev-stack.sh acceptance` | the backend with controlled Provider entrypoints |
+
+The ports are 8787 (API), 3000 (app), and 4321 (public site). Change them with
+`MELTIPLY_API_PORT`, `MELTIPLY_FRONTEND_PORT`, and `PUBLIC_SITE_DEV_PORT`.
+A variable in your shell wins over the same name in `.env`.
+
+R2, queues, Durable Objects, workflows, and email run inside the local runtime.
+Sent mail is printed in the log and saved under `.alchemy/local/email`. The media
+processor runs in Docker: set `MELTIPLY_DEV_CONTAINERS=false` to start without
+it. It builds for linux/amd64; on an arm64 host without amd64 emulation, set
+`ALCHEMY_LOCAL_CONTAINER_PLATFORM=host`.
+
+`dev-stack.sh` replaces any Cloudflare credentials with placeholders, so a local
+run cannot change a live account. `infra/alchemy/local-stack.ts` reads the local
+settings, and the stack rejects those overrides outside `alchemy dev`.
+
+The `.alchemy/` directory holds local data and, in plain text, the secrets from
+`.env`. Git and Docker builds ignore it. Delete it to reset local state.
+
+Alchemy keeps one registry of running local Workers per operating system user.
+A second stack or test run with the same stage takes over those Worker names, and
+calls between Workers can fail for up to 30 seconds after it stops.
+
 ## Stage names
 
 Use `--stage` or `ALCHEMY_STAGE` with exactly one of these forms:
@@ -37,7 +70,8 @@ Local `.alchemy/` files are runtime caches, logs, local emulator state, and
 cached credentials; the directory is git-ignored and must never be committed.
 
 Tests and offline harnesses must use `inMemoryState()`. Do not use plaintext
-`localState()` for any real credential or resource secret. In CI, set `CI=true` and provide both `CLOUDFLARE_API_TOKEN` and
+`localState()` for any deployed credential or resource secret; only
+`alchemy.dev.run.ts` uses it. In CI, set `CI=true` and provide both `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID`; Alchemy then authenticates the Cloudflare-backed state
 store without relying on an interactive sign-in or a persisted local credential
 cache.
@@ -62,8 +96,8 @@ export MELTIPLY_SYSTEM_DATABASE_URL=postgres://meltiply_system:<password>@<host>
 
 Optional `MELTIPLY_DEV_AUTHENTICATED_DATABASE_URL` and
 `MELTIPLY_DEV_SYSTEM_DATABASE_URL` override the local PostgreSQL origins used
-by `alchemy dev`; otherwise local development uses role-named credentials on
-`127.0.0.1:5432`.
+by `alchemy dev`. `dev-stack.sh` points both at the local Compose database;
+without it, `alchemy dev` uses role-named credentials on `127.0.0.1:5432`.
 
 For `alchemy dev`, both bindings use a local PostgreSQL origin at `127.0.0.1`
 instead of the deployed origin, and role verification checks those local roles.
@@ -146,7 +180,7 @@ key, the active R2 or S3 credential pair, and provider secrets for accepted prov
 live deploys do not use those fallbacks and require the real environment variables. Provider secrets
 are required only when that provider is accepted.
 
-Local container execution needs Docker and a linux/amd64-capable runtime. Fast offline tests plan
+Local container execution needs Docker; see [Local development](#local-development). Fast offline tests plan
 the exact container and binding metadata without starting workerd, and their deploy/destroy harness
 uses the automation config's `localDevMode: "external"` test override so no Docker image build is
 invoked. Real `alchemy dev` keeps the default worker mode and may build the media processor image.
@@ -180,9 +214,9 @@ a direct read elsewhere in `workers/api/src`. The stack must supply every name i
 `ApiPlatformBindings`, so a missing or wrong resource fails `bun run alchemy:type-check`. The Worker
 does not validate bindings at startup; `/api/v1/ready` reports a component that is not available.
 
-Wrangler release, local development, and self-hosting use `workers/api/src/index.ts`, which builds
-the same services from the same binding names. The type check does not cover their Wrangler
-configuration.
+`alchemy dev` uses the same entry as the stack. Wrangler release and self-hosting use
+`workers/api/src/index.ts`, which builds the same services from the same binding names. The type
+check does not cover their Wrangler configuration.
 
 ## State Worker
 

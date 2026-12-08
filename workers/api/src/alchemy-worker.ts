@@ -20,16 +20,21 @@ export type ApiWorkerShape = {
 
 export class ApiWorker extends Cloudflare.Worker<ApiWorker, ApiWorkerShape>()("ApiWorker") {}
 
-export const apiWorkerImplementation = Effect.sync(() => {
-  const handler = createApiHandler();
-  return {
-    fetch: Effect.gen(function* () {
-      const event = yield* Cloudflare.WorkerExecutionContext;
-      const env = yield* event.env;
-      assertApiEnv(env);
-      const request = yield* Cloudflare.Request;
-      const response = yield* Effect.promise(async () => handler(request, env, event.raw));
-      return HttpServerResponse.raw(response);
-    }),
-  };
-}).pipe(Effect.provide(Cloudflare.Telemetry()));
+export const apiWorkerImplementationWith = (
+  createHandler: () => ReturnType<typeof createApiHandler>,
+) =>
+  Effect.sync(() => {
+    const handler = createHandler();
+    return {
+      fetch: Effect.gen(function* () {
+        const event = yield* Cloudflare.WorkerExecutionContext;
+        const env = yield* event.env;
+        assertApiEnv(env);
+        const request = yield* Cloudflare.Request;
+        const response = yield* Effect.promise(async () => handler(request, env, event.raw));
+        return HttpServerResponse.raw(response);
+      }),
+    };
+  }).pipe(Effect.provide(Cloudflare.Telemetry()));
+
+export const apiWorkerImplementation = apiWorkerImplementationWith(() => createApiHandler());

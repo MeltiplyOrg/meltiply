@@ -1,9 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": [] },
-  "include": [
-    "*.ts",
-    "../../workers/automation/worker-configuration.d.ts",
-    "../lib/processor-client.ts"
-  ]
+  "compilerOptions": { "types": ["node", "@cloudflare/workers-types"] },
+  "include": ["*.ts", "../lib/processor-client.ts"]
 }

@@ -14,8 +14,8 @@
   "vars": {
     "ENVIRONMENT": "local",
     "VERSION": "1.0.0-target.0",
-    // Local-only fallback origin for /api/* proxying; must match the Wrangler
-    // dev API port (WRANGLER_DEV_PORT, default 8787). Deployed environments
+    // Local-only fallback origin for /api/* proxying; vite.config.ts replaces the
+    // port with MELTIPLY_API_PORT (default 8787). Deployed environments
     // route through the API service binding below and never read this var.
     "API_ORIGIN": "http://127.0.0.1:8787",
   },

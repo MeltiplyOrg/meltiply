@@ -1,4 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import { isOutput, type Output } from "alchemy/Output";
 import type { Connection } from "@alchemy.run/cloudflare/Hyperdrive/Connection";
 import type { Bucket } from "@alchemy.run/cloudflare/R2/Bucket";
 import type { Worker, WorkerBindingProps } from "@alchemy.run/cloudflare/Workers/Worker";
@@ -35,7 +36,7 @@ type ApiPlatformResources = {
 };
 
 export type ApiWorkerConfig = ManagedWorkerRuntimeConfig & {
-  readonly accessPolicyAud?: string;
+  readonly accessPolicyAud?: string | Output<string>;
   readonly accessTeamDomain?: string;
   readonly allowedOrigins?: readonly string[];
   readonly localDevMode?: "worker" | "external";
@@ -100,7 +101,7 @@ const accessEnv = (config: ApiWorkerConfig): WorkerBindingProps => {
   }
   if (config.accessPolicyAud === undefined) return {};
   if (
-    config.accessPolicyAud.trim() === "" ||
+    (!isOutput(config.accessPolicyAud) && config.accessPolicyAud.trim() === "") ||
     config.accessTeamDomain === undefined ||
     config.operatorHostname === undefined ||
     config.operatorHostname.trim() === ""
@@ -127,6 +128,7 @@ export function apiWorkerResource(
     readonly stateWorker: Worker;
     readonly config?: ApiWorkerConfig;
     readonly dev: boolean;
+    readonly domain?: string;
   },
 ) {
   const config: ApiWorkerConfig = dependencies.config ?? defaultApiWorkerConfig;
@@ -169,6 +171,7 @@ export function apiWorkerResource(
       workersDev: apiWorkersDev(stage),
       ...(config.localDevMode === "external" ? { dev: { mode: "external" as const } } : {}),
       limits: { cpuMs: 30_000 },
+      ...(dependencies.domain === undefined ? {} : { domain: dependencies.domain }),
       env: {
         ...runtimeEnv,
         ...platform,

@@ -93,8 +93,12 @@ export function frontendAppResource(
   stage: ParsedStage,
   apiWorker: Cloudflare.Worker,
   config: FrontendAppConfig,
+  options: { readonly domain?: string } = {},
 ) {
-  return Cloudflare.Website.Vite("FrontendApp", frontendAppProps(stage, apiWorker, config));
+  return Cloudflare.Website.Vite("FrontendApp", {
+    ...frontendAppProps(stage, apiWorker, config),
+    ...(options.domain === undefined ? {} : { domain: options.domain }),
+  });
 }
 
 export function publicSiteResource(stage: ParsedStage, config: PublicSiteConfig, dev = false) {

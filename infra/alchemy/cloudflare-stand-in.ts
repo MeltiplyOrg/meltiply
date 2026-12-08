@@ -114,6 +114,47 @@ export function cloudflareStandIn() {
 
   const respond = async (request: Request) => {
     const { pathname } = new URL(request.url);
+    if (pathname.endsWith("/access/policies") || pathname.endsWith("/access/apps")) {
+      return succeed([]);
+    }
+    const zonePhase = /\/zones\/([a-f0-9]{32})\/rulesets\/phases\/([^/]+)(?:\/entrypoint)?$/.exec(
+      pathname,
+    );
+    if (zonePhase) {
+      const phase = zonePhase[2];
+      return succeed({
+        id: `ruleset-${phase}`,
+        kind: "zone",
+        name: "zone",
+        phase,
+        description: "",
+        rules: [],
+        last_updated: "2026-01-01T00:00:00Z",
+        version: "1",
+      });
+    }
+    const zone = /\/zones\/([a-f0-9]{32})$/.exec(pathname);
+    if (zone) {
+      return succeed({
+        id: zone[1],
+        name: "meltiply.com",
+        account: { id: process.env.CLOUDFLARE_ACCOUNT_ID ?? "0".repeat(32), name: "Meltiply" },
+        type: "full",
+        status: "active",
+        paused: false,
+        activated_on: "2026-01-01T00:00:00Z",
+        created_on: "2026-01-01T00:00:00Z",
+        development_mode: 0,
+        meta: {},
+        modified_on: "2026-01-01T00:00:00Z",
+        name_servers: ["ada.ns.cloudflare.com", "bob.ns.cloudflare.com"],
+        original_dnshost: "meltiply.com",
+        original_name_servers: ["dns1.example.com", "dns2.example.com"],
+        original_registrar: "example registrar",
+        owner: {},
+        plan: {},
+      });
+    }
     const [, name, route = ""] = scriptRoutePattern.exec(pathname) ?? [];
     if (name && !workerNamePattern.test(name)) {
       return fail(400, 10016, `Invalid Worker name ${name}`);

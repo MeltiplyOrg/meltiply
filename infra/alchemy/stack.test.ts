@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, expect } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn } from "bun:test";
 import * as Test from "@alchemy.run/test/Bun";
 import * as Alchemy from "alchemy";
 import { inMemoryState } from "alchemy";
 import * as Effect from "effect/Effect";
 
 import { defaultApiWorkerConfig, apiWorkerName } from "./api-worker";
+import { cloudflareStandIn } from "./cloudflare-stand-in";
 import { automationWorkerName, defaultAutomationWorkerConfig } from "./automation-worker";
 import { dnsStageSuffix } from "./dns-stage";
 import { defaultFrontendsConfig } from "./frontends";
@@ -14,6 +15,7 @@ import {
   makeMeltiplyStack,
   meltiplyProviders,
   meltiplyResources,
+  type MeltiplyStackConfig,
 } from "./stack";
 import { planForTest, propsOf, resourceFqn } from "./test-support/plan-test";
 
@@ -21,6 +23,8 @@ process.env.MELTIPLY_AUTHENTICATED_DATABASE_URL =
   "postgres://meltiply_rls:test-secret-password@db.example.com:5432/meltiply";
 process.env.MELTIPLY_SYSTEM_DATABASE_URL =
   "postgres://meltiply_system:test-secret-password@db.example.com:5432/meltiply";
+process.env.CLOUDFLARE_API_TOKEN ??= "stack-test-token";
+process.env.CLOUDFLARE_ACCOUNT_ID ??= "00000000000000000000000000000000";
 
 const makeHarness = (stage: string) =>
   Test.make({
@@ -142,11 +146,15 @@ const deploySecrets = [
 ];
 const previousSecrets = deploySecrets.map((name) => [name, process.env[name]] as const);
 
+const standIn = cloudflareStandIn();
+const realFetch = globalThis.fetch;
 beforeAll(() => {
   for (const name of deploySecrets) process.env[name] = "0".repeat(32);
+  spyOn(globalThis, "fetch").mockImplementation(standIn.fetch);
 });
 
 afterAll(() => {
+  globalThis.fetch = realFetch;
   for (const [name, value] of previousSecrets) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
@@ -159,13 +167,15 @@ const loopbackConfig = {
   frontends: { ...testStackConfig.frontends, appUrl: loopbackUrl },
 };
 
-const resourcesAs = (dev: boolean) =>
+const resourcesFor = (config: MeltiplyStackConfig, dev: boolean) =>
   Effect.gen(function* () {
     const context = yield* Alchemy.AlchemyContext;
-    return yield* meltiplyResources(loopbackConfig, () => Effect.void).pipe(
+    return yield* meltiplyResources(config, () => Effect.void).pipe(
       Effect.provideService(Alchemy.AlchemyContext, { ...context, dev }),
     );
   }).pipe(Effect.orDie);
+
+const resourcesAs = (dev: boolean) => resourcesFor(loopbackConfig, dev);
 
 const planHarness = makeHarness("dev_openbot");
 
@@ -181,6 +191,55 @@ planHarness.test.provider(
 
       const local = yield* planForTest(stack, resourcesAs(true));
       expect(propsOf(local.resources["PublicSite"]).env?.APP_URL).toBe(loopbackUrl);
+    }),
+  { timeout: 30_000 },
+);
+
+planHarness.test.provider(
+  "custom domains and operator Access wire the operator hostname and aud into the API worker",
+  (stack) =>
+    Effect.gen(function* () {
+      const config = {
+        ...testStackConfig,
+        api: {
+          ...testStackConfig.api,
+          accessTeamDomain: "https://meltiply.cloudflareaccess.com",
+        },
+        edge: {
+          attachCustomDomains: true,
+          operatorAccess: {
+            enabled: true,
+            hostname: "ops.staging.meltiply.com",
+            emailDomains: ["meltiply.com"],
+          },
+        },
+      };
+      const deployed = yield* planForTest(stack, resourcesFor(config, false));
+      expect(propsOf(deployed.resources["FrontendApp"]).domain).toBe("staging.meltiply.com");
+      expect(propsOf(deployed.resources["PublicSite"]).domain).toBeUndefined();
+      expect(propsOf(deployed.resources["ApiWorker"]).domain).toBe("ops.staging.meltiply.com");
+      expect(deployed.resources["OperatorAccessPolicy"]).toBeDefined();
+      expect(deployed.resources["OperatorAccessApplication"]).toBeDefined();
+      const apiEnv = propsOf(deployed.resources["ApiWorker"]).env;
+      expect(apiEnv?.ACCESS_POLICY_AUD).toBeDefined();
+      expect(apiEnv?.OPERATOR_HOSTNAME).toBe("ops.staging.meltiply.com");
+    }),
+  { timeout: 30_000 },
+);
+
+planHarness.test.provider(
+  "edge features stay detached by default",
+  (stack) =>
+    Effect.gen(function* () {
+      const localApiConfig = {
+        ...testStackConfig,
+        api: { ...testStackConfig.api, appUrl: "http://localhost:5173" },
+      };
+      const deployed = yield* planForTest(stack, resourcesFor(localApiConfig, false));
+      expect(propsOf(deployed.resources["FrontendApp"]).domain).toBeUndefined();
+      expect(propsOf(deployed.resources["ApiWorker"]).domain).toBeUndefined();
+      expect(deployed.resources["OperatorAccessPolicy"]).toBeUndefined();
+      expect(deployed.resources["OperatorAccessApplication"]).toBeUndefined();
     }),
   { timeout: 30_000 },
 );

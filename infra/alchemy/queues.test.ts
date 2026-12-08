@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 
 import {
   assertWorkloadVisibility,
-  defaultAutomationWorkerName,
   dlqName,
   queueName,
   workloadNames,
@@ -131,19 +130,12 @@ test("all twelve workload consumer settings match the Terraform table exactly", 
   );
 });
 
-test("queue, DLQ, and automation worker names match Terraform conventions", () => {
+test("queue and DLQ names match Terraform conventions", () => {
   for (const stageName of ["staging", "production", "dev_openbot", "pr-218"]) {
     const stage = parseStageName(stageName);
     expect(queueName("analytics", stage)).toBe(`meltiply-analytics-${stageName}`);
     expect(dlqName("analytics", stage)).toBe(`meltiply-analytics-${stageName}-dlq`);
   }
-  expect(defaultAutomationWorkerName(parseStageName("staging"))).toBe("meltiply-automation");
-  expect(defaultAutomationWorkerName(parseStageName("production"))).toBe(
-    "meltiply-automation-production",
-  );
-  expect(defaultAutomationWorkerName(parseStageName("dev_openbot"))).toBe(
-    "meltiply-automation-dev_openbot",
-  );
 });
 
 test("provider-attempt lease guard rejects unsafe visibility only for provider sync workloads", () => {

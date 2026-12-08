@@ -3,6 +3,7 @@ import * as Test from "@alchemy.run/test/Bun";
 import { inMemoryState } from "alchemy";
 import * as Effect from "effect/Effect";
 
+import { defaultAutomationWorkerConfig } from "./automation-worker";
 import { defaultMeltiplyStackConfig, makeMeltiplyStack, meltiplyProviders } from "./stack";
 
 process.env.MELTIPLY_AUTHENTICATED_DATABASE_URL =
@@ -19,6 +20,11 @@ const makeHarness = (stage: string) =>
     stage,
   });
 
+const testStackConfig = {
+  ...defaultMeltiplyStackConfig,
+  automation: { ...defaultAutomationWorkerConfig, localDevMode: "external" as const },
+};
+
 const devHarness = makeHarness("dev_openbot");
 const stagingHarness = makeHarness("staging");
 const attachHarness = makeHarness("dev_openbot");
@@ -26,11 +32,13 @@ const attachHarness = makeHarness("dev_openbot");
 devHarness.test(
   "deploys assets, Hyperdrive, queues, and StateWorker on a dev stage and destroys cleanly",
   Effect.gen(function* () {
-    const stack = makeMeltiplyStack(inMemoryState(), defaultMeltiplyStackConfig, () => Effect.void);
+    const stack = makeMeltiplyStack(inMemoryState(), testStackConfig, () => Effect.void);
     const output = yield* devHarness.deploy(stack, { stage: "dev_openbot" });
     try {
       expect(output.stage).toBe("dev_openbot");
       expect(output.stateWorker.workerName).toBe("meltiply-state-dev_openbot");
+      expect(output.automationWorker.workerName).toBe("meltiply-automation-dev_openbot");
+      expect(output.automationWorker.crons).toEqual(["0 * * * *", "0 0 * * *"]);
       expect(output.hyperdrive.authenticated.caching.disabled).toBe(true);
       expect(output.hyperdrive.system.caching.disabled).toBe(true);
       expect(output.hyperdrive.authenticated.originConnectionLimit).toBe(20);
@@ -65,11 +73,12 @@ devHarness.test(
 stagingHarness.test(
   "staging deploy uses managed names and staging destroy exercises retained assets and queues",
   Effect.gen(function* () {
-    const stack = makeMeltiplyStack(inMemoryState(), defaultMeltiplyStackConfig, () => Effect.void);
+    const stack = makeMeltiplyStack(inMemoryState(), testStackConfig, () => Effect.void);
     const output = yield* stagingHarness.deploy(stack, { stage: "staging" });
     try {
       expect(output.stage).toBe("staging");
       expect(output.stateWorker.workerName).toBe("meltiply-state");
+      expect(output.automationWorker.workerName).toBe("meltiply-automation");
     } finally {
       yield* stagingHarness.destroy(stack, { stage: "staging" });
     }
@@ -83,7 +92,7 @@ attachHarness.test(
     const stack = makeMeltiplyStack(
       inMemoryState(),
       {
-        ...defaultMeltiplyStackConfig,
+        ...testStackConfig,
         queues: { attachConsumers: true, deliveryPaused: true },
       },
       () => Effect.void,

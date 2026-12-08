@@ -11,8 +11,10 @@ import {
   automationWorkerResource,
   defaultAutomationWorkerConfig,
   mediaProcessorName,
+  replyWorkflowName,
   type AutomationWorkerConfig,
 } from "./automation-worker";
+import { cloudflareDnsNamePattern } from "./dns-stage";
 import { hyperdriveConnectionResources, type HyperdriveUrls } from "./hyperdrive";
 import { attachWorkerConsumers, queueResources } from "./queues";
 import { defaultMeltiplyStackConfig, makeMeltiplyStack, meltiplyProviders } from "./stack";
@@ -123,20 +125,50 @@ const wireBindingType = (node: unknown, name: string) => {
     : undefined;
 };
 
-test("automation worker and media processor names match managed environment conventions", () => {
+test("automation worker, media processor, and workflow names are DNS-safe and collision-free", () => {
   expect(automationWorkerName(parseStageName("staging"))).toBe("meltiply-automation");
   expect(automationWorkerName(parseStageName("production"))).toBe("meltiply-automation-production");
-  expect(automationWorkerName(parseStageName("dev_openbot"))).toBe(
-    "meltiply-automation-dev_openbot",
-  );
   expect(automationWorkerName(parseStageName("pr-123"))).toBe("meltiply-automation-pr-123");
   expect(mediaProcessorName(parseStageName("staging"))).toBe("meltiply-media-processor");
   expect(mediaProcessorName(parseStageName("production"))).toBe(
     "meltiply-media-processor-production",
   );
-  expect(mediaProcessorName(parseStageName("dev_openbot"))).toBe(
-    "meltiply-media-processor-dev_openbot",
-  );
+  expect(mediaProcessorName(parseStageName("pr-123"))).toBe("meltiply-media-processor-pr-123");
+  expect(replyWorkflowName(parseStageName("staging"))).toBe("meltiply-reply-staging");
+  expect(replyWorkflowName(parseStageName("production"))).toBe("meltiply-reply-production");
+  expect(replyWorkflowName(parseStageName("pr-123"))).toBe("meltiply-reply-pr-123");
+
+  const devOpenbot = parseStageName("dev_openbot");
+  const devWorker = automationWorkerName(devOpenbot);
+  const devContainer = mediaProcessorName(devOpenbot);
+  const devWorkflow = replyWorkflowName(devOpenbot);
+  expect(devWorker).toMatch(/^meltiply-automation-dev-openbot-[0-9a-f]{8}$/);
+  expect(devContainer).toMatch(/^meltiply-media-processor-dev-openbot-[0-9a-f]{8}$/);
+  expect(devWorkflow).toMatch(/^meltiply-reply-dev-openbot-[0-9a-f]{8}$/);
+
+  const devUnderscore = parseStageName("dev_a_b");
+  const devHyphen = parseStageName("dev_a-b");
+  expect(automationWorkerName(devUnderscore)).not.toBe(automationWorkerName(devHyphen));
+  expect(mediaProcessorName(devUnderscore)).not.toBe(mediaProcessorName(devHyphen));
+  expect(replyWorkflowName(devUnderscore)).not.toBe(replyWorkflowName(devHyphen));
+
+  const devLongOne = parseStageName("dev_aaaaaaaaaaaaaaaaaaaa_1");
+  const devLongTwo = parseStageName("dev_aaaaaaaaaaaaaaaaaaaa_2");
+  expect(automationWorkerName(devLongOne)).not.toBe(automationWorkerName(devLongTwo));
+  expect(mediaProcessorName(devLongOne)).not.toBe(mediaProcessorName(devLongTwo));
+  expect(replyWorkflowName(devLongOne)).not.toBe(replyWorkflowName(devLongTwo));
+
+  for (const stage of [devOpenbot, devUnderscore, devHyphen, devLongOne, devLongTwo]) {
+    for (const candidate of [
+      automationWorkerName(stage),
+      mediaProcessorName(stage),
+      replyWorkflowName(stage),
+    ]) {
+      expect(candidate).toMatch(cloudflareDnsNamePattern);
+      expect(candidate).not.toContain("_");
+      expect(candidate.length).toBeLessThanOrEqual(63);
+    }
+  }
 });
 
 harness.test.provider(
@@ -147,7 +179,8 @@ harness.test.provider(
       const automationNode = plan.resources["AutomationWorker"];
       expect(automationNode?.action).toBe("create");
       const props = propsOf(automationNode);
-      expect(props.name).toBe("meltiply-automation-dev_openbot");
+      const expectedStage = parseStageName(stageName);
+      expect(props.name).toBe(automationWorkerName(expectedStage));
       expect(props.crons).toEqual(["0 * * * *", "0 0 * * *"]);
       expect(props.limits).toEqual({ cpuMs: 300000 });
       expect(props.dev).toEqual({ mode: "external" });
@@ -165,7 +198,7 @@ harness.test.provider(
       expect(env.REPLY_WORKFLOW).toMatchObject({
         kind: "Cloudflare.Workflow",
         className: "ReplyWorkflow",
-        workflowName: "meltiply-reply-dev_openbot",
+        workflowName: replyWorkflowName(expectedStage),
       });
       expect(env.MEDIA_PROCESSOR).toMatchObject({
         "~alchemy/Container/ClassName": "MediaProcessorContainer",
@@ -233,7 +266,7 @@ harness.test.provider(
       expect(containerNode?.action).toBe("create");
       const containerProps = propsOf(containerNode);
       expect(containerProps).toMatchObject({
-        name: "meltiply-media-processor-dev_openbot",
+        name: mediaProcessorName(expectedStage),
         className: "MediaProcessorContainer",
         dockerfile: "Dockerfile",
         instanceType: "standard-3",
@@ -372,6 +405,82 @@ harness.test.provider(
   { timeout: 30_000 },
 );
 
+harness.test.provider(
+  "accepted providers fail plan construction when required client ids or base flags are missing",
+  (stack) =>
+    Effect.gen(function* () {
+      const cases = [
+        {
+          label: "Facebook",
+          acceptance: { facebook: true },
+          clientIds: {},
+        },
+        {
+          label: "Facebook",
+          acceptance: { facebook: true },
+          clientIds: { facebook: "   " },
+        },
+        {
+          label: "Instagram",
+          acceptance: { instagram: true },
+          clientIds: {},
+        },
+        {
+          label: "Threads",
+          acceptance: { threads: true },
+          clientIds: {},
+        },
+        {
+          label: "TikTok",
+          acceptance: { tiktok: true },
+          clientIds: {},
+        },
+        {
+          label: "YouTube",
+          acceptance: { youtube: true },
+          clientIds: {},
+        },
+      ] as const;
+
+      for (const entry of cases) {
+        const config = {
+          ...externalTestConfig,
+          providerAcceptance: {
+            ...externalTestConfig.providerAcceptance,
+            ...entry.acceptance,
+          },
+          providerClientIds: entry.clientIds,
+        } satisfies AutomationWorkerConfig;
+        const exit = yield* Effect.exit(planForTest(stack, automationProgram(config)));
+        expect(exit._tag).toBe("Failure");
+        if (exit._tag === "Failure") {
+          expect(String(exit.cause)).toContain(
+            `accepted ${entry.label} provider configuration is incomplete`,
+          );
+        }
+      }
+
+      const badEngagement = {
+        ...externalTestConfig,
+        providerAcceptance: {
+          ...externalTestConfig.providerAcceptance,
+          instagramEngagement: true,
+        },
+        providerClientIds: { instagram: "instagram-client" },
+      } satisfies AutomationWorkerConfig;
+      const engagementExit = yield* Effect.exit(
+        planForTest(stack, automationProgram(badEngagement)),
+      );
+      expect(engagementExit._tag).toBe("Failure");
+      if (engagementExit._tag === "Failure") {
+        expect(String(engagementExit.cause)).toContain(
+          "INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED requires INSTAGRAM_LIVE_ACCEPTED",
+        );
+      }
+    }),
+  { timeout: 30_000 },
+);
+
 harness.test(
   "deploys and destroys automation worker in memory without starting the container build",
   Effect.gen(function* () {
@@ -385,7 +494,10 @@ harness.test(
     );
     const output = yield* harness.deploy(stack, { stage: stageName });
     try {
-      expect(output.automationWorker.workerName).toBe("meltiply-automation-dev_openbot");
+      expect(output.automationWorker.workerName).toBe(
+        automationWorkerName(parseStageName(stageName)),
+      );
+      expect(output.automationWorker.workerName).toMatch(cloudflareDnsNamePattern);
       expect(output.automationWorker.crons).toEqual(["0 * * * *", "0 0 * * *"]);
       expect(output.automationWorker.url).toBeUndefined();
       expect(output.queues).toHaveLength(12);

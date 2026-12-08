@@ -114,19 +114,21 @@ The stack declares `AutomationWorker` (`workers/automation/src/index.ts`) after 
 topology and before optional worker queue consumers. It uses the shared compatibility and
 observability defaults, a 300000 ms CPU limit (`cpuMs` in Alchemy's typed API, `cpu_ms` on the
 Cloudflare wire), and the two cron triggers `0 * * * *` and `0 0 * * *`. Worker names are
-`meltiply-automation` on staging, `meltiply-automation-production` on production, and
-`meltiply-automation-<stage>` on ephemeral stages.
+`meltiply-automation` on staging, `meltiply-automation-production` on production,
+`meltiply-automation-pr-<n>` on pull-request stages, and a collision-free DNS-safe
+`meltiply-automation-dev-<owner>-<hash8>` name on development stages (matching Cloudflare's
+lowercase alphanumeric/hyphen limit).
 
 Its bindings mirror the release-rendered Wrangler contract:
 
 - `ASSETS` binds the assets bucket for R2 object storage and is omitted in S3 mode.
 - `DB_SYSTEM` binds only the system Hyperdrive configuration.
 - `MAIL` is a `SendEmail` binding restricted to the configured sender address.
-- `REPLY_WORKFLOW` is the `ReplyWorkflow` workflow named `meltiply-reply-<stage>`.
+- `REPLY_WORKFLOW` is the `ReplyWorkflow` workflow named `meltiply-reply-<dns-stage>`.
 - `MEDIA_PROCESSOR` binds a fleet-scheduled `Cloudflare.Container` directly. The application uses
   the `workers/automation/processor` Dockerfile, `instanceType: "standard-3"`,
   `maxInstances: 4`, and `schedulingPolicy: "default"`; it is named
-  `meltiply-media-processor` on staging and `meltiply-media-processor-<stage>` elsewhere.
+  `meltiply-media-processor` on staging and `meltiply-media-processor-<dns-stage>` elsewhere.
 - Twelve queue producer bindings use the exact release names (`ANALYTICS_QUEUE` through
   `TOKEN_REFRESH_QUEUE`) and bind the matching `#218` queue resources.
 
@@ -135,7 +137,8 @@ mail sender metadata, reporting flags, storage settings, TikTok media URL prefix
 acceptance flags, and configured provider client IDs. R2 mode derives `R2_ACCOUNT_ID` and
 `R2_BUCKET_NAME` from the managed bucket; S3 mode instead binds `OBJECT_STORAGE_PROVIDER` and the
 configured `S3_*` values. Instagram and Threads engagement acceptance require the corresponding
-primary provider acceptance flag.
+primary provider acceptance flag, and every accepted provider validates both its non-empty client ID
+and non-empty client secret during plan construction before any Cloudflare changes occur.
 
 Secrets are read with `Config.Redacted` and therefore deploy as `secret_text`: the token encryption
 key, the active R2 or S3 credential pair, and provider secrets for accepted providers. Offline and

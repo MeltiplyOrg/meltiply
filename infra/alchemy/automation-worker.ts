@@ -6,6 +6,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
+import { dnsStageSuffix } from "./dns-stage";
 import type { WorkloadName, WorkloadQueueTopology } from "./queues";
 import type { ParsedStage } from "./stages";
 import {
@@ -80,13 +81,17 @@ export const defaultAutomationWorkerConfig: AutomationWorkerConfig = {
 export function automationWorkerName(stage: ParsedStage) {
   if (stage.kind === "staging") return "meltiply-automation";
   if (stage.kind === "production") return "meltiply-automation-production";
-  return `meltiply-automation-${stage.stage}`;
+  return `meltiply-automation-${dnsStageSuffix(stage)}`;
 }
 
 export function mediaProcessorName(stage: ParsedStage) {
   return stage.kind === "staging"
     ? "meltiply-media-processor"
-    : `meltiply-media-processor-${stage.stage}`;
+    : `meltiply-media-processor-${dnsStageSuffix(stage)}`;
+}
+
+export function replyWorkflowName(stage: ParsedStage) {
+  return `meltiply-reply-${dnsStageSuffix(stage)}`;
 }
 
 const secretValue = (name: string, fallback: string, dev: boolean) =>
@@ -98,6 +103,25 @@ const queueFor = (queues: readonly WorkloadQueueTopology[], workload: WorkloadNa
   const topology = queues.find((entry) => entry.workload === workload);
   if (!topology) throw new TypeError(`missing queue topology for ${workload}`);
   return topology.queue;
+};
+
+const assertAcceptedProviderClientId = (
+  accepted: boolean,
+  clientId: string | undefined,
+  label: string,
+) => {
+  if (accepted && !clientId?.trim()) {
+    throw new TypeError(`accepted ${label} provider configuration is incomplete`);
+  }
+};
+
+const assertAcceptedProviderSecret = (
+  secret: Redacted.Redacted<string> | undefined,
+  label: string,
+) => {
+  if (secret === undefined || Redacted.value(secret).trim().length === 0) {
+    throw new TypeError(`accepted ${label} provider configuration is incomplete`);
+  }
 };
 
 export function automationWorkerResource(
@@ -119,6 +143,26 @@ export function automationWorkerResource(
     if (config.providerAcceptance.threadsEngagement && !config.providerAcceptance.threads) {
       throw new TypeError("THREADS_ENGAGEMENT_LIVE_ACCEPTED requires THREADS_LIVE_ACCEPTED");
     }
+    const facebookAccepted = config.providerAcceptance.facebook;
+    const instagramAccepted =
+      config.providerAcceptance.instagram || config.providerAcceptance.instagramEngagement;
+    const threadsAccepted =
+      config.providerAcceptance.threads || config.providerAcceptance.threadsEngagement;
+    const tiktokAccepted = config.providerAcceptance.tiktok;
+    const youtubeAccepted = config.providerAcceptance.youtube;
+    assertAcceptedProviderClientId(facebookAccepted, config.providerClientIds.facebook, "Facebook");
+    assertAcceptedProviderClientId(
+      instagramAccepted,
+      config.providerClientIds.instagram,
+      "Instagram",
+    );
+    assertAcceptedProviderClientId(threadsAccepted, config.providerClientIds.threads, "Threads");
+    assertAcceptedProviderClientId(tiktokAccepted, config.providerClientIds.tiktok, "TikTok");
+    assertAcceptedProviderClientId(
+      youtubeAccepted,
+      config.providerClientIds.youtubeShorts,
+      "YouTube",
+    );
     const tokenEncryptionKey = yield* secretValue(
       "TOKEN_ENCRYPTION_KEY",
       "0123456789abcdef0123456789abcdef",
@@ -136,39 +180,38 @@ export function automationWorkerResource(
     const s3SecretAccessKey = useS3
       ? yield* secretValue("S3_SECRET_ACCESS_KEY", "local-s3-secret-access-key", dependencies.dev)
       : undefined;
-    const facebookClientSecret = config.providerAcceptance.facebook
+    const facebookClientSecret = facebookAccepted
       ? yield* secretValue(
           "FACEBOOK_CLIENT_SECRET",
           "local-facebook-client-secret",
           dependencies.dev,
         )
       : undefined;
-    const instagramClientSecret =
-      config.providerAcceptance.instagram || config.providerAcceptance.instagramEngagement
-        ? yield* secretValue(
-            "INSTAGRAM_CLIENT_SECRET",
-            "local-instagram-client-secret",
-            dependencies.dev,
-          )
-        : undefined;
-    const threadsClientSecret =
-      config.providerAcceptance.threads || config.providerAcceptance.threadsEngagement
-        ? yield* secretValue(
-            "THREADS_CLIENT_SECRET",
-            "local-threads-client-secret",
-            dependencies.dev,
-          )
-        : undefined;
-    const tiktokClientSecret = config.providerAcceptance.tiktok
+    const instagramClientSecret = instagramAccepted
+      ? yield* secretValue(
+          "INSTAGRAM_CLIENT_SECRET",
+          "local-instagram-client-secret",
+          dependencies.dev,
+        )
+      : undefined;
+    const threadsClientSecret = threadsAccepted
+      ? yield* secretValue("THREADS_CLIENT_SECRET", "local-threads-client-secret", dependencies.dev)
+      : undefined;
+    const tiktokClientSecret = tiktokAccepted
       ? yield* secretValue("TIKTOK_CLIENT_SECRET", "local-tiktok-client-secret", dependencies.dev)
       : undefined;
-    const youtubeShortsClientSecret = config.providerAcceptance.youtube
+    const youtubeShortsClientSecret = youtubeAccepted
       ? yield* secretValue(
           "YOUTUBE_SHORTS_CLIENT_SECRET",
           "local-youtube-client-secret",
           dependencies.dev,
         )
       : undefined;
+    if (facebookAccepted) assertAcceptedProviderSecret(facebookClientSecret, "Facebook");
+    if (instagramAccepted) assertAcceptedProviderSecret(instagramClientSecret, "Instagram");
+    if (threadsAccepted) assertAcceptedProviderSecret(threadsClientSecret, "Threads");
+    if (tiktokAccepted) assertAcceptedProviderSecret(tiktokClientSecret, "TikTok");
+    if (youtubeAccepted) assertAcceptedProviderSecret(youtubeShortsClientSecret, "YouTube");
     const mail = yield* Cloudflare.Email.SendEmail("MAIL", {
       allowedSenderAddresses: [config.mailFromAddress],
     });
@@ -265,7 +308,7 @@ export function automationWorkerResource(
         MAIL: mail,
         REPLY_WORKFLOW: Cloudflare.Workflow("REPLY_WORKFLOW", {
           className: "ReplyWorkflow",
-          workflowName: `meltiply-reply-${stage.stage}`,
+          workflowName: replyWorkflowName(stage),
         }),
         MEDIA_PROCESSOR: Cloudflare.Container("MediaProcessorContainer", {
           name: mediaProcessorName(stage),

@@ -202,9 +202,13 @@ Set `APP_URL` in the deploy environment. Both sites read it while building, and
 the public site links to `https://app.meltiply.com` without it. An Alchemy build
 ignores a loopback `APP_URL`, so the deployed app uses its own origin.
 
-`alchemy dev` cannot start these Workers yet: its pinned local runtime predates
-their `2026-11-29` compatibility date. Use `bun run --filter frontend-app dev`
-and `bun run --filter frontend-public dev` for local work.
+The stack cannot run them under `alchemy dev` until it includes them. Use
+`bun run --filter frontend-app dev` and `bun run --filter frontend-public dev` for
+local work.
+
+Keep the `meltiply:unbundled-node-prerender` plugin in
+`frontend/public/astro.config.mjs`. Without it, `alchemy dev` can start with every
+public page blank.
 
 ## Offline verification
 

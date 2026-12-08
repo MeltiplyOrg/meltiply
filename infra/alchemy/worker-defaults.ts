@@ -25,3 +25,9 @@ export function ephemeralWorkersDev(stage: ParsedStage) {
     ? { enabled: true, previewsEnabled: false }
     : false;
 }
+
+export function apiWorkersDev(stage: ParsedStage) {
+  return stage.kind === "development" || stage.kind === "pull-request"
+    ? { enabled: true, previewsEnabled: false }
+    : { enabled: false, previewsEnabled: true };
+}

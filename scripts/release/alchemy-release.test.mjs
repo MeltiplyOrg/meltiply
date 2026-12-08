@@ -98,7 +98,7 @@ test("deployment environment wires gradual rollout, domain attachment, consumers
   );
 });
 
-function githubFetch({ approvals, environment }) {
+function githubFetch({ approvals, branchPolicies = masterBranchPolicies, environment }) {
   return async (url) => {
     const path = url.pathname;
     if (
@@ -108,6 +108,9 @@ function githubFetch({ approvals, environment }) {
     ) {
       return new Response(JSON.stringify(environment ?? {}), { status: 200 });
     }
+    if (path.endsWith("/deployment-branch-policies")) {
+      return new Response(JSON.stringify(branchPolicies), { status: 200 });
+    }
     if (path.includes("/approvals")) {
       return new Response(JSON.stringify(approvals ?? []), { status: 200 });
     }
@@ -115,11 +118,16 @@ function githubFetch({ approvals, environment }) {
   };
 }
 
+const masterBranchPolicies = {
+  total_count: 1,
+  branch_policies: [{ name: "master", type: "branch" }],
+};
+
 const protectedEnvironment = {
   name: "staging",
   deployment_branch_policy: {
-    protected_branches: true,
-    custom_branch_policies: false,
+    protected_branches: false,
+    custom_branch_policies: true,
   },
   protection_rules: [
     {
@@ -162,6 +170,7 @@ test("GitHub approval evidence records real protection and approver metadata", a
     assert.deepEqual(approval.actors, ["actual-reviewer"]);
     assert.equal(approval.protection.required_reviewers, true);
     assert.equal(approval.protection.prevent_self_review, true);
+    assert.equal(approval.protection.deployment_branch_restriction, "master");
     assert.equal("actor" in approval, false);
     const persisted = JSON.parse(
       await readFile(path.join(outDir, "alchemy-approval.json"), "utf8"),
@@ -220,24 +229,20 @@ test("GitHub approval evidence fails closed without protection, approval, or the
 });
 
 test("GitHub environment protection requires self-review prevention and branch restriction", () => {
-  assert.deepEqual(assertRequiredReviewerProtection(protectedEnvironment, "staging"), {
-    deployment_branch_restriction: "protected_branches",
-    prevent_self_review: true,
-    reviewer_count: 1,
-    required_reviewers: true,
-  });
-
-  const customMaster = {
-    ...protectedEnvironment,
-    deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
-  };
-  assert.equal(
-    assertRequiredReviewerProtection(customMaster, "staging", {
-      total_count: 1,
-      branch_policies: [{ name: "master", type: "branch" }],
-    }).deployment_branch_restriction,
-    "master",
+  assert.deepEqual(
+    assertRequiredReviewerProtection(protectedEnvironment, "staging", masterBranchPolicies),
+    {
+      deployment_branch_restriction: "master",
+      prevent_self_review: true,
+      reviewer_count: 1,
+      required_reviewers: true,
+    },
   );
+
+  const protectedBranchesOnly = {
+    ...protectedEnvironment,
+    deployment_branch_policy: { protected_branches: true, custom_branch_policies: false },
+  };
 
   for (const [payload, branchPolicies, pattern] of [
     [
@@ -250,19 +255,20 @@ test("GitHub environment protection requires self-review prevention and branch r
       undefined,
       /self-review/,
     ],
+    [protectedBranchesOnly, undefined, /protected-branches mode is not sufficient/],
     [
       { ...protectedEnvironment, deployment_branch_policy: null },
       undefined,
       /deployment branch restriction/,
     ],
-    [customMaster, undefined, /custom deployment branches/],
+    [protectedEnvironment, undefined, /custom deployment branches/],
     [
-      customMaster,
+      protectedEnvironment,
       { total_count: 1, branch_policies: [{ name: "*", type: "branch" }] },
       /custom deployment branches/,
     ],
     [
-      customMaster,
+      protectedEnvironment,
       {
         total_count: 2,
         branch_policies: [
@@ -282,22 +288,15 @@ test("GitHub environment protection requires self-review prevention and branch r
 
 test("GitHub environment protection fetches and verifies the custom master branch policy", async () => {
   const calls = [];
-  const customEnvironment = {
-    ...protectedEnvironment,
-    deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
-  };
   const protection = await verifyGithubEnvironmentProtection({
     environmentName: "staging",
     fetchImpl: async (url) => {
       const target = new URL(url);
       calls.push(target.pathname);
       if (target.pathname.endsWith("/deployment-branch-policies")) {
-        return Response.json({
-          total_count: 1,
-          branch_policies: [{ name: "master", type: "branch" }],
-        });
+        return Response.json(masterBranchPolicies);
       }
-      return Response.json(customEnvironment);
+      return Response.json(protectedEnvironment);
     },
     repository: "MeltiplyOrg/meltiply",
     token: "workflow-token",
@@ -440,12 +439,15 @@ if [[ "$args" == *"/environments/pull-request"* ]]; then
       printf '%s\\n' '{"name":"pull-request","protection_rules":[],"deployment_branch_policy":null}'
       ;;
     missingprevent)
-      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false},"protection_rules":[{"type":"required_reviewers","prevent_self_review":false,"reviewers":[{"type":"User"}]}]}'
+      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},"protection_rules":[{"type":"required_reviewers","prevent_self_review":false,"reviewers":[{"type":"User"}]}]}'
       ;;
     emptyreviewer)
-      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[]}]}'
+      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[]}]}'
       ;;
-    validprotected)
+    validcustom)
+      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[{"type":"User"}]}]}'
+      ;;
+    protectedonly)
       printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[{"type":"User"}]}]}'
       ;;
     *)
@@ -493,9 +495,12 @@ exit 99
       assert.equal(result.status, 0, result.stderr);
       assert.match(output, /enabled=0/);
     }
-    const valid = await run("validprotected");
+    const valid = await run("validcustom");
     assert.equal(valid.result.status, 0, valid.result.stderr);
     assert.match(valid.output, /enabled=1/);
+    const protectedOnly = await run("protectedonly");
+    assert.notEqual(protectedOnly.result.status, 0);
+    assert.match(protectedOnly.result.stderr, /protected-branches mode is not sufficient/);
     const failure = await run("error");
     assert.notEqual(failure.result.status, 0);
     assert.match(failure.result.stderr, /environment protection lookup failed/);

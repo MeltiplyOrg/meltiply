@@ -67,8 +67,10 @@ export function assertDeploymentBranchRestriction(policy, branchPoliciesPayload)
   if (!policy) {
     throw new TypeError("GitHub environment has no deployment branch restriction");
   }
-  if (policy.protected_branches === true && policy.custom_branch_policies === false) {
-    return "protected_branches";
+  if (policy.protected_branches === true) {
+    throw new TypeError(
+      'GitHub environment must use a custom deployment branch policy exactly matching "master"; protected-branches mode is not sufficient',
+    );
   }
   if (policy.protected_branches === false && policy.custom_branch_policies === true) {
     if (!branchPoliciesPayload) {

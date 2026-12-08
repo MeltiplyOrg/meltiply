@@ -13,8 +13,10 @@ pull-request CI.
 used, a secret-free `protection` job reads the GitHub environment through the
 REST API and fails closed unless all three deployment controls are active:
 at least one required reviewer, prevention of self-review, and a deployment
-branch restriction. Use either protected branches only (with `master`
-protected) or a custom branch policy whose sole entry is exactly `master`. The
+branch restriction. Choose **Selected branches and tags** and configure exactly
+one branch policy: `master`. Do not choose **Protected branches only**; on a
+repository whose `master` branch is protected by rulesets rather than classic
+branch protection rules, that option can fail to restrict deployments. The
 selected `staging` or `production` environment must be configured with all
 three controls before any secret is stored in it.
 
@@ -76,9 +78,8 @@ configure all three controls:
 
 1. at least one required reviewer;
 2. prevention of self-review;
-3. deployment branches restricted either to protected branches only (with
-   `master` protected) or to a custom policy whose sole entry is exactly
-   `master`.
+3. deployment branches set to **Selected branches and tags** with exactly one
+   branch policy: `master`.
 
 The environment branch restriction is what enforces `master`-only execution of
 the secret-bearing jobs. The workflow preflight also verifies those settings

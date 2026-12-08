@@ -98,8 +98,11 @@ jobs:
               return 1
             }
             case "$policy" in
-              protected) return 0 ;;
               custom) ;;
+              protected)
+                echo 'The pull-request environment must use a custom deployment branch policy exactly matching "master"; protected-branches mode is not sufficient' >&2
+                return 1
+                ;;
               *)
                 echo "The pull-request environment has no valid deployment branch restriction" >&2
                 return 1

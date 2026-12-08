@@ -151,6 +151,28 @@ the exact container and binding metadata without starting workerd, and their dep
 uses the automation config's `localDevMode: "external"` test override so no Docker image build is
 invoked. Real `alchemy dev` keeps the default worker mode and may build the media processor image.
 
+## API Worker
+
+The stack declares `ApiWorker` (`workers/api/src/index.ts`) after `AutomationWorker` and
+`StateWorker`, and exports it as `apiWorker` for the later frontend layer. It uses the shared
+compatibility and observability defaults and a 30000 ms CPU limit (`cpuMs` in Alchemy's typed API,
+`cpu_ms` on the Cloudflare wire). Worker names are `meltiply-api` on staging,
+`meltiply-api-production` on production, `meltiply-api-pr-<n>` on pull-request stages, and a
+collision-free DNS-safe `meltiply-api-dev-<owner>-<hash8>` name on development stages. Ephemeral
+stages enable workers.dev without preview URLs; staging and production keep workers.dev disabled but
+enable preview URLs, matching the release-rendered API contract.
+
+Its bindings mirror the release-rendered Wrangler contract: `ASSETS` in R2 mode only, both
+`DB_AUTHENTICATED` and `DB_SYSTEM` Hyperdrive configurations, a restricted `MAIL` sender binding,
+the cross-script `OAUTH_STATE` Durable Object owned by `StateWorker`, and a default-entrypoint
+service binding `AUTOMATION` to `AutomationWorker`. Plain variables include the shared managed
+worker contract, canonical sorted comma-separated `ALLOWED_ORIGINS`, and the all-or-nothing operator
+Access triple (`ACCESS_POLICY_AUD`, `ACCESS_TEAM_DOMAIN`, `OPERATOR_HOSTNAME`). API secrets are read
+with `Config.Redacted` and lower to `secret_text`: `BETTER_AUTH_SECRET`, `AUTH_SETUP_SECRET`, the
+shared token-encryption and object-storage credentials, and accepted-provider secrets. Both auth
+secrets must be at least 32 characters. Offline and `alchemy dev` fallback secrets are local-only;
+live deploys require real environment variables.
+
 ## State Worker
 
 The stack declares `StateWorker` (`workers/state/src/index.ts`) with
@@ -183,7 +205,8 @@ validation, redaction of the test password, exact queue topology parity, both
 `attachConsumers` modes, DLQ pull consumers, mocked consumer-provider CRUD,
 diff, conflict, adoption, and idempotent-delete behavior, Automation Worker
 naming/bindings/crons/CPU limits, secret-to-`secret_text` lowering, consumer
-dependency ordering, and deploy/destroy without a Docker build.
+dependency ordering, API Worker bindings/secrets/invariants, API health from the in-memory local
+worker, and deploy/destroy without a Docker build.
 
 ## Deferred live Cloudflare verification
 

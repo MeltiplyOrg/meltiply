@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { apiWorkerResource, defaultApiWorkerConfig, type ApiWorkerConfig } from "./api-worker";
 import {
   automationWorkerResource,
   defaultAutomationWorkerConfig,
@@ -32,12 +33,14 @@ export type MeltiplyStackConfig = {
   readonly storage: StorageConfig;
   readonly queues: QueueTopologyConfig;
   readonly automation: AutomationWorkerConfig;
+  readonly api: ApiWorkerConfig;
 };
 
 export const defaultMeltiplyStackConfig = {
   storage: defaultStorageConfig,
   queues: defaultQueueTopologyConfig,
   automation: defaultAutomationWorkerConfig,
+  api: defaultApiWorkerConfig,
 } satisfies MeltiplyStackConfig;
 
 type VerifyDatabaseRoles = (
@@ -68,7 +71,23 @@ const foundation = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRole
       ? yield* attachWorkerConsumers(queueTopology, automationWorker.workerName)
       : queueTopology;
     const stateWorker = yield* stateWorkerResource(stage);
-    return { stage: stageName, assets, hyperdrive, queues, stateWorker, automationWorker };
+    const apiWorker = yield* apiWorkerResource(stage, {
+      assets,
+      automationWorker,
+      hyperdrive,
+      stateWorker,
+      config: config.api,
+      dev,
+    });
+    return {
+      stage: stageName,
+      assets,
+      hyperdrive,
+      queues,
+      stateWorker,
+      automationWorker,
+      apiWorker,
+    };
   });
 
 export const meltiplyProviders = QueueConsumerProvider.pipe(

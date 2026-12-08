@@ -3,10 +3,10 @@ import * as Test from "@alchemy.run/test/Bun";
 import { inMemoryState } from "alchemy";
 import * as Effect from "effect/Effect";
 
+import { defaultApiWorkerConfig, apiWorkerName } from "./api-worker";
 import { automationWorkerName, defaultAutomationWorkerConfig } from "./automation-worker";
-import { cloudflareDnsNamePattern } from "./dns-stage";
-import { defaultMeltiplyStackConfig, makeMeltiplyStack, meltiplyProviders } from "./stack";
 import { parseStageName } from "./stages";
+import { defaultMeltiplyStackConfig, makeMeltiplyStack, meltiplyProviders } from "./stack";
 
 process.env.MELTIPLY_AUTHENTICATED_DATABASE_URL =
   "postgres://meltiply_rls:test-secret-password@db.example.com:5432/meltiply";
@@ -25,6 +25,7 @@ const makeHarness = (stage: string) =>
 const testStackConfig = {
   ...defaultMeltiplyStackConfig,
   automation: { ...defaultAutomationWorkerConfig, localDevMode: "external" as const },
+  api: { ...defaultApiWorkerConfig, localDevMode: "external" as const },
 };
 
 const devHarness = makeHarness("dev_openbot");
@@ -39,10 +40,11 @@ devHarness.test(
     try {
       expect(output.stage).toBe("dev_openbot");
       expect(output.stateWorker.workerName).toBe("meltiply-state-dev_openbot");
-      const expectedAutomationWorker = automationWorkerName(parseStageName("dev_openbot"));
-      expect(output.automationWorker.workerName).toBe(expectedAutomationWorker);
-      expect(output.automationWorker.workerName).toMatch(cloudflareDnsNamePattern);
+      expect(output.automationWorker.workerName).toBe(
+        automationWorkerName(parseStageName("dev_openbot")),
+      );
       expect(output.automationWorker.crons).toEqual(["0 * * * *", "0 0 * * *"]);
+      expect(output.apiWorker.workerName).toBe(apiWorkerName(parseStageName("dev_openbot")));
       expect(output.hyperdrive.authenticated.caching.disabled).toBe(true);
       expect(output.hyperdrive.system.caching.disabled).toBe(true);
       expect(output.hyperdrive.authenticated.originConnectionLimit).toBe(20);
@@ -83,6 +85,7 @@ stagingHarness.test(
       expect(output.stage).toBe("staging");
       expect(output.stateWorker.workerName).toBe("meltiply-state");
       expect(output.automationWorker.workerName).toBe("meltiply-automation");
+      expect(output.apiWorker.workerName).toBe("meltiply-api");
     } finally {
       yield* stagingHarness.destroy(stack, { stage: "staging" });
     }
@@ -104,11 +107,11 @@ attachHarness.test(
     const output = yield* attachHarness.deploy(stack, { stage: "dev_openbot" });
     try {
       expect(output.queues).toHaveLength(12);
-      const expectedAutomationWorker = automationWorkerName(parseStageName("dev_openbot"));
       for (const workload of output.queues) {
         expect(workload.workerConsumer?.type).toBe("worker");
-        expect(workload.workerConsumer?.scriptName).toBe(expectedAutomationWorker);
-        expect(workload.workerConsumer?.scriptName).toBe(output.automationWorker.workerName);
+        expect(workload.workerConsumer?.scriptName).toBe(
+          automationWorkerName(parseStageName("dev_openbot")),
+        );
         expect(workload.workerConsumer?.deadLetterQueue).toBe(workload.dlq.queueName);
         expect(workload.workerConsumer?.settings).toEqual(workload.settings);
       }

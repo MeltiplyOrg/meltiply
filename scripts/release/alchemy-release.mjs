@@ -134,7 +134,8 @@ const approvalEvidenceSchema = z
     plan_digest: z.string().regex(digestPattern),
     protection: z
       .object({
-        prevent_self_review: z.boolean(),
+        deployment_branch_restriction: z.enum(["master", "protected_branches"]),
+        prevent_self_review: z.literal(true),
         required_reviewers: z.literal(true),
         reviewer_count: z.number().int().min(1),
       })

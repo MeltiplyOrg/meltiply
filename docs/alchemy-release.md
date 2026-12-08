@@ -11,10 +11,12 @@ pull-request CI.
 
 `.github/workflows/alchemy-release.yml` is manual-only. Before any secret is
 used, a secret-free `protection` job reads the GitHub environment through the
-REST API and fails closed unless it has an active `required_reviewers` rule.
-The selected `staging` or `production` environment must therefore exist and
-name at least one required reviewer before the workflow can run. Enable
-preventing self-review where the repository has more than one release operator.
+REST API and fails closed unless all three deployment controls are active:
+at least one required reviewer, prevention of self-review, and a deployment
+branch restriction. Use either protected branches only (with `master`
+protected) or a custom branch policy whose sole entry is exactly `master`. The
+selected `staging` or `production` environment must be configured with all
+three controls before any secret is stored in it.
 
 The protected flow is then:
 
@@ -66,30 +68,50 @@ Rollback is routing first, never database contraction:
 
 ## Pull request stages
 
-`pr-<n>` stages are opt-in and never run from pull-request-controlled workflow
-YAML. `.github/workflows/alchemy-pr-stages.yml` has only trusted control
-triggers:
+`pr-<n>` stages are opt-in. The shipped workflow file has only trusted control
+triggers, but that fact alone is not the security boundary: a branch can still
+add or edit workflow YAML. The boundary is the `pull-request` GitHub
+environment. Before storing any secret there, a repository administrator must
+configure all three controls:
 
-1. **Manual deploy or destroy.** An operator runs `workflow_dispatch` from the
-   trusted default branch with an action, a positive pull-request number, and
-   for deploy the reviewed 40-character head SHA. The secret-free preflight
-   reads the pull request through the GitHub API and fails closed unless it is
-   a same-repository open pull request whose current head exactly matches that
-   SHA and which still carries `alchemy-pr-stage`. It also reads the
-   `pull-request` environment and fails closed unless active
-   `required_reviewers` protection exists. The environment must be configured
-   manually in GitHub with at least one required reviewer; enable preventing
-   self-review where possible.
+1. at least one required reviewer;
+2. prevention of self-review;
+3. deployment branches restricted either to protected branches only (with
+   `master` protected) or to a custom policy whose sole entry is exactly
+   `master`.
+
+The environment branch restriction is what enforces `master`-only execution of
+the secret-bearing jobs. The workflow preflight also verifies those settings
+through the GitHub API and fails closed when they are absent or incomplete.
+
+The trusted control paths are:
+
+1. **Manual deploy or destroy.** An operator runs `workflow_dispatch` from
+   `master` with an action, a positive pull-request number, and for deploy the
+   reviewed 40-character head SHA. The secret-free preflight reads the pull
+   request through the GitHub API and fails closed unless it is a
+   same-repository open pull request whose current head exactly matches that
+   SHA and which still carries `alchemy-pr-stage`. The deploy job has
+   `cache-mode: none`, so approved pull-request code cannot restore or poison
+   the shared `master` Actions cache.
 2. **Trusted teardown.** `pull_request_target` listens only for `closed` and
-   for removal of `alchemy-pr-stage`. That workflow definition comes from the
-   default branch. It never deploys and never checks out pull-request code.
-   When the protected `pull-request` environment is configured, the destroy
-   job checks out only the trusted default branch and destroys exactly
-   `pr-<n>`. When that protection is not configured, teardown skips cleanly so
-   ordinary pull-request closes do not fail on repositories that do not use
-   optional stages; an operator can still run manual destroy after configuring
-   protection. Missing Cloudflare credentials inside the protected environment
-   also produce a skipped, successful destroy rather than a false failure.
+   for removal of `alchemy-pr-stage`. That workflow definition comes from
+   `master`. It never deploys and never checks out pull-request code. When the
+   protected `pull-request` environment is configured, the destroy job checks
+   out only `master` and destroys exactly `pr-<n>`. Teardown skips cleanly
+   only when the environment does not exist or has no non-empty reviewer rule;
+   API failures and incomplete protection fail loudly. Missing Cloudflare
+   credentials inside the protected environment produce a skipped, successful
+   destroy rather than a false failure.
+
+GitHub may block `pull_request_target` on public repositories under the
+default Actions event policy. A repository administrator should allow
+`pull_request_target` specifically for
+`.github/workflows/alchemy-pr-stages.yml` under **Settings > Actions >
+Policies**. This is safe for this workflow because automatic teardown executes
+only trusted `master` code and never checks out the pull request. If the
+policy is not in place, use manual `workflow_dispatch` with `action: destroy`
+as the fallback teardown path.
 
 Only the manual deploy job checks out untrusted pull-request code, and it does
 so only after the protected environment approval. Before installing or

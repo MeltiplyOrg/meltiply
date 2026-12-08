@@ -117,7 +117,7 @@ jobs:
     name: Smoke production Compose (${{ matrix.platform.arch }})
     needs: build
     runs-on: ${{ matrix.platform.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

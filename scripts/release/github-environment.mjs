@@ -8,6 +8,12 @@ const maximumResponseBytes = 256 * 1024;
 
 const environmentSchema = z
   .object({
+    deployment_branch_policy: z
+      .object({
+        custom_branch_policies: z.boolean(),
+        protected_branches: z.boolean(),
+      })
+      .nullish(),
     name: z.string().min(1),
     protection_rules: z.array(z.looseObject({ type: z.string() })),
   })
@@ -20,6 +26,18 @@ const reviewerRuleSchema = z
     type: z.literal("required_reviewers"),
   })
   .loose();
+
+const deploymentBranchPoliciesSchema = z.object({
+  branch_policies: z.array(
+    z
+      .object({
+        name: z.string().min(1),
+        type: z.enum(["branch", "tag"]).optional(),
+      })
+      .loose(),
+  ),
+  total_count: z.number().int().min(0),
+});
 
 const approvalSchema = z.array(
   z
@@ -45,7 +63,36 @@ function validateEnvironmentName(environmentName) {
   return environmentName;
 }
 
-export function assertRequiredReviewerProtection(payload, environmentName) {
+export function assertDeploymentBranchRestriction(policy, branchPoliciesPayload) {
+  if (!policy) {
+    throw new TypeError("GitHub environment has no deployment branch restriction");
+  }
+  if (policy.protected_branches === true && policy.custom_branch_policies === false) {
+    return "protected_branches";
+  }
+  if (policy.protected_branches === false && policy.custom_branch_policies === true) {
+    if (!branchPoliciesPayload) {
+      throw new TypeError(
+        'GitHub environment custom deployment branches must be exactly the "master" branch',
+      );
+    }
+    const policies = deploymentBranchPoliciesSchema.parse(branchPoliciesPayload);
+    const branchRules = policies.branch_policies.filter((rule) => rule.type !== "tag");
+    if (
+      policies.total_count !== 1 ||
+      branchRules.length !== 1 ||
+      branchRules[0].name !== "master"
+    ) {
+      throw new TypeError(
+        'GitHub environment custom deployment branches must be exactly the "master" branch',
+      );
+    }
+    return "master";
+  }
+  throw new TypeError("GitHub environment deployment branch restriction is inconsistent");
+}
+
+export function assertRequiredReviewerProtection(payload, environmentName, branchPoliciesPayload) {
   validateEnvironmentName(environmentName);
   const environment = environmentSchema.parse(payload);
   if (environment.name !== environmentName) {
@@ -56,8 +103,18 @@ export function assertRequiredReviewerProtection(payload, environmentName) {
     throw new TypeError(`GitHub environment ${environmentName} has no required-reviewer rule`);
   }
   const rule = reviewerRuleSchema.parse(rules[0]);
+  if (rule.prevent_self_review !== true) {
+    throw new TypeError(
+      `GitHub environment ${environmentName} does not prevent deployment self-review`,
+    );
+  }
+  const deployment_branch_restriction = assertDeploymentBranchRestriction(
+    environment.deployment_branch_policy,
+    branchPoliciesPayload,
+  );
   return {
-    prevent_self_review: rule.prevent_self_review === true,
+    deployment_branch_restriction,
+    prevent_self_review: true,
     reviewer_count: rule.reviewers.length,
     required_reviewers: true,
   };
@@ -116,7 +173,16 @@ export async function verifyGithubEnvironmentProtection({
     pathname: `/repos/${repository}/environments/${encoded}`,
     token,
   });
-  return assertRequiredReviewerProtection(payload, environmentName);
+  const environment = environmentSchema.parse(payload);
+  const branchPolicies =
+    environment.deployment_branch_policy?.custom_branch_policies === true
+      ? await githubApi({
+          fetchImpl,
+          pathname: `/repos/${repository}/environments/${encoded}/deployment-branch-policies?per_page=100`,
+          token,
+        })
+      : undefined;
+  return assertRequiredReviewerProtection(payload, environmentName, branchPolicies);
 }
 
 export async function fetchGithubEnvironmentApproval({

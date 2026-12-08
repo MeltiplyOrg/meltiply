@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 
 import {
   buildAlchemyReleaseInput,
@@ -17,6 +18,10 @@ import {
   validatePullRequestStage,
   writeApprovalEvidence,
 } from "./alchemy-release.mjs";
+import {
+  assertRequiredReviewerProtection,
+  verifyGithubEnvironmentProtection,
+} from "./github-environment.mjs";
 
 const sha = "a".repeat(40);
 const digest = "b".repeat(64);
@@ -112,6 +117,10 @@ function githubFetch({ approvals, environment }) {
 
 const protectedEnvironment = {
   name: "staging",
+  deployment_branch_policy: {
+    protected_branches: true,
+    custom_branch_policies: false,
+  },
   protection_rules: [
     {
       type: "required_reviewers",
@@ -210,6 +219,108 @@ test("GitHub approval evidence fails closed without protection, approval, or the
   }
 });
 
+test("GitHub environment protection requires self-review prevention and branch restriction", () => {
+  assert.deepEqual(assertRequiredReviewerProtection(protectedEnvironment, "staging"), {
+    deployment_branch_restriction: "protected_branches",
+    prevent_self_review: true,
+    reviewer_count: 1,
+    required_reviewers: true,
+  });
+
+  const customMaster = {
+    ...protectedEnvironment,
+    deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+  };
+  assert.equal(
+    assertRequiredReviewerProtection(customMaster, "staging", {
+      total_count: 1,
+      branch_policies: [{ name: "master", type: "branch" }],
+    }).deployment_branch_restriction,
+    "master",
+  );
+
+  for (const [payload, branchPolicies, pattern] of [
+    [
+      {
+        ...protectedEnvironment,
+        protection_rules: [
+          { type: "required_reviewers", prevent_self_review: false, reviewers: [{ type: "User" }] },
+        ],
+      },
+      undefined,
+      /self-review/,
+    ],
+    [
+      { ...protectedEnvironment, deployment_branch_policy: null },
+      undefined,
+      /deployment branch restriction/,
+    ],
+    [customMaster, undefined, /custom deployment branches/],
+    [
+      customMaster,
+      { total_count: 1, branch_policies: [{ name: "*", type: "branch" }] },
+      /custom deployment branches/,
+    ],
+    [
+      customMaster,
+      {
+        total_count: 2,
+        branch_policies: [
+          { name: "master", type: "branch" },
+          { name: "feature", type: "branch" },
+        ],
+      },
+      /custom deployment branches/,
+    ],
+  ]) {
+    assert.throws(
+      () => assertRequiredReviewerProtection(payload, "staging", branchPolicies),
+      pattern,
+    );
+  }
+});
+
+test("GitHub environment protection fetches and verifies the custom master branch policy", async () => {
+  const calls = [];
+  const customEnvironment = {
+    ...protectedEnvironment,
+    deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+  };
+  const protection = await verifyGithubEnvironmentProtection({
+    environmentName: "staging",
+    fetchImpl: async (url) => {
+      const target = new URL(url);
+      calls.push(target.pathname);
+      if (target.pathname.endsWith("/deployment-branch-policies")) {
+        return Response.json({
+          total_count: 1,
+          branch_policies: [{ name: "master", type: "branch" }],
+        });
+      }
+      return Response.json(customEnvironment);
+    },
+    repository: "MeltiplyOrg/meltiply",
+    token: "workflow-token",
+  });
+  assert.equal(protection.deployment_branch_restriction, "master");
+  assert.deepEqual(calls, [
+    "/repos/MeltiplyOrg/meltiply/environments/staging",
+    "/repos/MeltiplyOrg/meltiply/environments/staging/deployment-branch-policies",
+  ]);
+});
+
+test("GitHub environment protection fails closed on non-404 API errors", async () => {
+  await assert.rejects(
+    verifyGithubEnvironmentProtection({
+      environmentName: "staging",
+      fetchImpl: async () => new Response("rate limited", { status: 500 }),
+      repository: "MeltiplyOrg/meltiply",
+      token: "workflow-token",
+    }),
+    /status 500/,
+  );
+});
+
 test("smoke accepts the health contract and requires the release commit at 100 percent", async () => {
   const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-smoke-"));
   try {
@@ -278,6 +389,128 @@ test("fresh plan revalidation accepts the reviewed digest and rejects drift", as
   }
 });
 
+test("pull request teardown skips only missing protection and fails on API errors", async () => {
+  const workflow = await readFile(
+    new URL("../../.github/workflows/alchemy-pr-stages.yml", import.meta.url),
+    "utf8",
+  );
+  const runMarker = "        run: |";
+  const start = workflow.indexOf(runMarker);
+  const end = workflow.indexOf("\n\n  stage:", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const embedded = workflow
+    .slice(start + runMarker.length, end)
+    .split("\n")
+    .map((line) => line.replace(/^          /, ""))
+    .join("\n");
+  assert.match(embedded, /protection_active\(\)/);
+
+  const directory = await mkdtemp(path.join(tmpdir(), "alchemy-preflight-"));
+  try {
+    const script = path.join(directory, "preflight.sh");
+    const bin = path.join(directory, "bin");
+    const fakeGh = path.join(bin, "gh");
+    await mkdir(bin, { recursive: true });
+    await writeFile(script, embedded, { mode: 0o700 });
+    await writeFile(
+      fakeGh,
+      `#!/usr/bin/env bash
+set -euo pipefail
+args="$*"
+if [[ "$args" == *"/pulls/229"* ]]; then
+  printf '%s\\n' 'MeltiplyOrg/meltiply'
+  exit 0
+fi
+if [[ "$args" == *"/environments/pull-request/deployment-branch-policies"* ]]; then
+  printf '%s\\n' '{"total_count":1,"branch_policies":[{"name":"master","type":"branch"}]}'
+  exit 0
+fi
+if [[ "$args" == *"/environments/pull-request"* ]]; then
+  case "$MODE" in
+    missing)
+      echo 'gh: Not Found (HTTP 404)' >&2
+      exit 1
+      ;;
+    error)
+      echo 'gh: server failure (HTTP 500)' >&2
+      exit 1
+      ;;
+    unprotected)
+      printf '%s\\n' '{"name":"pull-request","protection_rules":[],"deployment_branch_policy":null}'
+      ;;
+    missingprevent)
+      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false},"protection_rules":[{"type":"required_reviewers","prevent_self_review":false,"reviewers":[{"type":"User"}]}]}'
+      ;;
+    emptyreviewer)
+      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[]}]}'
+      ;;
+    validprotected)
+      printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":true,"custom_branch_policies":false},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[{"type":"User"}]}]}'
+      ;;
+    *)
+      echo "unexpected mode $MODE" >&2
+      exit 98
+      ;;
+  esac
+  exit 0
+fi
+echo "unexpected gh invocation: $args" >&2
+exit 99
+`,
+      { mode: 0o700 },
+    );
+    await chmod(script, 0o700);
+    await chmod(fakeGh, 0o700);
+
+    const run = async (mode) => {
+      const output = path.join(directory, `output-${mode}`);
+      const result = spawnSync("bash", [script], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          EVENT_ACTION: "closed",
+          EVENT_LABEL: "",
+          EVENT_NAME: "pull_request_target",
+          EVENT_NUMBER: "229",
+          GITHUB_OUTPUT: output,
+          GITHUB_REF_NAME: "master",
+          GITHUB_REPOSITORY: "MeltiplyOrg/meltiply",
+          GITHUB_TOKEN: "workflow-token",
+          INPUT_ACTION: "",
+          INPUT_HEAD_SHA: "",
+          INPUT_NUMBER: "",
+          MODE: mode,
+          PATH: `${bin}:${process.env.PATH}`,
+        },
+      });
+      const text = await readFile(output, "utf8").catch(() => "");
+      return { output: text, result };
+    };
+
+    for (const mode of ["missing", "unprotected"]) {
+      const { output, result } = await run(mode);
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(output, /enabled=0/);
+    }
+    const valid = await run("validprotected");
+    assert.equal(valid.result.status, 0, valid.result.stderr);
+    assert.match(valid.output, /enabled=1/);
+    const failure = await run("error");
+    assert.notEqual(failure.result.status, 0);
+    assert.match(failure.result.stderr, /environment protection lookup failed/);
+    assert.doesNotMatch(failure.output, /enabled=0/);
+    const selfReview = await run("missingprevent");
+    assert.notEqual(selfReview.result.status, 0);
+    assert.match(selfReview.result.stderr, /self-review/);
+    const emptyReviewer = await run("emptyreviewer");
+    assert.notEqual(emptyReviewer.result.status, 0);
+    assert.match(emptyReviewer.result.stderr, /required-reviewer rule is empty/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("pull request stage control uses trusted default-branch triggers only", async () => {
   const workflow = await readFile(
     new URL("../../.github/workflows/alchemy-pr-stages.yml", import.meta.url),
@@ -291,7 +524,10 @@ test("pull request stage control uses trusted default-branch triggers only", asy
   assert.match(workflow, /ref: \$\{\{ inputs\.head_sha \}\}/);
   assert.match(workflow, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.doesNotMatch(workflow, /ref: \$\{\{ github\.event\.pull_request\./);
-  assert.match(workflow, /required-reviewer protection/);
+  assert.match(workflow, /cache-mode: none/);
+  assert.match(workflow, /prevent_self_review/);
+  assert.match(workflow, /deployment-branch-policies/);
+  assert.match(workflow, /format\('-ignored-\{0\}', github\.run_id\)/);
 });
 
 test("pull request stages are canonical positive pr stages", () => {

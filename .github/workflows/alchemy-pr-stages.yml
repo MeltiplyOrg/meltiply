@@ -25,7 +25,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: alchemy-pr-stage-${{ github.event_name == 'workflow_dispatch' && inputs.pull_request_number || github.event.pull_request.number }}
+  group: alchemy-pr-stage-${{ github.event_name == 'workflow_dispatch' && inputs.pull_request_number || github.event.pull_request.number }}${{ github.event.action == 'unlabeled' && github.event.label.name != 'alchemy-pr-stage' && format('-ignored-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 env:
@@ -59,8 +59,64 @@ jobs:
           action=""
           number=""
           protection_active() {
-            local rules
-            rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/pull-request" --jq '[.protection_rules[] | select(.type == "required_reviewers" and ((.reviewers // []) | length > 0))] | length')" && [ "$rules" = "1" ]
+            local body branch_body error policy reviewer_count reviewer_rule_count
+            error="$(mktemp)"
+            if ! body="$(gh api "repos/${GITHUB_REPOSITORY}/environments/pull-request" 2>"$error")"; then
+              if grep -q '(HTTP 404)' "$error"; then
+                rm -f "$error"
+                return 2
+              fi
+              echo "GitHub environment protection lookup failed" >&2
+              cat "$error" >&2
+              rm -f "$error"
+              return 1
+            fi
+            rm -f "$error"
+            reviewer_rule_count="$(jq -e '[.protection_rules[] | select(.type == "required_reviewers")] | length' <<<"$body")" || {
+              echo "GitHub environment protection response was malformed" >&2
+              return 1
+            }
+            if [ "$reviewer_rule_count" = "0" ]; then return 2; fi
+            [ "$reviewer_rule_count" = "1" ] || {
+              echo "The pull-request environment has ambiguous required-reviewer rules" >&2
+              return 1
+            }
+            reviewer_count="$(jq -e '[.protection_rules[] | select(.type == "required_reviewers")][0].reviewers // [] | length' <<<"$body")" || {
+              echo "GitHub environment reviewer response was malformed" >&2
+              return 1
+            }
+            [ "$reviewer_count" != "0" ] || {
+              echo "The pull-request environment required-reviewer rule is empty" >&2
+              return 1
+            }
+            jq -e '[.protection_rules[] | select(.type == "required_reviewers")][0].prevent_self_review == true' <<<"$body" >/dev/null || {
+              echo "The pull-request environment does not prevent deployment self-review" >&2
+              return 1
+            }
+            policy="$(jq -er 'if .deployment_branch_policy == null then "missing" elif .deployment_branch_policy.protected_branches == true and .deployment_branch_policy.custom_branch_policies == false then "protected" elif .deployment_branch_policy.protected_branches == false and .deployment_branch_policy.custom_branch_policies == true then "custom" else "invalid" end' <<<"$body")" || {
+              echo "GitHub environment deployment branch policy response was malformed" >&2
+              return 1
+            }
+            case "$policy" in
+              protected) return 0 ;;
+              custom) ;;
+              *)
+                echo "The pull-request environment has no valid deployment branch restriction" >&2
+                return 1
+                ;;
+            esac
+            error="$(mktemp)"
+            if ! branch_body="$(gh api "repos/${GITHUB_REPOSITORY}/environments/pull-request/deployment-branch-policies?per_page=100" 2>"$error")"; then
+              echo "GitHub deployment branch policy lookup failed" >&2
+              cat "$error" >&2
+              rm -f "$error"
+              return 1
+            fi
+            rm -f "$error"
+            jq -e '.total_count == 1 and ([.branch_policies[] | select((.type // "branch") == "branch") | .name] == ["master"])' <<<"$branch_body" >/dev/null || {
+              echo 'The pull-request environment custom deployment branches must be exactly "master"' >&2
+              return 1
+            }
           }
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
@@ -78,17 +134,29 @@ jobs:
               [ "$head_sha" = "$INPUT_HEAD_SHA" ] || { echo "head_sha does not match the current pull request head" >&2; exit 1; }
               [ "$label_count" = "1" ] || { echo "PR stage deploy requires the alchemy-pr-stage label" >&2; exit 1; }
             fi
-            protection_active || { echo "The pull-request environment lacks active required-reviewer protection" >&2; exit 1; }
+            if ! protection_active; then
+              echo "The pull-request environment lacks complete reviewer, self-review, and branch protection" >&2
+              exit 1
+            fi
             enabled=1
           else
             action="destroy"
             number="$EVENT_NUMBER"
             if [ "$EVENT_ACTION" = "closed" ] || { [ "$EVENT_ACTION" = "unlabeled" ] && [ "$EVENT_LABEL" = "alchemy-pr-stage" ]; }; then
               head_repo="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" --jq '.head.repo.full_name')"
-              if [ "$head_repo" = "$GITHUB_REPOSITORY" ] && protection_active; then
-                enabled=1
+              if [ "$head_repo" = "$GITHUB_REPOSITORY" ]; then
+                if protection_active; then
+                  enabled=1
+                else
+                  protection_status=$?
+                  if [ "$protection_status" = 2 ]; then
+                    echo "Pull-request stage teardown is not configured; skipping."
+                  else
+                    exit "$protection_status"
+                  fi
+                fi
               else
-                echo "Pull-request stage teardown is not configured with protected credentials; skipping."
+                echo "Fork pull request teardown is not owned by this repository; skipping."
               fi
             else
               echo "This label removal does not own a pull request stage; skipping."
@@ -109,6 +177,7 @@ jobs:
       needs.preflight.outputs.enabled == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    cache-mode: none
     environment: pull-request
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -3,6 +3,8 @@
   "workspaces": {
     ".": {
       "entry": [
+        "infra/alchemy/*.test.ts",
+        "alchemy.run.ts",
         "scripts/cloudflare-local/r2-gateway.mjs",
         "scripts/cloudflare-local/docker-listener-host.mjs",
         "scripts/cloudflare-local/postgres-endpoint.mjs",

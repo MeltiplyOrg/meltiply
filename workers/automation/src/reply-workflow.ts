@@ -2,17 +2,13 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Effect } from "effect";
 
 import type { AutomationEnv } from "./env";
+import { classifyJobError } from "./effect/index";
 import { isReplyWorkflowPayload } from "./messages";
 import {
   replyWorkflowStepConfig,
   replyWorkflowStepName,
-  runReplyWorkflowStep,
+  runReplyWorkflowStepWithLifetime,
 } from "./reply-workflow-runtime";
-
-const workflowFailure = (cause: unknown) =>
-  cause instanceof Error
-    ? cause
-    : new Error(typeof cause === "string" ? cause : "reply workflow failed");
 
 export function replyWorkflowEffect(env: AutomationEnv) {
   return Effect.gen(function* () {
@@ -24,9 +20,9 @@ export function replyWorkflowEffect(env: AutomationEnv) {
     return yield* Cloudflare.Workflows.task(
       replyWorkflowStepName,
       Effect.tryPromise({
-        catch: workflowFailure,
+        catch: classifyJobError,
         try: () =>
-          runReplyWorkflowStep({ instanceId: event.instanceId, payload }, { ...env }, undefined),
+          runReplyWorkflowStepWithLifetime({ instanceId: event.instanceId, payload }, { ...env }),
       }),
       replyWorkflowStepConfig,
     );

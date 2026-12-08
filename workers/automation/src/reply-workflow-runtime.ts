@@ -7,7 +7,7 @@ import {
   withNativeSpan,
 } from "@meltiply/observability";
 import type { ProviderService } from "@meltiply/providers";
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Predicate } from "effect";
 
 import { queueDiagnosticReport, registerDiagnostic } from "./diagnostic-reporting";
 import {
@@ -78,32 +78,22 @@ function replyWorkflowStepResult(
   const latencyMs = elapsedMilliseconds(startedAt);
   if (mapped.outcome === "processed") {
     const outcome =
-      Exit.isSuccess(exit) && typeof exit.value === "string" ? exit.value : "processed";
+      Exit.isSuccess(exit) && Predicate.isString(exit.value) ? exit.value : "processed";
     logReplyWorkflowStep("info", scope.logContext, { latencyMs, outcome, retryClass: "none" });
     scheduleEagerOutboxRelay(executionCtx, env);
     return { outcome };
   }
-  if (mapped.outcome === "ambiguous") {
+  if (mapped.outcome === "ambiguous" || mapped.outcome === "rejected") {
     logReplyWorkflowStep("warn", scope.logContext, {
       diagnostic: mapped.diagnostic,
-      errorCode: "reply_workflow_step_ambiguous",
+      errorCode: `reply_workflow_step_${mapped.outcome}`,
       latencyMs,
-      outcome: "ambiguous",
-      retryClass: "reconciliation",
+      outcome: mapped.outcome,
+      retryClass: mapped.outcome === "ambiguous" ? "reconciliation" : "none",
     });
-    return { outcome: "ambiguous" };
+    return { outcome: mapped.outcome };
   }
   const cause = replyWorkflowFailure(exit);
-  if (mapped.outcome === "rejected") {
-    logReplyWorkflowStep("warn", scope.logContext, {
-      diagnostic: mapped.diagnostic,
-      errorCode: "reply_workflow_step_rejected",
-      latencyMs,
-      outcome: "rejected",
-      retryClass: "none",
-    });
-    return { outcome: "rejected" };
-  }
   registerDiagnostic(
     executionCtx,
     env,
@@ -119,6 +109,27 @@ function replyWorkflowStepResult(
   });
   throw cause;
 }
+
+export async function withWaitUntilLifetime<A>(
+  run: (executionCtx: WaitUntilExecutionContext) => Promise<A>,
+): Promise<A> {
+  const registered: Promise<unknown>[] = [];
+  const executionCtx: WaitUntilExecutionContext = {
+    waitUntil(promise) {
+      registered.push(Promise.resolve(promise));
+    },
+  };
+  try {
+    return await run(executionCtx);
+  } finally {
+    await Promise.allSettled(registered);
+  }
+}
+
+export const runReplyWorkflowStepWithLifetime = (
+  event: ReplyWorkflowRunEvent,
+  env: AutomationEnv,
+) => withWaitUntilLifetime((executionCtx) => runReplyWorkflowStep(event, env, executionCtx));
 
 export async function runReplyWorkflowStep(
   event: ReplyWorkflowRunEvent,

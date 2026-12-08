@@ -157,6 +157,19 @@ export class AutomationWorker extends Cloudflare.Worker<AutomationWorker, Automa
   "AutomationWorker",
 ) {}
 
+const registerReplyWorkflow = Effect.gen(function* () {
+  const host = yield* HostWorker;
+  yield* host.export("ReplyWorkflow", {
+    kind: "workflow",
+    make: (env: object) =>
+      Effect.succeed((() => replyWorkflowEffect(automationEnv(env))) as Cloudflare.WorkflowImpl<
+        unknown,
+        unknown,
+        unknown
+      >),
+  });
+});
+
 export const automationWorkerImplementation = (dependencies: AutomationDependencies = {}) =>
   Effect.gen(function* () {
     const clients = new Map<WorkloadName, WriteQueueClient>();
@@ -173,17 +186,7 @@ export const automationWorkerImplementation = (dependencies: AutomationDependenc
       return { env, event };
     });
 
-    const host = yield* HostWorker;
-    yield* host.export("ReplyWorkflow", {
-      kind: "workflow",
-      make: (env: unknown) =>
-        Effect.succeed(((_input: unknown) =>
-          replyWorkflowEffect(automationEnv(env as object))) as Cloudflare.WorkflowImpl<
-          unknown,
-          unknown,
-          unknown
-        >),
-    });
+    yield* registerReplyWorkflow;
 
     const runScheduledFire = (controller: ScheduledController) =>
       Effect.gen(function* () {

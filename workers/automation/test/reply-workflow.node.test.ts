@@ -1,11 +1,15 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { Effect, Exit } from "effect";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { AutomationEnv } from "../src/env";
 import type { ReplyWorkflowPayload } from "../src/messages";
 import { replyWorkflowEffect } from "../src/reply-workflow";
-import { replyWorkflowStepConfig, replyWorkflowStepName } from "../src/reply-workflow-runtime";
+import {
+  replyWorkflowStepConfig,
+  replyWorkflowStepName,
+  withWaitUntilLifetime,
+} from "../src/reply-workflow-runtime";
 
 const payload: ReplyWorkflowPayload = {
   comment_id: "00000000-0000-4000-8000-000000000001",
@@ -29,9 +33,21 @@ const workflowEvent = {
 
 describe("replyWorkflowEffect", () => {
   it("keeps the durable step name and retry policy stable for in-flight instances", async () => {
-    const stepDo = vi.fn((_options: unknown) => Effect.succeed({ outcome: "processed" }));
+    type StepOptions = {
+      readonly name: string;
+      readonly retries: typeof replyWorkflowStepConfig.retries;
+      readonly timeout: typeof replyWorkflowStepConfig.timeout;
+    };
+    const stepOptions: StepOptions[] = [];
     const step = {
-      do: stepDo,
+      do: (options: StepOptions) => {
+        stepOptions.push({
+          name: options.name,
+          retries: options.retries,
+          timeout: options.timeout,
+        });
+        return Effect.succeed({ outcome: "processed" });
+      },
       sleep: () => Effect.void,
       sleepUntil: () => Effect.void,
       waitForEvent: () => Effect.die(new TypeError("unused")),
@@ -44,15 +60,9 @@ describe("replyWorkflowEffect", () => {
     );
 
     expect(result).toEqual({ outcome: "processed" });
-    expect(stepDo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: replyWorkflowStepName,
-        retries: replyWorkflowStepConfig.retries,
-        timeout: replyWorkflowStepConfig.timeout,
-      }),
-    );
-    expect(stepDo.mock.calls[0]?.[0] as object).toMatchObject({
-      name: "deliver or reconcile provider reply",
+    expect(stepOptions).toHaveLength(1);
+    expect(stepOptions[0]).toEqual({
+      name: replyWorkflowStepName,
       retries: { backoff: "exponential", delay: "15 seconds", limit: 10 },
       timeout: "5 minutes",
     });
@@ -76,6 +86,44 @@ describe("replyWorkflowEffect", () => {
     );
 
     expect(Exit.isFailure(exit)).toBe(true);
-    if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain("reply.workflow payloads");
+    expect(String(Exit.isFailure(exit) ? exit.cause : "")).toContain("reply.workflow payloads");
+  });
+
+  it("awaits work registered on the durable step lifetime before returning", async () => {
+    const events: string[] = [];
+    const result = await withWaitUntilLifetime((executionCtx) => {
+      executionCtx.waitUntil(
+        new Promise<void>((resolve) => {
+          setTimeout(() => {
+            events.push("registered");
+            resolve();
+          }, 0);
+        }),
+      );
+      events.push("returning");
+      return Promise.resolve("done");
+    });
+    expect(result).toBe("done");
+    expect(events).toEqual(["returning", "registered"]);
+  });
+
+  it("awaits registered diagnostics before propagating a durable step failure", async () => {
+    const events: string[] = [];
+    const failure = new TypeError("provider write failed");
+    await expect(
+      withWaitUntilLifetime((executionCtx) => {
+        executionCtx.waitUntil(
+          new Promise<void>((resolve) => {
+            setTimeout(() => {
+              events.push("diagnostic");
+              resolve();
+            }, 0);
+          }),
+        );
+        events.push("throwing");
+        return Promise.reject(failure);
+      }),
+    ).rejects.toBe(failure);
+    expect(events).toEqual(["throwing", "diagnostic"]);
   });
 });

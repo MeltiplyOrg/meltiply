@@ -214,9 +214,10 @@ a direct read elsewhere in `workers/api/src`. The stack must supply every name i
 `ApiPlatformBindings`, so a missing or wrong resource fails `bun run alchemy:type-check`. The Worker
 does not validate bindings at startup; `/api/v1/ready` reports a component that is not available.
 
-`alchemy dev` uses the same entry as the stack. Wrangler release and self-hosting use
-`workers/api/src/index.ts`, which builds the same services from the same binding names. The type
-check does not cover their Wrangler configuration.
+`alchemy dev` uses the same entry as the stack. Wrangler release and local development use
+`workers/api/src/index.ts`, which builds the same services from the same binding names. Self-hosting
+uses the narrow adapter in `scripts/selfhost/api.ts`; the self-host image bundles that adapter with
+Alchemy's Rolldown `WorkerBundle` pipeline. The type check does not cover the Wrangler configuration.
 
 ## State Worker
 

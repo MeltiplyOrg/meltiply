@@ -19,7 +19,12 @@ env:
 
 jobs:
   preflight:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((contains(github.event.pull_request.labels.*.name, 'alchemy-pr-stage') &&
+          contains(fromJSON('["opened","synchronize","reopened","labeled"]'), github.event.action)) ||
+        github.event.action == 'closed' ||
+        (github.event.action == 'unlabeled' && github.event.label.name == 'alchemy-pr-stage'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

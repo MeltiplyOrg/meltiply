@@ -9,18 +9,30 @@ pull-request CI.
 
 ## Protected release flow
 
-`.github/workflows/alchemy-release.yml` is manual-only and has two protected
-jobs for the selected GitHub environment:
+`.github/workflows/alchemy-release.yml` is manual-only. Before any secret is
+used, a secret-free `protection` job reads the GitHub environment through the
+REST API and fails closed unless it has an active `required_reviewers` rule.
+The selected `staging` or `production` environment must therefore exist and
+name at least one required reviewer before the workflow can run. Enable
+preventing self-review where the repository has more than one release operator.
+
+The protected flow is then:
 
 1. **Plan approval and plan.** A reviewer approves the `plan` job. The job
    creates schema-version-2 release input, verifies the exact clean checkout,
-   runs `alchemy plan`, and uploads the raw plan plus its SHA-256 digest.
-2. **Release approval and mutation.** A reviewer inspects that artifact and
-   approves the separate `release` job. The job records GitHub environment
-   approval evidence bound to the commit, environment, and plan digest. It
-   then verifies database roles, creates the Neon restore point, applies only
-   the required expand/bootstrap migrations, deploys through Alchemy, and
-   smokes `/api/v1/health`.
+   runs `alchemy plan` with the same rollout configuration as deployment, and
+   uploads the raw plan plus its SHA-256 digest.
+2. **Release approval and proof.** A reviewer inspects that artifact and
+   approves the separate `release` job. The job reads GitHub's workflow-run
+   approval history with `actions: read` and records the real reviewer login,
+   never the dispatcher or `GITHUB_ACTOR`, in evidence bound to the commit,
+   environment, and plan digest.
+3. **Revalidation and mutation.** Immediately before database or Cloudflare
+   mutation, the job regenerates the Alchemy plan with the same release input
+   and rollout environment and fails closed if its digest differs from the
+   reviewed artifact. It then verifies database roles, creates the Neon
+   restore point, applies only the required expand/bootstrap migrations,
+   deploys through Alchemy, and smokes `/api/v1/health`.
 
 The release input contains no credentials or database URLs. All secrets stay
 in GitHub environment secrets. Evidence files are uploaded as artifacts.
@@ -56,7 +68,17 @@ Rollback is routing first, never database contraction:
 
 `pr-<n>` stages are opt-in. A same-repository pull request needs the
 `alchemy-pr-stage` label, and the `pull-request` GitHub environment must
-contain the Cloudflare and database credentials. Fork pull requests never run
-the stage workflow. Closing the pull request destroys exactly `pr-<n>` when
-credentials are configured; missing credentials produce a skipped, successful
-CI job rather than a false failure.
+contain the Cloudflare and database credentials. That environment must also be
+configured manually in GitHub with at least one required reviewer; the
+secret-free preflight job reads the environment API and fails closed when that
+protection is absent, so unapproved pull-request code never receives stage
+secrets. Fork pull requests never run the stage workflow.
+
+The deploy job starts only after the protected environment approval, checks
+out the exact pull-request head commit for the approved workflow run, and
+verifies that commit is still the current pull-request head before installing
+or deploying. Removing `alchemy-pr-stage` destroys exactly `pr-<n>`; closing
+the pull request destroys it regardless of labels. Both destroy paths check
+out the trusted default branch rather than pull-request code and are
+idempotent when no stage exists. Missing credentials produce a skipped,
+successful CI job rather than a false failure.

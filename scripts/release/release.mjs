@@ -10,6 +10,7 @@ import {
   loadAlchemyReleaseSpec,
   migrateAlchemyRelease,
   preflightAlchemyRelease,
+  revalidateAlchemyPlan,
   runAlchemyPlan,
   smokeAlchemyRelease,
   writeApprovalEvidence,
@@ -97,6 +98,12 @@ async function main() {
     console.log(JSON.stringify(await writeApprovalEvidence({ outDir, planDigest, spec })));
     return;
   }
+  if (command === "revalidate") {
+    console.log(
+      JSON.stringify(await revalidateAlchemyPlan({ outDir, planDigest, repoRoot, spec })),
+    );
+    return;
+  }
   if (command === "migrate") {
     console.log(
       JSON.stringify(await migrateAlchemyRelease({ outDir, planDigest, repoRoot, spec })),
@@ -127,7 +134,9 @@ async function main() {
     );
     return;
   }
-  throw new TypeError("usage: release.mjs <input|preflight|plan|approve|migrate|deploy|smoke>");
+  throw new TypeError(
+    "usage: release.mjs <input|preflight|plan|approve|revalidate|migrate|deploy|smoke>",
+  );
 }
 
 await main();

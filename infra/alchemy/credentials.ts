@@ -2,9 +2,8 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as GitHub from "@alchemy.run/github";
 import * as Effect from "effect/Effect";
 
-const deploymentPermissionGroupIds = [
+export const deploymentPermissionGroupIds = [
   "e086da7e2179491d91ee5f35b3ca210a",
-  "28f4b596e7d643029c524985477ae49a",
   "bf7481a1826f439697cb59a20b22293e",
   "721b2f51fba74871bd361de65aeb7e03",
   "366f57075ffc42689627bcf8242a1b6d",
@@ -14,7 +13,8 @@ const deploymentPermissionGroupIds = [
   "1e13c5124ca64b72b1969a67e8829049",
 ] as const;
 
-const zonePermissionGroupIds = [
+export const zonePermissionGroupIds = [
+  "28f4b596e7d643029c524985477ae49a",
   "c8fed203ed3043cba015a93ad1616f1f",
   "4755a26eedb94da69e1066d98aa820be",
   "fb6778dc191143babbfaa57993f1d275",

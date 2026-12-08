@@ -3,12 +3,14 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { createHash } from "node:crypto";
 
 import {
   buildAlchemyReleaseInput,
   buildAlchemyReleaseSteps,
   deploymentEnvironment,
   pullRequestStageCommands,
+  revalidateAlchemyPlan,
   rolloutPercentages,
   smokeAlchemyRelease,
   validateAlchemyReleaseSpec,
@@ -91,27 +93,118 @@ test("deployment environment wires gradual rollout, domain attachment, consumers
   );
 });
 
-test("GitHub approval evidence is bound to environment, commit, and plan digest", async () => {
+function githubFetch({ approvals, environment }) {
+  return async (url) => {
+    const path = url.pathname;
+    if (
+      path.endsWith(
+        `/environments/${approvals === undefined ? "missing" : (environment?.name ?? "staging")}`,
+      )
+    ) {
+      return new Response(JSON.stringify(environment ?? {}), { status: 200 });
+    }
+    if (path.includes("/approvals")) {
+      return new Response(JSON.stringify(approvals ?? []), { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+}
+
+const protectedEnvironment = {
+  name: "staging",
+  protection_rules: [
+    {
+      type: "required_reviewers",
+      prevent_self_review: true,
+      reviewers: [{ type: "User" }],
+    },
+  ],
+};
+
+const approvedReviews = [
+  {
+    state: "approved",
+    user: { login: "actual-reviewer" },
+    environments: [{ name: "staging" }],
+  },
+];
+
+function githubActionsEnvironment() {
+  return {
+    GITHUB_ACTIONS: "true",
+    GITHUB_REPOSITORY: "MeltiplyOrg/meltiply",
+    GITHUB_RUN_ATTEMPT: "1",
+    GITHUB_RUN_ID: "12345",
+    GITHUB_TOKEN: "workflow-token",
+  };
+}
+
+test("GitHub approval evidence records real protection and approver metadata", async () => {
   const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-approval-"));
   try {
     const approval = await writeApprovalEvidence({
-      environment: {
-        GITHUB_ACTIONS: "true",
-        GITHUB_ACTOR: "release-operator",
-        GITHUB_REPOSITORY: "MeltiplyOrg/meltiply",
-        GITHUB_RUN_ATTEMPT: "1",
-        GITHUB_RUN_ID: "12345",
-      },
+      environment: githubActionsEnvironment(),
+      fetchImpl: githubFetch({ approvals: approvedReviews, environment: protectedEnvironment }),
       outDir,
       planDigest: digest,
       spec: spec(),
     });
     assert.equal(approval.kind, "github-environment-protection");
-    assert.equal(approval.plan_digest, digest);
+    assert.deepEqual(approval.actors, ["actual-reviewer"]);
+    assert.equal(approval.protection.required_reviewers, true);
+    assert.equal(approval.protection.prevent_self_review, true);
+    assert.equal("actor" in approval, false);
     const persisted = JSON.parse(
       await readFile(path.join(outDir, "alchemy-approval.json"), "utf8"),
     );
-    assert.equal(persisted.actor, "release-operator");
+    assert.deepEqual(persisted.actors, ["actual-reviewer"]);
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
+
+test("GitHub approval evidence fails closed without protection, approval, or the right environment", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-approval-"));
+  try {
+    const base = {
+      environment: githubActionsEnvironment(),
+      outDir,
+      planDigest: digest,
+      spec: spec(),
+    };
+    await assert.rejects(
+      writeApprovalEvidence({
+        ...base,
+        fetchImpl: githubFetch({
+          approvals: approvedReviews,
+          environment: { name: "staging", protection_rules: [] },
+        }),
+      }),
+      /required-reviewer/,
+    );
+    await assert.rejects(
+      writeApprovalEvidence({
+        ...base,
+        fetchImpl: githubFetch({ approvals: [], environment: protectedEnvironment }),
+      }),
+      /no approved GitHub deployment review/,
+    );
+    await assert.rejects(
+      writeApprovalEvidence({
+        ...base,
+        fetchImpl: githubFetch({
+          approvals: [
+            {
+              state: "approved",
+              user: { login: "wrong-environment-reviewer" },
+              environments: [{ name: "production" }],
+            },
+          ],
+          environment: protectedEnvironment,
+        }),
+      }),
+      /no approved GitHub deployment review/,
+    );
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }
@@ -145,6 +238,40 @@ test("smoke accepts the health contract and requires the release commit at 100 p
         spec: spec(),
       }),
       /100% rollout/,
+    );
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
+
+test("fresh plan revalidation accepts the reviewed digest and rejects drift", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-plan-revalidation-"));
+  const runCommand = async (command, args) => {
+    if (command === "git" && args[0] === "rev-parse") return { stdout: `${sha}\n`, stderr: "" };
+    if (command === "git" && args[0] === "status") return { stdout: "", stderr: "" };
+    if (command === "bun") return { stdout: "reviewed plan\n", stderr: "" };
+    throw new Error(`unexpected command ${command}`);
+  };
+  try {
+    const matchingDigest = createHash("sha256").update("reviewed plan\n").digest("hex");
+    const evidence = await revalidateAlchemyPlan({
+      outDir,
+      planDigest: matchingDigest,
+      repoRoot: process.cwd(),
+      runCommand,
+      spec: spec(),
+    });
+    assert.equal(evidence.status, "matched");
+    assert.equal(evidence.fresh_plan_digest, matchingDigest);
+    await assert.rejects(
+      revalidateAlchemyPlan({
+        outDir,
+        planDigest: digest,
+        repoRoot: process.cwd(),
+        runCommand,
+        spec: spec(),
+      }),
+      /does not match the reviewed plan digest/,
     );
   } finally {
     await rm(outDir, { recursive: true, force: true });

@@ -1,3 +1,7 @@
+// GitHub environment protection is external state: configure required reviewers
+// manually for staging, production, and pull-request before using the release
+// workflows. The pull-request environment is not provisioned here because its
+// credentials must stay isolated and ephemeral.
 import * as Cloudflare from "@alchemy.run/cloudflare";
 
 import { makeReleaseCredentialsStack } from "./infra/alchemy/credentials-stack";

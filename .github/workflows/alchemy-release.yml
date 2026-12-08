@@ -21,6 +21,7 @@ on:
         options: ["5", "25", "50", "100"]
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -67,7 +68,21 @@ env:
   YOUTUBE_SHORTS_CLIENT_ID: ${{ vars.YOUTUBE_SHORTS_CLIENT_ID }}
 
 jobs:
+  protection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-workspace
+      - name: Verify required reviewers protect the release environment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release/github-environment.mjs verify-protection "${{ inputs.environment }}"
+
   plan:
+    needs: protection
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: ${{ inputs.environment }}
@@ -78,6 +93,11 @@ jobs:
       - uses: ./.github/actions/install-workspace
       - name: Generate the release input and reviewable Alchemy plan
         env:
+          MELTIPLY_API_ROLLOUT_PERCENTAGE: ${{ inputs.percentage }}
+          MELTIPLY_ATTACH_CUSTOM_DOMAINS: "true"
+          MELTIPLY_ATTACH_QUEUE_CONSUMERS: "true"
+          MELTIPLY_QUEUE_DELIVERY_PAUSED: ${{ inputs.percentage == '100' && 'false' || 'true' }}
+          MELTIPLY_VERSION: ${{ github.sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
@@ -128,8 +148,23 @@ jobs:
         with:
           name: alchemy-release-plan-${{ inputs.environment }}-${{ inputs.percentage }}-${{ github.run_id }}
           path: .release
-      - name: Approve, migrate, deploy, and smoke the reviewed Alchemy release
+      - name: Verify the protected environment approval
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          plan_digest="$(node -p 'JSON.parse(require("node:fs").readFileSync(".release/alchemy-plan-evidence.json","utf8")).plan_digest')"
+          node scripts/release/release.mjs approve \
+            --input .release/release-input.json \
+            --out-dir .release \
+            --plan-digest "$plan_digest" \
+            --apply
+      - name: Revalidate, migrate, deploy, and smoke the reviewed Alchemy release
+        env:
+          MELTIPLY_API_ROLLOUT_PERCENTAGE: ${{ inputs.percentage }}
+          MELTIPLY_ATTACH_CUSTOM_DOMAINS: "true"
+          MELTIPLY_ATTACH_QUEUE_CONSUMERS: "true"
+          MELTIPLY_QUEUE_DELIVERY_PAUSED: ${{ inputs.percentage == '100' && 'false' || 'true' }}
+          MELTIPLY_VERSION: ${{ github.sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           MELTIPLY_AUTHENTICATED_DATABASE_URL: ${{ secrets.MELTIPLY_AUTHENTICATED_DATABASE_URL }}
@@ -148,11 +183,10 @@ jobs:
           YOUTUBE_SHORTS_CLIENT_SECRET: ${{ secrets.YOUTUBE_SHORTS_CLIENT_SECRET }}
         run: |
           plan_digest="$(node -p 'JSON.parse(require("node:fs").readFileSync(".release/alchemy-plan-evidence.json","utf8")).plan_digest')"
-          node scripts/release/release.mjs approve \
+          node scripts/release/release.mjs revalidate \
             --input .release/release-input.json \
             --out-dir .release \
-            --plan-digest "$plan_digest" \
-            --apply
+            --plan-digest "$plan_digest"
           node scripts/release/release.mjs preflight --input .release/release-input.json
           node scripts/release/release.mjs migrate \
             --input .release/release-input.json \

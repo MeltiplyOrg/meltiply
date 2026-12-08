@@ -111,8 +111,6 @@ const env = {
   YOUTUBE_PUBLISH_QUEUE: fakeQueue({ sendBatch: youtubePublishSend }),
 } satisfies AutomationEnv;
 
-const queuePublisherLayer = createQueuePublisherLive(env);
-
 function runRelay(relayEnv: AutomationEnv, batchSize?: number): Promise<OutboxRelayResult> {
   return runSystemTransaction(relayEnv, async (client) => {
     await client.query(
@@ -122,7 +120,7 @@ function runRelay(relayEnv: AutomationEnv, batchSize?: number): Promise<OutboxRe
     return Effect.runPromise(
       Effect.provide(
         relayOutbox(relayEnv, batchSize),
-        Layer.mergeAll(queuePublisherLayer, PublishQueueResolverLive),
+        Layer.mergeAll(createQueuePublisherLive(relayEnv), PublishQueueResolverLive),
       ),
     );
   });

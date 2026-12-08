@@ -2,8 +2,8 @@
 
 Meltiply's managed Cloudflare infrastructure is moving to Alchemy. The root
 [`alchemy.run.ts`](../alchemy.run.ts) entrypoint owns one `meltiply` stack and
-the helpers in [`infra/alchemy`](../infra/alchemy/) own stage validation and the
-empty foundation that later layers attach resources to.
+the helpers in [`infra/alchemy`](../infra/alchemy/) own stage validation, the private
+assets R2 bucket, and the two Hyperdrive configurations.
 
 ## Pinned toolchain
 
@@ -42,10 +42,49 @@ Tests and offline harnesses must use `inMemoryState()`. Do not use plaintext
 store without relying on an interactive sign-in or a persisted local credential
 cache.
 
+## Database credentials and Hyperdrive
+
+The stack declares two distinct Hyperdrive configurations: `DB_AUTHENTICATED`
+for the RLS role and `DB_SYSTEM` for the system role. Both disable Hyperdrive
+query caching. Before either resource is provisioned, the deploy verifies the
+protected database roles with `scripts/lib/database-roles.mjs`: the roles must
+be distinct, must connect as `meltiply_rls` and `meltiply_system`, and must not
+use an administrator or unsafe RLS shape.
+
+Provide the credentials only through these environment variables. They are read
+with `Config.Redacted`, and only the password component is passed to Hyperdrive
+as `Redacted<string>`; do not print, commit, or place them in plaintext state:
+
+```sh
+export MELTIPLY_AUTHENTICATED_DATABASE_URL=postgres://meltiply_rls:<password>@<host>:5432/meltiply
+export MELTIPLY_SYSTEM_DATABASE_URL=postgres://meltiply_system:<password>@<host>:5432/meltiply
+```
+
+Optional `MELTIPLY_DEV_AUTHENTICATED_DATABASE_URL` and
+`MELTIPLY_DEV_SYSTEM_DATABASE_URL` override the local PostgreSQL origins used
+by `alchemy dev`; otherwise local development uses role-named credentials on
+`127.0.0.1:5432`.
+
+For `alchemy dev`, both bindings use a local PostgreSQL origin at `127.0.0.1`
+instead of the deployed origin, and role verification checks those local roles.
+A live dev-stage deployment verifies the deployed database URLs before
+provisioning.
+
+## Assets bucket
+
+The stack declares the private assets bucket as `meltiply-assets-<stage>`.
+It mirrors the Terraform CORS contract for direct browser uploads (`GET` and
+`PUT`, the six signed-upload headers, `etag` and `x-amz-request-id` exposed,
+and a 3600 second preflight cache). Lifecycle rules abort incomplete multipart
+uploads after 86400 seconds and expire objects below `staging/` after 604800
+seconds. Staging and production buckets use
+`RemovalPolicy.retain()`; development and pull-request buckets may be destroyed.
+R2 event notification creation is optional and remains off until a target queue
+exists in the queue-topology layer.
+
 ## Offline verification
 
-The Layer 1 stack intentionally declares no cloud resources. These checks run
-without Cloudflare credentials:
+These checks run without Cloudflare credentials:
 
 ```sh
 bun run alchemy:type-check
@@ -53,8 +92,10 @@ bun run test:alchemy
 bun x alchemy --help
 ```
 
-`bun run test:alchemy` exercises the empty foundation through Alchemy's test
-harness with `inMemoryState()` and validates the stage contract.
+`bun run test:alchemy` exercises bucket and Hyperdrive construction through
+Alchemy's test harness with `inMemoryState()`, including dev-stage destroy,
+protected-stage retention behavior, cache-disabled Hyperdrive settings, role
+validation, and redaction of the test password.
 
 ## Deferred live Cloudflare verification
 
@@ -63,6 +104,8 @@ are verification commands, not part of offline CI, and their results must not
 be reported until they have actually run:
 
 ```sh
+export MELTIPLY_AUTHENTICATED_DATABASE_URL=postgres://meltiply_rls:<password>@<host>:5432/meltiply
+export MELTIPLY_SYSTEM_DATABASE_URL=postgres://meltiply_system:<password>@<host>:5432/meltiply
 CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x alchemy state bootstrap --backend cloudflare --profile default
 CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x alchemy plan --stage "dev_${USER}" --detailed
 CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x alchemy deploy --stage "dev_${USER}" --yes

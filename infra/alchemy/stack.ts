@@ -15,6 +15,7 @@ import {
 import { QueueConsumerProvider } from "./queue-consumer";
 import { defaultQueueTopologyConfig, queueResources, type QueueTopologyConfig } from "./queues";
 import { parseStageName, assertValidStageName } from "./stages";
+import { stateWorkerResource } from "./state-worker";
 import { defaultStorageConfig, assetsBucketResource, type StorageConfig } from "./storage";
 
 export type MeltiplyStackConfig = {
@@ -44,7 +45,8 @@ const foundation = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRole
     const assets = yield* assetsBucketResource(stage, config.storage);
     const hyperdrive = yield* hyperdriveConnectionResources(stage, urls);
     const queues = yield* queueResources(stage, config.queues);
-    return { stage: stageName, assets, hyperdrive, queues };
+    const stateWorker = yield* stateWorkerResource(stage);
+    return { stage: stageName, assets, hyperdrive, queues, stateWorker };
   });
 
 export const meltiplyProviders = QueueConsumerProvider.pipe(

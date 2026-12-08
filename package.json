@@ -155,6 +155,9 @@
     "zod": "catalog:"
   },
   "overrides": {
+    "@alchemy.run/cloudflare-runtime": {
+      "workerd": "1.20261129.1"
+    },
     "@effect/platform-node": {
       "undici": "8.14.0"
     },

@@ -109,6 +109,21 @@ idempotent conflict discovery and deletion, and has a local in-memory mode for o
 For `analytics`, `comments`, and `token-refresh`, visibility must remain greater than the 60000 ms
 provider attempt lease, matching the Terraform precondition.
 
+## State Worker
+
+The stack declares `StateWorker` (`workers/state/src/index.ts`) with
+`compatibility_date = "2026-11-29"`, `nodejs_compat`, explicit logs and traces
+observability (`headSamplingRate: 0.1` for traces), stage-scoped `workersDev`
+(`false` on `staging` and `production`), and its SQLite-backed
+`OAuthStateCoordinator` Durable Object bound as `OAUTH_STATE`. Keeping the
+binding name (`OAUTH_STATE`), class name (`OAuthStateCoordinator`), and
+`storage: "sqlite"` preserves the existing `v1` SQLite migration history on
+adoption.
+
+`workers/state` tests run through Node unit/storage-invariant tests and the
+Alchemy test harness (`bun run --filter @meltiply/state-worker test`), without
+using `workers/state/wrangler.jsonc`.
+
 ## Offline verification
 
 These checks run without Cloudflare credentials:

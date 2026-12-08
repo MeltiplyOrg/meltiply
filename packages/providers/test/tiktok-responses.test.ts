@@ -63,6 +63,8 @@ describe("tiktokErrorDiagnosis", () => {
     ["invalid_publish_id", 404, 404],
     ["access_token_invalid", 401, 401],
     ["scope_not_authorized", 403, 401],
+    ["scope_permission_missed", 400, 401],
+    ["token_not_authorized_for_specified_publish_id", 403, 400],
     ["token_not_authorized", 403, 401],
     ["an_unlisted_code", 401, 401],
     ["an_unlisted_code", 429, 429],

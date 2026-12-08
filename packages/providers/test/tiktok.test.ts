@@ -526,6 +526,7 @@ describe("createTikTokAdapter", () => {
     it.each([
       ["access_token_invalid", 401, "auth"],
       ["scope_not_authorized", 403, "auth"],
+      ["scope_permission_missed", 400, "auth"],
       ["rate_limit_exceeded", 429, "rate_limit"],
       ["reached_active_user_cap", 403, "quota"],
     ] as const)("%s on HTTP %i", async (code, status, classification) => {

@@ -20,7 +20,12 @@ const operationPattern = /^(publish|inbox):(.+)$/;
 const maxScopes = 20;
 
 const limits = PROVIDER_LIMITS.tiktok;
-const authErrorCodes = ["access_token_invalid", "scope_not_authorized", "token_not_authorized"];
+const authErrorCodes = [
+  "access_token_invalid",
+  "scope_not_authorized",
+  "scope_permission_missed",
+  "token_not_authorized",
+];
 const retryableFailReasons = ["internal", "video_pull_failed", "photo_pull_failed"];
 const processingStatuses = ["PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD"];
 const requiredScopes = ["user.info.basic"] as const;

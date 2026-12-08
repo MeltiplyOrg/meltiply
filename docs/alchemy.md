@@ -94,10 +94,9 @@ while DLQs always remain pullable with `deliveryPaused: false`. Staging and prod
 
 - `deliveryPaused` (default `true`) changes only the twelve workload queues.
 - `attachConsumers` (default `false`) controls whether the twelve Worker consumers are declared.
-  Layer 5 wires the automation Worker; until then, the safe default creates only queues and DLQ
-  pull consumers.
-- `automationWorkerName` optionally overrides the Terraform-compatible default:
-  `meltiply-automation` on staging and `meltiply-automation-<stage>` elsewhere.
+  When enabled, the stack creates queues and DLQs first, creates `AutomationWorker` second, and
+  only then attaches the consumers with `scriptName: automationWorker.workerName`. This preserves
+  the producer/consumer dependency direction and avoids a queue/worker dependency cycle.
 
 Every DLQ has an `http_pull` consumer with `batchSize: 100`, `retryDelay: 60`, and
 `visibilityTimeoutMs: 300000`. When `attachConsumers` is enabled, every workload queue receives a
@@ -108,6 +107,49 @@ Cloudflare queues API so pull consumers and worker `visibilityTimeoutMs` are rep
 idempotent conflict discovery and deletion, and has a local in-memory mode for offline tests.
 For `analytics`, `comments`, and `token-refresh`, visibility must remain greater than the 60000 ms
 provider attempt lease, matching the Terraform precondition.
+
+## Automation Worker
+
+The stack declares `AutomationWorker` (`workers/automation/src/index.ts`) after the queue
+topology and before optional worker queue consumers. It uses the shared compatibility and
+observability defaults, a 300000 ms CPU limit (`cpuMs` in Alchemy's typed API, `cpu_ms` on the
+Cloudflare wire), and the two cron triggers `0 * * * *` and `0 0 * * *`. Worker names are
+`meltiply-automation` on staging, `meltiply-automation-production` on production,
+`meltiply-automation-pr-<n>` on pull-request stages, and a collision-free DNS-safe
+`meltiply-automation-dev-<owner>-<hash8>` name on development stages (matching Cloudflare's
+lowercase alphanumeric/hyphen limit).
+
+Its bindings mirror the release-rendered Wrangler contract:
+
+- `ASSETS` binds the assets bucket for R2 object storage and is omitted in S3 mode.
+- `DB_SYSTEM` binds only the system Hyperdrive configuration.
+- `MAIL` is a `SendEmail` binding restricted to the configured sender address.
+- `REPLY_WORKFLOW` is the `ReplyWorkflow` workflow named `meltiply-reply-<dns-stage>`.
+- `MEDIA_PROCESSOR` binds a fleet-scheduled `Cloudflare.Container` directly. The application uses
+  the `workers/automation/processor` Dockerfile, `instanceType: "standard-3"`,
+  `maxInstances: 4`, and `schedulingPolicy: "default"`; it is named
+  `meltiply-media-processor` on staging and `meltiply-media-processor-<dns-stage>` elsewhere.
+- Twelve queue producer bindings use the exact release names (`ANALYTICS_QUEUE` through
+  `TOKEN_REFRESH_QUEUE`) and bind the matching `#218` queue resources.
+
+Plain environment variables cover the release contract: environment/version/application metadata,
+mail sender metadata, reporting flags, storage settings, TikTok media URL prefix, the seven provider
+acceptance flags, and configured provider client IDs. R2 mode derives `R2_ACCOUNT_ID` and
+`R2_BUCKET_NAME` from the managed bucket; S3 mode instead binds `OBJECT_STORAGE_PROVIDER` and the
+configured `S3_*` values. Instagram and Threads engagement acceptance require the corresponding
+primary provider acceptance flag, and every accepted provider validates both its non-empty client ID
+and non-empty client secret during plan construction before any Cloudflare changes occur.
+
+Secrets are read with `Config.Redacted` and therefore deploy as `secret_text`: the token encryption
+key, the active R2 or S3 credential pair, and provider secrets for accepted providers. Offline and
+`alchemy dev` runs use clearly local fallback values so fast tests never need live credentials;
+live deploys do not use those fallbacks and require the real environment variables. Provider secrets
+are required only when that provider is accepted.
+
+Local container execution needs Docker and a linux/amd64-capable runtime. Fast offline tests plan
+the exact container and binding metadata without starting workerd, and their deploy/destroy harness
+uses the automation config's `localDevMode: "external"` test override so no Docker image build is
+invoked. Real `alchemy dev` keeps the default worker mode and may build the media processor image.
 
 ## State Worker
 
@@ -138,8 +180,10 @@ bun x alchemy --help
 Alchemy's test harness with `inMemoryState()`, including dev-stage destroy,
 protected-stage retention behavior, cache-disabled Hyperdrive settings, role
 validation, redaction of the test password, exact queue topology parity, both
-`attachConsumers` modes, DLQ pull consumers, and mocked consumer-provider CRUD,
-diff, conflict, adoption, and idempotent-delete behavior.
+`attachConsumers` modes, DLQ pull consumers, mocked consumer-provider CRUD,
+diff, conflict, adoption, and idempotent-delete behavior, Automation Worker
+naming/bindings/crons/CPU limits, secret-to-`secret_text` lowering, consumer
+dependency ordering, and deploy/destroy without a Docker build.
 
 ## Deferred live Cloudflare verification
 

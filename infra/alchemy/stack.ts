@@ -6,6 +6,11 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import {
+  automationWorkerResource,
+  defaultAutomationWorkerConfig,
+  type AutomationWorkerConfig,
+} from "./automation-worker";
+import {
   hyperdriveConnectionResources,
   readHyperdriveUrls,
   verifyDatabaseRoles,
@@ -13,7 +18,12 @@ import {
   type HyperdriveUrls,
 } from "./hyperdrive";
 import { QueueConsumerProvider } from "./queue-consumer";
-import { defaultQueueTopologyConfig, queueResources, type QueueTopologyConfig } from "./queues";
+import {
+  attachWorkerConsumers,
+  defaultQueueTopologyConfig,
+  queueResources,
+  type QueueTopologyConfig,
+} from "./queues";
 import { parseStageName, assertValidStageName } from "./stages";
 import { stateWorkerResource } from "./state-worker";
 import { defaultStorageConfig, assetsBucketResource, type StorageConfig } from "./storage";
@@ -21,11 +31,13 @@ import { defaultStorageConfig, assetsBucketResource, type StorageConfig } from "
 export type MeltiplyStackConfig = {
   readonly storage: StorageConfig;
   readonly queues: QueueTopologyConfig;
+  readonly automation: AutomationWorkerConfig;
 };
 
 export const defaultMeltiplyStackConfig = {
   storage: defaultStorageConfig,
   queues: defaultQueueTopologyConfig,
+  automation: defaultAutomationWorkerConfig,
 } satisfies MeltiplyStackConfig;
 
 type VerifyDatabaseRoles = (
@@ -44,9 +56,19 @@ const foundation = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRole
     yield* Effect.orDie(verifyRoles(urls, dev));
     const assets = yield* assetsBucketResource(stage, config.storage);
     const hyperdrive = yield* hyperdriveConnectionResources(stage, urls);
-    const queues = yield* queueResources(stage, config.queues);
+    const queueTopology = yield* queueResources(stage, config.queues);
+    const automationWorker = yield* automationWorkerResource(stage, {
+      assets,
+      hyperdrive,
+      queues: queueTopology,
+      config: config.automation,
+      dev,
+    });
+    const queues = config.queues.attachConsumers
+      ? yield* attachWorkerConsumers(queueTopology, automationWorker.workerName)
+      : queueTopology;
     const stateWorker = yield* stateWorkerResource(stage);
-    return { stage: stageName, assets, hyperdrive, queues, stateWorker };
+    return { stage: stageName, assets, hyperdrive, queues, stateWorker, automationWorker };
   });
 
 export const meltiplyProviders = QueueConsumerProvider.pipe(

@@ -1,5 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Effect from "effect/Effect";
+import type { Input } from "alchemy/Input";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 
 import { QueueConsumer } from "./queue-consumer";
@@ -80,9 +81,6 @@ export const queueName = (workload: string, stage: ParsedStage) =>
   `meltiply-${workload}-${stage.stage}`;
 export const dlqName = (workload: string, stage: ParsedStage) =>
   `${queueName(workload, stage)}-dlq`;
-export const defaultAutomationWorkerName = (stage: ParsedStage) =>
-  stage.kind === "staging" ? "meltiply-automation" : `meltiply-automation-${stage.stage}`;
-
 const requiresLongVisibility = (name: string) =>
   name === "analytics" || name === "comments" || name === "token-refresh";
 
@@ -112,7 +110,6 @@ function assertValidWorkloadSettings(name: string, settings: WorkloadSettings) {
 export type QueueTopologyConfig = {
   readonly attachConsumers: boolean;
   readonly deliveryPaused: boolean;
-  readonly automationWorkerName?: string;
 };
 
 export const defaultQueueTopologyConfig = {
@@ -154,16 +151,29 @@ export const queueResources = (
           type: "http_pull",
           settings: { batchSize: 100, retryDelay: 60, visibilityTimeoutMs: 300000 },
         });
-        const workerConsumer = config.attachConsumers
-          ? yield* QueueConsumer(logicalId(workload, "WorkerConsumer"), {
-              queueId: queue.queueId,
-              type: "worker",
-              scriptName: config.automationWorkerName ?? defaultAutomationWorkerName(stage),
-              deadLetterQueue: dlq.queueName,
-              settings,
-            })
-          : undefined;
-        return { workload, settings, queue, dlq, workerConsumer, dlqPullConsumer };
+        return { workload, settings, queue, dlq, workerConsumer: undefined, dlqPullConsumer };
+      }),
+    { concurrency: 1 },
+  );
+
+export type WorkloadQueueTopology = Effect.Success<ReturnType<typeof queueResources>>[number];
+
+export const attachWorkerConsumers = (
+  topology: readonly WorkloadQueueTopology[],
+  scriptName: Input<string>,
+) =>
+  Effect.forEach(
+    topology,
+    (entry) =>
+      Effect.gen(function* () {
+        const workerConsumer = yield* QueueConsumer(logicalId(entry.workload, "WorkerConsumer"), {
+          queueId: entry.queue.queueId,
+          type: "worker",
+          scriptName,
+          deadLetterQueue: entry.dlq.queueName,
+          settings: entry.settings,
+        });
+        return { ...entry, workerConsumer };
       }),
     { concurrency: 1 },
   );

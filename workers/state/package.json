@@ -6,7 +6,8 @@
   "scripts": {
     "build": "wrangler deploy --dry-run --outdir dist",
     "dev": "wrangler dev",
-    "test": "vp test run && bun run test:node",
+    "test": "bun run test:node && bun run test:alchemy",
+    "test:alchemy": "bun test ../../infra/alchemy/state-worker.test.ts",
     "test:node": "vp test run --config vitest.node.config.ts",
     "type-check": "tsc --project tsconfig.json",
     "types": "wrangler types worker-configuration.d.ts --env-interface WranglerEnv"
@@ -18,7 +19,6 @@
     "effect": "4.2.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",

@@ -1,4 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import { Worker as HostWorker } from "@alchemy.run/cloudflare/Workers/Worker";
 import type { WriteQueueClient } from "@alchemy.run/cloudflare/Queues/WriteQueue";
 import type { HttpEffect } from "alchemy/Http";
 import { RuntimeContext } from "alchemy/RuntimeContext";
@@ -13,6 +14,7 @@ import {
 } from "./effect/index";
 import type { AutomationEnv } from "./env";
 import { automationError } from "./errors";
+import { replyWorkflowEffect } from "./reply-workflow";
 import { createAutomationHandler, runDirectProgram, type AutomationDependencies } from "./handler";
 import type { OutboxRelayResult } from "./outbox";
 import {
@@ -149,14 +151,24 @@ export type AutomationWorkerShape = {
     organizationId: string,
     distributionId: string | null,
   ) => Effect.Effect<number, never, RuntimeContext>;
-  readonly scheduled: (
-    controller: ScheduledController,
-  ) => Effect.Effect<void, never, RuntimeContext>;
 };
 
 export class AutomationWorker extends Cloudflare.Worker<AutomationWorker, AutomationWorkerShape>()(
   "AutomationWorker",
 ) {}
+
+const registerReplyWorkflow = Effect.gen(function* () {
+  const host = yield* HostWorker;
+  yield* host.export("ReplyWorkflow", {
+    kind: "workflow",
+    make: (env: object) =>
+      Effect.succeed((() => replyWorkflowEffect(automationEnv(env))) as Cloudflare.WorkflowImpl<
+        unknown,
+        unknown,
+        unknown
+      >),
+  });
+});
 
 export const automationWorkerImplementation = (dependencies: AutomationDependencies = {}) =>
   Effect.gen(function* () {
@@ -173,6 +185,23 @@ export const automationWorkerImplementation = (dependencies: AutomationDependenc
       configureJobLogging(env);
       return { env, event };
     });
+
+    yield* registerReplyWorkflow;
+
+    const runScheduledFire = (controller: ScheduledController) =>
+      Effect.gen(function* () {
+        const { env, event } = yield* eventAutomationEnv();
+        yield* Effect.tryPromise({
+          catch: automationError("automation scheduled handler failed"),
+          try: () =>
+            Promise.resolve(handler.scheduled?.(controller, env, event.raw)).then(() => undefined),
+        }).pipe(
+          Effect.tapCause((cause) => Effect.logError("automation scheduled handler failed", cause)),
+          Effect.orDie,
+        );
+      });
+    yield* Cloudflare.Workers.cron("0 * * * *", runScheduledFire);
+    yield* Cloudflare.Workers.cron("0 0 * * *", runScheduledFire);
 
     const runDirectMethod = <A, E>(
       run: (
@@ -218,16 +247,5 @@ export const automationWorkerImplementation = (dependencies: AutomationDependenc
               }),
           ),
         ),
-      scheduled: (controller: ScheduledController) =>
-        Effect.gen(function* () {
-          const { env, event } = yield* eventAutomationEnv();
-          yield* Effect.tryPromise({
-            catch: automationError("automation scheduled handler failed"),
-            try: () =>
-              Promise.resolve(handler.scheduled?.(controller, env, event.raw)).then(
-                () => undefined,
-              ),
-          }).pipe(Effect.orDie);
-        }),
     };
   });

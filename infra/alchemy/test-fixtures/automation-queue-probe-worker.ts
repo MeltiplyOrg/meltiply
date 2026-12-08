@@ -74,7 +74,11 @@ const implementation = automationWorkerImplementation({
   assetProcessorFor: () => probeAssetProcessor,
 });
 
-const runtimeLayers = Layer.mergeAll(Cloudflare.Queues.WriteQueueBinding, Cloudflare.Telemetry());
+const runtimeLayers = Layer.mergeAll(
+  Cloudflare.Queues.WriteQueueBinding,
+  Cloudflare.Telemetry(),
+  Cloudflare.Workers.CronEventSourceLive,
+);
 
 export const makeAutomationQueueProbeWorkerLive = <R>(
   eventSource: Layer.Layer<Cloudflare.Queues.EventSource, never, R>,

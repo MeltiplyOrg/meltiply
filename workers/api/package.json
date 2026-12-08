@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",
-    "@hono/zod-openapi": "1.6.3",
+    "@hono/zod-openapi": "1.6.4",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "typescript": "catalog:",

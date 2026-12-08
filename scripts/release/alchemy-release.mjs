@@ -108,11 +108,7 @@ async function approvalRecord({ environment, fetchImpl, planDigest, spec }) {
       workflow_run_id: environment.GITHUB_RUN_ID,
     };
   }
-  const operator = environment.MELTIPLY_RELEASE_OPERATOR?.trim();
-  if (!operator) {
-    throw new TypeError("MELTIPLY_RELEASE_OPERATOR is required outside GitHub Actions");
-  }
-  return { ...base, actors: [operator], kind: "operator-approval" };
+  throw new TypeError("GitHub protected-environment approval proof is required");
 }
 
 export async function writeApprovalEvidence({
@@ -133,7 +129,7 @@ const approvalEvidenceSchema = z
   .object({
     actors: z.array(z.string().min(1)).min(1),
     environment: z.enum(["staging", "production"]),
-    kind: z.enum(["github-environment-protection", "operator-approval"]),
+    kind: z.literal("github-environment-protection"),
     pipeline_sha: z.string().regex(/^[0-9a-f]{40}$/),
     plan_digest: z.string().regex(digestPattern),
     protection: z
@@ -142,14 +138,13 @@ const approvalEvidenceSchema = z
         required_reviewers: z.literal(true),
         reviewer_count: z.number().int().min(1),
       })
-      .strict()
-      .optional(),
+      .strict(),
     release_id: z.string().min(1),
-    repository: z.string().optional(),
+    repository: z.string().min(1),
     schema_version: z.literal(2),
     status: z.literal("approved"),
-    workflow_run_attempt: z.string().optional(),
-    workflow_run_id: z.string().optional(),
+    workflow_run_attempt: z.string().min(1),
+    workflow_run_id: z.string().min(1),
   })
   .strict();
 

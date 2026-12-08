@@ -72,7 +72,7 @@
       "project": ["*.ts", "*.mjs"]
     }
   },
-  "ignore": [".agents/**", "scripts/cloudflare-local/k6/**", "lint/anti-slop/**"],
+  "ignore": ["scripts/cloudflare-local/k6/**", "lint/anti-slop/**"],
   "ignoreDependencies": [
     "cloudflare",
     "typescript-language-server",

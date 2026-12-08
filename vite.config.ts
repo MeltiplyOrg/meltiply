@@ -50,7 +50,6 @@ export default defineConfig({
       "**/.alchemy/",
       "**/playwright-report/",
       "**/test-results/",
-      ".agents/skills/",
       "lint/anti-slop/",
       "frontend/app/**/*.md",
       "frontend/app/**/cloudflare-env.d.ts",
@@ -85,7 +84,6 @@ export default defineConfig({
       "frontend/app/test-results/**",
       "frontend/app/cloudflare-env.d.ts",
       "lint/anti-slop/**",
-      ".agents/**",
       ".claude/**",
     ],
     rules: {

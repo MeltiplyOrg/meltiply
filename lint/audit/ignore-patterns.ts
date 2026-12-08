@@ -11,6 +11,5 @@ export const ignorePatterns = [
   "**/.astro/**",
   "**/*.astro",
   "lint/anti-slop/**",
-  ".agents/**",
   ".claude/**",
 ];

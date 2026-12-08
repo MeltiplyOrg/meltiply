@@ -12,7 +12,7 @@ State: `developing` — prefer clean cutovers; omit compatibility shims and depr
 
 ## Verification
 
-Codebase quality is the top priority: deliver the best result achievable, not the first one that works. Spend ~70% of effort on verification: prove behavior against the real artifact (failing-then-passing repros, edge cases, adversarial checks via `/poteto-mode`, `/interrogate`, and `/blast-radius`) rather than stopping at compilation. Capture UI/behavior screenshots or recordings to `/tmp/` and embed them in PRs with `gh --attach` (never commit media to the repo).
+Codebase quality is the top priority: deliver the best result achievable, not the first one that works. Spend ~70% of effort on verification: prove behavior against the real artifact (failing-then-passing repros, edge cases, adversarial review, and checks of what else the change could break) rather than stopping at compilation. Capture UI/behavior screenshots or recordings to `/tmp/` and embed them in PRs with `gh --attach` (never commit media to the repo).
 
 - Backend: `bun run check:fast && bun run --filter './packages/*' --filter './workers/*' test`
 - Frontend: `bun run --filter frontend-app check`

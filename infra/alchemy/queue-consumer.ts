@@ -3,6 +3,7 @@ import { CloudflareEnvironment } from "@alchemy.run/cloudflare";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import { isResolved } from "alchemy/Diff";
 import * as ProviderLayer from "alchemy/Local/ProviderLayer";
@@ -186,6 +187,57 @@ const updateRequestFor = (
   consumerId,
 });
 
+const errorTag = (error: unknown): string | undefined =>
+  typeof error === "object" && error !== null && "_tag" in error && typeof error._tag === "string"
+    ? error._tag
+    : undefined;
+
+const isCreatePropagationError = (error: Provider.ProviderError) => {
+  const tag = errorTag(error);
+  return tag === "QueueNotFound" || tag === "QueueHandlerMissing";
+};
+
+const isUpdatePropagationError = (error: Provider.ProviderError) =>
+  errorTag(error) === "QueueHandlerMissing";
+
+const defaultReadinessSchedule = Schedule.max([Schedule.spaced("2 seconds"), Schedule.recurs(30)]);
+const defaultDetachSchedule = Schedule.max([Schedule.spaced("1 second"), Schedule.recurs(30)]);
+
+const detachConsumer = Effect.fn(function* (
+  api: typeof QueueConsumerApi.Service,
+  accountId: string,
+  queueId: string,
+  consumerId: string,
+  detachSchedule: Schedule.Schedule<unknown>,
+) {
+  const deleted = yield* api.remove({ accountId, queueId, consumerId }).pipe(
+    Effect.as(true),
+    Effect.catchTag(["ConsumerNotFound", "QueueNotFound"], () => Effect.succeed(false)),
+  );
+  if (!deleted) return;
+  yield* Effect.suspend(() => api.get({ accountId, queueId, consumerId })).pipe(
+    Effect.flatMap(() => Effect.fail("still-attached" as const)),
+    Effect.catchTag(["ConsumerNotFound", "QueueNotFound"], () => Effect.void),
+    Effect.retry({
+      while: (error) => error === "still-attached",
+      schedule: detachSchedule,
+    }),
+    Effect.ignore,
+  );
+});
+
+const needsRecreate = (
+  news: QueueConsumerProps,
+  observed: ObservedConsumer,
+  output?: QueueConsumerAttributes,
+) =>
+  (observed.type !== undefined && observed.type !== null && observed.type !== news.type) ||
+  (news.type === "worker" &&
+    ((observed.scriptName !== undefined &&
+      observed.scriptName !== null &&
+      observed.scriptName !== news.scriptName) ||
+      (output?.scriptName !== undefined && output.scriptName !== news.scriptName)));
+
 type Service = Provider.ProviderService<QueueConsumer>;
 const stableAttributes: Extract<keyof QueueConsumerAttributes, string>[] = ["accountId"];
 type DiffInput = Parameters<NonNullable<Service["diff"]>>[0];
@@ -193,82 +245,136 @@ type ReadInput = Parameters<NonNullable<Service["read"]>>[0];
 type ReconcileInput = Parameters<Service["reconcile"]>[0];
 type DeleteInput = Parameters<Service["delete"]>[0];
 
-export const queueConsumerProviderService = {
-  stables: stableAttributes,
-  diff: ({ olds, news, output }: DiffInput) =>
-    Effect.sync(() => {
-      if (!isResolved(news)) return undefined;
-      validateProps(news);
-      if (!output) return undefined;
-      if (olds && (olds.queueId !== news.queueId || olds.type !== news.type)) {
-        return { action: "replace", deleteFirst: true } as const;
-      }
-      if (
-        olds &&
-        (olds.scriptName !== news.scriptName ||
-          olds.deadLetterQueue !== news.deadLetterQueue ||
-          JSON.stringify(olds.settings ?? {}) !== JSON.stringify(news.settings ?? {}))
-      ) {
-        return { action: "update" } as const;
-      }
-      return { action: "noop" } as const;
-    }),
-  read: Effect.fn(function* ({ output, olds }: ReadInput) {
-    if (output?.queueId.startsWith("dev:")) return output;
-    const { accountId } = yield* yield* CloudflareEnvironment;
-    if (output?.consumerId) {
-      const api = yield* QueueConsumerApi;
-      const observed = yield* api
-        .get({ accountId, queueId: output.queueId, consumerId: output.consumerId })
-        .pipe(Effect.catchTag(["ConsumerNotFound", "QueueNotFound"], () => Effect.undefined));
-      return observed ? attributesOf(observed, output.queueId, accountId) : undefined;
-    }
-    if (!olds) return undefined;
-    validateProps(olds);
-    const api = yield* QueueConsumerApi;
-    const consumers = yield* findConsumers(api, accountId, olds.queueId);
-    const match = matchingConsumer(consumers, olds);
-    return match ? attributesOf(match, olds.queueId, accountId) : undefined;
-  }),
-  reconcile: Effect.fn(function* ({ news, output }: ReconcileInput) {
-    validateProps(news);
-    if (news.queueId.startsWith("dev:")) return localConsumer(news, output);
-    const { accountId } = yield* yield* CloudflareEnvironment;
-    const api = yield* QueueConsumerApi;
-    let consumerId = output?.consumerId;
-    if (!consumerId) {
-      const created = yield* api
-        .create(createRequestFor(news, accountId))
-        .pipe(Effect.catchTag("ConsumerAlreadyExists", () => Effect.undefined));
-      consumerId = created?.consumerId ?? undefined;
-      if (!consumerId) {
-        const consumers = yield* findConsumers(api, accountId, news.queueId);
-        const match = matchingConsumer(consumers, news);
-        if (!match?.consumerId) {
-          return yield* Effect.die(
-            new Error(`queue ${news.queueId} already has a conflicting consumer`),
-          );
-        }
-        consumerId = match.consumerId;
-      }
-    }
-    const updated = yield* api.update(updateRequestFor(news, accountId, consumerId));
-    const attributes = attributesOf(updated, news.queueId, accountId);
-    if (!attributes) return yield* Effect.die(new Error("Cloudflare returned no queue consumer"));
-    return attributes;
-  }),
-  delete: Effect.fn(function* ({ output }: DeleteInput) {
-    if (output.queueId.startsWith("dev:")) return;
-    const api = yield* QueueConsumerApi;
-    yield* api
-      .remove({
-        accountId: output.accountId,
-        queueId: output.queueId,
-        consumerId: output.consumerId,
-      })
-      .pipe(Effect.catchTag(["ConsumerNotFound", "QueueNotFound"], () => Effect.void));
-  }),
+export type QueueConsumerScheduleOptions = {
+  readonly readinessSchedule?: Schedule.Schedule<unknown>;
+  readonly detachSchedule?: Schedule.Schedule<unknown>;
 };
+
+export const createQueueConsumerProviderService = (options: QueueConsumerScheduleOptions = {}) => {
+  const readinessSchedule = options.readinessSchedule ?? defaultReadinessSchedule;
+  const detachSchedule = options.detachSchedule ?? defaultDetachSchedule;
+
+  const ensureConsumerId = Effect.fn(function* (
+    api: typeof QueueConsumerApi.Service,
+    accountId: string,
+    news: QueueConsumerProps,
+    output: QueueConsumerAttributes | undefined,
+  ) {
+    if (output?.consumerId && !output.consumerId.startsWith("dev:")) {
+      const observed = yield* api
+        .get({ accountId, queueId: news.queueId, consumerId: output.consumerId })
+        .pipe(Effect.catchTag(["ConsumerNotFound", "QueueNotFound"], () => Effect.undefined));
+      if (observed?.consumerId) {
+        if (!needsRecreate(news, observed, output)) {
+          return observed.consumerId;
+        }
+        yield* detachConsumer(api, accountId, news.queueId, observed.consumerId, detachSchedule);
+      }
+    }
+
+    const created = yield* Effect.suspend(() => api.create(createRequestFor(news, accountId))).pipe(
+      Effect.retry({
+        while: isCreatePropagationError,
+        schedule: readinessSchedule,
+      }),
+      Effect.catchTag("ConsumerAlreadyExists", () => Effect.undefined),
+    );
+    if (created?.consumerId) return created.consumerId;
+
+    const consumers = yield* findConsumers(api, accountId, news.queueId);
+    const match = matchingConsumer(consumers, news);
+    if (!match?.consumerId) {
+      return yield* Effect.die(
+        new Error(`queue ${news.queueId} already has a conflicting consumer`),
+      );
+    }
+    return match.consumerId;
+  });
+
+  return {
+    stables: stableAttributes,
+    diff: ({ olds, news, output }: DiffInput) =>
+      Effect.sync(() => {
+        if (!isResolved(news)) return undefined;
+        validateProps(news);
+        if (!output) return undefined;
+        if (
+          output.queueId !== news.queueId ||
+          output.type !== news.type ||
+          (olds && (olds.queueId !== news.queueId || olds.type !== news.type))
+        ) {
+          return { action: "replace", deleteFirst: true } as const;
+        }
+        if (
+          (olds &&
+            (olds.scriptName !== news.scriptName ||
+              olds.deadLetterQueue !== news.deadLetterQueue ||
+              JSON.stringify(olds.settings ?? {}) !== JSON.stringify(news.settings ?? {}))) ||
+          (news.type === "worker" &&
+            output.scriptName !== undefined &&
+            output.scriptName !== news.scriptName)
+        ) {
+          return { action: "update" } as const;
+        }
+        return { action: "noop" } as const;
+      }),
+    read: Effect.fn(function* ({ output, olds }: ReadInput) {
+      if (output?.queueId.startsWith("dev:")) return output;
+      const { accountId } = yield* yield* CloudflareEnvironment;
+      if (output?.consumerId && !output.consumerId.startsWith("dev:")) {
+        const api = yield* QueueConsumerApi;
+        const observed = yield* api
+          .get({ accountId, queueId: output.queueId, consumerId: output.consumerId })
+          .pipe(Effect.catchTag(["ConsumerNotFound", "QueueNotFound"], () => Effect.undefined));
+        return observed ? attributesOf(observed, output.queueId, accountId) : undefined;
+      }
+      if (!olds) return undefined;
+      validateProps(olds);
+      const api = yield* QueueConsumerApi;
+      const consumers = yield* findConsumers(api, accountId, olds.queueId);
+      const match = matchingConsumer(consumers, olds);
+      return match ? attributesOf(match, olds.queueId, accountId) : undefined;
+    }),
+    reconcile: Effect.fn(function* ({ news, output }: ReconcileInput) {
+      validateProps(news);
+      if (news.queueId.startsWith("dev:")) return localConsumer(news, output);
+      const { accountId } = yield* yield* CloudflareEnvironment;
+      const api = yield* QueueConsumerApi;
+      const consumerId = yield* ensureConsumerId(api, accountId, news, output);
+      const updated = yield* Effect.suspend(() =>
+        api.update(updateRequestFor(news, accountId, consumerId)),
+      ).pipe(
+        Effect.retry({
+          while: isUpdatePropagationError,
+          schedule: readinessSchedule,
+        }),
+      );
+      const attributes = attributesOf(updated, news.queueId, accountId);
+      if (!attributes) return yield* Effect.die(new Error("Cloudflare returned no queue consumer"));
+      if (news.type === "worker" && attributes.scriptName !== news.scriptName) {
+        return yield* Effect.die(
+          new Error(
+            `queue ${news.queueId} consumer ${consumerId} remained bound to ${attributes.scriptName ?? "unknown"} instead of ${news.scriptName}`,
+          ),
+        );
+      }
+      return attributes;
+    }),
+    delete: Effect.fn(function* ({ output }: DeleteInput) {
+      if (output.queueId.startsWith("dev:") || output.consumerId.startsWith("dev:")) return;
+      const api = yield* QueueConsumerApi;
+      yield* detachConsumer(
+        api,
+        output.accountId,
+        output.queueId,
+        output.consumerId,
+        detachSchedule,
+      );
+    }),
+  };
+};
+
+export const queueConsumerProviderService = createQueueConsumerProviderService();
 
 const localQueueConsumerProviderService = {
   stables: stableAttributes,

@@ -12,6 +12,12 @@ import {
   type AutomationWorkerConfig,
 } from "./automation-worker";
 import {
+  defaultFrontendsConfig,
+  frontendAppResource,
+  publicSiteResource,
+  type FrontendsConfig,
+} from "./frontends";
+import {
   hyperdriveConnectionResources,
   readHyperdriveUrls,
   verifyDatabaseRoles,
@@ -34,6 +40,7 @@ export type MeltiplyStackConfig = {
   readonly queues: QueueTopologyConfig;
   readonly automation: AutomationWorkerConfig;
   readonly api: ApiWorkerConfig;
+  readonly frontends: FrontendsConfig;
 };
 
 export const defaultMeltiplyStackConfig = {
@@ -41,6 +48,7 @@ export const defaultMeltiplyStackConfig = {
   queues: defaultQueueTopologyConfig,
   automation: defaultAutomationWorkerConfig,
   api: defaultApiWorkerConfig,
+  frontends: defaultFrontendsConfig,
 } satisfies MeltiplyStackConfig;
 
 type VerifyDatabaseRoles = (
@@ -48,7 +56,7 @@ type VerifyDatabaseRoles = (
   dev?: boolean,
 ) => Effect.Effect<void, HyperdriveRoleVerificationError, never>;
 
-const foundation = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRoles) =>
+export const meltiplyResources = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRoles) =>
   Effect.gen(function* () {
     const stageName = yield* Alchemy.Stage;
     assertValidStageName(stageName);
@@ -79,6 +87,8 @@ const foundation = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRole
       config: config.api,
       dev,
     });
+    const frontendApp = yield* frontendAppResource(stage, apiWorker, config.frontends);
+    const publicSite = yield* publicSiteResource(stage, config.frontends, dev);
     return {
       stage: stageName,
       assets,
@@ -87,6 +97,8 @@ const foundation = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRole
       stateWorker,
       automationWorker,
       apiWorker,
+      frontendApp,
+      publicSite,
     };
   });
 
@@ -105,7 +117,7 @@ export const makeMeltiplyStack = <Requirements extends Alchemy.StackServices>(
       providers: meltiplyProviders,
       state,
     },
-    foundation(config, verifyRoles),
+    meltiplyResources(config, verifyRoles),
   );
 
 export const meltiplyStack = makeMeltiplyStack(Cloudflare.state(), defaultMeltiplyStackConfig);

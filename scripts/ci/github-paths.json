@@ -22,6 +22,7 @@
     "^alchemy\\.run\\.ts$",
     "^frontend/app/(?:vite\\.config\\.ts|public/_headers)$",
     "^frontend/public/astro\\.config\\.mjs$",
+    "^frontend/shared/loopback-url\\.ts$",
     "^oxlint\\.(?:audit|ratchet)\\.config\\.ts$",
     "^\\.aislop/",
     "^sgconfig\\.yml$",

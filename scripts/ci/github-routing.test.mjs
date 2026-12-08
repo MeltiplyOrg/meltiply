@@ -72,6 +72,7 @@ test("default-branch pushes select only lanes with affected inputs", (t) => {
     ["frontend/app/vite.config.ts", "frontend=true\ncloudflare=true\nselfhost=true\n"],
     ["frontend/app/public/_headers", "frontend=true\ncloudflare=true\nselfhost=true\n"],
     ["frontend/public/astro.config.mjs", "frontend=true\ncloudflare=true\nselfhost=false\n"],
+    ["frontend/shared/loopback-url.ts", "frontend=true\ncloudflare=true\nselfhost=true\n"],
     ["workers/api/example.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
     ["alchemy.run.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],
     ["infra/alchemy/stack.ts", "frontend=false\ncloudflare=true\nselfhost=true\n"],

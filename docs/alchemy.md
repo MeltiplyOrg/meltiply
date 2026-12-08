@@ -190,25 +190,27 @@ using `workers/state/wrangler.jsonc`.
 
 ## Frontends
 
-[`infra/alchemy/frontends.ts`](../infra/alchemy/frontends.ts) declares the app
-SPA with its Worker and the static public site. The stack does not include them
-until the API Worker layer provides the `API` service binding.
+The stack declares `FrontendApp` (the app SPA with its Worker, bound to
+`ApiWorker` as `API`) and `PublicSite` (the static public site), and exports them
+as `frontendApp` and `publicSite`. Both are in
+[`infra/alchemy/frontends.ts`](../infra/alchemy/frontends.ts).
 
-Worker names cannot contain `_`. A `dev_*` stage therefore gets the owner with
-`_` replaced by `-`, cut to 28 characters, then 8 hex characters of the stage
-name's SHA-256, so `dev_a_b` and `dev_a-b` stay apart. Stage `dev_openbot` deploys
-`meltiply-frontend-dev-openbot-e52f9746` and `meltiply-public-dev-openbot-e52f9746`.
+Names are `meltiply-frontend-<stage>` and `meltiply-public-<stage>`, except the
+production public site, which is `meltiply-public`. A `dev_*` stage uses the same
+DNS-safe suffix as the other Workers, for example
+`meltiply-frontend-dev-openbot-e52f9746` for `dev_openbot`.
 
-Pass `appUrl` to both frontends and `publicSiteUrl` to the public site. A change
-to either value rebuilds the sites that use it. Alchemy builds ignore `APP_URL`
-and `PUBLIC_SITE_URL` from the deploy environment and the root `.env`; read them
-in the stack and pass them in. Without `appUrl`, the app uses its own origin and
-the public site links to `https://app.meltiply.com`. The app also uses its own
-origin for a loopback `appUrl`; the public site links to it unchanged.
+`MeltiplyStackConfig.frontends` holds `version` and the optional `appUrl` and
+`publicSiteUrl`. A change to either URL rebuilds the sites that use it. Alchemy
+builds ignore `APP_URL` and `PUBLIC_SITE_URL` from the deploy environment and the
+root `.env`.
 
-The stack cannot run them under `alchemy dev` until it includes them. Use
-`bun run --filter frontend-app dev` and `bun run --filter frontend-public dev` for
-local work.
+Both URLs are unset by default. The app then uses its own origin, and the public
+site links to `https://app.meltiply.com`. The app sends its API requests to
+`appUrl`, so do not copy `api.appUrl` into it unless that URL serves this stage.
+
+The app ignores a loopback `appUrl`. Outside `alchemy dev`, the public site
+ignores loopback values for both URLs.
 
 Keep the `meltiply:unbundled-node-prerender` plugin in
 `frontend/public/astro.config.mjs`. Without it, `alchemy dev` can start with every

@@ -4,14 +4,12 @@ import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig, type Plugin, lazyPlugins } from "vite-plus";
+import { isLoopbackUrl } from "../shared/loopback-url";
 import { renderThemeBootstrap, themeBootstrapMarker } from "../shared/theme-bootstrap-source";
 import { previewContractPlugin } from "./preview-contract";
 
 const environmentAssignmentPattern = /^([^#=]+)=(.*)$/;
 const sourceExtensionPattern = /\.(tsx?|jsx?)$/;
-const trailingDotsPattern = /\.+$/;
-const loopbackHostPattern =
-  /^(?:(?:.*\.)?localhost|127(?:\.\d+){3}|\[::1\]|\[::ffff:7f[\da-f]{2}:[\da-f]{1,4}\])$/;
 
 // @cloudflare/vite-plugin only loads CLOUDFLARE_-prefixed vars from the app directory.
 const rootEnvFile = fileURLToPath(new URL("../../.env", import.meta.url));
@@ -124,9 +122,6 @@ function themeBootstrapPlugin(): Plugin {
     },
   };
 }
-
-const isLoopbackUrl = (url: URL) =>
-  loopbackHostPattern.test(url.hostname.toLowerCase().replace(trailingDotsPattern, ""));
 
 function resolveAppUrl(rootFileEnv: ReturnType<typeof parseEnvFile>, alchemyManaged: boolean) {
   const url = process.env.APP_URL?.trim() || rootFileEnv.APP_URL?.trim() || undefined;

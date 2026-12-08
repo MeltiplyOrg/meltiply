@@ -6,7 +6,9 @@ import { inMemoryState } from "alchemy";
 import * as Effect from "effect/Effect";
 import { readFileSync, rmSync } from "node:fs";
 
+import { apiWorkerName } from "./api-worker";
 import { cloudflareStandIn } from "./cloudflare-stand-in";
+import { cloudflareDnsNamePattern } from "./dns-stage";
 import {
   frontendAppProps,
   frontendAppResource,
@@ -44,8 +46,8 @@ unitTest("keeps development Worker names distinct, valid and within 63 character
     "a-b",
     "a".repeat(32),
     `${"a".repeat(31)}b`,
-    `${"a".repeat(27)}-bcde`,
-    `${"a".repeat(27)}_bcde`,
+    `${"a".repeat(19)}-bcde`,
+    `${"a".repeat(19)}_bcde`,
   ];
   const names = owners.flatMap((owner) => {
     const stage = parseStageName(`dev_${owner}`);
@@ -56,9 +58,17 @@ unitTest("keeps development Worker names distinct, valid and within 63 character
   });
   expect(new Set(names).size).toBe(names.length);
   for (const name of names) {
-    expect(name).toMatch(/^[a-z0-9-]{1,63}$/);
+    expect(name).toMatch(cloudflareDnsNamePattern);
     expect(name).not.toContain("--");
   }
+});
+
+unitTest("uses the same development stage suffix as the API Worker", () => {
+  const apiName = apiWorkerName(stages.development);
+  expect([appProps("development").name, publicSiteProps(stages.development, {}).name]).toEqual([
+    apiName.replace("meltiply-api-", "meltiply-frontend-"),
+    apiName.replace("meltiply-api-", "meltiply-public-"),
+  ]);
 });
 
 unitTest("exposes workers.dev per stage and never enables preview URLs", () => {
@@ -102,6 +112,28 @@ unitTest("declares the site URLs as build inputs so ambient values cannot leak i
   expect(publicSiteProps(stages.production, {}).env).toEqual({ APP_URL: "", PUBLIC_SITE_URL: "" });
 });
 
+unitTest("keeps loopback URLs off a deployed public site but not off a local one", () => {
+  for (const url of [
+    "http://localhost:5173",
+    "http://App.Localhost.",
+    "http://127.8.0.1",
+    "http://[::1]:5173",
+    "http://[::ffff:127.0.0.1]",
+  ]) {
+    const config = { appUrl: url, publicSiteUrl: url };
+    expect(publicSiteProps(stages.development, config).env).toEqual({
+      APP_URL: "",
+      PUBLIC_SITE_URL: "",
+    });
+    expect(publicSiteProps(stages.development, config, true).env).toEqual({
+      APP_URL: url,
+      PUBLIC_SITE_URL: url,
+    });
+  }
+  const hosted = "https://localhost.example.test";
+  expect(publicSiteProps(stages.production, { appUrl: hosted }).env.APP_URL).toBe(hosted);
+});
+
 unitTest("keeps the public site static, sessionless and prerendered with host variables", () => {
   const props = publicSiteProps(stages.production, {});
   expect(props.sessionKVBindingName).toBe(false);
@@ -117,6 +149,7 @@ const firstUrls = {
 const nextAppUrl = "https://app.next.example.test";
 const nextPublicSiteUrl = "https://public.next.example.test";
 const ambientUrl = "https://ambient.example.test";
+const loopbackUrl = "http://localhost:5173";
 let declaredUrls = firstUrls;
 const buildOutputs = ["frontend/app/dist", "frontend/public/dist"];
 const testEnvironment = {
@@ -259,6 +292,10 @@ test(
     ]);
     expect(landingPage(output.site)).toContain(`rel="canonical" href="${nextPublicSiteUrl}/"`);
     expect(landingPage(output.site)).not.toContain(firstUrls.publicSiteUrl);
+
+    yield* redeploy({ appUrl: loopbackUrl, publicSiteUrl: nextPublicSiteUrl });
+    expect(landingPage(output.site)).toContain('href="https://app.meltiply.com');
+    expect(landingPage(output.site)).not.toContain(loopbackUrl);
     expect(standIn.unhandled).toEqual([]);
   }),
   { timeout: 600_000 },

@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, PluginOption } from "vite";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import viteConfig from "./vite.config";
@@ -67,6 +67,52 @@ function invoke(
 }
 
 afterEach(() => vi.unstubAllEnvs());
+
+function pluginNames(option: PluginOption): string[] {
+  if (Array.isArray(option)) return option.flatMap(pluginNames);
+  return option && "name" in option ? [option.name] : [];
+}
+
+function resolveBuild(appUrl: string, alchemyInjected: boolean) {
+  vi.stubEnv("APP_URL", appUrl);
+  vi.stubEnv("ALCHEMY_CLOUDFLARE_VITE_INJECTED", alchemyInjected ? "1" : undefined);
+  const config = viteConfig({ command: "build", mode: "test" });
+  return {
+    define: config.define,
+    hasCloudflarePlugin: pluginNames(config.plugins).some((name) =>
+      name.startsWith("vite-plugin-cloudflare"),
+    ),
+  };
+}
+
+describe("Alchemy-managed builds", () => {
+  it("keeps the Cloudflare plugin for Vite+ commands", () => {
+    expect(resolveBuild("https://app.example.test", false).hasCloudflarePlugin).toBe(true);
+  });
+
+  it("leaves the Cloudflare plugin to Alchemy when Alchemy injects its own", () => {
+    expect(resolveBuild("https://app.example.test", true).hasCloudflarePlugin).toBe(false);
+  });
+
+  it("bakes a deployed APP_URL into the bundle", () => {
+    expect(resolveBuild("https://app.example.test", true).define).toEqual({
+      "import.meta.env.APP_URL": '"https://app.example.test"',
+    });
+  });
+
+  it.each(["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"])(
+    "never bakes the loopback APP_URL %s into an Alchemy bundle",
+    (appUrl) => {
+      expect(resolveBuild(appUrl, true).define).toEqual({});
+    },
+  );
+
+  it("keeps a loopback APP_URL for local Vite+ builds", () => {
+    expect(resolveBuild("http://127.0.0.1:3000", false).define).toEqual({
+      "import.meta.env.APP_URL": '"http://127.0.0.1:3000"',
+    });
+  });
+});
 
 describe("canonical frontend origin middleware", () => {
   it("308: redirects alternate-host HTML navigation to the canonical origin", async () => {

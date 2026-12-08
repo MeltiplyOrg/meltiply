@@ -188,6 +188,24 @@ adoption.
 Alchemy test harness (`bun run --filter @meltiply/state-worker test`), without
 using `workers/state/wrangler.jsonc`.
 
+## Frontends
+
+[`infra/alchemy/frontends.ts`](../infra/alchemy/frontends.ts) declares the app
+SPA with its Worker and the static public site. The stack does not include them
+until the API Worker layer provides the `API` service binding.
+
+Worker names cannot contain `_`, so both frontends replace it with `-`: stage
+`dev_openbot` deploys `meltiply-frontend-dev-openbot` and
+`meltiply-public-dev-openbot`.
+
+Set `APP_URL` in the deploy environment. Both sites read it while building, and
+the public site links to `https://app.meltiply.com` without it. An Alchemy build
+ignores a loopback `APP_URL`, so the deployed app uses its own origin.
+
+`alchemy dev` cannot start these Workers yet: its pinned local runtime predates
+their `2026-11-29` compatibility date. Use `bun run --filter frontend-app dev`
+and `bun run --filter frontend-public dev` for local work.
+
 ## Offline verification
 
 These checks run without Cloudflare credentials:
@@ -206,7 +224,8 @@ validation, redaction of the test password, exact queue topology parity, both
 diff, conflict, adoption, and idempotent-delete behavior, Automation Worker
 naming/bindings/crons/CPU limits, secret-to-`secret_text` lowering, consumer
 dependency ordering, API Worker bindings/secrets/invariants, API health from the in-memory local
-worker, and deploy/destroy without a Docker build.
+worker, and deploy/destroy without a Docker build. It also builds both
+frontends and uploads them to an in-process stand-in for the Cloudflare API.
 
 ## Deferred live Cloudflare verification
 

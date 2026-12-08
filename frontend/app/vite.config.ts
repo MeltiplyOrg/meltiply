@@ -122,20 +122,25 @@ function themeBootstrapPlugin(): Plugin {
   };
 }
 
+const isLoopbackUrl = (url: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+
+function resolveAppUrl(rootFileEnv: ReturnType<typeof parseEnvFile>, alchemyManaged: boolean) {
+  const url = process.env.APP_URL?.trim() || rootFileEnv.APP_URL?.trim() || undefined;
+  return alchemyManaged && url && isLoopbackUrl(new URL(url)) ? undefined : url;
+}
+
 export default defineConfig(({ mode, command }) => {
   const uiPreview = mode === "ui-preview";
+  const alchemyManaged = process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === "1";
   const rootFileEnv = uiPreview ? {} : parseEnvFile(rootEnvFile);
-  const frontendUrl = uiPreview
-    ? undefined
-    : process.env.APP_URL?.trim() || rootFileEnv.APP_URL?.trim() || undefined;
+  const frontendUrl = uiPreview ? undefined : resolveAppUrl(rootFileEnv, alchemyManaged);
   const canonical = frontendUrl ? new URL(frontendUrl) : undefined;
   const rawLocalApiPort = process.env.WRANGLER_DEV_PORT || rootFileEnv.WRANGLER_DEV_PORT || "8787";
   const localApiPort = Number(rawLocalApiPort);
   if (!Number.isInteger(localApiPort) || localApiPort < 1 || localApiPort > 65535) {
     throw new Error(`Invalid WRANGLER_DEV_PORT: ${rawLocalApiPort}`);
   }
-  const localApp =
-    canonical !== undefined && ["localhost", "127.0.0.1", "[::1]"].includes(canonical.hostname);
+  const localApp = canonical !== undefined && isLoopbackUrl(canonical);
   return {
     define: uiPreview
       ? { "import.meta.env.APP_URL": JSON.stringify("") }
@@ -156,6 +161,7 @@ export default defineConfig(({ mode, command }) => {
       react(),
       uiPreview && previewContractPlugin(),
       !uiPreview &&
+        !alchemyManaged &&
         cloudflare({
           inspectorPort: 9230,
           viteEnvironment: { name: "frontend" },

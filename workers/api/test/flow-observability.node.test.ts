@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { flowExplorerEnabled, flowGraph } from "../src/flow-observability";
 
 const testEnv = {
@@ -10,7 +10,7 @@ const testEnv = {
   DB_SYSTEM: {} as Hyperdrive,
   ENVIRONMENT: "test",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 describe("flowExplorerEnabled", () => {
   it.each([

@@ -12,7 +12,7 @@ import {
 } from "../../packages/providers/src/index";
 import { createApiApp } from "../../workers/api/src/app";
 import { authenticatedPoolFor, systemPoolFor } from "../../workers/api/src/database";
-import type { ApiWorkerEnv } from "../../workers/api/src/env";
+import type { ApiPlatformBindings, ApiRuntimeEnv } from "../../workers/api/src/bindings";
 import { processProviderSyncMessage } from "../../workers/automation/src/provider-sync";
 import { createQueuePublisherLive } from "../../workers/automation/src/effect/services";
 import { systemPoolFor as automationPoolFor } from "../../workers/automation/src/database";
@@ -221,7 +221,7 @@ const runtime = new Miniflare(
 await runtime.ready;
 const bindings =
   await runtime.getBindings<
-    Required<Pick<ApiWorkerEnv, "OAUTH_STATE" | "DB_AUTHENTICATED" | "DB_SYSTEM">>
+    Pick<ApiPlatformBindings, "OAUTH_STATE" | "DB_AUTHENTICATED" | "DB_SYSTEM">
   >();
 const env = {
   ...bindings,
@@ -245,7 +245,12 @@ const env = {
   YOUTUBE_SHORTS_CLIENT_ID: "youtube-client",
   YOUTUBE_SHORTS_CLIENT_SECRET: "youtube-smoke-secret",
   YOUTUBE_LIVE_ACCEPTED: "true",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const database = {
+  authenticated: env.DB_AUTHENTICATED,
+  pooling: env,
+  system: env.DB_SYSTEM,
+};
 const registry = createProviderRegistryFromEnvironment(env, { fetch: providerFetch });
 const app = createApiApp({
   providerRegistry: registry,
@@ -318,7 +323,7 @@ async function authorize(platform: Platform) {
 }
 
 async function refreshConnectedAccount(platform: "tiktok" | "youtube", id: string) {
-  const pool = systemPoolFor(env);
+  const pool = systemPoolFor(database);
   const eventId = randomUUID();
   await pool.query(
     `UPDATE platform_accounts SET token_expires_at = now() - interval '1 minute',
@@ -604,7 +609,7 @@ try {
     "All five provider connection lifecycles passed with real SQLite state and PostgreSQL persistence; provider responses were controlled, not live OAuth.",
   );
 } finally {
-  const pool = systemPoolFor(env);
+  const pool = systemPoolFor(database);
   try {
     for (const id of profiles)
       await pool.query("DELETE FROM brand_profiles WHERE id = $1 AND org_id = $2", [
@@ -612,7 +617,7 @@ try {
         organizationId,
       ]);
   } finally {
-    await authenticatedPoolFor(env).end();
+    await authenticatedPoolFor(database).end();
     await pool.end();
     await automationPoolFor(env).end();
     await runtime.dispose();

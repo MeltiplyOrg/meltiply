@@ -3,7 +3,9 @@ import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createStorageServiceLiveFromEnv } from "../src/effect/services/storage";
-import { bindingStatuses, type ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
+import { apiBindings } from "../src/bindings";
+import { readinessComponents } from "../src/readiness";
 import { fakeEnv, fakeOAuthStateNamespace, fakeR2Bucket } from "../test-support/fakes";
 
 const r2Env = fakeEnv({
@@ -34,8 +36,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function unavailable(env: ApiWorkerEnv): string[] {
-  return bindingStatuses(env)
+const components = (env: ApiRuntimeEnv) => readinessComponents(env, apiBindings(env));
+
+function unavailable(env: ApiRuntimeEnv): string[] {
+  return components(env)
     .filter((component) => component.status === "unavailable")
     .map((component) => component.name);
 }
@@ -43,14 +47,14 @@ function unavailable(env: ApiWorkerEnv): string[] {
 describe("object storage readiness", () => {
   it("reports R2 bindings ready when configured", () => {
     expect(unavailable(r2Env)).toEqual([]);
-    expect(bindingStatuses(r2Env).map((component) => component.name)).toEqual(
+    expect(components(r2Env).map((component) => component.name)).toEqual(
       expect.arrayContaining(["ASSETS", "R2_BUCKET_NAME", "R2_SECRET_ACCESS_KEY"]),
     );
   });
 
   it("reports S3 bindings ready without requiring ASSETS", () => {
     expect(unavailable(s3Env)).toEqual([]);
-    expect(bindingStatuses(s3Env).map((component) => component.name)).toEqual(
+    expect(components(s3Env).map((component) => component.name)).toEqual(
       expect.arrayContaining(["S3_BUCKET", "S3_ENDPOINT", "S3_SECRET_ACCESS_KEY"]),
     );
   });

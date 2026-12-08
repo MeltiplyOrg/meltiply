@@ -81,10 +81,12 @@ export default {
     },
     {
       files: [
+        "infra/alchemy/api-worker.ts",
         "infra/alchemy/automation-queue-runtime.test.ts",
         "infra/alchemy/automation-worker.ts",
         "infra/alchemy/test-fixtures/automation-queue-probe-worker.ts",
         "infra/alchemy/test-fixtures/automation-queue-producer-worker.ts",
+        "workers/api/src/alchemy-worker.ts",
         "workers/automation/src/alchemy.ts",
         "workers/automation/src/alchemy-worker.ts",
       ],
@@ -93,6 +95,7 @@ export default {
     {
       files: [
         "infra/alchemy/test-fixtures/automation-queue-producer-worker.ts",
+        "workers/api/src/alchemy-worker.ts",
         "workers/automation/src/alchemy-worker.ts",
       ],
       rules: { "effecttsgo/unstable-api-usage": "off" },

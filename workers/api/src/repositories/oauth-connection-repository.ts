@@ -4,8 +4,8 @@ import { Effect } from "effect";
 import { requireActiveBrandProfileEffect } from "../brand-profile-guard";
 import { CoreApiError } from "../api-errors";
 import { withSystemTransactionEffect } from "../database";
-import type { ApiWorkerEnv } from "../env";
 import { lockOrganizationEffect } from "../organization-lock";
+import type { Database } from "../bindings";
 
 interface OAuthConnectionUpsert {
   readonly avatarUrl: string | null;
@@ -60,15 +60,13 @@ interface OAuthConnectionTransaction {
 export interface OAuthConnectionRepository {
   readonly transaction: <A, E>(
     operation: (tx: OAuthConnectionTransaction) => Effect.Effect<A, E>,
-  ) => Effect.Effect<A, E | DatabaseError>;
+  ) => Effect.Effect<A, E | DatabaseError, Database>;
 }
 
-export function createPostgresOAuthConnectionRepository(
-  env: ApiWorkerEnv,
-): OAuthConnectionRepository {
+export function createPostgresOAuthConnectionRepository(): OAuthConnectionRepository {
   return {
     transaction: (operation) =>
-      withSystemTransactionEffect(env, (client) =>
+      withSystemTransactionEffect((client) =>
         operation({
           findOrganizationId: (organizationId) =>
             Effect.map(

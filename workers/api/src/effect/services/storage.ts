@@ -5,16 +5,15 @@ import {
   createObjectUrlSignerFromEnv,
   createStorageServiceLive,
   type ConfiguredObjectStore,
+  type ObjectStorageEnv,
   type ObjectUrlSigner,
   type StorageService,
 } from "@meltiply/storage";
 
-import type { ApiWorkerEnv } from "../../env";
-
 export class StorageConfigurationError extends StorageUnavailableError {}
 
 export function createStorageServiceLiveFromEnv(
-  env: ApiWorkerEnv,
+  env: ObjectStorageEnv,
 ): Layer.Layer<StorageService, never, never> {
   let store: ConfiguredObjectStore | undefined;
   try {

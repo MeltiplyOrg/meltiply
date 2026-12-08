@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createHash } from "node:crypto";
 
@@ -5,7 +6,7 @@ import { Effect, Schema } from "effect";
 import type { JwtIdentity } from "@meltiply/auth";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { createApiApp } from "../src/app";
 import { systemPoolFor } from "../src/database";
 import { createMailServiceTest, type MailMessage } from "../src/mail";
@@ -25,7 +26,7 @@ const env = {
   APP_URL: "http://localhost:3000",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const sharedWorkspaceId = "20000000-0000-4000-8000-000000000005";
 const ownerId = "10000000-0000-4000-8000-000000000001";
@@ -185,20 +186,22 @@ async function createTemporaryProfile(as: "admin" | "owner") {
 }
 
 beforeAll(async () => {
-  await systemPoolFor(env).query("DELETE FROM auth_rate_limits");
+  await systemPoolFor(databaseOf(env)).query("DELETE FROM auth_rate_limits");
 });
 
 afterAll(async () => {
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     `DELETE FROM brand_profiles WHERE name LIKE 'permission-profile-%'`,
   );
-  await systemPoolFor(env).query(`DELETE FROM posts WHERE title LIKE 'Permission%'`);
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(`DELETE FROM posts WHERE title LIKE 'Permission%'`);
+  await systemPoolFor(databaseOf(env)).query(
     `DELETE FROM workspace_invitations WHERE email LIKE 'permission-%@meltiply.local'`,
   );
-  await systemPoolFor(env).query('DELETE FROM "user" WHERE id = $1', [inviteeSubject]);
-  await systemPoolFor(env).query("DELETE FROM users WHERE auth_user_id = $1", [inviteeSubject]);
-  await systemPoolFor(env).end();
+  await systemPoolFor(databaseOf(env)).query('DELETE FROM "user" WHERE id = $1', [inviteeSubject]);
+  await systemPoolFor(databaseOf(env)).query("DELETE FROM users WHERE auth_user_id = $1", [
+    inviteeSubject,
+  ]);
+  await systemPoolFor(databaseOf(env)).end();
 });
 
 describe("role permission matrix", () => {
@@ -474,7 +477,7 @@ describe("role permission matrix", () => {
       "admin",
     );
     expect(demote.status).toBe(200);
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE org_members SET role = 'editor' WHERE org_id = $1 AND user_id = $2`,
       [sharedWorkspaceId, editorId],
     );
@@ -630,10 +633,9 @@ describe("role permission matrix", () => {
       expect(errorCode(await response.json()), label).toBe("validation_error");
     }
 
-    const member = await systemPoolFor(env).query<{ suspended_at: Date | string | null }>(
-      "SELECT suspended_at FROM users WHERE id = $1",
-      [editorId],
-    );
+    const member = await systemPoolFor(databaseOf(env)).query<{
+      suspended_at: Date | string | null;
+    }>("SELECT suspended_at FROM users WHERE id = $1", [editorId]);
     expect(member.rows[0]?.suspended_at).toBeNull();
   });
 
@@ -659,7 +661,7 @@ describe("role permission matrix", () => {
     const profileId = idFrom(await created.json());
     try {
       const auditRows = async () => {
-        const rows = await systemPoolFor(env).query<{ count: string }>(
+        const rows = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
           `SELECT count(*)::text AS count FROM workspace_audit_entries
            WHERE action = 'brand_profile.created' AND target_id = $1`,
           [profileId],
@@ -667,7 +669,7 @@ describe("role permission matrix", () => {
         return rows.rows[0]?.count;
       };
       expect(await auditRows()).toBe("1");
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         `DELETE FROM workspace_audit_entries
          WHERE action = 'brand_profile.created' AND target_id = $1`,
         [profileId],
@@ -688,13 +690,15 @@ describe("role permission matrix", () => {
       expect(again.status).toBe(201);
       expect(await auditRows()).toBe("1");
     } finally {
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         `DELETE FROM workspace_audit_entries
          WHERE action = 'brand_profile.created' AND target_id = $1`,
         [profileId],
       );
-      await systemPoolFor(env).query("DELETE FROM brand_profiles WHERE id = $1", [profileId]);
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query("DELETE FROM brand_profiles WHERE id = $1", [
+        profileId,
+      ]);
+      await systemPoolFor(databaseOf(env)).query(
         `DELETE FROM idempotency_keys
          WHERE org_id = $1 AND operation = 'brand-profile.create' AND idempotency_key = $2`,
         [sharedWorkspaceId, key],
@@ -773,9 +777,10 @@ describe("role permission matrix", () => {
       expect(errorCode(await oversized.json())).toBe("invalid_request");
     } finally {
       for (const profile of created) {
-        await systemPoolFor(env).query("DELETE FROM workspace_audit_entries WHERE target_id = $1", [
-          profile.id,
-        ]);
+        await systemPoolFor(databaseOf(env)).query(
+          "DELETE FROM workspace_audit_entries WHERE target_id = $1",
+          [profile.id],
+        );
       }
     }
   });
@@ -785,13 +790,13 @@ describe("role permission matrix", () => {
     const token = `permission-preview-${crypto.randomUUID().replaceAll("-", "")}`;
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const previewPath = `/api/v1/workspace-invitations/${token}`;
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `DELETE FROM workspace_invitations
        WHERE org_id = $1 AND lower(email) = 'gamma@meltiply.local'
          AND accepted_at IS NULL AND revoked_at IS NULL`,
       [sharedWorkspaceId],
     );
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `INSERT INTO workspace_invitations
          (id, org_id, email, role, invited_by, token_hash, expires_at)
        VALUES ($1, $2, 'gamma@meltiply.local', 'viewer', $3, $4, now() + interval '1 day')`,
@@ -819,7 +824,7 @@ describe("role permission matrix", () => {
       expect(mismatch.status).toBe(403);
       expect(errorCode(await mismatch.json())).toBe("invitation_email_mismatch");
 
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         `UPDATE workspace_invitations SET expires_at = now() - interval '1 day' WHERE id = $1`,
         [invitationId],
       );
@@ -830,7 +835,7 @@ describe("role permission matrix", () => {
       expect(expired.status).toBe(410);
       expect(errorCode(await expired.json())).toBe("invitation_expired");
 
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         `UPDATE workspace_invitations
          SET expires_at = now() + interval '1 day', revoked_at = now()
          WHERE id = $1`,
@@ -843,7 +848,7 @@ describe("role permission matrix", () => {
       expect(revoked.status).toBe(410);
       expect(errorCode(await revoked.json())).toBe("invitation_revoked");
 
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         `UPDATE workspace_invitations SET revoked_at = NULL WHERE id = $1`,
         [invitationId],
       );
@@ -861,9 +866,10 @@ describe("role permission matrix", () => {
         member: { user_id: editorId },
       });
     } finally {
-      await systemPoolFor(env).query("DELETE FROM workspace_invitations WHERE id = $1", [
-        invitationId,
-      ]);
+      await systemPoolFor(databaseOf(env)).query(
+        "DELETE FROM workspace_invitations WHERE id = $1",
+        [invitationId],
+      );
     }
   });
 
@@ -874,15 +880,16 @@ describe("role permission matrix", () => {
       return seatsUsedFrom(await response.json());
     };
     const baselineSeats = await seatsUsed();
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `INSERT INTO "user" (id, name, email, "emailVerified")
        VALUES ($1, 'Invitee', $2, TRUE)
        ON CONFLICT (id) DO NOTHING`,
       [inviteeSubject, inviteeEmail],
     );
-    await systemPoolFor(env).query("DELETE FROM workspace_invitations WHERE email = $1", [
-      inviteeEmail,
-    ]);
+    await systemPoolFor(databaseOf(env)).query(
+      "DELETE FROM workspace_invitations WHERE email = $1",
+      [inviteeEmail],
+    );
     const invited = await request(
       `/api/v1/workspaces/${sharedWorkspaceId}/invitations`,
       {
@@ -972,7 +979,7 @@ describe("role permission matrix", () => {
     );
     expect(
       (
-        await systemPoolFor(env).query<{ count: string }>(
+        await systemPoolFor(databaseOf(env)).query<{ count: string }>(
           "SELECT count(*)::text AS count FROM users WHERE auth_user_id = $1",
           [inviteeSubject],
         )

@@ -7,7 +7,7 @@ import * as inbox from "../contract/inbox";
 import * as preferences from "../contract/preferences";
 import { registerMutation, registerQuery } from "../contract/register";
 import { fromPromise } from "../effect/route";
-import type { ApiWorkerEnvironment } from "../env";
+import type { ApiWorkerEnvironment } from "../bindings";
 import { scheduleInboxCommentSync } from "../inbox-service";
 import type { CoreRouteServices } from "./shared";
 

@@ -3,6 +3,7 @@ import type { components } from "@meltiply/contracts/schema";
 import { Effect } from "effect";
 
 import { CoreApiError } from "./api-errors";
+import { OutboundMail, type Database } from "./bindings";
 import { type IdempotentResult } from "./core-types";
 import type { ApiWorkerEnv } from "./env";
 import { hashIdempotencyRequestEffect, idempotentMutation } from "./idempotency";
@@ -25,13 +26,17 @@ export interface PublishingPreferencesApiService {
   get(
     env: ApiWorkerEnv,
     session: SessionClaims,
-  ): Effect.Effect<Schemas["PublishingPreferences"], PostServiceError>;
+  ): Effect.Effect<Schemas["PublishingPreferences"], PostServiceError, Database | OutboundMail>;
   replace(
     env: ApiWorkerEnv,
     session: SessionClaims,
     input: PublishingPreferencesUpdate,
     idempotencyKey: string,
-  ): Effect.Effect<IdempotentResult<Schemas["PublishingPreferences"]>, PostServiceError>;
+  ): Effect.Effect<
+    IdempotentResult<Schemas["PublishingPreferences"]>,
+    PostServiceError,
+    Database | OutboundMail
+  >;
 }
 
 export function createPublishingPreferencesApiService({
@@ -41,13 +46,18 @@ export function createPublishingPreferencesApiService({
 } = {}): PublishingPreferencesApiService {
   return {
     get(env, session) {
-      return repository(env).transaction(session, (tx) =>
-        Effect.map(tx.preferences, (row) => mapPreferences(row, emailDeliveryAvailable(env))),
+      return Effect.flatMap(OutboundMail, (mail) =>
+        repository(env).transaction(session, (tx) =>
+          Effect.map(tx.preferences, (row) =>
+            mapPreferences(row, emailDeliveryAvailable(env, mail)),
+          ),
+        ),
       );
     },
 
     replace(env, session, input, idempotencyKey) {
       return Effect.gen(function* () {
+        const mail = yield* OutboundMail;
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify(input));
         return yield* repository(env).transaction(session, (tx) =>
           Effect.gen(function* () {
@@ -73,7 +83,7 @@ export function createPublishingPreferencesApiService({
                   if (input.timezone !== null) {
                     yield* requireSupportedTimezone(tx, input.timezone);
                   }
-                  const emailAvailable = emailDeliveryAvailable(env);
+                  const emailAvailable = emailDeliveryAvailable(env, mail);
                   const validated = yield* Effect.try({
                     catch: preferencesError,
                     try: () => validatedPreferences(input, emailAvailable),

@@ -1,3 +1,4 @@
+import { layerFor } from "../test-support/bindings";
 import type { JwtIdentity, SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 import { ActiveOrganizationRequiredError, DatabaseError } from "@meltiply/domain";
@@ -17,7 +18,7 @@ import {
   createCurrentUserServiceTest,
   CurrentUserService,
 } from "../src/effect/services/current-user";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { fakeEnv } from "../test-support/fakes";
 import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 
@@ -27,7 +28,8 @@ const baseEnv = {
   ALLOWED_ORIGINS: "http://localhost:3000",
   ENVIRONMENT: "test",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const bindingsLayer = layerFor(baseEnv);
 
 const alphaActor: ResolvedActor = {
   authUserId: "auth_user_alpha",
@@ -108,7 +110,7 @@ describe("CurrentUserService", () => {
       await Effect.runPromise(
         Effect.provide(
           Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
-          layer,
+          Layer.provideMerge(layer, bindingsLayer),
         ),
       ),
     ).toEqual(profile);
@@ -118,7 +120,7 @@ describe("CurrentUserService", () => {
     const error = await Effect.runPromise(
       Effect.provide(
         Effect.flip(Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser)),
-        createCurrentUserServiceTest(),
+        Layer.provideMerge(createCurrentUserServiceTest(), bindingsLayer),
       ),
     );
 
@@ -132,7 +134,7 @@ describe("CurrentUserService", () => {
   it("createCurrentUserServiceLive passes env and claims to the loader and returns the profile", async () => {
     const env = fakeEnv();
     const profile = profileFor(alphaActor);
-    const received: Array<{ claims: SessionClaims; env: ApiWorkerEnv }> = [];
+    const received: Array<{ claims: SessionClaims; env: ApiRuntimeEnv }> = [];
     const layer = createCurrentUserServiceLive(
       env,
       alphaActor.claims,
@@ -146,7 +148,7 @@ describe("CurrentUserService", () => {
       await Effect.runPromise(
         Effect.provide(
           Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser),
-          layer,
+          Layer.provideMerge(layer, bindingsLayer),
         ),
       ),
     ).toEqual(profile);
@@ -159,7 +161,7 @@ describe("CurrentUserService", () => {
     const error = await Effect.runPromise(
       Effect.provide(
         Effect.flip(Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser)),
-        layer,
+        Layer.provideMerge(layer, bindingsLayer),
       ),
     );
 
@@ -175,7 +177,7 @@ describe("CurrentUserService", () => {
     const error = await Effect.runPromise(
       Effect.provide(
         Effect.flip(Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser)),
-        layer,
+        Layer.provideMerge(layer, bindingsLayer),
       ),
     );
 
@@ -192,7 +194,11 @@ describe("CurrentUserService", () => {
 
     await Effect.runPromise(
       Effect.flatMap(CurrentUserService, (s) => s.getCurrentUser).pipe(
-        Effect.provide(Layer.provideMerge(layer, effectTracerLayer({ tracing: recorder.tracing }))),
+        Effect.provide(
+          Layer.provideMerge(layer, effectTracerLayer({ tracing: recorder.tracing })).pipe(
+            Layer.provideMerge(bindingsLayer),
+          ),
+        ),
       ),
     );
 

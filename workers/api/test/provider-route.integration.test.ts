@@ -1,3 +1,4 @@
+import { databaseOf, runnerFor } from "../test-support/bindings";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { JwtIdentity } from "@meltiply/auth";
@@ -9,8 +10,12 @@ import { integrationDatabaseUrl } from "../../../scripts/lib/integration-databas
 import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiBindingServices, ApiRuntimeEnv } from "../src/bindings";
 import { tokenCipherFor } from "../src/token-credentials";
+
+function runBound<A, E>(effect: Effect.Effect<A, E, ApiBindingServices>) {
+  return runnerFor(makeEnv())(effect);
+}
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {
@@ -59,7 +64,7 @@ let nextBodyJson = "{}";
 const receivedRequests: Array<{ authorization: string | undefined; method: string; url: string }> =
   [];
 
-function makeEnv(): ApiWorkerEnv {
+function makeEnv(): ApiRuntimeEnv {
   return {
     ALLOWED_ORIGINS: "http://localhost:3000",
     APP_URL: "https://api.meltiply.local",
@@ -74,13 +79,13 @@ function makeEnv(): ApiWorkerEnv {
     TIKTOK_LIVE_ACCEPTED: "true",
     TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
     VERSION: "1.0.0-target.0",
-  } satisfies ApiWorkerEnv;
+  } satisfies ApiRuntimeEnv;
 }
 
 function systemTransaction<A, E>(
   operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
 ): Promise<A> {
-  return Effect.runPromise(withSystemTransactionEffect(makeEnv(), operation));
+  return runBound(withSystemTransactionEffect(operation));
 }
 
 beforeAll(async () => {
@@ -149,8 +154,8 @@ afterAll(async () => {
   await new Promise<void>((resolve, reject) => {
     server.close((error) => (error ? reject(error) : resolve()));
   });
-  await authenticatedPoolFor(makeEnv()).end();
-  await systemPoolFor(makeEnv()).end();
+  await authenticatedPoolFor(databaseOf(makeEnv())).end();
+  await systemPoolFor(databaseOf(makeEnv())).end();
 });
 
 function appFor(claims: typeof alpha) {

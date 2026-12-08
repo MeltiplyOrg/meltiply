@@ -1,10 +1,11 @@
-import { fileURLToPath } from "node:url";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import type { Connection } from "@alchemy.run/cloudflare/Hyperdrive/Connection";
 import type { Bucket } from "@alchemy.run/cloudflare/R2/Bucket";
 import type { Worker, WorkerBindingProps } from "@alchemy.run/cloudflare/Workers/Worker";
 import * as Effect from "effect/Effect";
 
+import { ApiWorker, apiWorkerImplementation } from "../../workers/api/src/alchemy-worker";
+import type { ApiPlatformBindings } from "../../workers/api/src/bindings";
 import { dnsStageSuffix } from "./dns-stage";
 import {
   assertRedactedSecretLength,
@@ -22,7 +23,16 @@ import {
   meltiplyWorkerObservability,
 } from "./worker-defaults";
 
-const apiWorkerEntry = fileURLToPath(new URL("../../workers/api/src/index.ts", import.meta.url));
+type ApiPlatformResources = {
+  readonly [Name in keyof ApiPlatformBindings]: {
+    readonly ASSETS: Bucket | undefined;
+    readonly AUTOMATION: Worker;
+    readonly DB_AUTHENTICATED: Connection;
+    readonly DB_SYSTEM: Connection;
+    readonly MAIL: Cloudflare.Email.SendEmail;
+    readonly OAUTH_STATE: ReturnType<typeof oauthStateDurableObject>;
+  }[Name];
+};
 
 export type ApiWorkerConfig = ManagedWorkerRuntimeConfig & {
   readonly accessPolicyAud?: string;
@@ -119,8 +129,8 @@ export function apiWorkerResource(
     readonly dev: boolean;
   },
 ) {
-  return Effect.gen(function* () {
-    const config: ApiWorkerConfig = dependencies.config ?? defaultApiWorkerConfig;
+  const config: ApiWorkerConfig = dependencies.config ?? defaultApiWorkerConfig;
+  const props = Effect.gen(function* () {
     const runtimeEnv = yield* managedRuntimeEnv(
       "api worker",
       config,
@@ -142,10 +152,18 @@ export function apiWorkerResource(
     const mail = yield* Cloudflare.Email.SendEmail("MAIL", {
       allowedSenderAddresses: [config.mailFromAddress],
     });
+    const { ASSETS, ...platform } = {
+      ASSETS: config.objectStorageProvider === "s3" ? undefined : dependencies.assets,
+      AUTOMATION: dependencies.automationWorker,
+      DB_AUTHENTICATED: dependencies.hyperdrive.authenticated,
+      DB_SYSTEM: dependencies.hyperdrive.system,
+      MAIL: mail,
+      OAUTH_STATE: oauthStateDurableObject(dependencies.stateWorker.workerName),
+    } satisfies ApiPlatformResources;
 
-    return yield* Cloudflare.Worker("ApiWorker", {
+    return {
       name: apiWorkerName(stage),
-      main: apiWorkerEntry,
+      main: new URL("../../workers/api/src/alchemy.ts", import.meta.url).href,
       compatibility: meltiplyWorkerCompatibility,
       observability: meltiplyWorkerObservability,
       workersDev: apiWorkersDev(stage),
@@ -153,17 +171,18 @@ export function apiWorkerResource(
       limits: { cpuMs: 30_000 },
       env: {
         ...runtimeEnv,
-        DB_AUTHENTICATED: dependencies.hyperdrive.authenticated,
-        DB_SYSTEM: dependencies.hyperdrive.system,
-        MAIL: mail,
-        OAUTH_STATE: oauthStateDurableObject(dependencies.stateWorker.workerName),
-        AUTOMATION: dependencies.automationWorker,
+        ...platform,
+        ...(ASSETS ? { ASSETS } : {}),
         ...managedRuntimePlainVars(stage, config),
         ALLOWED_ORIGINS: apiAllowedOrigins(config),
         ...accessEnv(config),
         BETTER_AUTH_SECRET: betterAuthSecret,
         AUTH_SETUP_SECRET: authSetupSecret,
       },
-    });
+    };
   });
+
+  return Effect.gen(function* () {
+    return yield* ApiWorker;
+  }).pipe(Effect.provide(ApiWorker.make(props, apiWorkerImplementation)));
 }

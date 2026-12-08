@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { z } from "zod";
 
 import { CoreApiError } from "../api-errors";
-import type { ApiWorkerEnvironment } from "../env";
+import type { ApiWorkerEnvironment } from "../bindings";
 import { unknownField } from "./fields";
 
 const JSON_BODY_MAXIMUM_BYTES = 512 * 1024;

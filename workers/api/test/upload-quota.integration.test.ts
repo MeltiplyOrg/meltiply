@@ -1,3 +1,4 @@
+import { databaseOf, runnerFor } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createHash } from "node:crypto";
 
@@ -47,7 +48,7 @@ import { createAssetApiService } from "../src/asset-service";
 import { storageShapeFromLayer } from "../test-support/fakes";
 import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../src/env";
+import type { ApiRuntimeEnv, ApiWorkerEnvironment } from "../src/bindings";
 import { createPostApiService } from "../src/post-service";
 import { createAssetJobProcessor } from "../../automation/src/assets";
 import type { AutomationEnv } from "../../automation/src/env";
@@ -93,7 +94,8 @@ const apiEnv = {
   } as Hyperdrive,
   ENVIRONMENT: "test",
   VERSION: "upload-quota-test",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const runBound = runnerFor(apiEnv);
 
 const r2BucketName = "meltiply-quota-test";
 const automationEnv = {
@@ -589,11 +591,11 @@ const lifecycleStudio = createStudio({
 });
 
 function systemTransaction<T>(operation: (client: Queryable) => Promise<T>): Promise<T> {
-  return Effect.runPromise(
-    withSystemTransactionEffect(apiEnv, (client) =>
+  return runBound(
+    withSystemTransactionEffect((client) =>
       Effect.promise(() =>
         operation({
-          query: (text, values) => Effect.runPromise(client.query(text, values)),
+          query: (text, values) => runBound(client.query(text, values)),
         }),
       ),
     ),
@@ -903,7 +905,7 @@ async function deliverDeletion(studio: Studio, assetId: string) {
 }
 
 function runMaintenance() {
-  return Effect.runPromise(assetProcessor.runMaintenance);
+  return runBound(assetProcessor.runMaintenance);
 }
 
 interface ResidentInventory {
@@ -1132,8 +1134,8 @@ describeIntegration("workspace storage Entitlements with PostgreSQL", () => {
         );
       }
     });
-    await authenticatedPoolFor(apiEnv).end();
-    await systemPoolFor(apiEnv).end();
+    await authenticatedPoolFor(databaseOf(apiEnv)).end();
+    await systemPoolFor(databaseOf(apiEnv)).end();
   });
 
   it("charges a reserved upload once and refuses the next payload with a stable quota error", async () => {

@@ -5,7 +5,7 @@ import type { DatabaseError } from "@meltiply/domain";
 import type { ResolvedActor } from "./actor-types";
 import { withSystemTransactionEffect } from "./database";
 import { sha256Hex } from "./crypto";
-import type { ApiWorkerEnv } from "./env";
+import { Database } from "./bindings";
 
 interface AuditActor {
   displayName: string | null;
@@ -66,24 +66,26 @@ export function auditActorFromResolved(actor: ResolvedActor): AuditActor {
 }
 
 export function recordWorkspaceAuditBestEffort(
-  env: ApiWorkerEnv,
   entry: WorkspaceAuditEntry,
-): Effect.Effect<void, DatabaseError> {
-  if (!env.DB_SYSTEM?.connectionString) return Effect.void;
-  return withSystemTransactionEffect(env, (client) => recordWorkspaceAuditEffect(client, entry));
+): Effect.Effect<void, DatabaseError, Database> {
+  return Effect.flatMap(Database, ({ system }) =>
+    system?.connectionString
+      ? withSystemTransactionEffect((client) => recordWorkspaceAuditEffect(client, entry))
+      : Effect.void,
+  );
 }
 
 export function recordWorkspaceAuditOnceBestEffort(
-  env: ApiWorkerEnv,
   entry: Omit<WorkspaceAuditEntry, "requestId">,
   operation: string,
   idempotencyKey: string,
-): Effect.Effect<void, DatabaseError> {
-  if (!env.DB_SYSTEM?.connectionString) return Effect.void;
+): Effect.Effect<void, DatabaseError, Database> {
   return Effect.gen(function* () {
+    const { system } = yield* Database;
+    if (!system?.connectionString) return;
     const digest = yield* Effect.promise(() => sha256Hex(`${operation}\u0000${idempotencyKey}`));
     const requestId = `idempotency:${digest}`;
-    yield* withSystemTransactionEffect(env, (client) =>
+    yield* withSystemTransactionEffect((client) =>
       Effect.gen(function* () {
         yield* client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [requestId]);
         const existing = yield* client.query(

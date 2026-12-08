@@ -59,7 +59,6 @@ vi.mock("../src/token-credentials", () => ({
 
 import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
-import type { ApiWorkerEnv } from "../src/env";
 import { fakeEnv, fakeTransactionClient } from "../test-support/fakes";
 
 const env = fakeEnv({
@@ -129,7 +128,6 @@ function accountRow(overrides: Partial<RuntimeAccountRow> = {}): RuntimeAccountR
 function mockAccountRead(row: RuntimeAccountRow) {
   database.withTenantTransactionEffect.mockImplementation(
     <A, E>(
-      _env: ApiWorkerEnv,
       _session: SessionClaims,
       operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
     ) =>
@@ -301,7 +299,6 @@ describe("publishing-requirement coalescing in the workerd runtime", () => {
     let row = accountRow();
     database.withTenantTransactionEffect.mockImplementation(
       <A, E>(
-        _env: ApiWorkerEnv,
         _session: SessionClaims,
         operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
       ) =>
@@ -329,7 +326,6 @@ describe("publishing-requirement coalescing in the workerd runtime", () => {
     let row = accountRow();
     database.withTenantTransactionEffect.mockImplementation(
       <A, E>(
-        _env: ApiWorkerEnv,
         _session: SessionClaims,
         operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
       ) =>

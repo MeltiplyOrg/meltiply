@@ -1,9 +1,10 @@
+import { databaseOf } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import type { JwtIdentity } from "@meltiply/auth";
 
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import type * as BetterAuthModule from "../src/better-auth";
 
 function passwordFrom(value: unknown): string | undefined {
@@ -67,7 +68,7 @@ const env = {
   APP_URL: "http://localhost:3000",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const sharedWorkspaceId = "20000000-0000-4000-8000-000000000005";
 const ownerId = "10000000-0000-4000-8000-000000000001";
@@ -135,22 +136,24 @@ async function ownerIdFrom(response: Response): Promise<string> {
 }
 
 afterAll(async () => {
-  await systemPoolFor(env).query("DELETE FROM auth_rate_limits WHERE action = 'sign-in'");
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
+    "DELETE FROM auth_rate_limits WHERE action = 'sign-in'",
+  );
+  await systemPoolFor(databaseOf(env)).query(
     "UPDATE users SET installation_owner = FALSE WHERE installation_owner AND id <> $1",
     [ownerId],
   );
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     "UPDATE users SET installation_owner = TRUE, updated_at = now() WHERE id = $1",
     [ownerId],
   );
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     `DELETE FROM idempotency_keys
      WHERE org_id = $1 AND operation = 'installation.ownership.transfer'
        AND idempotency_key LIKE $2`,
     [sharedWorkspaceId, `${idempotencyPrefix}%`],
   );
-  await systemPoolFor(env).end();
+  await systemPoolFor(databaseOf(env)).end();
 });
 
 const OwnerState = Schema.Unknown;
@@ -234,16 +237,16 @@ describe("installation ownership transfer", () => {
       expect(ownerInstallation.status).toBe(200);
       expect(await ownerIdFrom(ownerInstallation)).toBe(ownerId);
     } finally {
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         "UPDATE users SET installation_owner = FALSE WHERE installation_owner AND id <> $1",
         [ownerId],
       );
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         "UPDATE users SET installation_owner = TRUE, updated_at = now() WHERE id = $1",
         [ownerId],
       );
       if (requestIds.length > 0) {
-        await systemPoolFor(env).query(
+        await systemPoolFor(databaseOf(env)).query(
           "DELETE FROM workspace_audit_entries WHERE request_id = ANY($1::text[])",
           [requestIds],
         );
@@ -256,7 +259,7 @@ describe("installation ownership transfer", () => {
     const keyPrefix = "stale-ownership-transfer-test-";
     let firstRequestId: string | null = null;
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE org_members SET role = 'admin', updated_at = now()
        WHERE org_id = $1 AND user_id = $2`,
       [sharedWorkspaceId, gammaId],
@@ -300,27 +303,27 @@ describe("installation ownership transfer", () => {
       reauthGate.hold = false;
       reauthGate.release = undefined;
       reauthGate.started = undefined;
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         "UPDATE users SET installation_owner = FALSE WHERE installation_owner AND id <> $1",
         [ownerId],
       );
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         "UPDATE users SET installation_owner = TRUE, updated_at = now() WHERE id = $1",
         [ownerId],
       );
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         `UPDATE org_members SET role = 'editor', updated_at = now()
          WHERE org_id = $1 AND user_id = $2`,
         [sharedWorkspaceId, gammaId],
       );
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         `DELETE FROM idempotency_keys
          WHERE org_id = $1 AND operation = 'installation.ownership.transfer'
            AND idempotency_key LIKE $2`,
         [sharedWorkspaceId, `${keyPrefix}%`],
       );
       if (firstRequestId) {
-        await systemPoolFor(env).query(
+        await systemPoolFor(databaseOf(env)).query(
           "DELETE FROM workspace_audit_entries WHERE request_id = $1",
           [firstRequestId],
         );

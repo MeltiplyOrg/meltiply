@@ -4,13 +4,13 @@ import type { ActiveOrganizationRequiredError, DatabaseError } from "@meltiply/d
 import { Effect } from "effect";
 
 import type { CoreApiError } from "./api-errors";
+import type { Database } from "./bindings";
 import type { IdempotentResult } from "./core-types";
 import {
   activeOrganizationIdEffect,
   withSystemTransactionEffect,
   withTenantTransactionEffect,
 } from "./database";
-import type { ApiWorkerEnv } from "./env";
 import {
   clientIdempotencyLedger,
   completeIdempotencyEffect,
@@ -40,7 +40,6 @@ export function withIdempotentMutation<T, E = CoreApiError | DatabaseError>(
 }
 
 export function withTenantIdempotentMutation<T, E = CoreApiError | DatabaseError>(
-  env: ApiWorkerEnv,
   session: SessionClaims,
   operation: string,
   idempotencyKey: string,
@@ -50,11 +49,12 @@ export function withTenantIdempotentMutation<T, E = CoreApiError | DatabaseError
   tenantTransaction = withTenantTransactionEffect,
 ): Effect.Effect<
   IdempotentResult<T>,
-  E | ActiveOrganizationRequiredError | CoreApiError | DatabaseError
+  E | ActiveOrganizationRequiredError | CoreApiError | DatabaseError,
+  Database
 > {
   return Effect.gen(function* () {
     const requestHash = yield* hashIdempotencyRequestEffect(requestPayload);
-    return yield* tenantTransaction(env, session, (client) =>
+    return yield* tenantTransaction(session, (client) =>
       Effect.gen(function* () {
         const organizationId = yield* activeOrganizationIdEffect(client);
         return yield* withIdempotentMutation(
@@ -118,7 +118,6 @@ export function withIdempotentMutationStatus<
 export function idempotentInstallationMutation<
   Extra extends Record<string, unknown> = Record<never, never>,
 >(
-  env: ApiWorkerEnv,
   organizationId: string,
   operation: string,
   key: string,
@@ -126,8 +125,8 @@ export function idempotentInstallationMutation<
   run: (
     client: EffectTransactionClient,
   ) => Effect.Effect<{ body: unknown; status: number } & Extra, CoreApiError | DatabaseError>,
-): Effect.Effect<IdempotentMutationOutcome<Extra>, CoreApiError | DatabaseError> {
-  return withSystemTransactionEffect(env, (client) =>
+): Effect.Effect<IdempotentMutationOutcome<Extra>, CoreApiError | DatabaseError, Database> {
+  return withSystemTransactionEffect((client) =>
     withIdempotentMutationStatus(client, organizationId, operation, key, requestHash, run),
   );
 }

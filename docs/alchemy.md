@@ -153,7 +153,7 @@ invoked. Real `alchemy dev` keeps the default worker mode and may build the medi
 
 ## API Worker
 
-The stack declares `ApiWorker` (`workers/api/src/index.ts`) after `AutomationWorker` and
+The stack declares `ApiWorker` (`workers/api/src/alchemy.ts`) after `AutomationWorker` and
 `StateWorker`, and exports it as `apiWorker` for the later frontend layer. It uses the shared
 compatibility and observability defaults and a 30000 ms CPU limit (`cpuMs` in Alchemy's typed API,
 `cpu_ms` on the Cloudflare wire). Worker names are `meltiply-api` on staging,
@@ -172,6 +172,17 @@ with `Config.Redacted` and lower to `secret_text`: `BETTER_AUTH_SECRET`, `AUTH_S
 shared token-encryption and object-storage credentials, and accepted-provider secrets. Both auth
 secrets must be at least 32 characters. Offline and `alchemy dev` fallback secrets are local-only;
 live deploys require real environment variables.
+
+[`workers/api/src/bindings.ts`](../workers/api/src/bindings.ts) declares the platform bindings and
+turns them into the Effect services `Database`, `OAuthState`, `Automation`, `OutboundMail`, and
+`AssetBucket`. Handlers use these services, and the `meltiply/no-raw-api-binding` lint rule rejects
+a direct read elsewhere in `workers/api/src`. The stack must supply every name in
+`ApiPlatformBindings`, so a missing or wrong resource fails `bun run alchemy:type-check`. The Worker
+does not validate bindings at startup; `/api/v1/ready` reports a component that is not available.
+
+Wrangler release, local development, and self-hosting use `workers/api/src/index.ts`, which builds
+the same services from the same binding names. The type check does not cover their Wrangler
+configuration.
 
 ## State Worker
 

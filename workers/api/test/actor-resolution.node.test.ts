@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -14,12 +15,12 @@ import {
   type ResolvedActor,
 } from "../src/actor-resolution";
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 const env = {
   ENVIRONMENT: "test",
   VERSION: "actor-resolution-test",
-} as ApiWorkerEnv;
+} as ApiRuntimeEnv;
 
 const userId = "00000000-0000-4000-8000-000000000011";
 const workspaceId = "00000000-0000-4000-8000-000000000001";
@@ -36,11 +37,16 @@ function request(headers: Record<string, string> = {}): Request {
 }
 
 function resolveActor(
-  env: ApiWorkerEnv,
+  env: ApiRuntimeEnv,
   identity: JwtIdentity,
   request: Request,
 ): Promise<ResolvedActor> {
-  return resolveActorWithRequestId(env, identity, request, "actor-resolution-test-request");
+  return resolveActorWithRequestId(
+    databaseOf(env),
+    identity,
+    request,
+    "actor-resolution-test-request",
+  );
 }
 
 function effectClient(options: {
@@ -141,8 +147,7 @@ function effectClient(options: {
 }
 
 function implementationFor(client: ReturnType<typeof effectClient>) {
-  return <A, E, R>(_env: ApiWorkerEnv, operation: (tx: typeof client) => Effect.Effect<A, E, R>) =>
-    operation(client);
+  return <A, E, R>(operation: (tx: typeof client) => Effect.Effect<A, E, R>) => operation(client);
 }
 
 const sharedWorkspace = {

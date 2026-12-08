@@ -1,29 +1,33 @@
-import { Effect, Predicate } from "effect";
+import { Effect, Predicate, Context as Services } from "effect";
 import { requireActor } from "./authorization";
 import type { EffectTransactionClient } from "@meltiply/database";
 import { isoDateTime, isoDateTimeOrNull } from "@meltiply/domain";
 import type { Context, Hono } from "hono";
-import {
-  createFlowLedgerRecorder,
-  flowDatabaseAvailable,
-  flowExplorerEnabled,
-} from "@meltiply/observability";
+import { createFlowLedgerRecorder, flowExplorerEnabled } from "@meltiply/observability";
 
-export { flowDatabaseAvailable, flowExplorerEnabled };
+export { flowExplorerEnabled };
 
 import { CoreApiError } from "./api-errors";
+import {
+  Database,
+  hasConnectionString,
+  type DatabaseBinding,
+  type ApiWorkerEnvironment,
+} from "./bindings";
 import * as flows from "./contract/flows";
 import type { FlowGraphRecord, FlowRunRecord, FlowStepRecord } from "./contract/flows";
 import { registerQuery } from "./contract/register";
 import { lazyWithSystemTransactionEffect } from "./database-module";
 import { fromPromise } from "./effect/route";
-import type { ApiWorkerEnvironment, ApiWorkerEnv } from "./env";
+import type { ApiWorkerEnv } from "./env";
 
 async function runWithSystemTransaction<T, E>(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   operation: (client: EffectTransactionClient) => Effect.Effect<T, E>,
 ): Promise<T> {
-  return Effect.runPromise(lazyWithSystemTransactionEffect(env, operation));
+  return Effect.runPromise(
+    Effect.provideService(lazyWithSystemTransactionEffect(operation), Database, database),
+  );
 }
 
 const FLOW_NODES: FlowGraphRecord["nodes"] = [
@@ -209,13 +213,13 @@ interface FlowRecorder {
 
 const recorderCache = new WeakMap<object, FlowRecorder>();
 
-export function flowRecorderFor(env: ApiWorkerEnv): FlowRecorder {
-  const cacheKey: object = env.DB_SYSTEM ?? env;
+export function flowRecorderFor(env: ApiWorkerEnv, database: DatabaseBinding): FlowRecorder {
+  const cacheKey: object = database.system ?? env;
   const cached = recorderCache.get(cacheKey);
   if (cached) return cached;
   const ledger = createFlowLedgerRecorder({
-    env,
-    runTransaction: (operation) => runWithSystemTransaction(env, operation),
+    env: { ...env, DB_SYSTEM: database.system },
+    runTransaction: (operation) => runWithSystemTransaction(database, operation),
     service: "api",
   });
   const recorder: FlowRecorder = {
@@ -254,10 +258,11 @@ export function registerFlowRoutes(app: Hono<ApiWorkerEnvironment>): void {
     flows.listFlowRuns,
     (c, _params, { environment, limit, status }) =>
       Effect.gen(function* () {
-        if (!flowDatabaseAvailable(c.env)) return { runs: [] };
+        const database = Services.get(c.var.bindings, Database);
+        if (!hasConnectionString(database.system)) return { runs: [] };
         const orgId = requireActor(c).workspace.id;
         const runs = yield* fromPromise(() =>
-          runWithSystemTransaction(c.env, (client) =>
+          runWithSystemTransaction(database, (client) =>
             Effect.gen(function* () {
               const parameters: unknown[] = [orgId];
               const clauses: string[] = [`org_id = $1`];
@@ -294,11 +299,12 @@ export function registerFlowRoutes(app: Hono<ApiWorkerEnvironment>): void {
     flows.getFlowRun,
     (c, { run_id: runId }) =>
       Effect.gen(function* () {
-        if (!flowDatabaseAvailable(c.env) || runId === null)
+        const database = Services.get(c.var.bindings, Database);
+        if (!hasConnectionString(database.system) || runId === null)
           return yield* Effect.fail(flowNotFound);
         const orgId = requireActor(c).workspace.id;
         const run = yield* fromPromise(() =>
-          runWithSystemTransaction(c.env, (client) =>
+          runWithSystemTransaction(database, (client) =>
             client
               .query<FlowRunRow>(
                 `SELECT id, environment, trace_id, request_id, org_id, entrypoint, status,
@@ -324,10 +330,11 @@ export function registerFlowRoutes(app: Hono<ApiWorkerEnvironment>): void {
     flows.listFlowSteps,
     (c, { run_id: runId }) =>
       Effect.gen(function* () {
-        if (!flowDatabaseAvailable(c.env) || runId === null) return { steps: [] };
+        const database = Services.get(c.var.bindings, Database);
+        if (!hasConnectionString(database.system) || runId === null) return { steps: [] };
         const orgId = requireActor(c).workspace.id;
         const steps = yield* fromPromise(() =>
-          runWithSystemTransaction(c.env, (client) =>
+          runWithSystemTransaction(database, (client) =>
             client
               .query<FlowStepRow>(
                 `SELECT id, run_id, parent_step_id, org_id, node_key, node_type, service, operation,

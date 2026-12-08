@@ -4,6 +4,7 @@ import type { components } from "@meltiply/contracts/schema";
 
 import { CoreApiError, toCoreApiErrorOrRethrow, type TenantServiceError } from "./api-errors";
 import type { ApiWorkerEnv } from "./env";
+import type { Database } from "./bindings";
 
 export { CoreApiError, toCoreApiErrorOrRethrow };
 
@@ -83,12 +84,12 @@ export interface CoreApiService {
     env: ApiWorkerEnv,
     session: SessionClaims,
     filters: AnalyticsPostsFilters,
-  ): Effect.Effect<Schemas["AnalyticsPostsResponse"], CoreServiceError>;
+  ): Effect.Effect<Schemas["AnalyticsPostsResponse"], CoreServiceError, Database>;
   dashboardAnalytics(
     env: ApiWorkerEnv,
     session: SessionClaims,
     filters: AnalyticsFilters,
-  ): Effect.Effect<Schemas["AnalyticsDashboard"], CoreServiceError>;
+  ): Effect.Effect<Schemas["AnalyticsDashboard"], CoreServiceError, Database>;
   calendar(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -96,19 +97,19 @@ export interface CoreApiService {
     end: Date,
     limit?: number,
     brandProfileId?: string,
-  ): Effect.Effect<CalendarEvent[], CoreServiceError>;
+  ): Effect.Effect<CalendarEvent[], CoreServiceError, Database>;
   disconnectPlatform(
     env: ApiWorkerEnv,
     session: SessionClaims,
     accountId: string,
     idempotencyKey: string,
-  ): Effect.Effect<IdempotentResult<undefined>, CoreServiceError>;
+  ): Effect.Effect<IdempotentResult<undefined>, CoreServiceError, Database>;
   distributionAnalytics(
     env: ApiWorkerEnv,
     session: SessionClaims,
     distributionId: string,
     filters: SnapshotFilters,
-  ): Effect.Effect<AnalyticsSnapshot[], CoreServiceError>;
+  ): Effect.Effect<AnalyticsSnapshot[], CoreServiceError, Database>;
   listDistributions(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -120,13 +121,14 @@ export interface CoreApiService {
       limit: number;
       offset: number;
     },
-    CoreServiceError
+    CoreServiceError,
+    Database
   >;
   getDistribution(
     env: ApiWorkerEnv,
     session: SessionClaims,
     distributionId: string,
-  ): Effect.Effect<Schemas["Distribution"], CoreServiceError>;
+  ): Effect.Effect<Schemas["Distribution"], CoreServiceError, Database>;
   updateDistribution(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -134,7 +136,7 @@ export interface CoreApiService {
     patch: DistributionPatch,
     idempotencyKey: string,
     traceparent?: string,
-  ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError>;
+  ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError, Database>;
   cancelDistribution(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -142,7 +144,7 @@ export interface CoreApiService {
     idempotencyKey: string,
     requestId?: string,
     traceparent?: string,
-  ): Effect.Effect<CancelDistributionResult, CoreServiceError>;
+  ): Effect.Effect<CancelDistributionResult, CoreServiceError, Database>;
   retryDistribution(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -150,17 +152,17 @@ export interface CoreApiService {
     idempotencyKey: string,
     requestId?: string,
     traceparent?: string,
-  ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError>;
+  ): Effect.Effect<IdempotentResult<Schemas["Distribution"]>, CoreServiceError, Database>;
   inbox(
     env: ApiWorkerEnv,
     session: SessionClaims,
     filters: InboxFilters,
-  ): Effect.Effect<InboxResponse, CoreServiceError>;
+  ): Effect.Effect<InboxResponse, CoreServiceError, Database>;
   listPlatformAccounts(
     env: ApiWorkerEnv,
     session: SessionClaims,
     brandProfileId?: string,
-  ): Effect.Effect<PlatformAccount[], CoreServiceError>;
+  ): Effect.Effect<PlatformAccount[], CoreServiceError, Database>;
   platformCapabilities(): PlatformCapability[];
   replyToComment(
     env: ApiWorkerEnv,
@@ -171,10 +173,10 @@ export interface CoreApiService {
     idempotencyKey: string,
     requestId?: string,
     traceparent?: string,
-  ): Effect.Effect<IdempotentResult<InboxComment>, CoreServiceError>;
+  ): Effect.Effect<IdempotentResult<InboxComment>, CoreServiceError, Database>;
   summaryAnalytics(
     env: ApiWorkerEnv,
     session: SessionClaims,
     filters: AnalyticsFilters,
-  ): Effect.Effect<AnalyticsSummary, CoreServiceError>;
+  ): Effect.Effect<AnalyticsSummary, CoreServiceError, Database>;
 }

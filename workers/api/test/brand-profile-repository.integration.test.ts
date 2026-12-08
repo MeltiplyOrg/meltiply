@@ -1,3 +1,4 @@
+import { runnerFor } from "../test-support/bindings";
 import { randomUUID } from "node:crypto";
 import type { SessionClaims } from "@meltiply/auth";
 import { executeTypedQuery, typedSql } from "@meltiply/database/typed-sql";
@@ -24,6 +25,8 @@ import {
   seedPostgresTenant,
   type Tenant,
 } from "./tenant-harness";
+
+const runBound = runnerFor(databaseEnv);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -165,8 +168,8 @@ describe("typed Brand Profile queries under row-level security", () => {
   }
 
   const unscopedRead = (session: SessionClaims, id: string) =>
-    Effect.runPromise(
-      withTenantTransactionEffect(databaseEnv, session, (client) =>
+    runBound(
+      withTenantTransactionEffect(session, (client) =>
         executeTypedQuery(
           client,
           typedSql.selectFrom("brand_profiles").select("id").where("id", "=", id),
@@ -199,8 +202,8 @@ describe("typed Brand Profile queries under row-level security", () => {
   it("carries the authenticated claims for the length of the transaction", async () => {
     const tenant = await seedPostgresTenant();
 
-    const result = await Effect.runPromise(
-      withTenantTransactionEffect(databaseEnv, tenant.admin, (client) =>
+    const result = await runBound(
+      withTenantTransactionEffect(tenant.admin, (client) =>
         client.query<{ claims: string }>("SELECT current_setting('request.jwt.claims') AS claims"),
       ),
     );

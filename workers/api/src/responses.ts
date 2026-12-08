@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
 import { sha256Hex } from "./crypto";
-import type { ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 
 const weakEtagPrefixPattern = /^W\//;
 

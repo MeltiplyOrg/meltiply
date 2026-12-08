@@ -1,3 +1,4 @@
+import { runnerFor } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import type { JwtIdentity } from "@meltiply/auth";
 import type { EffectTransactionClient } from "@meltiply/database";
@@ -13,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-
 import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
 import { withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../src/env";
+import type { ApiRuntimeEnv, ApiWorkerEnvironment } from "../src/bindings";
 import { tokenCipherFor } from "../src/token-credentials";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -31,7 +32,8 @@ const env = {
   APP_URL: "https://api.meltiply.local",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const runBound = runnerFor(env);
 
 const alpha = {
   organizationId: "20000000-0000-4000-8000-000000000001",
@@ -83,7 +85,7 @@ function actorFor(claims: typeof alpha): ResolvedActor {
 function systemTransaction<A, E>(
   operation: (client: EffectTransactionClient) => Effect.Effect<A, E>,
 ): Promise<A> {
-  return Effect.runPromise(withSystemTransactionEffect(env, operation));
+  return runBound(withSystemTransactionEffect(operation));
 }
 
 type RequirementRead = NonNullable<ProviderAdapter["getPublicationRequirements"]>;
@@ -134,7 +136,7 @@ function appFor(actor: ResolvedActor, registry: ProviderRegistry) {
 function requirementsRequest(
   app: Hono<ApiWorkerEnvironment>,
   requestId: string,
-  bindings: ApiWorkerEnv = env,
+  bindings: ApiRuntimeEnv = env,
 ) {
   return app.request(
     `/api/v1/platforms/${accountId}/publishing-requirements`,

@@ -1,3 +1,5 @@
+import { Context } from "effect";
+import { apiBindings, OutboundMail } from "../src/bindings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
@@ -43,7 +45,9 @@ describe("emailDeliveryAvailable", () => {
     ["no mail binding", { MAIL_FROM_ADDRESS: "a@meltiply.test" }, false],
     ["no sender address", { MAIL: mail }, false],
   ])("%s", (_example, settings, available) => {
-    expect(emailDeliveryAvailable(fakeEnv(settings))).toEqual(available);
+    const env = fakeEnv(settings);
+    const mailService = Context.get(apiBindings(env), OutboundMail);
+    expect(emailDeliveryAvailable(env, mailService)).toEqual(available);
   });
 });
 

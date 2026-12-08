@@ -1,11 +1,11 @@
+import { databaseOf, runnerFor } from "../test-support/bindings";
 import { randomUUID } from "node:crypto";
 import { createHyperdrivePool } from "@meltiply/database";
-import { Effect } from "effect";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { systemPoolFor } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { createOperatorReconciliationService } from "../src/operator-reconciliation";
 import type { OperatorResolutionInput } from "../src/operator-resolution";
 
@@ -37,7 +37,8 @@ const env = {
   REPORTING_POSTHOG_PROJECT_TOKEN: "phc_operatorUsageIntegration",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} as ApiWorkerEnv;
+} as ApiRuntimeEnv;
+const runBound = runnerFor(env);
 
 async function seedDomain(): Promise<void> {
   const database = adminPool;
@@ -84,7 +85,7 @@ async function seedDomain(): Promise<void> {
 }
 
 async function enableUsage(intervalStartedAt: Date): Promise<void> {
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     `INSERT INTO reporting_preferences (
        id, schema_version,
        usage_requested, usage_disclosure_version, usage_decided_at, usage_interval_started_at,
@@ -110,7 +111,7 @@ function resolvePublished() {
     resolution: "published",
     retryable: false,
   };
-  return Effect.runPromise(
+  return runBound(
     service.resolveDistribution(
       env,
       { email: "operator@example.test", subject: "operator-subject" },
@@ -123,7 +124,7 @@ function resolvePublished() {
 }
 
 async function dailyDistributions(): Promise<number> {
-  const result = await systemPoolFor(env).query<{ distributions: number }>(
+  const result = await systemPoolFor(databaseOf(env)).query<{ distributions: number }>(
     `SELECT distributions FROM reporting_publication_daily
      WHERE platform = 'threads' ORDER BY report_date DESC LIMIT 1`,
   );
@@ -143,7 +144,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await systemPoolFor(env).end();
+  await systemPoolFor(databaseOf(env)).end();
   await adminPool.end();
 });
 
@@ -155,7 +156,7 @@ describe("operator-confirmed publication measurement", () => {
     expect(result.status).toBe("published");
 
     expect(await dailyDistributions()).toBe(1);
-    const marks = await systemPoolFor(env).query<{ counted: boolean; post_id: string }>(
+    const marks = await systemPoolFor(databaseOf(env)).query<{ counted: boolean; post_id: string }>(
       "SELECT post_id, counted FROM reporting_post_marks",
     );
     expect(marks.rows).toEqual([{ counted: true, post_id: postId }]);
@@ -166,7 +167,7 @@ describe("operator-confirmed publication measurement", () => {
     expect(result.status).toBe("published");
     expect(await dailyDistributions()).toBe(0);
 
-    const marks = await systemPoolFor(env).query<{ counted: boolean }>(
+    const marks = await systemPoolFor(databaseOf(env)).query<{ counted: boolean }>(
       "SELECT counted FROM reporting_post_marks",
     );
     expect(marks.rows).toEqual([{ counted: false }]);
@@ -180,7 +181,7 @@ describe("operator-confirmed publication measurement", () => {
     try {
       const result = await resolvePublished();
       expect(result.status).toBe("published");
-      const distribution = await systemPoolFor(env).query<{ status: string }>(
+      const distribution = await systemPoolFor(databaseOf(env)).query<{ status: string }>(
         "SELECT status FROM distributions WHERE id = $1",
         [distributionId],
       );

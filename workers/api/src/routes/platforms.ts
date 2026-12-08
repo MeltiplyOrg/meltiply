@@ -11,8 +11,8 @@ import {
   type OAuthExchangeResult,
   type ProviderPublicationRequirements,
 } from "@meltiply/providers";
-import { Cause, Effect, Predicate } from "effect";
-import type { Hono } from "hono";
+import { Cause, Effect, Predicate, Context as Services } from "effect";
+import type { Context, Hono } from "hono";
 
 import { CoreApiError } from "../api-errors";
 import { requireActor } from "../authorization";
@@ -21,9 +21,9 @@ import {
   recordWorkspaceAuditBestEffort,
   recordWorkspaceAuditOnceBestEffort,
 } from "../audit";
+import { OAuthState, type ApiWorkerEnvironment } from "../bindings";
 import { fromPromise } from "../effect/route";
-import { applicationOrigin, type ApiWorkerEnv, type ApiWorkerEnvironment } from "../env";
-import { oauthStateStub as selectOAuthStateStub } from "../oauth-state-client";
+import { applicationOrigin, type ApiWorkerEnv } from "../env";
 import { tokenCipherFor } from "../token-credentials";
 import * as contract from "../contract/platforms";
 import { RedirectTo } from "../contract/operation";
@@ -103,8 +103,8 @@ async function pkceChallenge(verifier: string): Promise<string> {
   return base64Url(new Uint8Array(digest));
 }
 
-function oauthStateStub(env: ApiWorkerEnv, routingKey: string) {
-  return selectOAuthStateStub(env.OAUTH_STATE, routingKey);
+function oauthStateStub(c: Context<ApiWorkerEnvironment>, routingKey: string) {
+  return Services.get(c.var.bindings, OAuthState).stub(routingKey);
 }
 
 function oauthCallbackUrl(env: ApiWorkerEnv, provider: Platform): string {
@@ -268,7 +268,7 @@ export function registerPlatformRoutes(
       const verifier = randomBase64Url(32);
       const redirectUri = yield* fromPromise(() => oauthCallbackUrl(c.env, selected));
       yield* fromPromise(() =>
-        oauthStateStub(c.env, routingKey).create(state, {
+        oauthStateStub(c, routingKey).create(state, {
           expires_at: Date.now() + 10 * 60 * 1_000,
           organization_id: organizationId,
           pkce_verifier: verifier,
@@ -312,9 +312,7 @@ export function registerPlatformRoutes(
         if (!oauthRoutingKeyPattern.test(routingKey)) {
           return yield* redirectTo("state_invalid");
         }
-        const record = yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).consume(query.state),
-        );
+        const record = yield* fromPromise(() => oauthStateStub(c, routingKey).consume(query.state));
         if (
           !record ||
           record.provider !== selected ||
@@ -388,7 +386,7 @@ export function registerPlatformRoutes(
         const staged: RedirectTo | undefined = yield* Effect.gen(function* () {
           const cipher = tokenCipherFor(c.env);
           yield* fromPromise(() =>
-            oauthStateStub(c.env, routingKey).createSelection(selectionId, {
+            oauthStateStub(c, routingKey).createSelection(selectionId, {
               expires_at: Date.now() + 10 * 60 * 1_000,
               organization_id: record.organization_id,
               platform: selected,
@@ -419,12 +417,10 @@ export function registerPlatformRoutes(
               });
             }
             yield* fromPromise(() =>
-              oauthStateStub(c.env, routingKey).appendSelectionCandidates(selectionId, candidates),
+              oauthStateStub(c, routingKey).appendSelectionCandidates(selectionId, candidates),
             );
           }
-          yield* fromPromise(() =>
-            oauthStateStub(c.env, routingKey).finalizeSelection(selectionId),
-          );
+          yield* fromPromise(() => oauthStateStub(c, routingKey).finalizeSelection(selectionId));
         }).pipe(
           Effect.as(undefined),
           Effect.catchCause((cause) =>
@@ -512,7 +508,6 @@ export function registerPlatformRoutes(
         );
         const actor = requireActor(c);
         yield* recordWorkspaceAuditOnceBestEffort(
-          c.env,
           {
             action: "channel.disconnected",
             actor: auditActorFromResolved(actor),
@@ -537,7 +532,7 @@ export function registerPlatformRoutes(
         actor.workspace.id,
       );
       const selection = yield* fromPromise(() =>
-        oauthStateStub(c.env, routingKey).getSelection(selectionId, {
+        oauthStateStub(c, routingKey).getSelection(selectionId, {
           organizationId: actor.workspace.id,
           userId: actor.userId,
         }),
@@ -576,7 +571,7 @@ export function registerPlatformRoutes(
           );
         }
         const claim = yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).claimSelection(
+          oauthStateStub(c, routingKey).claimSelection(
             selectionId,
             accountId,
             {
@@ -648,7 +643,7 @@ export function registerPlatformRoutes(
                   deterministicDatabaseErrorPattern.test(databaseCause.code);
                 if (failure instanceof CoreApiError || deterministicDatabaseFailure) {
                   yield* fromPromise(() =>
-                    oauthStateStub(c.env, routingKey).releaseSelectionClaim(
+                    oauthStateStub(c, routingKey).releaseSelectionClaim(
                       selectionId,
                       claim.claimToken,
                     ),
@@ -659,7 +654,7 @@ export function registerPlatformRoutes(
             ),
           );
         const completed = yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).completeSelection(
+          oauthStateStub(c, routingKey).completeSelection(
             selectionId,
             accountId,
             claim.claimToken,
@@ -675,7 +670,7 @@ export function registerPlatformRoutes(
             ),
           );
         }
-        yield* recordWorkspaceAuditBestEffort(c.env, {
+        yield* recordWorkspaceAuditBestEffort({
           action: "channel.connected",
           actor: auditActorFromResolved(actor),
           after: {
@@ -703,7 +698,7 @@ export function registerPlatformRoutes(
           actor.workspace.id,
         );
         const result = yield* fromPromise(() =>
-          oauthStateStub(c.env, routingKey).cancelSelection(selectionId, {
+          oauthStateStub(c, routingKey).cancelSelection(selectionId, {
             organizationId: actor.workspace.id,
             userId: actor.userId,
           }),

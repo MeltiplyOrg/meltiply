@@ -519,6 +519,7 @@ export default defineConfig({
       {
         files: ["workers/api/src/**/*.ts"],
         rules: {
+          "meltiply/no-raw-api-binding": "error",
           "meltiply/require-schema-routes": "error",
         },
       },

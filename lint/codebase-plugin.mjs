@@ -27,6 +27,14 @@ const workerEffectRunAllowed = [
   "/workers/api/src/auth-policy.ts",
 ];
 const workerEffectRunScoped = /\/(?:workers\/(?:api|automation|state)|packages\/[^/]+)\/src\//;
+const apiPlatformBindingNames = new Set([
+  "ASSETS",
+  "AUTOMATION",
+  "DB_AUTHENTICATED",
+  "DB_SYSTEM",
+  "MAIL",
+  "OAUTH_STATE",
+]);
 const motionModePattern = /motion[-_]?mode/i;
 const errorTypeNamePattern = /Error$/;
 const apiRouteMethods = new Set([
@@ -644,6 +652,23 @@ const codebasePlugin = {
             ) {
               report(node);
             }
+          },
+        };
+      },
+    ),
+
+    "no-raw-api-binding": rule(
+      "Read platform bindings through the services in workers/api/src/bindings.ts (Database, OAuthState, Automation, OutboundMail, AssetBucket), not from env.",
+      (context, report) => {
+        if (filenameOf(context).endsWith("/workers/api/src/bindings.ts")) return {};
+        const isBindingName = (key, computed) =>
+          apiPlatformBindingNames.has(computed || key?.type === "Literal" ? key?.value : key?.name);
+        return {
+          MemberExpression(node) {
+            if (isBindingName(node.property, node.computed)) report(node);
+          },
+          "ObjectPattern > Property"(node) {
+            if (isBindingName(node.key, node.computed)) report(node);
           },
         };
       },

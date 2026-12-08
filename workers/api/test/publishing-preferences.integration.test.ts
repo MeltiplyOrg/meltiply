@@ -1,3 +1,4 @@
+import { databaseOf } from "../test-support/bindings";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import type { JwtIdentity } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
@@ -6,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createApiApp } from "../src/app";
 import { systemPoolFor } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 type Schemas = components["schemas"];
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
@@ -20,7 +21,7 @@ const env = {
   } as Hyperdrive,
   ENVIRONMENT: "test",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const organizationId = "2f000000-0000-4000-8000-000000000001";
 const identities = {
@@ -96,19 +97,23 @@ const secondTemplate: Schemas["SignatureTemplate"] = {
 };
 
 beforeAll(async () => {
-  await systemPoolFor(env).query("DELETE FROM organizations WHERE id = $1", [organizationId]);
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query("DELETE FROM organizations WHERE id = $1", [
+    organizationId,
+  ]);
+  await systemPoolFor(databaseOf(env)).query(
     "INSERT INTO organizations (id, name, slug) VALUES ($1, 'Preference regression', $2)",
     [organizationId, `pref-${organizationId}`],
   );
-  await systemPoolFor(env).query(
+  await systemPoolFor(databaseOf(env)).query(
     "INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, 'admin'), ($1, $3, 'editor')",
     [organizationId, members.admin.userId, members.editor.userId],
   );
 });
 
 afterAll(async () => {
-  await systemPoolFor(env).query("DELETE FROM organizations WHERE id = $1", [organizationId]);
+  await systemPoolFor(databaseOf(env)).query("DELETE FROM organizations WHERE id = $1", [
+    organizationId,
+  ]);
 });
 
 describe("publishing preferences HTTP", () => {

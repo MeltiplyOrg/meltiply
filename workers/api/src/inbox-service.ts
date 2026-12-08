@@ -1,10 +1,11 @@
-import { Effect } from "effect";
+import { Effect, Context as Services } from "effect";
 import type { components } from "@meltiply/contracts/schema";
 import type { SessionClaims } from "@meltiply/auth";
 import { isAccountUsable, isoDateTime } from "@meltiply/domain";
 import type { Context } from "hono";
 
 import { CoreApiError } from "./api-errors";
+import { Automation, type Database, type ApiWorkerEnvironment } from "./bindings";
 import { runBackgroundContinuation } from "./background-continuation";
 import {
   activeBrandProfilePredicate,
@@ -15,7 +16,7 @@ import {
   activeOrganizationIdEffect,
   withTenantTransactionEffect as defaultTenantTransaction,
 } from "./database";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnv } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { withIdempotentMutation } from "./idempotent-mutation";
 import { lockOrganizationEffect } from "./organization-lock";
@@ -123,7 +124,7 @@ export function scheduleInboxCommentSync(
   organizationId: string,
   distributionId?: string,
 ): void {
-  const automation = c.env.AUTOMATION;
+  const automation = Services.get(c.var.bindings, Automation).relay;
   if (!automation) return;
 
   runBackgroundContinuation(c, {
@@ -144,11 +145,11 @@ export function createInboxMethods(
 ) {
   return {
     inbox(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       filters: InboxFilters,
-    ): Effect.Effect<InboxResponse, CoreServiceError> {
-      return withTenantTransactionEffect(env, session, (client) =>
+    ): Effect.Effect<InboxResponse, CoreServiceError, Database> {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const values: unknown[] = [];
           const conditions: string[] = [activeBrandProfilePredicate("d.brand_profile_id")];
@@ -200,7 +201,7 @@ export function createInboxMethods(
     },
 
     replyToComment(
-      env: ApiWorkerEnv,
+      _env: ApiWorkerEnv,
       session: SessionClaims,
       commentId: string,
       brandProfileId: string,
@@ -208,7 +209,7 @@ export function createInboxMethods(
       idempotencyKey: string,
       requestId?: string,
       traceparent?: string,
-    ): Effect.Effect<IdempotentResult<InboxComment>, CoreServiceError> {
+    ): Effect.Effect<IdempotentResult<InboxComment>, CoreServiceError, Database> {
       return Effect.gen(function* () {
         const requestHash = yield* hashIdempotencyRequestEffect(
           JSON.stringify({
@@ -217,7 +218,7 @@ export function createInboxMethods(
             text,
           }),
         );
-        return yield* withTenantTransactionEffect(env, session, (client) =>
+        return yield* withTenantTransactionEffect(session, (client) =>
           Effect.gen(function* () {
             const organizationId = yield* activeOrganizationIdEffect(client);
             return yield* withIdempotentMutation<InboxComment, CoreServiceError>(

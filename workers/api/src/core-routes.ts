@@ -1,15 +1,16 @@
 import { DatabaseError } from "@meltiply/domain";
 import { createProviderRegistryFromEnvironment, type ProviderRegistry } from "@meltiply/providers";
 import type { StorageService } from "@meltiply/storage";
-import { Effect, type Layer } from "effect";
+import { Effect, Layer } from "effect";
 import type { Hono } from "hono";
 
 import { CoreApiError } from "./api-errors";
+import { AssetBucket, objectStorageEnv, type ApiWorkerEnvironment } from "./bindings";
 import { createStorageServiceLiveFromEnv } from "./effect/services/storage";
 import type { AssetApiService } from "./asset-types";
 import type { BrandProfileApiService } from "./brand-profile-service";
 import type { CoreApiService } from "./core-types";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnv } from "./env";
 import type { PostApiService } from "./post-types";
 import type { PublishingPreferencesApiService } from "./publishing-preferences-service";
 import { registerPublishingQueueRoutes } from "./publishing-queue-routes";
@@ -118,7 +119,13 @@ export function registerCoreRoutes(
         )),
     registry,
     resolveStorageLayer: (env) => {
-      if (!dependencies.storageServiceLayer) return createStorageServiceLiveFromEnv(env);
+      if (!dependencies.storageServiceLayer) {
+        return Layer.unwrap(
+          Effect.map(AssetBucket, (assets) =>
+            createStorageServiceLiveFromEnv(objectStorageEnv(env, assets)),
+          ),
+        );
+      }
       return typeof dependencies.storageServiceLayer === "function"
         ? dependencies.storageServiceLayer(env)
         : dependencies.storageServiceLayer;

@@ -1,3 +1,5 @@
+import { apiBindings } from "../src/bindings";
+import { databaseOf } from "../test-support/bindings";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -17,7 +19,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { createApiApp } from "../src/app";
 import { systemPoolFor, withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {
@@ -88,7 +90,7 @@ function nextCapture(timeoutMilliseconds = 5_000): Promise<CapturedRequest> {
   return promise;
 }
 
-const env: ApiWorkerEnv = {
+const env: ApiRuntimeEnv = {
   ALLOWED_ORIGINS: "http://localhost:3000",
   APP_URL: "http://localhost:3000",
   DB_AUTHENTICATED: { connectionString } as Hyperdrive,
@@ -177,7 +179,7 @@ function setPreferences(
 }
 
 async function resetReportingState() {
-  const database = systemPoolFor(env);
+  const database = systemPoolFor(databaseOf(env));
   await database.query("DELETE FROM reporting_pending_reports");
   await database.query("DELETE FROM reporting_attribution_responses");
   await database.query("DELETE FROM reporting_preferences");
@@ -201,7 +203,8 @@ function reportingService(
     appVersion: env.VERSION,
     configuration,
     now: options.now,
-    transaction: (operation) => withSystemTransactionEffect(env, (client) => operation(client)),
+    transaction: (operation) =>
+      Effect.provide(withSystemTransactionEffect(operation), apiBindings(env)),
     transport:
       options.transport ??
       (configuration.destination
@@ -253,7 +256,7 @@ function runDelivery(limit = 10): Promise<DeliverySummary> {
 }
 
 async function pendingRows() {
-  const result = await systemPoolFor(env).query<{
+  const result = await systemPoolFor(databaseOf(env)).query<{
     attempts: number;
     category: string;
     event_timestamp: Date;
@@ -336,7 +339,10 @@ describe("reporting policy over real HTTP", () => {
     expect(updated.categories.usage).toMatchObject({ effective: true, requested: true });
     expect(updated.categories.diagnostics).toMatchObject({ effective: false, requested: false });
 
-    const audit = await systemPoolFor(env).query<{ action: string; after_state: unknown }>(
+    const audit = await systemPoolFor(databaseOf(env)).query<{
+      action: string;
+      after_state: unknown;
+    }>(
       `SELECT action, after_state FROM workspace_audit_entries
        WHERE org_id = $1 AND action = 'reporting.preferences_updated'
        ORDER BY created_at DESC LIMIT 1`,
@@ -382,7 +388,7 @@ describe("reporting policy over real HTTP", () => {
   });
 
   it("follows ownership transfer rather than the original setup identity", async () => {
-    const database = systemPoolFor(env);
+    const database = systemPoolFor(databaseOf(env));
     await database.query("UPDATE users SET installation_owner = FALSE WHERE id = $1", [
       ownerUserId,
     ]);
@@ -411,7 +417,7 @@ describe("reporting policy over real HTTP", () => {
     expect(replay.status).toBe(200);
     expect(replay.headers.get("Idempotency-Replayed")).toBe("true");
 
-    const audit = await systemPoolFor(env).query<{ count: string }>(
+    const audit = await systemPoolFor(databaseOf(env)).query<{ count: string }>(
       `SELECT count(*)::text AS count FROM workspace_audit_entries
        WHERE org_id = $1 AND action = 'reporting.preferences_updated'`,
       [workspaceId],
@@ -448,7 +454,9 @@ describe("reporting policy over real HTTP", () => {
 
   it("reports an unreadable stored preference schema as unavailable", async () => {
     await setPreferences(true, true);
-    await systemPoolFor(env).query("UPDATE reporting_preferences SET schema_version = 99");
+    await systemPoolFor(databaseOf(env)).query(
+      "UPDATE reporting_preferences SET schema_version = 99",
+    );
 
     const policy = await readPolicy();
     expect(policy.categories.usage.reason).toBe("preference_unavailable");
@@ -514,7 +522,7 @@ describe("discovery-source feedback", () => {
     expect(after.event_uuid).toBe(before.event_uuid);
     expect(after.event_timestamp).toEqual(before.event_timestamp);
 
-    const attribution = await systemPoolFor(env).query(
+    const attribution = await systemPoolFor(databaseOf(env)).query(
       "SELECT id FROM reporting_attribution_responses",
     );
     expect(attribution.rows).toHaveLength(1);
@@ -777,7 +785,7 @@ describe("bounded local delivery", () => {
     expect((await runDelivery()).claimed).toBe(0);
     expect(receiver.requests).toHaveLength(1);
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       "UPDATE reporting_pending_reports SET available_at = now() - INTERVAL '1 second'",
     );
     const discarded = await runDelivery();
@@ -791,7 +799,7 @@ describe("bounded local delivery", () => {
   it("discards a report that outlived the seven-day window instead of sending it late", async () => {
     await setPreferences(true, false);
     await enqueueUsage();
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports
        SET created_at = now() - INTERVAL '8 days',
            expires_at = now() - INTERVAL '1 day'`,
@@ -885,7 +893,7 @@ describe("consent-interval fencing over real HTTP", () => {
     const firstIntervalRow = (await pendingRows())[0]!;
     expect(firstIntervalRow.state).toBe("pending");
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports
        SET state = 'leased', attempts = attempts + 1,
            lease_token = gen_random_uuid(),
@@ -897,7 +905,7 @@ describe("consent-interval fencing over real HTTP", () => {
     const reenabled = await setPreferences(false, true);
     expect(reenabled.status).toBe(200);
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports
        SET state = 'pending', lease_token = NULL, lease_expires_at = NULL,
            available_at = now() - INTERVAL '1 second'`,
@@ -924,14 +932,14 @@ describe("consent-interval fencing over real HTTP", () => {
   it("discards a claimed row whose category was withdrawn", async () => {
     await setPreferences(false, true);
     expect(await enqueueDiagnostic()).toBe("queued");
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports
        SET state = 'leased', attempts = attempts + 1,
            lease_token = gen_random_uuid(),
            lease_expires_at = now() + INTERVAL '120 seconds'`,
     );
     await setPreferences(false, false);
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports
        SET state = 'pending', lease_token = NULL, lease_expires_at = NULL,
            available_at = now() - INTERVAL '1 second'`,
@@ -966,7 +974,7 @@ describe("delivery-lease recovery over real HTTP", () => {
     await setPreferences(true, false);
     await enqueueUsage();
     const [claimed] = await pendingRows();
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports
        SET state = 'leased', attempts = 1, lease_token = gen_random_uuid(),
            lease_expires_at = now() - INTERVAL '1 second'`,
@@ -992,16 +1000,16 @@ describe("terminal payload retention over real HTTP", () => {
     await runDelivery();
     expect(receiver.requests).toHaveLength(1);
 
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports SET updated_at = now() - INTERVAL '2 hours'`,
     );
     await runDelivery();
 
-    const remaining = await systemPoolFor(env).query(
+    const remaining = await systemPoolFor(databaseOf(env)).query(
       "SELECT id, payload FROM reporting_pending_reports",
     );
     expect(remaining.rows).toHaveLength(0);
-    const receipts = await systemPoolFor(env).query<{ state: string }>(
+    const receipts = await systemPoolFor(databaseOf(env)).query<{ state: string }>(
       "SELECT state FROM reporting_delivery_receipts WHERE logical_id LIKE $1",
       [`%:2026-01-02`],
     );
@@ -1017,7 +1025,7 @@ describe("terminal payload retention over real HTTP", () => {
       body: { discovery_source: "github" },
     });
     await runDelivery();
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       `UPDATE reporting_pending_reports SET updated_at = now() - INTERVAL '2 hours'`,
     );
     await runDelivery();
@@ -1048,7 +1056,7 @@ describe("concurrent first attribution submission over real HTTP", () => {
 
     await runDelivery();
     expect(receiver.requests).toHaveLength(1);
-    const attribution = await systemPoolFor(env).query(
+    const attribution = await systemPoolFor(databaseOf(env)).query(
       "SELECT id FROM reporting_attribution_responses",
     );
     expect(attribution.rows).toHaveLength(1);
@@ -1059,7 +1067,7 @@ describe("disclosure-version enforcement over real HTTP", () => {
   it("fails closed on a null, stale, or unknown category disclosure version", async () => {
     await setPreferences(false, true);
     for (const version of [null, 7]) {
-      await systemPoolFor(env).query(
+      await systemPoolFor(databaseOf(env)).query(
         "UPDATE reporting_preferences SET diagnostics_disclosure_version = $1",
         [version],
       );
@@ -1087,14 +1095,14 @@ describe("disclosure-version enforcement over real HTTP", () => {
 
   it("preserves the unchanged category's decision metadata", async () => {
     await setPreferences(true, false);
-    await systemPoolFor(env).query(
+    await systemPoolFor(databaseOf(env)).query(
       "UPDATE reporting_preferences SET usage_disclosure_version = 3, usage_decided_at = $1",
       ["2026-01-01T00:00:00.000Z"],
     );
 
     await setPreferences(true, true);
 
-    const stored = await systemPoolFor(env).query<{
+    const stored = await systemPoolFor(databaseOf(env)).query<{
       usage_decided_at: Date;
       usage_disclosure_version: number;
     }>("SELECT usage_disclosure_version, usage_decided_at FROM reporting_preferences WHERE id");

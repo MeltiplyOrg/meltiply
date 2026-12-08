@@ -1,14 +1,15 @@
+import { databaseOf, runnerFor } from "../test-support/bindings";
 import { randomUUID } from "node:crypto";
 import type { SessionClaims } from "@meltiply/auth";
 import { Effect } from "effect";
 
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { authenticatedPoolFor, systemPoolFor } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import type { FakeTenantStore } from "../src/repositories/fake-tenant-repository";
 import type { TenantRepository, TenantTransaction } from "../src/repositories/tenant-repository";
 
-export const databaseEnv: ApiWorkerEnv = {
+export const databaseEnv: ApiRuntimeEnv = {
   DB_AUTHENTICATED: { connectionString: process.env.MELTIPLY_DATABASE_TEST_URL! } as Hyperdrive,
   DB_SYSTEM: {
     connectionString: integrationDatabaseUrl(process.env.MELTIPLY_DATABASE_TEST_URL, "system"),
@@ -17,11 +18,12 @@ export const databaseEnv: ApiWorkerEnv = {
   VERSION: "test",
 };
 
-export const database = () => systemPoolFor(databaseEnv);
+const runBound = runnerFor(databaseEnv);
+export const database = () => systemPoolFor(databaseOf(databaseEnv));
 
 export async function closeDatabase(): Promise<void> {
-  await authenticatedPoolFor(databaseEnv).end();
-  await systemPoolFor(databaseEnv).end();
+  await authenticatedPoolFor(databaseOf(databaseEnv)).end();
+  await systemPoolFor(databaseOf(databaseEnv)).end();
 }
 
 const seededMembers = {
@@ -85,7 +87,7 @@ export function inTransaction<Transaction extends TenantTransaction, Value, Fail
   session: SessionClaims,
   work: (tx: Transaction) => Effect.Effect<Value, Failure>,
 ): Promise<Value> {
-  return Effect.runPromise(repository.transaction(session, work));
+  return runBound(repository.transaction(session, work));
 }
 
 export function failureOf<Transaction extends TenantTransaction, Value, Failure>(
@@ -93,7 +95,7 @@ export function failureOf<Transaction extends TenantTransaction, Value, Failure>
   session: SessionClaims,
   work: (tx: Transaction) => Effect.Effect<Value, Failure>,
 ) {
-  return Effect.runPromise(Effect.flip(repository.transaction(session, work)));
+  return runBound(Effect.flip(repository.transaction(session, work)));
 }
 
 const contentionWindowMilliseconds = 25;

@@ -1,3 +1,5 @@
+import type { ApiBindingServices } from "../src/bindings";
+import { runnerFor } from "../test-support/bindings";
 import type { SessionClaims } from "@meltiply/auth";
 import { ActiveOrganizationRequiredError, DatabaseError } from "@meltiply/domain";
 import { Effect } from "effect";
@@ -16,7 +18,9 @@ const ORG = "org-1";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const mail: SendEmail = { send: () => Promise.resolve({ messageId: "sent" }) };
 const env = fakeEnv();
+const runBound = runnerFor(env);
 const mailEnv = fakeEnv({ MAIL: mail, MAIL_FROM_ADDRESS: "notifications@meltiply.test" });
+const runWithMail = runnerFor(mailEnv);
 
 const claims = (subject: string): SessionClaims => ({
   organizationId: ORG,
@@ -80,9 +84,10 @@ function setup() {
   return { service, store };
 }
 
-const run = <Value, Failure>(program: Effect.Effect<Value, Failure>) => Effect.runPromise(program);
-const failure = <Value, Failure>(program: Effect.Effect<Value, Failure>) =>
-  Effect.runPromise(Effect.flip(program));
+const run = <Value, Failure>(program: Effect.Effect<Value, Failure, ApiBindingServices>) =>
+  runBound(program);
+const failure = <Value, Failure>(program: Effect.Effect<Value, Failure, ApiBindingServices>) =>
+  runBound(Effect.flip(program));
 
 describe("PublishingPreferencesService", () => {
   describe("get", () => {
@@ -96,7 +101,10 @@ describe("PublishingPreferencesService", () => {
       const { service, store } = setup();
       store.preferences.set(ORG, stored);
 
-      expect(await run(service.get(mailEnv, admin))).toEqual({ ...saved, email_available: true });
+      expect(await runWithMail(service.get(mailEnv, admin))).toEqual({
+        ...saved,
+        email_available: true,
+      });
     });
   });
 
@@ -132,7 +140,7 @@ describe("PublishingPreferencesService", () => {
         channels: { email: { enabled: true, recipients: ["ops@example.com"] } },
       };
 
-      const result = await run(
+      const result = await runWithMail(
         service.replace(mailEnv, admin, { ...update, notifications }, "key-1"),
       );
 

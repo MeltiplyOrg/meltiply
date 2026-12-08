@@ -232,6 +232,30 @@ harness.test(
         status: "ok",
         version: defaultApiWorkerConfig.version,
       });
+      expect(response.headers.get("x-request-id")).toBeTruthy();
+
+      const readiness = yield* Effect.promise(async () => {
+        const ready = await fetch(new URL("/api/v1/ready", output.apiWorker.url));
+        return ready.json<{
+          components: { name: string; status: string }[];
+        }>();
+      });
+      expect(
+        readiness.components
+          .filter((component) => !component.name.startsWith("DB_"))
+          .filter((component) => component.status !== "ready"),
+      ).toEqual([]);
+      expect(readiness.components.map((component) => component.name)).toEqual(
+        expect.arrayContaining(["ASSETS", "AUTOMATION", "MAIL", "OAUTH_STATE"]),
+      );
+
+      const protectedResponse = yield* Effect.promise(() =>
+        fetch(new URL("/api/v1/me", output.apiWorker.url)),
+      );
+      expect(protectedResponse.status).toBe(401);
+      expect(yield* Effect.promise(() => protectedResponse.json())).toMatchObject({
+        error: { code: "authentication_required" },
+      });
     } finally {
       yield* harness.destroy(stack, { stage: stageName });
     }

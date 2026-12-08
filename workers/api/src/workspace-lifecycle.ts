@@ -1,4 +1,4 @@
-import { Effect, type Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { z } from "zod";
 import type { EffectTransactionClient } from "@meltiply/database";
 import {
@@ -9,11 +9,12 @@ import {
   type DatabaseError,
   type WorkspaceRole,
 } from "@meltiply/domain";
-import { escapeMailHtml, mailSenderConfiguration } from "@meltiply/domain/mail-content";
+import { escapeMailHtml } from "@meltiply/domain/mail-content";
 import type { Hono } from "hono";
 
 import type { ResolvedActor } from "./actor-types";
 import { CoreApiError } from "./api-errors";
+import { OutboundMail, type Database, type ApiWorkerEnvironment } from "./bindings";
 import { auditActorFrom, auditActorFromResolved, recordWorkspaceAuditEffect } from "./audit";
 import { normalizeWorkspaceRole, requireActor } from "./authorization";
 import * as workspaces from "./contract/workspaces";
@@ -22,15 +23,10 @@ import { registerMutation, registerQuery } from "./contract/register";
 import { sha256Hex } from "./crypto";
 import { withSystemTransactionEffect } from "./database";
 import { fromPromise } from "./effect/route";
-import { requiresEmailVerification, type ApiWorkerEnv, type ApiWorkerEnvironment } from "./env";
+import { requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { idempotentInstallationMutation } from "./idempotent-mutation";
-import {
-  createCloudflareMailSender,
-  createMailServiceLive,
-  MailService,
-  type MailMessage,
-} from "./mail";
+import { createMailServiceLive, MailService, type MailMessage } from "./mail";
 import { requireSeatCapacityEffect } from "./seats";
 
 const missingWorkspaceViolation = z.object({
@@ -255,12 +251,12 @@ function forbidAdminPeerMutation(
 function resolveMailServiceLayer(
   env: ApiWorkerEnv,
   dependencies: WorkspaceLifecycleDependencies,
-): Layer.Layer<MailService, never, never> {
+): Layer.Layer<MailService, never, OutboundMail> {
   const override = dependencies.mailServiceLayer;
   if (override !== undefined) {
     return typeof override === "function" ? override(env) : override;
   }
-  return createMailServiceLive(createCloudflareMailSender(env.MAIL, mailSenderConfiguration(env)));
+  return Layer.unwrap(Effect.map(OutboundMail, (mail) => createMailServiceLive(mail.sender)));
 }
 
 function invitationSubjectWorkspaceName(name: string): string {
@@ -294,14 +290,13 @@ function invitationLink(env: ApiWorkerEnv, token: string): string {
 }
 
 function submitInvitationEffect(
-  env: ApiWorkerEnv,
   invitation: Pick<WorkspaceInvitationBody, "email" | "id" | "org_id">,
   link: string,
   workspaceName: string,
   operation: string,
   idempotencyKey: string,
   revokeOnDefinitiveFailure: boolean,
-): Effect.Effect<void, CoreApiError, MailService> {
+): Effect.Effect<void, CoreApiError, Database | MailService> {
   return Effect.gen(function* () {
     const mail = yield* MailService;
     yield* mail.send(renderInvitationMessage({ link, to: invitation.email, workspaceName })).pipe(
@@ -315,7 +310,7 @@ function submitInvitationEffect(
             }),
           );
           if (failure.classification !== "ambiguous") {
-            yield* withSystemTransactionEffect(env, (client) =>
+            yield* withSystemTransactionEffect((client) =>
               Effect.gen(function* () {
                 yield* client.query(
                   `DELETE FROM idempotency_keys
@@ -361,7 +356,7 @@ export function registerWorkspaceLifecycleRoutes(
   registerQuery(app, workspaces.listWorkspaceMembers, (c, { workspaceId }) =>
     Effect.gen(function* () {
       const actor = requireActor(c);
-      const members = yield* withSystemTransactionEffect(c.env, (client) =>
+      const members = yield* withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           const { role } = yield* requireMembership(client, workspaceId, actor);
           yield* requireAdmin(role);
@@ -385,7 +380,7 @@ export function registerWorkspaceLifecycleRoutes(
   registerQuery(app, workspaces.listWorkspaceInvitations, (c, { workspaceId }) =>
     Effect.gen(function* () {
       const actor = requireActor(c);
-      return yield* withSystemTransactionEffect(c.env, (client) =>
+      return yield* withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           const { role } = yield* requireMembership(client, workspaceId, actor);
           yield* requireAdmin(role);
@@ -419,7 +414,6 @@ export function registerWorkspaceLifecycleRoutes(
           JSON.stringify({ name: nextName ?? null, slug: nextSlug ?? null }),
         );
         const result = yield* workspaceMutation(
-          c.env,
           workspaceId,
           "workspace.update",
           key,
@@ -474,7 +468,6 @@ export function registerWorkspaceLifecycleRoutes(
           crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
         const tokenHash = yield* Effect.promise(() => sha256Hex(rawToken));
         const result = yield* workspaceMutation(
-          c.env,
           workspaceId,
           "workspace.invitation.create",
           key,
@@ -556,7 +549,6 @@ export function registerWorkspaceLifecycleRoutes(
         if (!result.replayed) {
           const link = yield* fromPromise(() => invitationLink(c.env, result.token));
           yield* submitInvitationEffect(
-            c.env,
             result.body,
             link,
             result.workspaceName,
@@ -582,7 +574,6 @@ export function registerWorkspaceLifecycleRoutes(
           crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
         const tokenHash = yield* Effect.promise(() => sha256Hex(rawToken));
         const result = yield* workspaceMutation(
-          c.env,
           workspaceId,
           "workspace.invitation.resend",
           key,
@@ -657,7 +648,6 @@ export function registerWorkspaceLifecycleRoutes(
         if (!result.replayed) {
           const link = yield* fromPromise(() => invitationLink(c.env, result.token));
           yield* submitInvitationEffect(
-            c.env,
             result.body,
             link,
             result.workspaceName,
@@ -679,7 +669,6 @@ export function registerWorkspaceLifecycleRoutes(
         const actor = requireActor(c);
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ invitationId }));
         const result = yield* workspaceMutation(
-          c.env,
           workspaceId,
           "workspace.invitation.revoke",
           key,
@@ -729,10 +718,10 @@ export function registerWorkspaceLifecycleRoutes(
       }),
   );
 
-  registerQuery(app, workspaces.getWorkspaceInvitation, (c, { token }) =>
+  registerQuery(app, workspaces.getWorkspaceInvitation, (_c, { token }) =>
     Effect.gen(function* () {
       const tokenHash = yield* Effect.promise(() => sha256Hex(token));
-      const preview = yield* withSystemTransactionEffect(c.env, (client) =>
+      const preview = yield* withSystemTransactionEffect((client) =>
         client.query<{
           accepted_at: Date | string | null;
           email: string;
@@ -770,7 +759,7 @@ export function registerWorkspaceLifecycleRoutes(
     Effect.gen(function* () {
       const actor = requireActor(c);
       const tokenHash = yield* Effect.promise(() => sha256Hex(token));
-      const outcome = yield* withSystemTransactionEffect(c.env, (client) =>
+      const outcome = yield* withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           const invitation = yield* client.query<InvitationRow>(
             `SELECT id, org_id, email, role, expires_at, accepted_at,
@@ -945,7 +934,6 @@ export function registerWorkspaceLifecycleRoutes(
         const actor = requireActor(c);
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ memberId, role }));
         const result = yield* workspaceMutation(
-          c.env,
           workspaceId,
           "workspace.member.update",
           key,
@@ -1057,7 +1045,6 @@ export function registerWorkspaceLifecycleRoutes(
         const actor = requireActor(c);
         const requestHash = yield* hashIdempotencyRequestEffect(JSON.stringify({ memberId }));
         const result = yield* workspaceMutation(
-          c.env,
           workspaceId,
           "workspace.member.remove",
           key,

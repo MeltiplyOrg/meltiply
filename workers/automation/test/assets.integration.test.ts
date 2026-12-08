@@ -28,7 +28,7 @@ vi.mock("@meltiply/domain", async (importOriginal) => ({
 
 import { createApiApp } from "../../api/src/app";
 import { createCoreApiService } from "../../api/src/core-service";
-import type { ApiWorkerEnv } from "../../api/src/env";
+import type { ApiRuntimeEnv } from "../../api/src/bindings";
 import { createAssetJobProcessor } from "../src/assets";
 import { systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import {
@@ -152,7 +152,7 @@ const apiEnv = {
   DB_SYSTEM: env.DB_SYSTEM,
   ENVIRONMENT: "test",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 const alphaIdentity = {
   email: "alpha@meltiply.local",

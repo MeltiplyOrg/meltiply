@@ -1,3 +1,4 @@
+import { runnerFor } from "../test-support/bindings";
 import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import { afterAll, describe, expect, it } from "vite-plus/test";
@@ -11,6 +12,8 @@ import {
 } from "../src/publishing-queue-store";
 import { seedPost, seedProfile } from "./queue-fixtures";
 import { closeDatabase, database, databaseEnv, seedPostgresTenant } from "./tenant-harness";
+
+const runBound = runnerFor(databaseEnv);
 
 type Slot = { time: string; weekday: number };
 
@@ -28,16 +31,16 @@ async function plan(slots: Slot[], timezone = "UTC", deletedProfile = false) {
   const queueId = await queue();
   const post = () => seedPost(tenant, profileId);
   const inTenant = <Value, Failure>(
-    work: Parameters<typeof withTenantTransactionEffect<Value, Failure, never>>[2],
-  ) => withTenantTransactionEffect(databaseEnv, tenant.admin, work);
+    work: Parameters<typeof withTenantTransactionEffect<Value, Failure, never>>[1],
+  ) => withTenantTransactionEffect(tenant.admin, work);
   const reserve = (postId: string, now: string, id = queueId, profile = profileId) =>
     inTenant((client) =>
       reserveQueueSlotEffect(client, tenant.organizationId, profile, postId, id, new Date(now)),
     );
   const assigned = (postId: string, now: string, id = queueId) =>
-    Effect.runPromise(reserve(postId, now, id));
+    runBound(reserve(postId, now, id));
   const refused = (postId: string, now: string, id = queueId, profile = profileId) =>
-    Effect.runPromise(Effect.flip(reserve(postId, now, id, profile)));
+    runBound(Effect.flip(reserve(postId, now, id, profile)));
   return { assigned, inTenant, post, profileId, queue, queueId, refused };
 }
 
@@ -117,7 +120,7 @@ describe("publishing queue store", () => {
       const { assigned, inTenant, post } = await plan(MONDAYS);
       const first = await post();
       await assigned(first, "2026-10-26T08:00:00Z");
-      await Effect.runPromise(inTenant((client) => releaseQueueMembershipEffect(client, first)));
+      await runBound(inTenant((client) => releaseQueueMembershipEffect(client, first)));
 
       expect(await assigned(await post(), "2026-10-26T08:00:00Z")).toEqual(
         new Date("2026-10-26T09:00:00.000Z"),
@@ -183,9 +186,7 @@ describe("publishing queue store", () => {
       const postId = await post();
 
       expect(
-        await Effect.runPromise(
-          inTenant((client) => requireNoQueueMembershipEffect(client, postId)),
-        ),
+        await runBound(inTenant((client) => requireNoQueueMembershipEffect(client, postId))),
       ).toEqual(undefined);
     });
 
@@ -195,7 +196,7 @@ describe("publishing queue store", () => {
       await assigned(postId, "2026-10-26T08:00:00Z");
 
       expect(
-        await Effect.runPromise(
+        await runBound(
           Effect.flip(inTenant((client) => requireNoQueueMembershipEffect(client, postId))),
         ),
       ).toEqual(

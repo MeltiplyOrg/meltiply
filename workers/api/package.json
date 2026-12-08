@@ -10,10 +10,10 @@
     "test": "vp test run && bun run test:contract",
     "test:contract": "vp test run --config vitest.contract.config.ts",
     "test:integration": "vp test run --config vitest.integration.config.ts",
-    "type-check": "tsc --project tsconfig.json",
-    "types": "wrangler types worker-configuration.d.ts --env-interface WranglerEnv"
+    "type-check": "tsc --project tsconfig.json"
   },
   "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@meltiply/auth": "workspace:*",
     "@meltiply/contracts": "workspace:*",
     "@meltiply/database": "workspace:*",
@@ -23,12 +23,14 @@
     "@meltiply/reporting": "workspace:*",
     "@meltiply/secrets": "workspace:*",
     "@meltiply/storage": "workspace:*",
+    "alchemy": "2.0.0-beta.88",
     "effect": "4.2.0",
     "hono": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
     "@hono/zod-openapi": "1.6.4",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",

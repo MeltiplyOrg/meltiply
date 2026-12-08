@@ -3,6 +3,7 @@ import { ActiveOrganizationRequiredError, DatabaseError, errorMessage } from "@m
 import type { SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 
+import type { Database } from "../../bindings";
 import type { ApiWorkerEnv } from "../../env";
 
 type UserProfile = components["schemas"]["UserProfile"];
@@ -11,7 +12,7 @@ interface CurrentUserServiceShape {
   readonly getCurrentUser: Effect.Effect<
     UserProfile,
     ActiveOrganizationRequiredError | DatabaseError,
-    never
+    Database
   >;
 }
 
@@ -43,7 +44,8 @@ export function createCurrentUserServiceLive(
 ): Layer.Layer<CurrentUserService, never, never> {
   const loadEffect: Effect.Effect<
     UserProfile | null,
-    ActiveOrganizationRequiredError | DatabaseError
+    ActiveOrganizationRequiredError | DatabaseError,
+    Database
   > = loader
     ? Effect.tryPromise({
         catch: (cause) =>
@@ -60,7 +62,7 @@ export function createCurrentUserServiceLive(
             message: errorMessage(cause, "Failed to query current user"),
           }),
         try: () => import("../../current-user"),
-      }).pipe(Effect.flatMap((mod) => mod.loadCurrentUserEffect(env, claims)));
+      }).pipe(Effect.flatMap((mod) => mod.loadCurrentUserEffect(claims)));
 
   const service: CurrentUserServiceShape = {
     getCurrentUser: loadEffect.pipe(

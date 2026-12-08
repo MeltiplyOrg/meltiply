@@ -5,12 +5,12 @@ import { Effect } from "effect";
 import { activeBrandProfilePredicate } from "../brand-profile-guard";
 import { CoreApiError } from "../api-errors";
 import { withTenantTransactionEffect } from "../database";
-import type { ApiWorkerEnv } from "../env";
 import {
   completeIdempotencyEffect,
   reserveIdempotencyEffect,
   type IdempotencyRecord,
 } from "../idempotency";
+import type { Database } from "../bindings";
 
 export interface BroadcastRow extends Record<string, unknown> {
   access_token: string;
@@ -45,21 +45,21 @@ export interface BroadcastRepository {
     endReservation: { readonly operation: string; readonly requestHash: string } | null,
   ) => Effect.Effect<
     { readonly replay: IdempotencyRecord | null; readonly row: BroadcastRow | null },
-    CoreApiError | DatabaseError
+    CoreApiError | DatabaseError,
+    Database
   >;
   readonly markPublishedFromRead: (
     update: BroadcastPublishedUpdate,
-  ) => Effect.Effect<void, DatabaseError>;
-  readonly completeEnd: (completion: BroadcastEndCompletion) => Effect.Effect<void, DatabaseError>;
+  ) => Effect.Effect<void, DatabaseError, Database>;
+  readonly completeEnd: (
+    completion: BroadcastEndCompletion,
+  ) => Effect.Effect<void, DatabaseError, Database>;
 }
 
-export function createPostgresBroadcastRepository(
-  env: ApiWorkerEnv,
-  session: SessionClaims,
-): BroadcastRepository {
+export function createPostgresBroadcastRepository(session: SessionClaims): BroadcastRepository {
   return {
     loadAndReserve: (distributionId, endReservation) =>
-      withTenantTransactionEffect(env, session, (client) =>
+      withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const result = yield* client.query<BroadcastRow>(
             `SELECT distribution.org_id, distribution.platform, distribution.provider_operation_id,
@@ -89,7 +89,7 @@ export function createPostgresBroadcastRepository(
       ),
 
     markPublishedFromRead: (update) =>
-      withTenantTransactionEffect(env, session, (client) =>
+      withTenantTransactionEffect(session, (client) =>
         Effect.asVoid(
           client.query(
             `UPDATE distributions SET status = 'published', platform_post_id = $2, platform_url = $3,
@@ -101,7 +101,7 @@ export function createPostgresBroadcastRepository(
       ),
 
     completeEnd: (completion) =>
-      withTenantTransactionEffect(env, session, (client) =>
+      withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const status = completion.providerPostId ? "published" : "delivered";
           yield* client.query(

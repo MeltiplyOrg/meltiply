@@ -3,9 +3,9 @@ import { z } from "zod";
 import type { Hono } from "hono";
 import { createApiApp } from "../src/app";
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv, ApiWorkerEnvironment } from "../src/env";
+import type { ApiRuntimeEnv, ApiWorkerEnvironment } from "../src/bindings";
 
-interface RequirementsSmokeEnv extends ApiWorkerEnv {
+interface RequirementsSmokeEnv extends ApiRuntimeEnv {
   REQUIREMENTS_UPSTREAM: Fetcher;
   SMOKE_SUBJECT: string;
   SMOKE_EMAIL: string;

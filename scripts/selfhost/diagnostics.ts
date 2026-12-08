@@ -7,12 +7,13 @@ import {
   type ConfiguredObjectStore,
   type ObjectStorageEnv,
 } from "../../packages/storage/src/index";
-import type { ApiWorkerEnv } from "../../workers/api/src/env";
+import type { ApiPlatformBindings } from "../../workers/api/src/bindings";
 import type { AutomationEnv } from "../../workers/automation/src/env";
 
 type DiagnosticEnv = AutomationEnv &
   ObjectStorageEnv &
-  Required<Pick<ApiWorkerEnv, "OAUTH_STATE"> & Pick<AutomationEnv, "REPLY_WORKFLOW">>;
+  Pick<ApiPlatformBindings, "OAUTH_STATE"> &
+  Required<Pick<AutomationEnv, "REPLY_WORKFLOW">>;
 const commandSchema = z.discriminatedUnion("action", [
   z
     .object({

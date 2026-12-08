@@ -1,3 +1,5 @@
+import type { ApiBindingServices } from "../src/bindings";
+import { runnerFor } from "../test-support/bindings";
 import type { SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 import { DatabaseError } from "@meltiply/domain";
@@ -16,6 +18,7 @@ const NOW = new Date("2026-02-01T00:00:00.000Z");
 const ORG = "org-1";
 const NEW_ID = "queue-new";
 const env = fakeEnv();
+const runBound = runnerFor(env);
 
 const claims = (subject: string): SessionClaims => ({
   organizationId: ORG,
@@ -140,9 +143,10 @@ function queuedPost(status: "scheduled" | "processing" = "scheduled") {
   return { ...built, remove };
 }
 
-const run = <Value, Failure>(program: Effect.Effect<Value, Failure>) => Effect.runPromise(program);
-const failure = <Value, Failure>(program: Effect.Effect<Value, Failure>) =>
-  Effect.runPromise(Effect.flip(program));
+const run = <Value, Failure>(program: Effect.Effect<Value, Failure, ApiBindingServices>) =>
+  runBound(program);
+const failure = <Value, Failure>(program: Effect.Effect<Value, Failure, ApiBindingServices>) =>
+  runBound(Effect.flip(program));
 
 describe("PublishingQueueService", () => {
   describe("list", () => {

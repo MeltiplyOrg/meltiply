@@ -10,32 +10,33 @@ import {
 
 import { ActiveOrganizationRequiredError, DatabaseError } from "@meltiply/domain";
 
-import type { ApiWorkerEnv } from "./env";
+import { Database, type DatabaseBinding } from "./bindings";
 
 const resolveAuthenticatedPool = createHyperdrivePoolCache("authenticated");
 const resolveSystemPool = createHyperdrivePoolCache("system");
 
-export function authenticatedPoolFor(env: ApiWorkerEnv): Pool {
-  return resolveAuthenticatedPool(env.DB_AUTHENTICATED, env);
+export function authenticatedPoolFor(database: DatabaseBinding): Pool {
+  return resolveAuthenticatedPool(database.authenticated, database.pooling);
 }
 
-export function systemPoolFor(env: ApiWorkerEnv): Pool {
-  return resolveSystemPool(env.DB_SYSTEM, env);
+export function systemPoolFor(database: DatabaseBinding): Pool {
+  return resolveSystemPool(database.system, database.pooling);
 }
 
 export function withTenantTransactionEffect<A, E, R>(
-  env: ApiWorkerEnv,
   claims: SessionClaims,
   operation: (client: EffectTransactionClient) => Effect.Effect<A, E, R>,
-): Effect.Effect<A, E | DatabaseError, R> {
-  return withAuthenticatedTransactionEffect(
-    authenticatedPoolFor(env),
-    {
-      ...(claims.organizationId ? { org_id: claims.organizationId } : {}),
-      org_role: claims.organizationRole,
-      sub: claims.subject,
-    },
-    operation,
+): Effect.Effect<A, E | DatabaseError, R | Database> {
+  return Effect.flatMap(Database, (database) =>
+    withAuthenticatedTransactionEffect(
+      authenticatedPoolFor(database),
+      {
+        ...(claims.organizationId ? { org_id: claims.organizationId } : {}),
+        org_role: claims.organizationRole,
+        sub: claims.subject,
+      },
+      operation,
+    ),
   ).pipe(
     Effect.catchTag("InvalidRequestError", (err) =>
       Effect.fail(
@@ -52,10 +53,11 @@ export function withTenantTransactionEffect<A, E, R>(
 }
 
 export function withSystemTransactionEffect<A, E, R>(
-  env: ApiWorkerEnv,
   operation: (client: EffectTransactionClient) => Effect.Effect<A, E, R>,
-): Effect.Effect<A, E | DatabaseError, R> {
-  return withTransactionEffect(systemPoolFor(env), operation);
+): Effect.Effect<A, E | DatabaseError, R | Database> {
+  return Effect.flatMap(Database, (database) =>
+    withTransactionEffect(systemPoolFor(database), operation),
+  );
 }
 
 export function activeOrganizationIdEffect(

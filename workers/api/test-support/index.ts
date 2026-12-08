@@ -1,3 +1,4 @@
+import { runnerFor } from "./bindings";
 import {
   createControlledProviderRegistry,
   controlledProviderPlatforms,
@@ -8,7 +9,7 @@ import {
 } from "../../automation/test-support/controlled-provider";
 import { createApiApp } from "../src/app";
 import { withSystemTransactionEffect } from "../src/database";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { tokenCipherFor } from "../src/token-credentials";
 import { errorMessage } from "@meltiply/domain";
 import { Effect } from "effect";
@@ -55,7 +56,7 @@ async function runAutomationScheduledWork(binding: unknown, cron: string): Promi
 
 const controlledProviderRoutePrefix = "/controlled-provider/v1";
 const controlledProviderRouter = new Hono<{
-  Bindings: ApiWorkerEnv;
+  Bindings: ApiRuntimeEnv;
 }>().basePath(controlledProviderRoutePrefix);
 
 controlledProviderRouter.post("/channels", async (c) => {
@@ -81,8 +82,8 @@ controlledProviderRouter.post("/channels", async (c) => {
     const accessToken = await tokenCipherFor(c.env).encrypt(
       "controlled-provider-token-not-a-social-credential",
     );
-    const provisioned = await Effect.runPromise(
-      withSystemTransactionEffect(c.env, (client) =>
+    const provisioned = await runnerFor(c.env)(
+      withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           const profile = yield* client.query<{
             id: string;
@@ -229,7 +230,7 @@ controlledProviderRouter.get("/scripts", async (c) => {
   return c.json({ script });
 });
 
-function acceptanceApp(env: ApiWorkerEnv) {
+function acceptanceApp(env: ApiRuntimeEnv) {
   return createApiApp({
     providerRegistry: createControlledProviderRegistry({
       bucket: env.ASSETS as ControlledProviderBucket,
@@ -256,4 +257,4 @@ export default {
     }
     return acceptanceApp(env).fetch(request, { ...env }, executionContext);
   },
-} satisfies ExportedHandler<ApiWorkerEnv>;
+} satisfies ExportedHandler<ApiRuntimeEnv>;

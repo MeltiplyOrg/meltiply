@@ -4,6 +4,7 @@ import type { DatabaseError } from "@meltiply/domain";
 
 import type { CoreApiError } from "./api-errors";
 import type { ApiWorkerEnv } from "./env";
+import type { Database } from "./bindings";
 
 export const OPERATOR_RESOLUTIONS = ["cancelled", "delivered", "failed", "published"] as const;
 
@@ -39,5 +40,5 @@ export interface OperatorReconciliationService {
     input: OperatorResolutionInput,
     idempotencyKey: string,
     requestId: string,
-  ): Effect.Effect<OperatorResolutionResult, CoreApiError | DatabaseError>;
+  ): Effect.Effect<OperatorResolutionResult, CoreApiError | DatabaseError, Database>;
 }

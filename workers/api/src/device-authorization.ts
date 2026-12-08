@@ -1,5 +1,6 @@
 import type { BetterAuthInstance } from "@meltiply/auth";
 
+import type { DatabaseBinding } from "./bindings";
 import { lazySystemPoolFor } from "./database-module";
 import { applicationOrigin, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { clonedJsonRecord } from "./request-json";
@@ -99,7 +100,7 @@ export async function deviceCodeRequest(request: Request): Promise<Request | Res
 }
 
 export async function deviceVerificationRequest(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   auth: BetterAuthInstance,
   request: Request,
 ): Promise<Response> {
@@ -111,7 +112,7 @@ export async function deviceVerificationRequest(
   if (!userCode?.trim()) return noStore(response);
   const reviewable = typeof (await clonedJsonRecord(response))?.client_id === "string";
   if (!reviewable) return noStore(response);
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   await pool.query(
     `UPDATE "deviceCode"
      SET "claimSessionId" = $1
@@ -125,7 +126,7 @@ export async function deviceVerificationRequest(
 }
 
 export async function deviceDecisionRequest(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   auth: BetterAuthInstance,
   request: Request,
 ): Promise<Response> {
@@ -142,7 +143,7 @@ export async function deviceDecisionRequest(
     const body = await clonedJsonRecord(request);
     const userCode = body?.userCode;
     if (typeof userCode === "string" && userCode.trim()) {
-      const pool = await lazySystemPoolFor(env);
+      const pool = await lazySystemPoolFor(database);
       const result = await pool.query<DeviceClaimRow>(
         `SELECT "userId" AS user_id,
                 "claimSessionId" AS claim_session_id,
@@ -172,6 +173,7 @@ export async function deviceDecisionRequest(
 
 export async function deviceTokenRequest(
   env: ApiWorkerEnv,
+  database: DatabaseBinding,
   auth: BetterAuthInstance,
   request: Request,
 ): Promise<Response> {
@@ -179,7 +181,7 @@ export async function deviceTokenRequest(
   const deviceCode = body?.device_code;
   let claimSession: { id: string; userId: string } | undefined;
   if (body?.client_id === DEVICE_CLIENT_ID && typeof deviceCode === "string" && deviceCode) {
-    const pool = await lazySystemPoolFor(env);
+    const pool = await lazySystemPoolFor(database);
     const result = await pool.query<DeviceRedemptionClaimRow>(
       `SELECT dc.status,
               dc."claimSessionId" AS claim_session_id,
@@ -223,13 +225,13 @@ export async function deviceTokenRequest(
 
   let eligibility: DeviceSessionEligibility;
   try {
-    eligibility = await deviceSessionEligibility(env, accessToken);
+    eligibility = await deviceSessionEligibility(env, database, accessToken);
   } catch {
-    await revokeSessionByToken(env, accessToken);
+    await revokeSessionByToken(database, accessToken);
     return deviceErrorResponse(500, "server_error", "The device grant could not be completed.");
   }
   if (!eligibility.eligible) {
-    await revokeSessionByToken(env, accessToken);
+    await revokeSessionByToken(database, accessToken);
     return deviceErrorResponse(
       403,
       "access_denied",
@@ -237,7 +239,7 @@ export async function deviceTokenRequest(
     );
   }
   if (!claimSession) {
-    await revokeSessionByToken(env, accessToken);
+    await revokeSessionByToken(database, accessToken);
     return deviceErrorResponse(
       400,
       "access_denied",
@@ -247,7 +249,7 @@ export async function deviceTokenRequest(
 
   let claimStillLive: boolean;
   try {
-    const pool = await lazySystemPoolFor(env);
+    const pool = await lazySystemPoolFor(database);
     const live = await pool.query(
       `SELECT 1 FROM "session"
        WHERE id = $1 AND "userId" = $2 AND "expiresAt" > now()`,
@@ -255,11 +257,11 @@ export async function deviceTokenRequest(
     );
     claimStillLive = live.rows.length === 1;
   } catch {
-    await revokeSessionByToken(env, accessToken);
+    await revokeSessionByToken(database, accessToken);
     return deviceErrorResponse(500, "server_error", "The device grant could not be completed.");
   }
   if (!claimStillLive) {
-    await revokeSessionByToken(env, accessToken);
+    await revokeSessionByToken(database, accessToken);
     return deviceErrorResponse(
       400,
       "access_denied",
@@ -271,9 +273,10 @@ export async function deviceTokenRequest(
 
 async function deviceSessionEligibility(
   env: ApiWorkerEnv,
+  database: DatabaseBinding,
   sessionToken: string,
 ): Promise<DeviceSessionEligibility> {
-  const pool = await lazySystemPoolFor(env);
+  const pool = await lazySystemPoolFor(database);
   const result = await pool.query<DeviceSessionRow>(
     `SELECT u."emailVerified" AS email_verified,
             iu.id AS member_id,
@@ -307,7 +310,10 @@ async function deviceSessionEligibility(
   return { eligible: true, reason: undefined };
 }
 
-async function revokeSessionByToken(env: ApiWorkerEnv, sessionToken: string): Promise<void> {
-  const pool = await lazySystemPoolFor(env);
+async function revokeSessionByToken(
+  database: DatabaseBinding,
+  sessionToken: string,
+): Promise<void> {
+  const pool = await lazySystemPoolFor(database);
   await pool.query(`DELETE FROM "session" WHERE token = $1`, [sessionToken]);
 }

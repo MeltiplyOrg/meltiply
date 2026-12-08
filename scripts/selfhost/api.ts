@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { createApiApp } from "../../workers/api/src/app";
-import { validateProductionBindings, type ApiWorkerEnv } from "../../workers/api/src/env";
+import type { ApiRuntimeEnv } from "../../workers/api/src/bindings";
 
 const base64UrlPattern = /^[A-Za-z0-9_-]+$/;
 
-type SelfhostEnv = ApiWorkerEnv & { SELFHOST_OPERATOR_SECRET: string };
+type SelfhostEnv = ApiRuntimeEnv & { SELFHOST_OPERATOR_SECRET: string };
 const claimsSchema = z.object({
   iss: z.literal("meltiply-selfhost"),
   aud: z.literal("meltiply-operator"),
@@ -61,7 +61,6 @@ const app = createApiApp({
 
 export default {
   fetch(request: Request, env: SelfhostEnv, ctx: ExecutionContext) {
-    validateProductionBindings(env);
     return app.fetch(request, { ...env }, ctx);
   },
 };

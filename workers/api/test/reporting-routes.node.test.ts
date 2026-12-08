@@ -7,7 +7,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createApiApp } from "../src/app";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 
 const env = {
   ALLOWED_ORIGINS: "http://localhost:3000",
@@ -16,7 +16,7 @@ const env = {
   REQUIRE_EMAIL_VERIFICATION: "false",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "1.0.0-target.0",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 function appFor(role: "admin" | "viewer", service: Partial<ReportingServiceShape> = {}) {
   return createApiApp({

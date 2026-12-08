@@ -3,6 +3,7 @@ import { isMailSenderAddress, mailSenderConfiguration } from "@meltiply/domain/m
 
 import { RFC4122_UUID_PATTERN } from "@meltiply/domain";
 import { CoreApiError } from "./api-errors";
+import type { OutboundMailBinding } from "./bindings";
 import type { ApiWorkerEnv } from "./env";
 
 type Schemas = components["schemas"];
@@ -27,8 +28,8 @@ export interface PreferenceRow extends Record<string, unknown> {
   updated_at: Date | string;
 }
 
-export function emailDeliveryAvailable(env: ApiWorkerEnv): boolean {
-  return typeof env.MAIL?.send === "function" && mailSenderConfiguration(env) !== undefined;
+export function emailDeliveryAvailable(env: ApiWorkerEnv, mail: OutboundMailBinding): boolean {
+  return mail.bound && mailSenderConfiguration(env) !== undefined;
 }
 
 export function normalizeSignatureTemplates(

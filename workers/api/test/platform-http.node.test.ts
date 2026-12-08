@@ -8,7 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CoreApiError } from "../src/api-errors";
 import { createApiApp, type ApiDependencies } from "../src/app";
 import { oauthStateRoutingKey } from "../src/core-routes";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
 import {
   fakeBrandProfileService,
@@ -132,7 +132,7 @@ interface Call {
   authenticated?: boolean;
   body?: unknown;
   dependencies?: Partial<ApiDependencies>;
-  env?: ApiWorkerEnv;
+  env?: ApiRuntimeEnv;
   headers?: Record<string, string>;
   key?: string | null;
   method?: string;
@@ -170,7 +170,7 @@ async function send({
   };
 }
 
-function stateEnv(stub: Partial<OAuthStatePromiseStub>): ApiWorkerEnv {
+function stateEnv(stub: Partial<OAuthStatePromiseStub>): ApiRuntimeEnv {
   return { ...env, OAUTH_STATE: fakeOAuthStateNamespace(stub) };
 }
 

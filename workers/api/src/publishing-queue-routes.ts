@@ -5,7 +5,7 @@ import { requireActor } from "./authorization";
 import * as contract from "./contract/queues";
 import { NoContentResult } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
-import type { ApiWorkerEnvironment } from "./env";
+import type { ApiWorkerEnvironment } from "./bindings";
 import { fromPromise } from "./effect/route";
 import type { PublishingQueueApiService } from "./publishing-queue-service";
 

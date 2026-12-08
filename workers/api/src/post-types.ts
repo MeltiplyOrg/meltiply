@@ -6,6 +6,7 @@ import type { ParsedPostProviderOptions } from "@meltiply/providers";
 import type { TenantServiceError } from "./api-errors";
 import type { IdempotentResult } from "./core-types";
 import type { ApiWorkerEnv } from "./env";
+import type { Database } from "./bindings";
 
 type Schemas = components["schemas"];
 
@@ -68,7 +69,7 @@ export interface PostApiService {
     input: CreatePostInput,
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError>;
+  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError, Database>;
   deletePost(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -76,17 +77,17 @@ export interface PostApiService {
     input: DeletePostInput,
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError>;
+  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError, Database>;
   getPost(
     env: ApiWorkerEnv,
     session: SessionClaims,
     postId: string,
-  ): Effect.Effect<Schemas["Post"], PostServiceError>;
+  ): Effect.Effect<Schemas["Post"], PostServiceError, Database>;
   listPosts(
     env: ApiWorkerEnv,
     session: SessionClaims,
     filters: PostFilters,
-  ): Effect.Effect<Schemas["PostListResponse"], PostServiceError>;
+  ): Effect.Effect<Schemas["PostListResponse"], PostServiceError, Database>;
   schedulePost(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -94,7 +95,7 @@ export interface PostApiService {
     input: SchedulePostInput,
     idempotencyKey: string,
     correlation?: MutationCorrelation,
-  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError>;
+  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError, Database>;
   updatePost(
     env: ApiWorkerEnv,
     session: SessionClaims,
@@ -102,7 +103,7 @@ export interface PostApiService {
     input: UpdatePostInput,
     idempotencyKey: string,
     requestId?: string,
-  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError>;
+  ): Effect.Effect<IdempotentResult<Schemas["Post"]>, PostServiceError, Database>;
 }
 
 export type {

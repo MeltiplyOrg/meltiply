@@ -1,10 +1,11 @@
+import { runnerFor } from "../test-support/bindings";
 import { DatabaseError } from "@meltiply/domain";
 import type { OAuthConnection } from "@meltiply/providers";
 import { Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { saveOAuthConnectionEffect } from "../src/oauth-connection";
 import {
   createFakeOAuthConnectionRepository,
@@ -13,7 +14,8 @@ import {
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");
 const primaryKey = "0123456789abcdef0123456789abcdef";
-const env = { TOKEN_ENCRYPTION_KEY: primaryKey } as ApiWorkerEnv;
+const env = { TOKEN_ENCRYPTION_KEY: primaryKey } as ApiRuntimeEnv;
+const runBound = runnerFor(env);
 
 const owner = {
   brandProfileId: "00000000-0000-4000-8000-000000000111",
@@ -54,7 +56,7 @@ describe("saveOAuthConnectionEffect", () => {
   it("encrypts tokens, sorts deduplicated scopes, and arms refresh 7 days before expiry", async () => {
     const { save, store } = setup();
 
-    await Effect.runPromise(save());
+    await runBound(save());
 
     expect(store.accounts).toHaveLength(1);
     expect(store.accounts[0]).toMatchObject({
@@ -73,7 +75,7 @@ describe("saveOAuthConnectionEffect", () => {
   it("leaves tokenRefreshNextAttemptAt null when the grant has no expiry", async () => {
     const { save, store } = setup();
 
-    await Effect.runPromise(save({ ...connection, expiresAt: undefined }));
+    await runBound(save({ ...connection, expiresAt: undefined }));
 
     expect(store.accounts[0]?.tokenRefreshNextAttemptAt).toEqual(null);
   });
@@ -81,7 +83,7 @@ describe("saveOAuthConnectionEffect", () => {
   it("floors tokenRefreshNextAttemptAt to one hour from now for short-lived grants", async () => {
     const { save, store } = setup();
 
-    await Effect.runPromise(save({ ...connection, expiresAt: "2026-06-02T00:00:00.000Z" }));
+    await runBound(save({ ...connection, expiresAt: "2026-06-02T00:00:00.000Z" }));
 
     expect(store.accounts[0]?.tokenRefreshNextAttemptAt).toEqual(
       new Date("2026-06-01T01:00:00.000Z"),
@@ -90,10 +92,10 @@ describe("saveOAuthConnectionEffect", () => {
 
   it("reconnects an existing account on the same Brand Profile and preserves stored refresh token", async () => {
     const { save, store } = setup();
-    await Effect.runPromise(save());
+    await runBound(save());
     const originalRefresh = store.accounts[0]?.encryptedRefreshToken;
 
-    await Effect.runPromise(save({ ...connection, refreshToken: undefined }));
+    await runBound(save({ ...connection, refreshToken: undefined }));
 
     expect(store.accounts).toHaveLength(1);
     expect(store.accounts[0]?.encryptedRefreshToken).toEqual(originalRefresh);
@@ -101,9 +103,9 @@ describe("saveOAuthConnectionEffect", () => {
 
   it("rejects a second Channel of the same Provider on one Brand Profile", async () => {
     const { save, store } = setup();
-    await Effect.runPromise(save());
+    await runBound(save());
 
-    const error = await Effect.runPromise(
+    const error = await runBound(
       Effect.flip(
         save({ ...connection, account: { displayName: "Second", id: "provider-account-2" } }),
       ),
@@ -126,9 +128,9 @@ describe("saveOAuthConnectionEffect", () => {
       deletedAt: null,
       organizationId: owner.organizationId,
     });
-    await Effect.runPromise(save());
+    await runBound(save());
 
-    const error = await Effect.runPromise(
+    const error = await runBound(
       Effect.flip(save(connection, { ...owner, brandProfileId: otherProfileId })),
     );
 
@@ -145,7 +147,7 @@ describe("saveOAuthConnectionEffect", () => {
     const { save, store } = setup();
     store.organizations.clear();
 
-    expect(await Effect.runPromise(Effect.flip(save()))).toEqual(
+    expect(await runBound(Effect.flip(save()))).toEqual(
       new CoreApiError(409, "invalid_state", "The OAuth organization is no longer available."),
     );
   });
@@ -154,7 +156,7 @@ describe("saveOAuthConnectionEffect", () => {
     const { save, store } = setup();
     store.members.clear();
 
-    expect(await Effect.runPromise(Effect.flip(save()))).toEqual(
+    expect(await runBound(Effect.flip(save()))).toEqual(
       new CoreApiError(
         403,
         "forbidden",
@@ -170,7 +172,7 @@ describe("saveOAuthConnectionEffect", () => {
       organizationId: owner.organizationId,
     });
 
-    expect(await Effect.runPromise(Effect.flip(save()))).toEqual(
+    expect(await runBound(Effect.flip(save()))).toEqual(
       new CoreApiError(
         409,
         "brand_profile_deleted",
@@ -184,7 +186,7 @@ describe("saveOAuthConnectionEffect", () => {
     const down = new DatabaseError({ message: "commit failed" });
     store.nextCommitFailure = down;
 
-    expect(await Effect.runPromise(Effect.flip(save()))).toEqual(down);
+    expect(await runBound(Effect.flip(save()))).toEqual(down);
     expect(store.accounts).toEqual([]);
   });
 });

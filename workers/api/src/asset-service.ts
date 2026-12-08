@@ -41,13 +41,13 @@ import {
   type EffectTransactionClient,
 } from "./database";
 import { StorageConfigurationError } from "./effect/services/storage";
-import type { ApiWorkerEnv } from "./env";
 import {
   completeIdempotencyEffect,
   hashIdempotencyRequestEffect,
   reserveIdempotencyEffect,
 } from "./idempotency";
 import { lockActiveOrganizationEffect } from "./organization-lock";
+import type { Database } from "./bindings";
 
 type Schemas = components["schemas"];
 type Asset = Schemas["Asset"];
@@ -486,15 +486,15 @@ function lockAssetStatusEffect(
 }
 
 function getReadyMediaAssetRowEffect(
-  env: ApiWorkerEnv,
   session: SessionClaims,
   assetId: string,
   download: boolean,
 ): Effect.Effect<
   { title: string; original_filename: string | null; protected_key: string },
-  CoreApiError | DatabaseError | ActiveOrganizationRequiredError
+  CoreApiError | DatabaseError | ActiveOrganizationRequiredError,
+  Database
 > {
-  return withTenantTransactionEffect(env, session, (client) =>
+  return withTenantTransactionEffect(session, (client) =>
     Effect.gen(function* () {
       const result = yield* client.query<
         Pick<AssetRow, "title" | "status" | "asset_type" | "mime_type"> & {
@@ -730,8 +730,8 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
   const randomUUID = options.randomUUID ?? (() => crypto.randomUUID());
 
   function withStorage<A, E>(
-    program: Effect.Effect<A, E, StorageService>,
-  ): Effect.Effect<A, E | CoreApiError, StorageService> {
+    program: Effect.Effect<A, E, Database | StorageService>,
+  ): Effect.Effect<A, E | CoreApiError, Database | StorageService> {
     const mapped = program.pipe(
       Effect.catch((cause) =>
         Effect.fail(
@@ -747,13 +747,12 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
   }
 
   function signReadyMediaAssetUrlEffect(
-    env: ApiWorkerEnv,
     session: SessionClaims,
     assetId: string,
     download: boolean,
   ) {
     return Effect.gen(function* () {
-      const row = yield* getReadyMediaAssetRowEffect(env, session, assetId, download);
+      const row = yield* getReadyMediaAssetRowEffect(session, assetId, download);
       const current = now();
       const expiresAt = new Date(
         current.getTime() + ASSET_UPLOAD_POLICY.signedUrlTtlSeconds * 1_000,
@@ -801,7 +800,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
     asset: Asset,
     row: UploadSessionRow,
     grantDeadline: Date | null,
-  ): Effect.Effect<Schemas["UploadSessionResponse"], AssetServiceError, StorageService> {
+  ): Effect.Effect<Schemas["UploadSessionResponse"], AssetServiceError, Database | StorageService> {
     return Effect.gen(function* () {
       let singleUpload: UploadSession["single_upload"] = null;
       if (grantDeadline !== null && grantDeadline.getTime() > now().getTime()) {
@@ -827,8 +826,8 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
     });
   }
   const service: AssetApiService = {
-    getAsset(env, session, assetId) {
-      return withTenantTransactionEffect(env, session, (client) =>
+    getAsset(_env, session, assetId) {
+      return withTenantTransactionEffect(session, (client) =>
         Effect.gen(function* () {
           const row = yield* getAssetRowEffect(client, assetId, {
             requireActiveProfile: true,
@@ -838,7 +837,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       );
     },
 
-    createUploadSession(env, session, input, idempotencyKey, _requestId) {
+    createUploadSession(_env, session, input, idempotencyKey, _requestId) {
       return withStorage(
         Effect.gen(function* () {
           const normalized = yield* Effect.try({
@@ -869,7 +868,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
           let preparedObjectKey: string | undefined;
 
           if (layout.strategy === "multipart") {
-            const organization = yield* withTenantTransactionEffect(env, session, (client) =>
+            const organization = yield* withTenantTransactionEffect(session, (client) =>
               activeOrganizationIdEffect(client),
             );
             preparedAssetId = randomUUID();
@@ -888,7 +887,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
           }
 
           const runSession = Effect.gen(function* () {
-            const created = yield* withTenantTransactionEffect(env, session, (client) =>
+            const created = yield* withTenantTransactionEffect(session, (client) =>
               Effect.gen(function* () {
                 const current = now();
                 const usage = yield* organizationUsageEffect(
@@ -1077,10 +1076,10 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       );
     },
 
-    getUploadSession(env, session, sessionId) {
+    getUploadSession(_env, session, sessionId) {
       return withStorage(
         Effect.gen(function* () {
-          const result = yield* withTenantTransactionEffect(env, session, (client) =>
+          const result = yield* withTenantTransactionEffect(session, (client) =>
             Effect.gen(function* () {
               const row = yield* getSessionRowEffect(client, sessionId);
               const current = now();
@@ -1130,7 +1129,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       );
     },
 
-    createUploadPartUrls(env, session, sessionId, input, idempotencyKey) {
+    createUploadPartUrls(_env, session, sessionId, input, idempotencyKey) {
       return withStorage(
         Effect.gen(function* () {
           const requested = [...input.part_numbers].sort((left, right) => left - right);
@@ -1150,7 +1149,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
           const requestHash = yield* hashIdempotencyRequestEffect(
             JSON.stringify({ part_numbers: requested, session_id: sessionId }),
           );
-          const planned = yield* withTenantTransactionEffect(env, session, (client) =>
+          const planned = yield* withTenantTransactionEffect(session, (client) =>
             Effect.gen(function* () {
               const upload = yield* getSessionRowEffect(client, sessionId);
               const current = now();
@@ -1264,13 +1263,13 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       );
     },
 
-    completeUploadSession(env, session, sessionId, input, idempotencyKey, requestId) {
+    completeUploadSession(_env, session, sessionId, input, idempotencyKey, requestId) {
       return withStorage(
         Effect.gen(function* () {
           const requestHash = yield* hashIdempotencyRequestEffect(
             completeUploadFingerprint(sessionId, input.parts),
           );
-          const preparation = yield* withTenantTransactionEffect(env, session, (client) =>
+          const preparation = yield* withTenantTransactionEffect(session, (client) =>
             Effect.gen(function* () {
               const row = yield* getSessionRowEffect(client, sessionId);
               const replay = yield* reserveIdempotencyEffect(
@@ -1392,7 +1391,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                           "storage_unavailable",
                           "The uploaded object could not be finalized.",
                         );
-                yield* withTenantTransactionEffect(env, session, (client) =>
+                yield* withTenantTransactionEffect(session, (client) =>
                   Effect.gen(function* () {
                     const row = yield* getSessionRowEffect(client, sessionId);
                     yield* markSessionAbortedEffect(client, row.id);
@@ -1414,7 +1413,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
             ),
           );
 
-          const outcome = yield* withTenantTransactionEffect(env, session, (client) =>
+          const outcome = yield* withTenantTransactionEffect(session, (client) =>
             Effect.gen(function* () {
               const row = yield* getSessionRowEffect(client, sessionId);
               if (!metadata) {
@@ -1616,7 +1615,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
             }),
           );
           if (outcome.retryable) {
-            yield* withSystemTransactionEffect(env, (client) =>
+            yield* withSystemTransactionEffect((client) =>
               client.query(
                 `DELETE FROM idempotency_keys
                WHERE org_id = $1
@@ -1634,11 +1633,11 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       );
     },
 
-    abortUploadSession(env, session, sessionId, idempotencyKey) {
+    abortUploadSession(_env, session, sessionId, idempotencyKey) {
       return withStorage(
         Effect.gen(function* () {
           const requestHash = yield* hashIdempotencyRequestEffect(sessionId);
-          const preparation = yield* withTenantTransactionEffect(env, session, (client) =>
+          const preparation = yield* withTenantTransactionEffect(session, (client) =>
             Effect.gen(function* () {
               const row = yield* getSessionRowEffect(client, sessionId);
               const replay = yield* reserveIdempotencyEffect(
@@ -1699,7 +1698,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
               );
           }
 
-          return yield* withTenantTransactionEffect(env, session, (client) =>
+          return yield* withTenantTransactionEffect(session, (client) =>
             Effect.gen(function* () {
               const row = yield* getSessionRowEffect(client, sessionId);
               yield* releaseReservationToStagingEffect(client, row.id, row.asset_id);
@@ -1729,12 +1728,12 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       );
     },
 
-    getAssetDownloadUrl(env, session, assetId) {
-      return withStorage(signReadyMediaAssetUrlEffect(env, session, assetId, true));
+    getAssetDownloadUrl(_env, session, assetId) {
+      return withStorage(signReadyMediaAssetUrlEffect(session, assetId, true));
     },
 
-    getAssetPreviewUrl(env, session, assetId) {
-      return withStorage(signReadyMediaAssetUrlEffect(env, session, assetId, false));
+    getAssetPreviewUrl(_env, session, assetId) {
+      return withStorage(signReadyMediaAssetUrlEffect(session, assetId, false));
     },
   };
   return service;

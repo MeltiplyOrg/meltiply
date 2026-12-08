@@ -1,3 +1,4 @@
+import { layerFor } from "../test-support/bindings";
 import {
   classifyProviderFailure,
   createProviderServiceLive,
@@ -5,13 +6,13 @@ import {
   ProviderRegistry,
   type ProviderAdapter,
 } from "@meltiply/providers";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createApiApp } from "../src/app";
 import { broadcastControlEffect } from "../src/broadcast-service";
 import { CoreApiError } from "../src/api-errors";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import {
   createFakeBroadcastRepository,
   FakeBroadcastStore,
@@ -27,7 +28,8 @@ const env = {
   ENVIRONMENT: "test",
   TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
   VERSION: "test",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
+const bindingsLayer = layerFor(env);
 
 const session = {
   organizationId: orgId,
@@ -89,7 +91,7 @@ function runControl(
         now: () => NOW,
         repository: createFakeBroadcastRepository(store),
       }),
-      createProviderServiceLive(registryWith(adapterOverrides)),
+      Layer.provideMerge(createProviderServiceLive(registryWith(adapterOverrides)), bindingsLayer),
     ),
   );
 }
@@ -107,7 +109,7 @@ function failControl(
           repository: createFakeBroadcastRepository(store),
         }),
       ),
-      createProviderServiceLive(registryWith(adapterOverrides)),
+      Layer.provideMerge(createProviderServiceLive(registryWith(adapterOverrides)), bindingsLayer),
     ),
   );
 }

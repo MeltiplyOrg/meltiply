@@ -11,6 +11,7 @@ import {
   type BroadcastRepository,
 } from "./repositories/broadcast-repository";
 import { tokenCipherFor } from "./token-credentials";
+import type { Database } from "./bindings";
 
 export interface BroadcastControlOptions {
   readonly now?: () => Date;
@@ -24,8 +25,8 @@ export function broadcastControlEffect(
   requestId: string,
   action: { kind: "read" } | { kind: "end"; key: string },
   options: BroadcastControlOptions = {},
-): Effect.Effect<BroadcastControlResult, CoreApiError | DatabaseError, ProviderService> {
-  const repository = options.repository ?? createPostgresBroadcastRepository(env, session);
+): Effect.Effect<BroadcastControlResult, CoreApiError | DatabaseError, Database | ProviderService> {
+  const repository = options.repository ?? createPostgresBroadcastRepository(session);
   const now = options.now ?? (() => new Date());
   return Effect.gen(function* () {
     const operation = "broadcast.end";
@@ -156,7 +157,7 @@ export function readBroadcastEffect(
   distributionId: string,
   requestId: string,
   options: BroadcastControlOptions = {},
-): Effect.Effect<ProviderBroadcastInfo, CoreApiError | DatabaseError, ProviderService> {
+): Effect.Effect<ProviderBroadcastInfo, CoreApiError | DatabaseError, Database | ProviderService> {
   return broadcastControlEffect(
     env,
     session,
@@ -180,7 +181,7 @@ export function endBroadcastEffect(
   distributionId: string,
   requestId: string,
   options: BroadcastControlOptions = {},
-): Effect.Effect<{ ended: true }, CoreApiError | DatabaseError, ProviderService> {
+): Effect.Effect<{ ended: true }, CoreApiError | DatabaseError, Database | ProviderService> {
   return broadcastControlEffect(
     env,
     session,

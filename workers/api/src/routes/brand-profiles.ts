@@ -6,7 +6,7 @@ import { auditActorFromResolved, recordWorkspaceAuditOnceBestEffort } from "../a
 import * as contract from "../contract/brand-profiles";
 import { registerMutation, registerQuery } from "../contract/register";
 import { fromPromise } from "../effect/route";
-import type { ApiWorkerEnvironment } from "../env";
+import type { ApiWorkerEnvironment } from "../bindings";
 import type { CoreRouteServices } from "./shared";
 
 const CreatedBrandProfile = Schema.Struct({ id: Schema.String });
@@ -38,7 +38,6 @@ export function registerBrandProfileRoutes(
         : Option.some(result.value);
       if (Option.isSome(created)) {
         yield* recordWorkspaceAuditOnceBestEffort(
-          c.env,
           {
             action: "brand_profile.created",
             actor: auditActorFromResolved(actor),
@@ -88,7 +87,6 @@ export function registerBrandProfileRoutes(
         );
         const actor = requireActor(c);
         yield* recordWorkspaceAuditOnceBestEffort(
-          c.env,
           {
             action: "brand_profile.updated",
             actor: auditActorFromResolved(actor),
@@ -118,7 +116,6 @@ export function registerBrandProfileRoutes(
         );
         const actor = requireActor(c);
         yield* recordWorkspaceAuditOnceBestEffort(
-          c.env,
           {
             action: "brand_profile.deleted",
             actor: auditActorFromResolved(actor),
@@ -148,7 +145,6 @@ export function registerBrandProfileRoutes(
         );
         const actor = requireActor(c);
         yield* recordWorkspaceAuditOnceBestEffort(
-          c.env,
           {
             action: "brand_profile.restored",
             actor: auditActorFromResolved(actor),

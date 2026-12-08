@@ -1,4 +1,4 @@
-import type { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import {
   createPostHogTransport,
@@ -7,6 +7,7 @@ import {
   reportingConfiguration,
   type ReportingTransactionRunner,
 } from "@meltiply/reporting";
+import { Database } from "./bindings";
 import { lazyWithSystemTransactionEffect } from "./database-module";
 import type { ApiWorkerEnv } from "./env";
 
@@ -16,20 +17,8 @@ export interface ReportingDependencies {
     | ((env: ApiWorkerEnv) => Layer.Layer<ReportingService, never, never>);
 }
 
-export function reportingLayer(
-  env: ApiWorkerEnv,
-  dependencies: ReportingDependencies = {},
-  client?: EffectTransactionClient,
-): Layer.Layer<ReportingService, never, never> {
-  const injected = dependencies.reportingServiceLayer;
-  if (injected !== undefined && client === undefined) {
-    return typeof injected === "function" ? injected(env) : injected;
-  }
+function reportingServiceLive(env: ApiWorkerEnv, transaction: ReportingTransactionRunner) {
   const configuration = reportingConfiguration(env);
-  const transaction: ReportingTransactionRunner = client
-    ? (operation) => operation(client)
-    : (operation) =>
-        lazyWithSystemTransactionEffect(env, (systemClient) => operation(systemClient));
   return createReportingServiceLive({
     appVersion: env.VERSION,
     configuration,
@@ -38,4 +27,28 @@ export function reportingLayer(
       ? createPostHogTransport({ destination: configuration.destination })
       : null,
   });
+}
+
+export function reportingClientLayer(
+  env: ApiWorkerEnv,
+  client: EffectTransactionClient,
+): Layer.Layer<ReportingService> {
+  return reportingServiceLive(env, (operation) => operation(client));
+}
+
+export function reportingLayer(
+  env: ApiWorkerEnv,
+  dependencies: ReportingDependencies = {},
+): Layer.Layer<ReportingService, never, Database> {
+  const injected = dependencies.reportingServiceLayer;
+  if (injected !== undefined) {
+    return typeof injected === "function" ? injected(env) : injected;
+  }
+  return Layer.unwrap(
+    Effect.map(Database, (database) =>
+      reportingServiceLive(env, (operation) =>
+        lazyWithSystemTransactionEffect(operation).pipe(Effect.provideService(Database, database)),
+      ),
+    ),
+  );
 }

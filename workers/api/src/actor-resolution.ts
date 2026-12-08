@@ -4,11 +4,11 @@ import type { EffectTransactionClient } from "@meltiply/database";
 import { isWorkspaceRole, RFC4122_UUID_PATTERN, type DatabaseError } from "@meltiply/domain";
 
 import type { ResolvedActor } from "./actor-types";
+import { Database, type DatabaseBinding } from "./bindings";
 import { CoreApiError } from "./api-errors";
 import { auditActorFrom, recordWorkspaceAuditEffect } from "./audit";
 import { normalizeWorkspaceRole } from "./authorization";
 import { lazyWithSystemTransactionEffect } from "./database-module";
-import type { ApiWorkerEnv } from "./env";
 import { requireSeatCapacityEffect } from "./seats";
 
 export type { ResolvedActor } from "./actor-types";
@@ -304,7 +304,7 @@ function resolvedActor(user: InternalUserRow, workspace: WorkspaceRow): Resolved
 }
 
 export async function resolveActor(
-  env: ApiWorkerEnv,
+  database: DatabaseBinding,
   identity: JwtIdentity,
   request: Request,
   requestId: string,
@@ -321,7 +321,7 @@ export async function resolveActor(
   }
 
   return Effect.runPromise(
-    lazyWithSystemTransactionEffect(env, (client) =>
+    lazyWithSystemTransactionEffect((client) =>
       Effect.gen(function* () {
         const existing = yield* client.query<
           InternalUserRow & {
@@ -397,6 +397,6 @@ export async function resolveActor(
         }
         return resolvedActor({ ...user, installation_owner: isInstallationOwner }, workspace);
       }),
-    ),
+    ).pipe(Effect.provideService(Database, database)),
   );
 }

@@ -2,7 +2,7 @@ import type { SessionClaims } from "@meltiply/auth";
 import { Effect, Predicate } from "effect";
 
 import { createApiApp, type ApiDependencies } from "../src/app";
-import type { ApiWorkerEnv } from "../src/env";
+import type { ApiRuntimeEnv } from "../src/bindings";
 import { fakeBrandProfileService, fakeCoreService, fakeEnv } from "./fakes";
 
 export const organizationId = "00000000-0000-4000-8000-000000000001";
@@ -56,7 +56,7 @@ export const noKey = envelope(
 export interface Call {
   body?: RequestBody;
   dependencies?: Partial<ApiDependencies>;
-  environment?: ApiWorkerEnv;
+  environment?: ApiRuntimeEnv;
   headers?: Record<string, string>;
   key?: string | null;
   method?: string;

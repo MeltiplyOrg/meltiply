@@ -1,3 +1,5 @@
+import { layerFor } from "../test-support/bindings";
+import type { ApiBindingServices } from "../src/bindings";
 import {
   classifyProviderFailure,
   createProviderServiceLive,
@@ -7,7 +9,7 @@ import {
   type ProviderPublicationRequirements,
   type ProviderService,
 } from "@meltiply/providers";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { CoreApiError } from "../src/api-errors";
@@ -31,6 +33,7 @@ const defaultRequirements: ProviderPublicationRequirements = {
 };
 
 const env = fakeEnv({ TOKEN_ENCRYPTION_KEY: "0".repeat(32) });
+const bindingsLayer = layerFor(env);
 const session = {
   organizationId: "org-1",
   organizationRole: "org:admin",
@@ -123,12 +126,15 @@ function fakeOptions(
 }
 
 function runRequirements<E>(
-  program: Effect.Effect<ProviderPublicationRequirements, E, ProviderService>,
+  program: Effect.Effect<ProviderPublicationRequirements, E, ApiBindingServices | ProviderService>,
   currentRegistry: ProviderRegistry,
   options?: { signal?: AbortSignal },
 ) {
   return Effect.runPromise(
-    Effect.provide(program, createProviderServiceLive(currentRegistry)),
+    Effect.provide(
+      program,
+      Layer.provideMerge(createProviderServiceLive(currentRegistry), bindingsLayer),
+    ),
     options,
   );
 }
@@ -171,7 +177,7 @@ describe("getPublicationRequirementsEffect", () => {
             options,
           ),
         ),
-        createProviderServiceLive(currentRegistry),
+        Layer.provideMerge(createProviderServiceLive(currentRegistry), bindingsLayer),
       ),
     );
 
@@ -201,7 +207,7 @@ describe("getPublicationRequirementsEffect", () => {
             options,
           ),
         ),
-        createProviderServiceLive(currentRegistry),
+        Layer.provideMerge(createProviderServiceLive(currentRegistry), bindingsLayer),
       ),
     );
 
@@ -270,7 +276,7 @@ describe("getPublicationRequirementsEffect", () => {
             options,
           ),
         ),
-        createProviderServiceLive(customRegistry),
+        Layer.provideMerge(createProviderServiceLive(customRegistry), bindingsLayer),
       ),
     );
 

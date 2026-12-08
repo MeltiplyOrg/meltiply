@@ -7,7 +7,7 @@ import type { Pool } from "../../packages/database/src/index";
 import { createObjectStoreFromEnv, type ObjectStorageEnv } from "../../packages/storage/src/index";
 import { createApiApp } from "../../workers/api/src/app";
 import { authenticatedPoolFor, systemPoolFor } from "../../workers/api/src/database";
-import type { ApiWorkerEnv } from "../../workers/api/src/env";
+import type { ApiPlatformBindings, ApiRuntimeEnv } from "../../workers/api/src/bindings";
 import { createAssetJobProcessor } from "../../workers/automation/src/assets";
 import { systemPoolFor as automationPoolFor } from "../../workers/automation/src/database";
 import type { AutomationEnv } from "../../workers/automation/src/env";
@@ -55,9 +55,9 @@ const runtime = new Miniflare(
 );
 await runtime.ready;
 const bindings =
-  await runtime.getBindings<
-    Required<Pick<ApiWorkerEnv, "ASSETS" | "DB_AUTHENTICATED" | "DB_SYSTEM">>
-  >("pipeline-r2");
+  await runtime.getBindings<Pick<ApiPlatformBindings, "ASSETS" | "DB_AUTHENTICATED" | "DB_SYSTEM">>(
+    "pipeline-r2",
+  );
 const providers = [
   {
     ASSETS: bindings.ASSETS,
@@ -91,7 +91,7 @@ const mediaProcessor = {
 
 try {
   for (const provider of providers) {
-    const storageEnv = { ...provider, ENVIRONMENT: "test" } satisfies Partial<ApiWorkerEnv>;
+    const storageEnv = { ...provider, ENVIRONMENT: "test" } satisfies Partial<ApiRuntimeEnv>;
     const env = {
       ...storageEnv,
       ALLOWED_ORIGINS: "http://localhost:3000",
@@ -100,7 +100,12 @@ try {
       APP_URL: "https://api.storage.example.test",
       DB_AUTHENTICATED: bindings.DB_AUTHENTICATED,
       DB_SYSTEM: bindings.DB_SYSTEM,
-    } satisfies ApiWorkerEnv;
+    } satisfies ApiRuntimeEnv;
+    const database = {
+      authenticated: env.DB_AUTHENTICATED,
+      pooling: env,
+      system: env.DB_SYSTEM,
+    };
     const automationEnv = {
       ...env,
       MEDIA_PROCESSOR: mediaProcessor,
@@ -140,7 +145,7 @@ try {
       assert.equal(response.status, status, JSON.stringify(payload));
       return payload;
     };
-    const pool = systemPoolFor(env);
+    const pool = systemPoolFor(database);
     try {
       const profile = z
         .object({ id: z.uuid() })
@@ -268,7 +273,7 @@ try {
         `${provider.OBJECT_STORAGE_PROVIDER ?? "r2"}: upload, promotion, native processing, private delivery, and retention passed`,
       );
     } finally {
-      pools.add(authenticatedPoolFor(env));
+      pools.add(authenticatedPoolFor(database));
       pools.add(pool);
       pools.add(automationPoolFor(automationEnv));
     }

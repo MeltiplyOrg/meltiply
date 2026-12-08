@@ -3,7 +3,7 @@ import { createExecutionContext } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ApiWorkerEnv, AutomationRelayStub } from "../src/env";
+import type { ApiRuntimeEnv, AutomationRelayStub } from "../src/bindings";
 import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
 import { createApiApp, responseErrorCode } from "../src/app";
 import worker from "../src/index";
@@ -38,7 +38,7 @@ const stagingEnv = {
   R2_SECRET_ACCESS_KEY: "r2-secret",
   TOKEN_ENCRYPTION_KEY: "token-key",
   VERSION: "test",
-} satisfies ApiWorkerEnv;
+} satisfies ApiRuntimeEnv;
 
 describe("API Worker runtime entrypoint", () => {
   it("serves contract-conformant liveness without checking dependencies", async () => {
@@ -77,37 +77,19 @@ describe("API Worker runtime entrypoint", () => {
   });
 
   it.each(["staging", "production"] as const)(
-    "logs invalid %s configuration and returns only a generic response",
+    "reports a misconfigured %s deployment as not ready",
     async (ENVIRONMENT) => {
-      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
       const response = await worker.fetch(
-        new Request("https://api.example.test/api/v1/health", {
-          headers: { "X-Request-ID": "request-config-1" },
-        }) as Parameters<NonNullable<typeof worker.fetch>>[0],
-        {
-          ...stagingEnv,
-          BETTER_AUTH_SECRET: undefined,
-          ENVIRONMENT,
-        },
+        new Request("https://api.example.test/api/v1/ready"),
+        { ...stagingEnv, BETTER_AUTH_SECRET: undefined, ENVIRONMENT },
         createExecutionContext(),
       );
 
-      expect(response.status).toBe(500);
-      await expect(response.text()).resolves.toBe("An error has occurred.");
-      expect(logRecords(error)).toContainEqual(
-        expect.objectContaining({
-          context: expect.objectContaining({
-            error_code: "configuration_invalid",
-            event: "worker_configuration_failed",
-            unavailable_bindings: ["BETTER_AUTH_SECRET"],
-          }),
-          error: expect.objectContaining({
-            fingerprint: expect.stringMatching(/^[0-9a-f]{16}$/),
-            name: "Error",
-          }),
-          request_id: "request-config-1",
-        }),
-      );
+      expect(response.status).toBe(503);
+      await expect(response.json()).resolves.toMatchObject({
+        components: expect.arrayContaining([{ name: "BETTER_AUTH_SECRET", status: "unavailable" }]),
+        status: "unavailable",
+      });
     },
   );
 
@@ -175,7 +157,7 @@ describe("API Worker runtime entrypoint", () => {
       APP_URL: "https://app.example.test",
       ENVIRONMENT: "test",
       VERSION: "test",
-    } satisfies ApiWorkerEnv;
+    } satisfies ApiRuntimeEnv;
     await app.request("/small-error", {}, env);
     const oversized = await app.request("/oversized-error", {}, env);
 

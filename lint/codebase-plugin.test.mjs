@@ -697,3 +697,22 @@ ruleTester.run("meltiply/require-schema-routes", rule("require-schema-routes"), 
     },
   ],
 });
+
+ruleTester.run("meltiply/no-raw-api-binding", rule("no-raw-api-binding"), {
+  valid: [
+    {
+      code: "const system = env.DB_SYSTEM;",
+      filename: `${repositoryRoot}workers/api/src/bindings.ts`,
+    },
+    { code: "const { system } = yield* Database;", filename: workerFile },
+    { code: "const secret = env.BETTER_AUTH_SECRET;", filename: workerFile },
+    { code: "const bindings = { MAIL: sender };", filename: workerFile },
+  ],
+  invalid: [
+    "const system = c.env.DB_SYSTEM;",
+    "const bucket = env['ASSETS'];",
+    "const sender = env.MAIL?.send;",
+    "const { OAUTH_STATE } = env;",
+    "const relay = ({ AUTOMATION: binding }) => binding;",
+  ].map((code) => ({ code, filename: workerFile, errors: [{ messageId: "restricted" }] })),
+});

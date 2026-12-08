@@ -26,6 +26,15 @@ import { bodyLimit } from "hono/body-limit";
 import { resolveActor } from "./actor-resolution";
 import type { ResolvedActor } from "./actor-types";
 import { CoreApiError } from "./api-errors";
+import {
+  apiBindings,
+  Database,
+  hasConnectionString,
+  type ApiBindings,
+  type ApiRuntimeEnv,
+  type DatabaseBinding,
+  type ApiWorkerEnvironment,
+} from "./bindings";
 import { enforceWorkspaceCapabilities, requireActor } from "./authorization";
 import { activeIdentity } from "./auth-policy";
 import { scheduleBackgroundWork } from "./background-continuation";
@@ -37,26 +46,17 @@ import {
 } from "./better-auth";
 import { registerCoreRoutes, type CoreRouteDependencies } from "./core-routes";
 import { lazyAuthenticatedPoolFor, lazySystemPoolFor } from "./database-module";
-import {
-  bindingStatuses,
-  type ApiWorkerEnv,
-  type ApiWorkerEnvironment,
-  type BindingStatus,
-} from "./env";
+import type { ApiWorkerEnv } from "./env";
+import { readinessComponents, type ReadinessComponent } from "./readiness";
 import { accessVerifierFor, allowedOriginsFor, jwtVerifierFor } from "./verifier-cache";
-import {
-  flowDatabaseAvailable,
-  flowExplorerEnabled,
-  flowRecorderFor,
-  registerFlowRoutes,
-} from "./flow-observability";
+import { flowExplorerEnabled, flowRecorderFor, registerFlowRoutes } from "./flow-observability";
 import { registerInstallationRoutes } from "./installation-routes";
 import { registerOnboardingRoutes } from "./onboarding";
 import { registerReportingRoutes } from "./reporting-routes";
 import type { ReportingDependencies } from "./reporting-layer";
 import { registerOperatorRoutes, type OperatorRouteDependencies } from "./operator-routes";
 import { scheduleEagerOutboxRelay } from "./outbox-relay";
-import { Effect, type Layer } from "effect";
+import { Effect, Context as Services, type Layer } from "effect";
 
 import { CurrentUserService, createCurrentUserServiceLive } from "./effect/services/current-user";
 import { runWorkerEffect } from "./effect/runtime";
@@ -73,6 +73,7 @@ export interface ApiDependencies extends CoreRouteDependencies, OperatorRouteDep
     action: AuthRateLimitAction,
     request: Request,
   ) => Promise<AuthRateLimitResult>;
+  bindings?: (env: ApiRuntimeEnv) => ApiBindings;
   betterAuth?: BetterAuthInstance | ((env: ApiWorkerEnv) => BetterAuthInstance);
   currentUserServiceLayer?: Layer.Layer<CurrentUserService, never, never>;
   reportingServiceLayer?: ReportingDependencies["reportingServiceLayer"];
@@ -158,12 +159,16 @@ export async function responseErrorCode(response: Response): Promise<string | un
   }
 }
 
+type DatabaseComponent = "DB_SYSTEM" | "DB_AUTHENTICATED";
+
 async function probeHyperdrive(
-  env: ApiWorkerEnv,
-  component: "DB_SYSTEM" | "DB_AUTHENTICATED",
+  database: DatabaseBinding,
+  component: DatabaseComponent,
 ): Promise<void> {
   const pool =
-    component === "DB_SYSTEM" ? await lazySystemPoolFor(env) : await lazyAuthenticatedPoolFor(env);
+    component === "DB_SYSTEM"
+      ? await lazySystemPoolFor(database)
+      : await lazyAuthenticatedPoolFor(database);
 
   const client = await pool.connect();
   try {
@@ -175,15 +180,11 @@ async function probeHyperdrive(
   }
 }
 
-function hasConnectionString(binding: Hyperdrive | undefined): boolean {
-  return Boolean(typeof binding?.connectionString === "string" && binding.connectionString.trim());
-}
-
-function readinessCacheKey(env: ApiWorkerEnv): string {
+function readinessCacheKey(env: ApiWorkerEnv, database: DatabaseBinding): string {
   return [
     env.ENVIRONMENT,
-    env.DB_SYSTEM?.connectionString ?? "",
-    env.DB_AUTHENTICATED?.connectionString ?? "",
+    database.system?.connectionString ?? "",
+    database.authenticated?.connectionString ?? "",
   ].join("\u0000");
 }
 
@@ -305,29 +306,48 @@ async function traceRequestMiddleware(
 
 export function createApiApp(dependencies: ApiDependencies = {}) {
   const app = new Hono<ApiWorkerEnvironment>();
-  let readinessCache: { components: BindingStatus[]; expiresAt: number; key: string } | undefined;
-  const resolveBetterAuth = async (env: ApiWorkerEnv): Promise<BetterAuthInstance> => {
+  let readinessCache:
+    | { components: ReadinessComponent[]; expiresAt: number; key: string }
+    | undefined;
+  const resolveBetterAuth = async (
+    env: ApiWorkerEnv,
+    bindings: ApiBindings,
+  ): Promise<BetterAuthInstance> => {
     const configured = dependencies.betterAuth;
-    if (!configured) return betterAuthFor(env);
+    if (!configured) return betterAuthFor(env, bindings);
     return typeof configured === "function" ? configured(env) : configured;
   };
-  const verifyJwtToken =
-    dependencies.verifyJwtToken ??
-    (async (env: ApiWorkerEnv, token: string) => {
-      let identity: JwtIdentity;
-      try {
-        identity = await jwtVerifierFor(env)(token);
-      } catch {
-        throw new CoreApiError(401, "authentication_required", "Authentication is required.");
-      }
-      return activeIdentity(env, identity);
-    });
-  const resolveRequestActor = dependencies.resolveActor ?? resolveActor;
-  const authRateLimiter = dependencies.authRateLimiter ?? checkAuthRateLimit;
+  const verifyJwtToken = async (c: Context<ApiWorkerEnvironment>, token: string) => {
+    if (dependencies.verifyJwtToken) return dependencies.verifyJwtToken(c.env, token);
+    let identity: JwtIdentity;
+    try {
+      identity = await jwtVerifierFor(c.env)(token);
+    } catch {
+      throw new CoreApiError(401, "authentication_required", "Authentication is required.");
+    }
+    return activeIdentity(c.env, Services.get(c.var.bindings, Database), identity);
+  };
+  const resolveRequestActor = (c: Context<ApiWorkerEnvironment>, identity: JwtIdentity) =>
+    dependencies.resolveActor
+      ? dependencies.resolveActor(c.env, identity, c.req.raw, c.get("requestId"))
+      : resolveActor(
+          Services.get(c.var.bindings, Database),
+          identity,
+          c.req.raw,
+          c.get("requestId"),
+        );
+  const authRateLimiter = (c: Context<ApiWorkerEnvironment>, action: AuthRateLimitAction) =>
+    dependencies.authRateLimiter
+      ? dependencies.authRateLimiter(c.env, action, c.req.raw)
+      : checkAuthRateLimit(Services.get(c.var.bindings, Database), action, c.req.raw);
   const verifyAccessToken =
     dependencies.verifyAccessToken ??
     ((env: ApiWorkerEnv, token: string) => accessVerifierFor(env)(token));
   app.use("*", traceRequestMiddleware);
+  app.use("*", async (c, next) => {
+    c.set("bindings", (dependencies.bindings ?? apiBindings)(c.env));
+    await next();
+  });
   const corsMiddlewareFor = (allowCredentials: boolean) => {
     const exposedHeaders = allowCredentials
       ? "X-Request-ID, ETag, Retry-After, Idempotency-Replayed, Set-Auth-JWT, Set-Auth-Token"
@@ -397,9 +417,9 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
   });
 
   app.all("/api/auth/*", async (c) => {
-    if (hasConnectionString(c.env.DB_SYSTEM)) {
+    if (hasConnectionString(Services.get(c.var.bindings, Database).system)) {
       const action = authRateLimitAction(c.req.path);
-      const result = await authRateLimiter(c.env, action, c.req.raw);
+      const result = await authRateLimiter(c, action);
       if (result.status === "limited") {
         const retryAfter =
           result.retryAfterSeconds !== undefined
@@ -432,34 +452,37 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
         );
       }
     }
-    const auth = await resolveBetterAuth(c.env);
+    const auth = await resolveBetterAuth(c.env, c.var.bindings);
     return auth.handler(c.req.raw);
   });
 
-  app.use("/api/v1/workspace-invitations/*", async (c, next) => {
-    if (
-      c.req.method === "POST" &&
-      c.req.path.endsWith("/accept") &&
-      hasConnectionString(c.env.DB_SYSTEM)
-    ) {
-      const result = await authRateLimiter(c.env, "invitation-accept", c.req.raw);
-      if (result.status === "limited") {
-        return errorResponse(
-          c.get("requestId"),
-          429,
-          "rate_limited",
-          "Too many invitation attempts. Retry later.",
-          [],
-          result.retryAfterSeconds !== undefined
-            ? { "Retry-After": String(result.retryAfterSeconds) }
-            : undefined,
-        );
+  app.use(
+    "/api/v1/workspace-invitations/*",
+    async (c: Context<ApiWorkerEnvironment, "/api/v1/workspace-invitations/*">, next) => {
+      if (
+        c.req.method === "POST" &&
+        c.req.path.endsWith("/accept") &&
+        hasConnectionString(Services.get(c.var.bindings, Database).system)
+      ) {
+        const result = await authRateLimiter(c, "invitation-accept");
+        if (result.status === "limited") {
+          return errorResponse(
+            c.get("requestId"),
+            429,
+            "rate_limited",
+            "Too many invitation attempts. Retry later.",
+            [],
+            result.retryAfterSeconds !== undefined
+              ? { "Retry-After": String(result.retryAfterSeconds) }
+              : undefined,
+          );
+        }
       }
-    }
-    await next();
-  });
+      await next();
+    },
+  );
 
-  app.use("/api/v1/*", async (c, next) => {
+  app.use("/api/v1/*", async (c: Context<ApiWorkerEnvironment, "/api/v1/*">, next) => {
     const publicPath =
       c.req.path === "/api/v1/health" ||
       c.req.path === "/api/v1/ready" ||
@@ -480,9 +503,9 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
       );
     }
     try {
-      const identity = await verifyJwtToken(c.env, token);
+      const identity = await verifyJwtToken(c, token);
       c.set("identity", identity);
-      c.set("actor", await resolveRequestActor(c.env, identity, c.req.raw, c.get("requestId")));
+      c.set("actor", await resolveRequestActor(c, identity));
     } catch (cause) {
       if (cause instanceof CoreApiError && cause.status < 500) {
         return errorResponse(c.get("requestId"), cause.status, cause.code, cause.message);
@@ -508,8 +531,9 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
   );
 
   app.get("/api/v1/ready", async (c) => {
-    const cacheKey = readinessCacheKey(c.env);
-    const components = bindingStatuses(c.env);
+    const database = Services.get(c.var.bindings, Database);
+    const cacheKey = readinessCacheKey(c.env, database);
+    const components = readinessComponents(c.env, c.var.bindings);
     if (
       readinessCache &&
       readinessCache.key === cacheKey &&
@@ -522,7 +546,10 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
         c.get("requestId"),
       );
     }
-    const probeDatabase = dependencies.probeDatabase ?? probeHyperdrive;
+    const probeDatabase = (component: DatabaseComponent) =>
+      dependencies.probeDatabase
+        ? dependencies.probeDatabase(c.env, component)
+        : probeHyperdrive(database, component);
     await Promise.all(
       components.map(async (component) => {
         if (
@@ -531,10 +558,10 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
         ) {
           return;
         }
-        const binding = c.env[component.name];
+        const binding = component.name === "DB_SYSTEM" ? database.system : database.authenticated;
         if (!hasConnectionString(binding)) return;
         try {
-          await probeDatabase(c.env, component.name);
+          await probeDatabase(component.name);
         } catch (cause) {
           component.status = "unavailable";
           log(
@@ -586,11 +613,12 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
       await next();
       return;
     }
-    if (!flowExplorerEnabled(c.env) || !flowDatabaseAvailable(c.env)) {
+    const database = Services.get(c.var.bindings, Database);
+    if (!flowExplorerEnabled(c.env) || !hasConnectionString(database.system)) {
       await next();
       return;
     }
-    const recorder = flowRecorderFor(c.env);
+    const recorder = flowRecorderFor(c.env, database);
     const actor = c.get("actor");
     const orgId = actor?.workspace.id;
     const requestId = c.get("requestId");

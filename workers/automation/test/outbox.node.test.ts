@@ -3,11 +3,10 @@ import { registerNativeTracing, resetNativeTracingForTests } from "@meltiply/obs
 import { Effect, Layer } from "effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createPublishQueueResolverLive, queuePublisherLive } from "../src/effect/index";
+import { PublishQueueResolverLive, createQueuePublisherLive } from "../src/effect/index";
 import type { AutomationEnv } from "../src/env";
 import type { OutboxMessage } from "../src/messages";
 import { relayOutbox, type OutboxRelayResult } from "../src/outbox";
-import { publishingQueueFor } from "../src/publish-queues";
 import {
   createFakeOutboxRepository,
   FakeOutboxStore,
@@ -73,10 +72,7 @@ function runRelay(
         now: () => NOW_MS,
         repository: createFakeOutboxRepository(store),
       }),
-      Layer.mergeAll(
-        queuePublisherLive,
-        createPublishQueueResolverLive((platform) => publishingQueueFor(env, platform)),
-      ),
+      Layer.mergeAll(createQueuePublisherLive(env), PublishQueueResolverLive),
     ),
   );
 }

@@ -88,10 +88,26 @@ export function cloudflareStandIn() {
     ["GET /deployments", () => succeed({ deployments: [] })],
   ]);
 
+  const decodeBase64Utf8 = (value: string) => {
+    const binary = atob(value);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  };
+
+  type AssetFormData = {
+    readonly entries: () => IterableIterator<
+      readonly [string, string | { text(): Promise<string> }]
+    >;
+  };
+
+  const isAssetFormData = (value: unknown): value is AssetFormData => value instanceof FormData;
+
   const storeAssets = async (request: Request) => {
-    for (const [hash, content] of await request.formData()) {
+    const form: unknown = await request.formData();
+    if (!isAssetFormData(form)) throw new TypeError("asset upload must be form data");
+    for (const [hash, content] of form.entries()) {
       const base64 = typeof content === "string" ? content : await content.text();
-      assetContents.set(hash, Buffer.from(base64, "base64").toString("utf8"));
+      assetContents.set(hash, decodeBase64Utf8(base64));
     }
     return succeed({ jwt: "completion-token" });
   };

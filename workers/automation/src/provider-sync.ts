@@ -139,17 +139,12 @@ function boundedBatchSize(value = 50): number {
   return value;
 }
 
-function queueFor(env: AutomationEnv, workload: ProviderSyncWorkload): Queue<unknown> {
-  const queue =
-    workload === "analytics"
-      ? env.ANALYTICS_QUEUE
-      : workload === "comments"
-        ? env.COMMENTS_QUEUE
-        : env.TOKEN_REFRESH_QUEUE;
-  if (!queue) {
-    throw new Error(`${workload} Queue binding is unavailable`);
-  }
-  return queue;
+function queueFor(workload: ProviderSyncWorkload) {
+  return workload === "analytics"
+    ? ("analytics" as const)
+    : workload === "comments"
+      ? ("comments" as const)
+      : ("token-refresh" as const);
 }
 
 function sendClaims(
@@ -161,7 +156,7 @@ function sendClaims(
   return Effect.gen(function* () {
     if (claims.length === 0) return 0;
     const queue = yield* Effect.try({
-      try: () => queueFor(env, workload),
+      try: () => queueFor(workload),
       catch: (cause) => classifyJobError(cause),
     });
     const publisher = yield* QueuePublisher;
@@ -223,7 +218,7 @@ function sendNextProviderTrigger(
         return;
       }
       const queue = yield* Effect.try({
-        try: () => queueFor(env, workload),
+        try: () => queueFor(workload),
         catch: (cause) => classifyJobError(cause),
       });
       const publisher = yield* QueuePublisher;

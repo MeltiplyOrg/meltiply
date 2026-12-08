@@ -15,6 +15,7 @@ import {
   type AutomationJobError,
 } from "./effect/index";
 import type { AutomationEnv } from "./env";
+import type { WorkloadName } from "./queue-workloads";
 import { AutomationError, automationError, safeErrorMessage } from "./errors";
 import { sanitizeNotificationPayload, type OutboxMessage } from "./messages";
 import {
@@ -87,41 +88,20 @@ function safePayload(row: OutboxRow) {
 }
 
 function queueFor(
-  env: AutomationEnv,
   row: OutboxRow,
-): Effect.Effect<Queue<unknown>, AutomationError, PublishQueueResolver> {
+): Effect.Effect<WorkloadName, AutomationError, PublishQueueResolver> {
   return Effect.gen(function* () {
     if (row.topic === "asset.processing.requested" || row.topic === "asset.deletion.requested") {
-      if (!env.ASSET_PROCESSING_QUEUE) {
-        return yield* Effect.fail(
-          new AutomationError({ message: "asset-processing Queue binding is unavailable" }),
-        );
-      }
-      return env.ASSET_PROCESSING_QUEUE;
+      return "asset-processing";
     }
     if (row.topic === "comment.reply.requested") {
-      if (!env.REPLIES_QUEUE) {
-        return yield* Effect.fail(
-          new AutomationError({ message: "replies Queue binding is unavailable" }),
-        );
-      }
-      return env.REPLIES_QUEUE;
+      return "replies";
     }
     if (row.topic === "channel.revocation.requested") {
-      if (!env.CHANNEL_REVOCATION_QUEUE) {
-        return yield* Effect.fail(
-          new AutomationError({ message: "channel-revocation Queue binding is unavailable" }),
-        );
-      }
-      return env.CHANNEL_REVOCATION_QUEUE;
+      return "channel-revocation";
     }
     if (row.topic === "notification.delivery.requested") {
-      if (!env.NOTIFICATIONS_QUEUE) {
-        return yield* Effect.fail(
-          new AutomationError({ message: "notifications Queue binding is unavailable" }),
-        );
-      }
-      return env.NOTIFICATIONS_QUEUE;
+      return "notifications";
     }
     if (row.topic.startsWith("distribution.")) {
       if (!row.platform) {
@@ -180,7 +160,7 @@ interface DispatchOutcome {
 }
 
 function publishQueueMessages(
-  queue: Queue<unknown>,
+  queue: WorkloadName,
   messages: readonly PendingOutboxMessage[],
 ): Effect.Effect<DispatchOutcome, AutomationError, QueuePublisher> {
   return Effect.gen(function* () {
@@ -228,13 +208,13 @@ export function relayOutbox(
       published: 0,
     };
 
-    const queueGroups = new Map<Queue<unknown>, PendingOutboxMessage[]>();
+    const queueGroups = new Map<WorkloadName, PendingOutboxMessage[]>();
     const publishedWithoutQueue: PendingOutboxMessage[] = [];
     const failed: FailedOutboxMessage[] = [];
     const nowMs = now();
 
     for (const row of rows) {
-      const routed = yield* Effect.exit(queueFor(env, row));
+      const routed = yield* Effect.exit(queueFor(row));
       if (Exit.isFailure(routed)) {
         failed.push({ cause: Cause.squash(routed.cause), row });
         continue;

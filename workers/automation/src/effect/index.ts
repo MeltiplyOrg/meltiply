@@ -16,11 +16,11 @@ export {
 } from "./boundary";
 
 export {
-  createPublishQueueResolverLive,
+  PublishQueueResolverLive,
   createPublishQueueResolverTest,
   createQueuePublisherTest,
   PublishQueueResolver,
   QueuePublisher,
-  queuePublisherLive,
+  createQueuePublisherLive,
   ReplyWorkflowDispatcher,
 } from "./services";

@@ -17,12 +17,11 @@ import {
 } from "@meltiply/providers";
 
 import type { AutomationEnv } from "../env";
-import { publishingQueueFor } from "../publish-queues";
 import type { JobContextData } from "./job-context";
 import {
-  createPublishQueueResolverLive,
+  PublishQueueResolverLive,
+  createQueuePublisherLive,
   createReplyWorkflowDispatcherLive,
-  queuePublisherLive,
 } from "./services";
 import type { PublishQueueResolver, QueuePublisher, ReplyWorkflowDispatcher } from "./services";
 
@@ -69,6 +68,7 @@ export function automationReportingLayer(
 
 export interface JobScopeOptions {
   readonly providerRegistry?: ProviderRegistry;
+  readonly queuePublisherLayer?: Layer.Layer<QueuePublisher>;
 }
 
 export function jobScope(
@@ -86,8 +86,8 @@ export function jobScope(
     ...(job.workflowId ? { workflow_id: job.workflowId } : {}),
   };
   const runtimeLayer = Layer.mergeAll(
-    queuePublisherLive,
-    createPublishQueueResolverLive((platform) => publishingQueueFor(env, platform)),
+    options.queuePublisherLayer ?? createQueuePublisherLive(env),
+    PublishQueueResolverLive,
     createReplyWorkflowDispatcherLive(env),
     createProviderServiceLive({
       get: (platform) =>

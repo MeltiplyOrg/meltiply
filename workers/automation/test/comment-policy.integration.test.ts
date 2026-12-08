@@ -7,7 +7,7 @@ import {
 } from "@meltiply/providers";
 import { afterAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { systemPoolFor } from "../src/database";
-import { queuePublisherLive, type QueuePublisher } from "../src/effect/index";
+import { createQueuePublisherLive, type QueuePublisher } from "../src/effect/index";
 import type { AutomationEnv } from "../src/env";
 import { isProviderSyncMessage, type ProviderSyncMessage } from "../src/messages";
 import { tokenCipherFor } from "../src/provider-credentials";
@@ -84,7 +84,10 @@ registry.register("threads", {
   },
 });
 const dependencies = { providerRegistry: registry };
-const queueLayer = Layer.mergeAll(queuePublisherLive, createProviderServiceLive(registry));
+const queueLayer = Layer.mergeAll(
+  createQueuePublisherLive(env),
+  createProviderServiceLive(registry),
+);
 
 function run<A, E>(program: Effect.Effect<A, E, ProviderService | QueuePublisher>) {
   return Effect.runPromise(Effect.provide(program, queueLayer));

@@ -9,6 +9,7 @@ import {
 
 import { createFacebookAdapter } from "./facebook/adapter";
 import { MAX_RETRY_AFTER_SECONDS } from "./failures";
+import type { ProviderFetch } from "./http";
 import { createInstagramAdapter } from "./instagram/adapter";
 import { PROVIDER_LIMITS } from "./limits";
 import {
@@ -102,7 +103,7 @@ export interface ProviderRegistryEnvironment extends Partial<
 }
 
 export interface ProviderRegistryFactoryOptions {
-  fetch?: typeof fetch;
+  fetch?: ProviderFetch;
   now?: () => Date;
   timeoutMilliseconds?: number;
 }

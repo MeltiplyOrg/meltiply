@@ -3,7 +3,13 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import type { Connection } from "@alchemy.run/cloudflare/Hyperdrive/Connection";
 import type { Bucket } from "@alchemy.run/cloudflare/R2/Bucket";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 
+import {
+  AutomationWorker,
+  automationWorkerImplementation,
+} from "../../workers/automation/src/alchemy-worker";
+import { automationQueueEventSourceDeploy } from "./automation-event-source";
 import { dnsStageSuffix } from "./dns-stage";
 import {
   defaultManagedWorkerRuntimeConfig,
@@ -19,9 +25,6 @@ import {
   meltiplyWorkerObservability,
 } from "./worker-defaults";
 
-const automationWorkerEntry = fileURLToPath(
-  new URL("../../workers/automation/src/index.ts", import.meta.url),
-);
 const mediaProcessorContext = fileURLToPath(
   new URL("../../workers/automation/processor", import.meta.url),
 );
@@ -64,10 +67,12 @@ export function automationWorkerResource(
     readonly queues: readonly WorkloadQueueTopology[];
     readonly config?: AutomationWorkerConfig;
     readonly dev: boolean;
+    readonly attachConsumers?: boolean;
   },
 ) {
-  return Effect.gen(function* () {
-    const config: AutomationWorkerConfig = dependencies.config ?? defaultAutomationWorkerConfig;
+  const config: AutomationWorkerConfig = dependencies.config ?? defaultAutomationWorkerConfig;
+  const queues = dependencies.queues;
+  const props = Effect.gen(function* () {
     const runtimeEnv = yield* managedRuntimeEnv(
       "automation worker",
       config,
@@ -77,11 +82,9 @@ export function automationWorkerResource(
     const mail = yield* Cloudflare.Email.SendEmail("MAIL", {
       allowedSenderAddresses: [config.mailFromAddress],
     });
-    const queues = dependencies.queues;
-
-    return yield* Cloudflare.Worker("AutomationWorker", {
+    return {
       name: automationWorkerName(stage),
-      main: automationWorkerEntry,
+      main: new URL("../../workers/automation/src/alchemy.ts", import.meta.url).href,
       compatibility: meltiplyWorkerCompatibility,
       observability: meltiplyWorkerObservability,
       workersDev: ephemeralWorkersDev(stage),
@@ -121,6 +124,28 @@ export function automationWorkerResource(
         RECURRING_COMMENTS_ENABLED: "false",
         PUBLISH_BATCH_CONCURRENCY: "1",
       },
-    });
+    };
   });
+
+  return Effect.gen(function* () {
+    return yield* AutomationWorker;
+  }).pipe(
+    Effect.provide(
+      AutomationWorker.make(
+        props,
+        automationWorkerImplementation().pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Cloudflare.Queues.WriteQueueBinding,
+              Cloudflare.Telemetry(),
+              automationQueueEventSourceDeploy({
+                attachConsumers: dependencies.attachConsumers ?? false,
+                dev: dependencies.dev,
+              }),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

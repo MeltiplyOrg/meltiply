@@ -21,15 +21,16 @@ import { distributionProcessingGraceSeconds } from "../src/distribution";
 import { maximumDelayedDeliverySeconds, overdueRecoveryGraceSeconds } from "../src/due-work";
 import {
   classifyJobError,
-  createPublishQueueResolverLive,
+  PublishQueueResolverLive,
   createPublishQueueResolverTest,
-  queuePublisherLive,
+  createQueuePublisherLive,
   createQueuePublisherTest,
   PublishQueueResolver,
   QueuePublisher,
   RetryableJobError,
 } from "../src/effect/index";
 import type { AutomationEnv } from "../src/env";
+import { AutomationError } from "../src/errors";
 import { AutomationEntrypoint, createAutomationHandler } from "../src/index";
 import type { OutboxMessage } from "../src/messages";
 import { sweepDueProviderJobs } from "../src/provider-sync";
@@ -583,7 +584,7 @@ describe("Due work scheduled claim protocol", () => {
           sweepDueProviderJobs(automationEnv, {
             providerRegistry: engagementRegistry(),
           }),
-          servicesOf(queuePublisherLive),
+          servicesOf(createQueuePublisherLive(env)),
         ),
     });
 
@@ -1048,18 +1049,18 @@ describe("automation queue duplicate delivery", () => {
   });
 
   it("retries failed queue publishing and acks a successful redelivery", async () => {
-    const destination = {
-      metrics: vi.fn(),
-      send: vi
-        .fn()
-        .mockRejectedValueOnce(new TypeError("fetch failed"))
-        .mockResolvedValueOnce(undefined),
-      sendBatch: vi.fn(),
-    } satisfies Queue<unknown>;
+    let sendAttempts = 0;
     const services = servicesOf(
       Layer.merge(
-        createPublishQueueResolverLive(() => destination),
-        queuePublisherLive,
+        PublishQueueResolverLive,
+        createQueuePublisherTest({
+          send: () => {
+            sendAttempts += 1;
+            return sendAttempts === 1
+              ? Effect.fail(new AutomationError({ message: "queue send failed" }))
+              : Effect.void;
+          },
+        }),
       ),
     );
     const handler = createAutomationHandler({
@@ -1102,18 +1103,13 @@ describe("automation queue duplicate delivery", () => {
   it.each(["routing", "send", "sendBatch"] as const)(
     "retries work when test %s is unconfigured",
     async (missing) => {
-      const destination = {
-        metrics: vi.fn(),
-        send: vi.fn(),
-        sendBatch: vi.fn(),
-      } satisfies Queue<unknown>;
       const services = servicesOf(
         Layer.merge(
           createPublishQueueResolverTest(
             missing === "routing"
               ? undefined
               : {
-                  queueFor: () => Effect.succeed(destination),
+                  queueFor: () => Effect.succeed("publish-threads" as const),
                 },
           ),
           createQueuePublisherTest(

@@ -48,9 +48,14 @@ export interface ProviderHttpResponse {
   status: number;
 }
 
+export type ProviderFetch = (
+  input: Parameters<typeof fetch>[0],
+  init?: Parameters<typeof fetch>[1],
+) => ReturnType<typeof fetch>;
+
 export interface ProviderHttpClientOptions {
   allowedOrigins: readonly string[];
-  fetch?: typeof fetch;
+  fetch?: ProviderFetch;
   maximumResponseBytes?: number;
   now?: () => Date;
   platform?: Platform;
@@ -217,7 +222,7 @@ function failure(
 
 export class ProviderHttpClient {
   readonly #allowedOrigins: ReadonlySet<string>;
-  readonly #fetch: typeof fetch;
+  readonly #fetch: ProviderFetch;
   readonly #maximumResponseBytes: number;
   readonly #now: () => Date;
   readonly #platform: Platform | undefined;

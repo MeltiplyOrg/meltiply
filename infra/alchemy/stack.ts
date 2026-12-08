@@ -25,12 +25,7 @@ import {
   type HyperdriveUrls,
 } from "./hyperdrive";
 import { QueueConsumerProvider } from "./queue-consumer";
-import {
-  attachWorkerConsumers,
-  defaultQueueTopologyConfig,
-  queueResources,
-  type QueueTopologyConfig,
-} from "./queues";
+import { defaultQueueTopologyConfig, queueResources, type QueueTopologyConfig } from "./queues";
 import { parseStageName, assertValidStageName } from "./stages";
 import { stateWorkerResource } from "./state-worker";
 import { defaultStorageConfig, assetsBucketResource, type StorageConfig } from "./storage";
@@ -74,10 +69,9 @@ export const meltiplyResources = (config: MeltiplyStackConfig, verifyRoles: Veri
       queues: queueTopology,
       config: config.automation,
       dev,
+      attachConsumers: config.queues.attachConsumers,
     });
-    const queues = config.queues.attachConsumers
-      ? yield* attachWorkerConsumers(queueTopology, automationWorker.workerName)
-      : queueTopology;
+    const queues = queueTopology;
     const stateWorker = yield* stateWorkerResource(stage);
     const apiWorker = yield* apiWorkerResource(stage, {
       assets,

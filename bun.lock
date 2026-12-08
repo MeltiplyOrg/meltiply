@@ -12,6 +12,7 @@
         "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
         "@alchemy.run/test": "2.0.0-beta.88",
         "@ast-grep/cli": "0.51.3",
+        "@cloudflare/workers-types": "5.20261205.1",
         "@distilled.cloud/cloudflare": "1.0.0-rc.23",
         "@effect/platform-bun": "4.2.0",
         "@effect/platform-node": "4.2.0",
@@ -317,6 +318,7 @@
       "name": "@meltiply/automation-worker",
       "version": "1.0.0-target.0",
       "dependencies": {
+        "@alchemy.run/cloudflare": "2.0.0-beta.88",
         "@meltiply/database": "workspace:*",
         "@meltiply/domain": "workspace:*",
         "@meltiply/observability": "workspace:*",
@@ -324,6 +326,7 @@
         "@meltiply/reporting": "workspace:*",
         "@meltiply/secrets": "workspace:*",
         "@meltiply/storage": "workspace:*",
+        "alchemy": "2.0.0-beta.88",
         "effect": "4.2.0",
         "kysely": "catalog:",
       },

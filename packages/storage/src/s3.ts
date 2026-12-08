@@ -116,12 +116,17 @@ export class S3SigV4Signer extends SigV4UrlSigner {
   }
 }
 
+type FetchCall = (
+  input: Parameters<typeof fetch>[0],
+  init?: Parameters<typeof fetch>[1],
+) => ReturnType<typeof fetch>;
+
 export type S3ObjectStoreOptions = S3SigV4SignerOptions & {
-  fetch?: typeof fetch;
+  fetch?: FetchCall;
 };
 
 export class S3ObjectStore extends EffectObjectStore {
-  readonly #fetch: typeof fetch;
+  readonly #fetch: FetchCall;
   readonly #signer: S3SigV4Signer;
 
   constructor(options: S3ObjectStoreOptions) {

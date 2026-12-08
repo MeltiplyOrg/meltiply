@@ -16,6 +16,8 @@ vi.mock("../src/database", () => ({ withSystemTransactionEffect }));
 
 import { createQueuePublisherTest } from "../src/effect/services";
 import type { AutomationEnv } from "../src/env";
+import type { OutboxMessage, ProviderSyncMessage } from "../src/messages";
+import type { WorkloadName } from "../src/queue-workloads";
 import {
   maximumDelayedDeliverySeconds,
   overdueRecoveryGraceSeconds,
@@ -509,7 +511,12 @@ describe("on-demand comment sync requested by an Inbox open", () => {
       return Effect.succeed({ rowCount: claimed.length, rows: [...claimed] });
     });
     const transaction = fakeSystemTransaction((sql, params) => query(sql, params));
-    const sendBatch = vi.fn((_queue: Queue<unknown>, _messages: readonly unknown[]) => Effect.void);
+    const sendBatch = vi.fn(
+      (
+        _queue: WorkloadName,
+        _messages: readonly { body: OutboxMessage | ProviderSyncMessage; delaySeconds?: number }[],
+      ) => Effect.void,
+    );
     const env: AutomationEnv = {
       COMMENTS_QUEUE: fakeQueue({ sendBatch: vi.fn() }),
       ENVIRONMENT: "test",

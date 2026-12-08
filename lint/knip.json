@@ -4,6 +4,7 @@
     ".": {
       "entry": [
         "infra/alchemy/*.test.ts",
+        "infra/alchemy/test-fixtures/*.ts",
         "alchemy.run.ts",
         "scripts/cloudflare-local/r2-gateway.mjs",
         "scripts/cloudflare-local/docker-listener-host.mjs",

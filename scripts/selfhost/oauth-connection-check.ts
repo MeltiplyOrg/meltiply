@@ -14,7 +14,7 @@ import { createApiApp } from "../../workers/api/src/app";
 import { authenticatedPoolFor, systemPoolFor } from "../../workers/api/src/database";
 import type { ApiWorkerEnv } from "../../workers/api/src/env";
 import { processProviderSyncMessage } from "../../workers/automation/src/provider-sync";
-import { queuePublisherLive } from "../../workers/automation/src/effect/services";
+import { createQueuePublisherLive } from "../../workers/automation/src/effect/services";
 import { systemPoolFor as automationPoolFor } from "../../workers/automation/src/database";
 import { tokenCipherFor } from "../../workers/api/src/token-credentials";
 import { wranglerCompatibilityDate } from "../lib/wrangler-config";
@@ -336,7 +336,7 @@ async function refreshConnectedAccount(platform: "tiktok" | "youtube", id: strin
     Effect.runPromise(
       Effect.provide(
         processProviderSyncMessage(env, message, { providerRegistry: registry }),
-        Layer.merge(queuePublisherLive, createProviderServiceLive(registry)),
+        Layer.merge(createQueuePublisherLive(env), createProviderServiceLive(registry)),
       ),
     );
   assert.equal(await process(), "processed");

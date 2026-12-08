@@ -80,8 +80,40 @@ export default {
       rules: { "effecttsgo/strict-effect-provide": "off" },
     },
     {
+      files: [
+        "infra/alchemy/automation-queue-runtime.test.ts",
+        "infra/alchemy/automation-worker.ts",
+        "infra/alchemy/test-fixtures/automation-queue-probe-worker.ts",
+        "infra/alchemy/test-fixtures/automation-queue-producer-worker.ts",
+        "workers/automation/src/alchemy.ts",
+        "workers/automation/src/alchemy-worker.ts",
+      ],
+      rules: { "effecttsgo/strict-effect-provide": "off" },
+    },
+    {
+      files: [
+        "infra/alchemy/test-fixtures/automation-queue-producer-worker.ts",
+        "workers/automation/src/alchemy-worker.ts",
+      ],
+      rules: { "effecttsgo/unstable-api-usage": "off" },
+    },
+    {
       files: ["workers/state/src/oauth-state-methods.ts"],
       rules: { "effecttsgo/lazy-effect": "off" },
+    },
+    {
+      files: [
+        "infra/alchemy/automation-event-source.ts",
+        "workers/automation/src/queue-event-source.ts",
+      ],
+      rules: {
+        "effecttsgo/unsafe-effect-type-assertion": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      files: ["workers/automation/src/queue-event-source.ts"],
+      rules: { "effecttsgo/any-unknown-in-error-context": "off" },
     },
     {
       files: ["**/*.{js,mjs,cjs}"],

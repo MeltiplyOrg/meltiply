@@ -1,12 +1,17 @@
 import { rejected } from "../failures";
 import { PROVIDER_LIMITS } from "../limits";
 import type { ProviderMedia, PublishInput } from "../types";
-import { codePointLength, normalizeContentType, secureUrl, validFileSize } from "../values";
+import {
+  codePointLength,
+  normalizeContentType,
+  secureUrl,
+  STANDARD_VIDEO_MIME_TYPES,
+  validFileSize,
+} from "../values";
 import { parseThreadsOptions, threadsOptionsIssue, type ThreadsPublishOptions } from "./options";
 
 const limits = PROVIDER_LIMITS.threads;
 export const imageTypes = ["image/jpeg", "image/png"];
-export const videoTypes = ["video/mp4", "video/quicktime"];
 
 export interface ThreadsAttachment {
   kind: "image" | "video";
@@ -20,7 +25,7 @@ export function threadsAttachment(media: ProviderMedia): ThreadsAttachment {
   const contentType = normalizeContentType(media.contentType);
   const kind = imageTypes.includes(contentType)
     ? "image"
-    : videoTypes.includes(contentType)
+    : STANDARD_VIDEO_MIME_TYPES.includes(contentType)
       ? "video"
       : undefined;
   if (

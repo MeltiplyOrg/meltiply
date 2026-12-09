@@ -162,10 +162,13 @@ export function withTransactionEffect<A, E, R>(
 }
 
 function authenticatedBeginStatement(serializedClaims: string, timeoutMs: number): string {
-  let tag = "$meltiply$";
-  while (serializedClaims.includes(tag)) {
-    tag = `_${tag}_`;
+  // Wrap the tag name only: a PostgreSQL dollar-quote tag cannot contain `$`,
+  // so growing the whole delimiter (`_$meltiply$_`) would not parse.
+  let name = "meltiply";
+  while (serializedClaims.includes(`$${name}$`)) {
+    name = `_${name}_`;
   }
+  const tag = `$${name}$`;
   return `BEGIN; SELECT set_config('request.jwt.claims', ${tag}${serializedClaims}${tag}, true), set_config('statement_timeout', '${timeoutMs}', true)`;
 }
 

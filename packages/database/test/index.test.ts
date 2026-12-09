@@ -180,11 +180,14 @@ describe("withAuthenticatedTransactionEffect", () => {
     const begin = client.statements[0] ?? "";
     expect(client.statements).toHaveLength(3);
     expect(begin.startsWith("BEGIN; SELECT set_config('request.jwt.claims', ")).toBe(true);
-    // The payload travels verbatim inside a dollar tag that does not occur in it.
+    // The payload travels verbatim inside a dollar tag that does not occur in
+    // it. The tag name (never the `$` delimiters) grows until its delimiter is
+    // absent: a tag itself cannot contain `$`.
     const expectedPayload = JSON.stringify(hostile);
-    let tag = "$meltiply$";
-    while (expectedPayload.includes(tag)) tag = `_${tag}_`;
-    expect(begin).toContain(`${tag}${expectedPayload}${tag}`);
+    let name = "meltiply";
+    while (expectedPayload.includes(`$${name}$`)) name = `_${name}_`;
+    expect(name).toBe("_meltiply_");
+    expect(begin).toContain(`$${name}$${expectedPayload}$${name}$`);
   });
 
   it("an authenticated begin that fails rolls back", async () => {

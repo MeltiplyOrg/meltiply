@@ -3,7 +3,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const skippedDirectories = new Set([".git", ".alchemy", ".wrangler", "coverage", "dist", "node_modules"]);
+const skippedDirectories = new Set([
+  ".git",
+  ".alchemy",
+  ".wrangler",
+  "coverage",
+  "dist",
+  "node_modules",
+]);
 const linkPattern = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
 export function collectMarkdownFiles(rootDir) {

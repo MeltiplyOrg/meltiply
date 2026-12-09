@@ -7,8 +7,8 @@ import {
   FrontendErrorFallback,
 } from "@/components/layout/frontend-error-boundary";
 import { SmoothScroll } from "@/components/layout/smooth-scroll";
-import { WorkspaceLoadingSkeleton } from "@/components/layout/workspace-loading-skeleton";
-import { I18nProvider } from "@/lib/i18n";
+import { WorkspaceBootSkeleton } from "@/components/layout/workspace-boot-skeleton";
+import { I18nProvider, preloadStoredLanguage } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme";
 import { isDevMode, isUiPreview } from "@/lib/env";
 import { installFrontendErrorLogging } from "@/lib/frontend-telemetry";
@@ -16,6 +16,12 @@ import { createAppQueryClient } from "@/app/query-client";
 import { AppQueryProvider } from "@/app/query-provider";
 import { routeTree } from "@/routeTree.gen";
 import favicon from "@meltiply/ui/favicon.svg?url";
+
+const WorkspaceLoadingSkeleton = lazy(async () => {
+  const { WorkspaceLoadingSkeleton } =
+    await import("@/components/layout/workspace-loading-skeleton");
+  return { default: WorkspaceLoadingSkeleton };
+});
 
 const CookieNotice = lazy(async () => {
   const { CookieNotice } = await import("@meltiply/ui/cookie-notice");
@@ -60,6 +66,8 @@ async function bootstrap(): Promise<void> {
 
   installFrontendErrorLogging();
 
+  await preloadStoredLanguage().catch(() => undefined);
+
   createRoot(root).render(
     <StrictMode>
       <link rel="icon" type="image/svg+xml" href={favicon} />
@@ -71,7 +79,9 @@ async function bootstrap(): Promise<void> {
               <CookieNotice policyUrl="https://meltiply.com/docs/cookies" />
             </Suspense>
             <AppQueryProvider client={queryClient}>
-              <RouterProvider router={router} context={{ queryClient }} />
+              <Suspense fallback={<WorkspaceBootSkeleton />}>
+                <RouterProvider router={router} context={{ queryClient }} />
+              </Suspense>
             </AppQueryProvider>
             {DevBox && (
               <Suspense fallback={null}>

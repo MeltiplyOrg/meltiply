@@ -62,7 +62,7 @@ describe("ScheduleDateTime", () => {
         </InGerman>
       </I18nProvider>,
     );
-    fireEvent.click(screen.getAllByRole("button")[0]);
+    fireEvent.click((await screen.findAllByRole("button"))[0]);
     await screen.findByText("Januar 2028");
     expect(weekdayHeaders()).toEqual([
       "Montag",
@@ -130,7 +130,7 @@ describe("ScheduleDateTime", () => {
         </InGerman>
       </I18nProvider>,
     );
-    fireEvent.click(screen.getAllByRole("button")[0]);
+    fireEvent.click((await screen.findAllByRole("button"))[0]);
     expect(await screen.findByText("Januar 2028")).toBeInTheDocument();
   });
 

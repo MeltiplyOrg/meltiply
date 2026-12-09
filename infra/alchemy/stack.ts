@@ -12,6 +12,14 @@ import {
   type AutomationWorkerConfig,
 } from "./automation-worker";
 import {
+  defaultEdgeConfig,
+  operatorAccessResources,
+  hostnameFromAppUrl,
+  managesZoneSecurity,
+  zoneSecurityResources,
+  type EdgeConfig,
+} from "./edge";
+import {
   defaultFrontendsConfig,
   frontendAppResource,
   publicSiteResource,
@@ -36,6 +44,7 @@ export type MeltiplyStackConfig = {
   readonly automation: AutomationWorkerConfig;
   readonly api: ApiWorkerConfig;
   readonly frontends: FrontendsConfig;
+  readonly edge: EdgeConfig;
 };
 
 export const defaultMeltiplyStackConfig = {
@@ -44,6 +53,7 @@ export const defaultMeltiplyStackConfig = {
   automation: defaultAutomationWorkerConfig,
   api: defaultApiWorkerConfig,
   frontends: defaultFrontendsConfig,
+  edge: defaultEdgeConfig,
 } satisfies MeltiplyStackConfig;
 
 type VerifyDatabaseRoles = (
@@ -73,16 +83,53 @@ export const meltiplyResources = (config: MeltiplyStackConfig, verifyRoles: Veri
     });
     const queues = queueTopology;
     const stateWorker = yield* stateWorkerResource(stage);
+    const operatorAccess = yield* operatorAccessResources(stage, config.edge.operatorAccess);
+    if (operatorAccess !== undefined) {
+      if (config.api.accessPolicyAud !== undefined) {
+        throw new TypeError(
+          "api worker accessPolicyAud must come from the stack operator Access application",
+        );
+      }
+      if (
+        config.api.accessTeamDomain === undefined ||
+        !/^https:\/\/[a-z0-9.-]+\.cloudflareaccess\.com$/.test(config.api.accessTeamDomain)
+      ) {
+        throw new TypeError("operator Access requires an HTTPS Cloudflare Access team domain");
+      }
+    }
+    const apiConfig = operatorAccess
+      ? {
+          ...config.api,
+          accessPolicyAud: operatorAccess.application.aud,
+          operatorHostname: operatorAccess.hostname,
+        }
+      : config.api;
     const apiWorker = yield* apiWorkerResource(stage, {
       assets,
       automationWorker,
       hyperdrive,
       stateWorker,
-      config: config.api,
+      config: apiConfig,
       dev,
+      ...(config.edge.attachCustomDomains === true && operatorAccess !== undefined
+        ? { domain: operatorAccess.hostname }
+        : {}),
     });
-    const frontendApp = yield* frontendAppResource(stage, apiWorker, config.frontends);
+    const edgeConfigured =
+      config.edge.attachCustomDomains === true ||
+      config.edge.protectedAppHostnames !== undefined ||
+      (managesZoneSecurity(stage, config.edge) && config.edge.zoneId !== undefined);
+    const appHostname = edgeConfigured ? hostnameFromAppUrl(config.api.appUrl) : undefined;
+    const frontendApp = yield* frontendAppResource(stage, apiWorker, config.frontends, {
+      ...(config.edge.attachCustomDomains === true && appHostname !== undefined
+        ? { domain: appHostname }
+        : {}),
+    });
     const publicSite = yield* publicSiteResource(stage, config.frontends, dev);
+    const zoneSecurity =
+      edgeConfigured && appHostname !== undefined
+        ? yield* zoneSecurityResources(stage, config.edge, appHostname)
+        : undefined;
     return {
       stage: stageName,
       assets,
@@ -93,6 +140,8 @@ export const meltiplyResources = (config: MeltiplyStackConfig, verifyRoles: Veri
       apiWorker,
       frontendApp,
       publicSite,
+      operatorAccess,
+      zoneSecurity,
     };
   });
 

@@ -92,7 +92,10 @@ until the protection rules are in place (see
    worker secrets.
 
 Bootstrap the Alchemy state store once per account before the first
-staging plan, from a trusted operator checkout:
+staging plan, from a trusted operator checkout. The token is the operator's
+own Cloudflare API token from the operator vault, with account-level
+permission to create the state store; it is never the minted GitHub
+environment token and never committed:
 
 ```sh
 CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true \
@@ -100,6 +103,13 @@ CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true \
 ```
 
 ## Step 0: Freeze and record the starting point
+
+Name the two people before anything runs; the same person must not hold
+both roles:
+
+- Driver (the single operator for the whole window): \_\_\_\_
+- Plan-digest reviewer (reviews the saved plan artifact and digest before
+  Step 4): \_\_\_\_
 
 1. Announce the window. Stop Terraform applies and Wrangler deploys for
    staging.
@@ -136,6 +146,8 @@ the plan, state outputs, and the Cloudflare API, record:
   `managed_waf_ruleset_id`.
 - Bucket jurisdiction, location, and CORS origins.
 - The two Hyperdrive configuration IDs from Terraform outputs.
+- Both Durable Object namespace ids (`OAuthStateCoordinator`,
+  `MediaProcessorContainer`).
 - Access application id, AUD, policy id, and tags (`common_tags`).
 - Per-queue `deliveryPaused` and the per-workload consumer settings.
 - Deployed Worker versions for `meltiply-api`, `meltiply-automation`,
@@ -264,11 +276,13 @@ flag, WAF ruleset id, bucket jurisdiction/location, Hyperdrive ids).
 
 Prefer the protected release workflow so the reviewed plan digest binds
 the deployment: dispatch `Alchemy release` with `environment: staging`,
-`deployment_mode: bootstrap`, `adopt_existing: true`, and percentages
-5, 25, 50, then 100. `adopt_existing` is a per-dispatch input, so set it
-`true` on every dispatch of this cutover, including each percentage step;
-a dispatch without it plans and deploys as an ordinary release against
-unowned resources. Each step revalidates the plan digest, keeps queue
+`deployment_mode: bootstrap`, and percentages 5, 25, 50, then 100. Set
+`adopt_existing: true` only on the first percentage dispatch (5%): that
+dispatch adopts the existing resources and writes Alchemy state, and its
+plan and revalidation steps run the zero-replacement gate. Later
+percentage dispatches omit the flag and deploy as ordinary releases
+against resources Alchemy now owns; never repeat `--adopt` after a
+successful first apply. Each step revalidates the plan digest, keeps queue
 delivery paused below 100 percent, and attaches consumers and custom
 domains. Equivalent operator CLI, with the Step 2 environment exported:
 
@@ -283,23 +297,45 @@ Step 7.
 
 ## Step 5: No-loss verification
 
-Compare against the Step 1 record while delivery is still paused:
+First, while delivery is still paused, compare against the Step 1 record.
+Do not unpause delivery early to make a check pass: the paused comparisons
+below are the comparable baseline, and the queue-driven checks come after
+them in the second group.
 
 - [ ] Queue message counts are unchanged per queue; each DLQ still has
       exactly one `http_pull` consumer.
 - [ ] `OAuthStateCoordinator` still answers through the API (session and
       OAuth state checks pass) and the automation Worker still hosts
       `MediaProcessorContainer` under the same migration history.
+- [ ] Both Durable Object namespace ids (`OAuthStateCoordinator`,
+      `MediaProcessorContainer`) are byte-identical to the Step 1 record,
+      not just reachable under the same class names.
 - [ ] Workflow instances that were running for `meltiply-reply-staging`
       are still listed with the same identities.
 - [ ] R2 object count matches and the sampled object checksum is
-      unchanged; bucket CORS and lifecycle rule IDs are unchanged.
+      unchanged; bucket CORS and lifecycle rule IDs are unchanged. A probe
+      object round-trips through signed PUT and signed GET with the same
+      checksum, and a CORS preflight from the app origin succeeds; delete
+      the probe object afterwards.
+- [ ] The auth JWKS endpoint serves the signing keys, and a session issued
+      after the cutover verifies against them.
 - [ ] Alchemy returns the same Hyperdrive configuration IDs as the
       Terraform outputs recorded in Step 1.
 - [ ] `staging.meltiply.com` serves over TLS, the rate-limit ruleset is
       present, managed WAF (when configured) executes, and an operator
       Access sign-in succeeds.
 - [ ] Deployed Worker versions are recorded for rollback.
+
+Only after the 100 percent dispatch completes and unpauses delivery, run
+the queue-driven checks (workflow instances are created by the replies
+queue dispatcher and media jobs arrive via the asset-processing queue
+consumer, so neither can start while delivery is paused):
+
+- [ ] A newly started workflow instance runs to completion.
+- [ ] A media-processing job submitted to `MediaProcessorContainer`
+      completes through the container runtime.
+- [ ] A publish-to-queue-to-worker round trip completes for one workload,
+      and the DLQ pull consumer still lists messages without error.
 
 ## Step 6: Smoke and release acceptance
 
@@ -318,8 +354,12 @@ Compare against the Step 1 record while delivery is still paused:
 2. Move the state backup, plan JSON, and checksum into protected,
    encrypted archival storage with the retention period from the release
    record. Keep the snapshot until the production cutover is complete.
-3. Revoke the staging `TF_HTTP_*` credentials and confirm no automated job
-   applies the staging installation any more.
+3. Confirm the `TF_HTTP_*` credentials are scoped to staging only (the
+   backend config's workspace/prefix and the vault entry name) before
+   revoking them. If the pair is shared with production, issue
+   staging-only credentials and revoke those instead of the shared pair.
+   Then revoke and confirm no automated job applies the staging
+   installation any more.
 4. Record in the release evidence: "staging Terraform state archived and
    no longer applied", with the archive location and checksum.
 

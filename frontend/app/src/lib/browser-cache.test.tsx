@@ -12,6 +12,7 @@ import { contractSuccessBody } from "@/test/contract-fixtures";
 import type {
   AnalyticsDashboard,
   AnalyticsPostsResponse,
+  Distribution,
   PlatformAccountsResponse,
   Post,
   CalendarEvent,
@@ -19,6 +20,9 @@ import type {
 import {
   useAnalyticsDashboard,
   invalidateQueryKeys,
+  isDueScheduled,
+  postHasDueWork,
+  progressRefetchInterval,
   queryKeys,
   useAnalyticsPosts,
   useCalendar,
@@ -759,5 +763,157 @@ describe("private browser read cache", () => {
       expect(view.result.current.data?.[0]?.distributions[0]?.status).toBe("published");
       expect(view.result.current.error).toBeNull();
     });
+  });
+});
+
+describe("progress polling decision (pure functions)", () => {
+  const now = Date.parse("2026-01-15T00:00:00.000Z");
+  const pastDue = "2026-01-14T00:00:00.000Z";
+  const futureDue = "2026-01-16T00:00:00.000Z";
+  const postFixture = contractSuccessBody<Post>("getPost");
+  const distributionFixture = contractSuccessBody<Distribution>("getDistribution");
+
+  function makePost(status: Distribution["status"], scheduledAt: string | null = null): Post {
+    return {
+      ...postFixture,
+      id: "pure-post",
+      distributions: [
+        { ...distributionFixture, post_id: "pure-post", status, scheduled_at: scheduledAt },
+      ],
+    };
+  }
+
+  function makeDistribution(
+    status: Distribution["status"],
+    scheduledAt: string | null = null,
+  ): Distribution {
+    return { ...distributionFixture, status, scheduled_at: scheduledAt };
+  }
+
+  it("due-work predicates recognize only due scheduled work", () => {
+    expect(postHasDueWork(makePost("scheduled", pastDue), now)).toBe(true);
+    expect(postHasDueWork(makePost("scheduled", futureDue), now)).toBe(false);
+    expect(postHasDueWork(makePost("scheduled", null), now)).toBe(false);
+    expect(postHasDueWork(makePost("published", pastDue), now)).toBe(false);
+    expect(postHasDueWork(makePost("processing"), now)).toBe(false);
+    expect(isDueScheduled(makeDistribution("scheduled", pastDue), now)).toBe(true);
+    expect(isDueScheduled(makeDistribution("scheduled", futureDue), now)).toBe(false);
+    expect(isDueScheduled(makeDistribution("failed", pastDue), now)).toBe(false);
+  });
+
+  it("stops polling when the last progress result is terminal for every tracked id", () => {
+    const pureClient = new QueryClient();
+    const interval = progressRefetchInterval<Post>({
+      queryClient: pureClient,
+      collectionKey: queryKeys.posts(),
+      trackedIds: ["pure-post"],
+      hasDueWork: (post) => postHasDueWork(post, now),
+    });
+    const data = { values: [makePost("published")], missing: new Set<string>(), error: null };
+    expect(interval({ state: { data, error: null, dataUpdatedAt: 1000 } })).toBe(false);
+    const distributionInterval = progressRefetchInterval<Distribution>({
+      queryClient: pureClient,
+      collectionKey: queryKeys.calendar(),
+      trackedIds: [distributionFixture.id],
+      hasDueWork: (distribution) => isDueScheduled(distribution, now),
+    });
+    expect(
+      distributionInterval({
+        state: {
+          data: {
+            values: [makeDistribution("failed")],
+            missing: new Set<string>(),
+            error: null,
+          },
+          error: null,
+          dataUpdatedAt: 1000,
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("keeps polling while work is active, due, uncovered, or failed to load", () => {
+    const pureClient = new QueryClient();
+    const interval = progressRefetchInterval<Post>({
+      queryClient: pureClient,
+      collectionKey: queryKeys.posts(),
+      trackedIds: ["pure-post"],
+      hasDueWork: (post) => postHasDueWork(post, now),
+    });
+    const withValues = (values: Post[]) => ({
+      state: {
+        data: { values, missing: new Set<string>(), error: null },
+        error: null,
+        dataUpdatedAt: 1000,
+      },
+    });
+    expect(interval(withValues([makePost("processing")]))).toBe(10_000);
+    expect(interval(withValues([makePost("scheduled", pastDue)]))).toBe(10_000);
+    expect(interval(withValues([]))).toBe(10_000);
+    expect(
+      interval({
+        state: {
+          data: { values: [], missing: new Set<string>(), error: new Error("progress failed") },
+          error: null,
+          dataUpdatedAt: 1000,
+        },
+      }),
+    ).toBe(10_000);
+    expect(interval({ state: { data: undefined, error: null, dataUpdatedAt: 1000 } })).toBe(10_000);
+    expect(
+      interval({ state: { data: undefined, error: new Error("query failed"), dataUpdatedAt: 0 } }),
+    ).toBe(10_000);
+  });
+
+  it("stops for future scheduled work and for ids reported missing", () => {
+    const pureClient = new QueryClient();
+    const interval = progressRefetchInterval<Post>({
+      queryClient: pureClient,
+      collectionKey: queryKeys.posts(),
+      trackedIds: ["pure-post"],
+      hasDueWork: (post) => postHasDueWork(post, now),
+    });
+    expect(
+      interval({
+        state: {
+          data: {
+            values: [makePost("scheduled", futureDue)],
+            missing: new Set<string>(),
+            error: null,
+          },
+          error: null,
+          dataUpdatedAt: 1000,
+        },
+      }),
+    ).toBe(false);
+    expect(
+      interval({
+        state: {
+          data: { values: [], missing: new Set(["pure-post"]), error: null },
+          error: null,
+          dataUpdatedAt: 1000,
+        },
+      }),
+    ).toBe(false);
+  });
+
+  it("resumes polling when the collection refreshes after a terminal progress result", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(2000);
+    const pureClient = new QueryClient();
+    const collectionKey = queryKeys.posts();
+    pureClient.setQueryData(collectionKey, { refreshed: true });
+    const interval = progressRefetchInterval<Post>({
+      queryClient: pureClient,
+      collectionKey,
+      trackedIds: ["pure-post"],
+      hasDueWork: (post) => postHasDueWork(post, now),
+    });
+    const data = { values: [makePost("published")], missing: new Set<string>(), error: null };
+    // Collection (t=2000) is newer than the progress result (t=1000): a
+    // retry may have put the post back in flight, so polling resumes.
+    expect(interval({ state: { data, error: null, dataUpdatedAt: 1000 } })).toBe(10_000);
+    // Progress result at the same instant as the collection: settled.
+    expect(interval({ state: { data, error: null, dataUpdatedAt: 2000 } })).toBe(false);
   });
 });

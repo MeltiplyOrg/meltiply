@@ -26,6 +26,17 @@ test("docs link checker accepts resolvable file links and ignores external or an
   }
 });
 
+test("docs link checker ignores build output under dist", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "docs-links-"));
+  try {
+    await mkdir(path.join(root, "dist", "docs"), { recursive: true });
+    await writeFile(path.join(root, "dist", "docs", "built.md"), "[site root](/docs/missing)\n");
+    assert.deepEqual(checkDocsLinks(root), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("docs link checker reports broken relative links with file and line", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "docs-links-"));
   try {

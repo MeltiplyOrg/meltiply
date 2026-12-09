@@ -175,6 +175,50 @@ function mapTarget(row: TargetRow): Schemas["PostTarget"] {
   };
 }
 
+type DistributionAnalyticsRow = Parameters<typeof mapDistribution>[0] & {
+  analytics_comments: number | string | null;
+  analytics_distribution_id: string | null;
+  analytics_impressions: number | string | null;
+  analytics_likes: number | string | null;
+  analytics_reach: number | string | null;
+  analytics_shares: number | string | null;
+  analytics_views: number | string | null;
+};
+
+function addPostAnalytics(collections: PostCollections, rows: readonly PostAnalyticsRow[]): void {
+  for (const row of rows) {
+    const analytics: Schemas["PostAnalytics"] = {
+      likes: Number(row.likes),
+      comments: Number(row.comments),
+      shares: Number(row.shares),
+      saves: null,
+      clicks: null,
+      views: Number(row.views),
+      impressions: Number(row.impressions),
+      reach: Number(row.reach),
+    };
+    const channelRows = collections.analyticsByDistribution.get(row.post_id) ?? [];
+    channelRows.push({
+      analytics,
+      distribution_id: row.distribution_id,
+      platform: row.platform,
+    });
+    collections.analyticsByDistribution.set(row.post_id, channelRows);
+
+    const totals = collections.analytics.get(row.post_id);
+    collections.analytics.set(row.post_id, {
+      likes: (totals?.likes ?? 0) + (analytics.likes ?? 0),
+      comments: (totals?.comments ?? 0) + (analytics.comments ?? 0),
+      shares: (totals?.shares ?? 0) + (analytics.shares ?? 0),
+      saves: null,
+      clicks: null,
+      views: (totals?.views ?? 0) + (analytics.views ?? 0),
+      impressions: (totals?.impressions ?? 0) + (analytics.impressions ?? 0),
+      reach: (totals?.reach ?? 0) + (analytics.reach ?? 0),
+    });
+  }
+}
+
 interface PostCollectionPreloads {
   attachments?: Map<string, Schemas["PostAttachment"][]>;
   distributions?: Map<string, Schemas["Distribution"][]>;
@@ -231,75 +275,87 @@ function loadPostCollectionsEffect(
         collections.targets.set(postId, bucket);
       }
     }
+    let analyticsLoaded = false;
     if (!preloads.distributions) {
-      const distributionRows = yield* client.query<Parameters<typeof mapDistribution>[0]>(
+      const distributionRows = yield* client.query<DistributionAnalyticsRow>(
         `SELECT ${distributionColumns},
-                ${publicationSnapshotColumn}
+                ${publicationSnapshotColumn},
+                snapshot.distribution_id AS analytics_distribution_id,
+                snapshot.likes AS analytics_likes,
+                snapshot.comments AS analytics_comments,
+                snapshot.shares AS analytics_shares,
+                snapshot.views AS analytics_views,
+                snapshot.impressions AS analytics_impressions,
+                snapshot.reach AS analytics_reach
            FROM distributions
+           LEFT JOIN LATERAL (
+             SELECT distribution_id, likes, comments, shares, views, impressions, reach
+               FROM analytics_snapshots
+              WHERE distribution_id = distributions.id
+                AND distributions.status = 'published'
+              ORDER BY snapshot_at DESC, id DESC
+              LIMIT 1
+           ) snapshot ON true
           WHERE post_id = ANY($1::uuid[])
           ORDER BY post_id, event_at DESC, id DESC`,
         [postIds],
       );
+      const analyticsEntries: PostAnalyticsRow[] = [];
       for (const row of distributionRows.rows) {
         const bucket = collections.distributions.get(row.post_id) ?? [];
         bucket.push(mapDistribution(row));
         collections.distributions.set(row.post_id, bucket);
+        if (typeof row.analytics_distribution_id === "string") {
+          analyticsEntries.push({
+            post_id: row.post_id,
+            distribution_id: row.analytics_distribution_id,
+            platform: row.platform,
+            likes: row.analytics_likes ?? 0,
+            comments: row.analytics_comments ?? 0,
+            shares: row.analytics_shares ?? 0,
+            views: row.analytics_views ?? 0,
+            impressions: row.analytics_impressions ?? 0,
+            reach: row.analytics_reach ?? 0,
+          });
+        }
       }
+      analyticsEntries.sort((a, b) => {
+        if (a.post_id !== b.post_id) return a.post_id < b.post_id ? -1 : 1;
+        if (a.platform !== b.platform) return a.platform < b.platform ? -1 : 1;
+        if (a.distribution_id !== b.distribution_id) {
+          return a.distribution_id < b.distribution_id ? -1 : 1;
+        }
+        return 0;
+      });
+      addPostAnalytics(collections, analyticsEntries);
+      analyticsLoaded = true;
     }
-    let hasPublishedDistribution = false;
-    for (const distributions of collections.distributions.values()) {
-      if (distributions.some((row) => row.status === "published")) {
-        hasPublishedDistribution = true;
-        break;
+    if (!analyticsLoaded) {
+      let hasPublishedDistribution = false;
+      for (const distributions of collections.distributions.values()) {
+        if (distributions.some((row) => row.status === "published")) {
+          hasPublishedDistribution = true;
+          break;
+        }
       }
-    }
-    if (hasPublishedDistribution) {
-      const analyticsRows = yield* client.query<PostAnalyticsRow>(
-        `SELECT d.post_id, d.id AS distribution_id, d.platform,
-                snapshot.likes, snapshot.comments, snapshot.shares,
-                snapshot.views, snapshot.impressions, snapshot.reach
-           FROM distributions d
-           JOIN LATERAL (
-             SELECT likes, comments, shares, views, impressions, reach
-               FROM analytics_snapshots
-              WHERE distribution_id = d.id
-              ORDER BY snapshot_at DESC, id DESC
-              LIMIT 1
-           ) snapshot ON true
-          WHERE d.post_id = ANY($1::uuid[]) AND d.status = 'published'
-          ORDER BY d.post_id, d.platform, d.id`,
-        [postIds],
-      );
-      for (const row of analyticsRows.rows) {
-        const analytics: Schemas["PostAnalytics"] = {
-          likes: Number(row.likes),
-          comments: Number(row.comments),
-          shares: Number(row.shares),
-          saves: null,
-          clicks: null,
-          views: Number(row.views),
-          impressions: Number(row.impressions),
-          reach: Number(row.reach),
-        };
-        const channelRows = collections.analyticsByDistribution.get(row.post_id) ?? [];
-        channelRows.push({
-          analytics,
-          distribution_id: row.distribution_id,
-          platform: row.platform,
-        });
-        collections.analyticsByDistribution.set(row.post_id, channelRows);
-
-        const totals = collections.analytics.get(row.post_id);
-        collections.analytics.set(row.post_id, {
-          likes: (totals?.likes ?? 0) + (analytics.likes ?? 0),
-          comments: (totals?.comments ?? 0) + (analytics.comments ?? 0),
-          shares: (totals?.shares ?? 0) + (analytics.shares ?? 0),
-          saves: null,
-          clicks: null,
-          views: (totals?.views ?? 0) + (analytics.views ?? 0),
-          impressions: (totals?.impressions ?? 0) + (analytics.impressions ?? 0),
-          reach: (totals?.reach ?? 0) + (analytics.reach ?? 0),
-        });
+      if (hasPublishedDistribution) {
+        const analyticsRows = yield* client.query<PostAnalyticsRow>(
+          `SELECT d.post_id, d.id AS distribution_id, d.platform,
+                  snapshot.likes, snapshot.comments, snapshot.shares,
+                  snapshot.views, snapshot.impressions, snapshot.reach
+             FROM distributions d
+             JOIN LATERAL (
+               SELECT likes, comments, shares, views, impressions, reach
+                 FROM analytics_snapshots
+                WHERE distribution_id = d.id
+                ORDER BY snapshot_at DESC, id DESC
+                LIMIT 1
+             ) snapshot ON true
+            WHERE d.post_id = ANY($1::uuid[]) AND d.status = 'published'
+            ORDER BY d.post_id, d.platform, d.id`,
+          [postIds],
+        );
+        addPostAnalytics(collections, analyticsRows.rows);
       }
     }
     return collections;

@@ -114,13 +114,9 @@ function wrapTransactionClient(client: TransactionClient): EffectTransactionClie
   };
 }
 
-/**
- * Runs `operation` inside BEGIN/COMMIT on one pooled client, rolling back on failure. The client
- * is destroyed instead of reused when the rollback or the commit fails, since its session state is
- * then unknown.
- */
-export function withTransactionEffect<A, E, R>(
+function runInTransactionEffect<A, E, R>(
   pool: TransactionPool,
+  beginStatement: string,
   operation: (client: EffectTransactionClient) => Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E | DatabaseError, R> {
   return Effect.suspend(() => {
@@ -137,7 +133,9 @@ export function withTransactionEffect<A, E, R>(
     return Effect.acquireUseRelease(
       databaseCall("Failed to acquire database connection", () => pool.connect()),
       (client) =>
-        databaseCall("Failed to begin database transaction", () => client.query("BEGIN")).pipe(
+        databaseCall("Failed to begin database transaction", () =>
+          client.query(beginStatement),
+        ).pipe(
           Effect.andThen(() => operation(wrapTransactionClient(client))),
           Effect.onError(() => rollback(client)),
           Effect.tap(() =>
@@ -152,8 +150,31 @@ export function withTransactionEffect<A, E, R>(
 }
 
 /**
+ * Runs `operation` inside BEGIN/COMMIT on one pooled client, rolling back on failure. The client
+ * is destroyed instead of reused when the rollback or the commit fails, since its session state is
+ * then unknown.
+ */
+export function withTransactionEffect<A, E, R>(
+  pool: TransactionPool,
+  operation: (client: EffectTransactionClient) => Effect.Effect<A, E, R>,
+): Effect.Effect<A, E | DatabaseError, R> {
+  return runInTransactionEffect(pool, "BEGIN", operation);
+}
+
+function authenticatedBeginStatement(serializedClaims: string, timeoutMs: number): string {
+  let tag = "$meltiply$";
+  while (serializedClaims.includes(tag)) {
+    tag = `_${tag}_`;
+  }
+  return `BEGIN; SELECT set_config('request.jwt.claims', ${tag}${serializedClaims}${tag}, true), set_config('statement_timeout', '${timeoutMs}', true)`;
+}
+
+/**
  * `withTransactionEffect` with `request.jwt.claims` and `statement_timeout` (default 10 s) set
- * transaction-locally so PostgreSQL row-level security sees the tenant.
+ * transaction-locally so PostgreSQL row-level security sees the tenant. BEGIN and both
+ * transaction-local settings travel in one round trip as a single multi-statement simple query;
+ * the claims JSON is dollar-quoted with a tag proven absent from the payload, so quotes and
+ * backslashes in claim values need no escaping.
  */
 export function withAuthenticatedTransactionEffect<A, E, R>(
   pool: TransactionPool,
@@ -175,13 +196,10 @@ export function withAuthenticatedTransactionEffect<A, E, R>(
       new InvalidRequestError({ message: "statementTimeoutMs must be a positive safe integer" }),
     );
   }
-  return withTransactionEffect(pool, (client) =>
-    client
-      .query(
-        "SELECT set_config('request.jwt.claims', $1, true), set_config('statement_timeout', $2, true)",
-        [serializedClaims, String(timeoutMs)],
-      )
-      .pipe(Effect.andThen(() => operation(client))),
+  return runInTransactionEffect(
+    pool,
+    authenticatedBeginStatement(serializedClaims, timeoutMs),
+    operation,
   );
 }
 

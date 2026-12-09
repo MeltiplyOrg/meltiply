@@ -11,13 +11,43 @@ import {
 } from "./performance-harness";
 import { signIn, waitForWorkspace } from "./workspace-session";
 
+// Budget placement follows what each journey can actually observe (both
+// traps fired in hosted CI at the previous head): lcpMs only on journeys
+// that start with a fresh page load (LCP entries are delivered once per
+// load, so a continuation journey like coldSignIn reads lcpMs 0), and
+// inpMs only where CI proved event-timing entries are delivered before
+// the snapshot. Single-click journeys (mediaNavigation, composerOpen)
+// and CDP keyboard typing (composerTyping) can read inpMs 0 even when
+// fast, so their responsiveness stays covered by elapsedMs/longTaskMs;
+// the collector still records inpMs into the attached JSON for baselines.
 const budgets = {
-  coldSignIn: { apiMs: 9_000, cls: 0.2, elapsedMs: 18_000, longTaskMs: 4_000 },
+  coldSignIn: {
+    apiMs: 9_000,
+    cls: 0.2,
+    elapsedMs: 18_000,
+    inpMs: 500,
+    longTaskMs: 4_000,
+  },
   composerOpen: { apiMs: 2_500, cls: 0.08, elapsedMs: 4_000, longTaskMs: 1_500 },
   composerTyping: { apiMs: 500, cls: 0.02, elapsedMs: 3_000, longTaskMs: 1_000 },
   mediaNavigation: { apiMs: 3_000, cls: 0.08, elapsedMs: 5_000, longTaskMs: 1_500 },
-  signInScreen: { apiMs: 3_000, cls: 0.15, elapsedMs: 8_000, longTaskMs: 2_500 },
-  warmPosts: { apiMs: 5_000, cls: 0.06, elapsedMs: 7_000, longTaskMs: 2_000 },
+  // No inpMs budget here or on warmPosts: those journeys perform no
+  // discrete interaction, so worst-interaction stays 0 (never observed)
+  // and a budgeted inpMs would fail closed on a healthy run.
+  signInScreen: {
+    apiMs: 3_000,
+    cls: 0.15,
+    elapsedMs: 8_000,
+    lcpMs: 4_000,
+    longTaskMs: 2_500,
+  },
+  warmPosts: {
+    apiMs: 5_000,
+    cls: 0.06,
+    elapsedMs: 7_000,
+    lcpMs: 4_000,
+    longTaskMs: 2_000,
+  },
 } satisfies Record<string, JourneyBudget>;
 
 const credentials = {

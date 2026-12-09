@@ -11,11 +11,13 @@ k6_duration="${MELTIPLY_K6_DURATION:-30s}"
 k6_auth_token="${K6_AUTH_TOKEN:-}"
 prometheus_rw_url="${K6_PROMETHEUS_RW_SERVER_URL:-http://127.0.0.1:9090/api/v1/write}"
 skip_prometheus="${K6_SKIP_PROMETHEUS:-0}"
+k6_scenario="${MELTIPLY_K6_SCENARIO:-api}"
 script_path="$repo_root/scripts/cloudflare-local/k6/api-local.js"
 
 usage() {
   cat <<'EOF'
 usage: k6-run.sh [--ci] [--skip-prometheus] [--base-url URL] [--vus N] [--duration DUR]
+               [--scenario api|posts|analytics|workspace]
 
 Runs k6 against the live local Meltiply API (real Workers, no mocks).
 
@@ -24,9 +26,16 @@ Runs k6 against the live local Meltiply API (real Workers, no mocks).
   --base-url URL     API base (default http://127.0.0.1:8787)
   --vus N            Virtual users (default 5)
   --duration DUR     k6 duration (default 30s)
+  --scenario NAME    Scenario family beside api-local.js (default api):
+                       api       public liveness + auth boundary
+                       posts     post list/page2/detail hydration reads
+                       analytics summary/dashboard/posts cohort reads
+                       workspace users/me + brand profiles + platforms reads
+                     Authenticated families measure the 401 boundary without
+                     K6_AUTH_TOKEN and the real reads with it.
 
-Environment overrides: BASE_URL, MELTIPLY_K6_VUS, MELTIPLY_K6_DURATION, K6_AUTH_TOKEN,
-K6_PROMETHEUS_RW_SERVER_URL, MELTIPLY_K6_IMAGE, K6_SKIP_PROMETHEUS=1
+Environment overrides: BASE_URL, MELTIPLY_K6_VUS, MELTIPLY_K6_DURATION, MELTIPLY_K6_SCENARIO,
+K6_AUTH_TOKEN, K6_PROMETHEUS_RW_SERVER_URL, MELTIPLY_K6_IMAGE, K6_SKIP_PROMETHEUS=1
 
 Note: do not set k6's reserved K6_VUS/K6_DURATION — they override script scenarios.
 EOF
@@ -55,6 +64,10 @@ while [[ $# -gt 0 ]]; do
       k6_duration="$2"
       shift 2
       ;;
+    --scenario)
+      k6_scenario="$2"
+      shift 2
+      ;;
     -h | --help)
       usage
       exit 0
@@ -66,6 +79,18 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+case "$k6_scenario" in
+  api) k6_script_file="api-local.js" ;;
+  posts) k6_script_file="posts-local.js" ;;
+  analytics) k6_script_file="analytics-local.js" ;;
+  workspace) k6_script_file="workspace-local.js" ;;
+  *)
+    echo "unknown k6 scenario: $k6_scenario (expected api|posts|analytics|workspace)" >&2
+    exit 2
+    ;;
+esac
+script_path="$repo_root/scripts/cloudflare-local/k6/$k6_script_file"
 
 if [[ ! -f "$script_path" ]]; then
   echo "k6 script missing: $script_path" >&2
@@ -134,10 +159,10 @@ if [[ "$skip_prometheus" != "1" ]]; then
   docker_args+=(-e "K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=false")
   k6_args+=(-o experimental-prometheus-rw)
 fi
-k6_args+=(/scripts/api-local.js)
+k6_args+=(/scripts/$k6_script_file)
 
-printf 'k6 local API load: base=%s vus=%s duration=%s prometheus=%s\n' \
-  "$base_url" "$k6_vus" "$k6_duration" \
+printf 'k6 local API load: base=%s vus=%s duration=%s scenario=%s prometheus=%s\n' \
+  "$base_url" "$k6_vus" "$k6_duration" "$k6_scenario" \
   "$([[ "$skip_prometheus" == "1" ]] && echo off || echo on)"
 
 docker "${docker_args[@]}" "$k6_image" "${k6_args[@]}"

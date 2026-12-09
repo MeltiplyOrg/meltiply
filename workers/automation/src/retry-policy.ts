@@ -10,8 +10,8 @@ export interface RetryPolicy {
 
 export const QUEUE_RETRY_POLICY: RetryPolicy = {
   attemptBase: 0,
-  baseSeconds: 15,
-  jitter: "none",
+  baseSeconds: 5,
+  jitter: "quarter",
   maxSeconds: 3_600,
 };
 

@@ -49,6 +49,8 @@ export function partitionPublishBatch(env: AutomationEnv, messages: readonly Mes
   );
 }
 
+const PUBLISH_PARTITION_WORKERS = 4;
+
 export async function consumePublishPartitions(
   partitions: readonly (readonly Message<unknown>[])[],
   consume: (message: Message<unknown>) => Promise<void>,
@@ -56,7 +58,9 @@ export async function consumePublishPartitions(
   let next = 0;
   const failures: unknown[] = [];
   await Promise.all(
-    Array.from({ length: Math.min(2, partitions.length) }, async () => {
+    // Partitions are per-platform-account and independent; messages inside a
+    // partition stay serial, so per-account ordering is preserved.
+    Array.from({ length: Math.min(PUBLISH_PARTITION_WORKERS, partitions.length) }, async () => {
       for (;;) {
         const partition = partitions[next++];
         if (!partition) return;

@@ -186,7 +186,7 @@ describe("application routes", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/posts"));
     expect(router.state.location.pathname).not.toBe("/sign-in");
-    expect(sessionReads).toBeGreaterThan(0);
+    await waitFor(() => expect(sessionReads).toBeGreaterThan(0));
   });
 
   it("clears user A private cache when signing in as user B through a fresh auth boundary", async () => {

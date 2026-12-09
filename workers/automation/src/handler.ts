@@ -2,14 +2,13 @@ import { configureJobLogging } from "./effect/index";
 import type { AutomationEnv } from "./env";
 import {
   runDirectProgram,
-  runOutboxRelayProgram,
   type AutomationDependencies,
   type WaitUntilExecutionContext,
 } from "./handler-support";
 import { createQueueHandler } from "./queue-handler";
 import { createScheduledHandler } from "./scheduled-handler";
 
-export { runDirectProgram, runOutboxRelayProgram, type AutomationDependencies };
+export { runDirectProgram, type AutomationDependencies };
 
 export interface AutomationHandler extends ExportedHandler<AutomationEnv, unknown> {
   fetch: (

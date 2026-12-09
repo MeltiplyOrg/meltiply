@@ -131,6 +131,13 @@ export default {
       },
     },
     {
+      files: ["scripts/selfhost/build.mjs"],
+      rules: {
+        "effecttsgo/any-unknown-in-error-context": "off",
+        "effecttsgo/unstable-api-usage": "off",
+      },
+    },
+    {
       files: ["scripts/selfhost/alchemy-spike/**"],
       rules: {
         "effecttsgo/any-unknown-in-error-context": "off",

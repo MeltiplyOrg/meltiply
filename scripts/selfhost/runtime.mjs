@@ -4,12 +4,26 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 const oauthState = { className: "OAuthStateCoordinator", useSQLite: true };
 const replyWorkflow = { name: "meltiply-reply-selfhost", className: "ReplyWorkflow" };
 
+export function alchemyModuleFiles(dist, name, built) {
+  const directory = resolve(dist, name);
+  const emitted = new Set(built.files.map((file) => file.path));
+  if (!emitted.has(built.entry)) throw new Error(`Missing ${name} Alchemy entry ${built.entry}`);
+  const chunks = built.files
+    .map((file) => file.path)
+    .filter((path) => path !== built.entry && path.endsWith(".js"))
+    .sort();
+  return [built.entry, ...chunks].map((path) => ({
+    type: "ESModule",
+    path: resolve(directory, path),
+  }));
+}
+
 function worker({ dist, metadata, workerBindings }, name) {
   const built = metadata[name];
   return {
     name,
-    modules: true,
-    scriptPath: resolve(dist, name, built.entry),
+    modulesRoot: resolve(dist, name),
+    modules: alchemyModuleFiles(dist, name, built),
     compatibilityDate: built.compatibilityDate,
     compatibilityFlags: built.compatibilityFlags,
     bindings: workerBindings(name),

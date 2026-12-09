@@ -11,7 +11,7 @@ FROM node:24.18.0-bookworm-slim AS build
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git && rm -rf /var/lib/apt/lists/*
 WORKDIR /source
-ENV WRANGLER_SEND_METRICS=false CI=true
+ENV CI=true
 ARG REPORTING_POSTHOG_PROJECT_TOKEN=""
 ARG REPORTING_POSTHOG_HOST=""
 COPY package.json bun.lock bunfig.toml ./
@@ -43,7 +43,7 @@ FROM runtime-dependencies AS runtime
 COPY --from=build /source/dist/selfhost ./dist/selfhost
 COPY scripts/selfhost/server.mjs scripts/selfhost/runtime.mjs scripts/selfhost/control.mjs scripts/selfhost/admin.mjs scripts/selfhost/jobs.mjs scripts/selfhost/configure.mjs scripts/selfhost/r2-s3-proxy.mjs scripts/selfhost/reporting.mjs scripts/selfhost/workflow-recovery.mjs ./scripts/selfhost/
 COPY LICENSE* THIRD_PARTY_NOTICES.md ./
-RUN mkdir /data && chown node:node /data
+RUN chmod -R a+rX dist/selfhost scripts/selfhost && mkdir /data && chown node:node /data
 USER node
 EXPOSE 8080
 CMD ["node", "scripts/selfhost/server.mjs"]

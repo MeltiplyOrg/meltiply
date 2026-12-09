@@ -1,6 +1,11 @@
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { z } from "zod";
-import { AutomationEntrypoint } from "../../workers/automation/src/index";
+import {
+  relayOutboxDirect,
+  requestCommentsSyncDirect,
+} from "../../workers/automation/src/direct-methods";
+import type { AutomationEnv } from "../../workers/automation/src/env";
+import { createAutomationHandler } from "../../workers/automation/src/handler";
 import type {
   NativeProcessorJob,
   MediaProcessorRpcOutcome,
@@ -28,7 +33,17 @@ type Delivery = {
   attempts: number;
 };
 
-export default class SelfhostAutomation extends AutomationEntrypoint {
+export default class SelfhostAutomation extends WorkerEntrypoint<AutomationEnv> {
+  readonly #handler = createAutomationHandler();
+
+  relayOutbox() {
+    return relayOutboxDirect(this.env);
+  }
+
+  requestCommentsSync(organizationId: string, distributionId: string | null) {
+    return requestCommentsSyncDirect(this.env, organizationId, distributionId);
+  }
+
   async fetch(request: Request) {
     if (request.method !== "POST") return new Response(null, { status: 404 });
     const payload: unknown = await request.json();
@@ -100,17 +115,21 @@ export default class SelfhostAutomation extends AutomationEntrypoint {
     }));
     let outcome = "ok";
     try {
-      await this.queue({
-        queue,
-        messages,
-        metadata: { metrics },
-        ackAll: () => {
-          if (!retryBatch.retry) ackAll = true;
+      await this.#handler.queue(
+        {
+          queue,
+          messages,
+          metadata: { metrics },
+          ackAll: () => {
+            if (!retryBatch.retry) ackAll = true;
+          },
+          retryAll: (options?: { delaySeconds?: number }) => {
+            if (!ackAll) retryBatch = { retry: true, ...options };
+          },
         },
-        retryAll: (options?: { delaySeconds?: number }) => {
-          if (!ackAll) retryBatch = { retry: true, ...options };
-        },
-      });
+        { ...this.env },
+        this.ctx,
+      );
     } catch {
       outcome = "exception";
     }
@@ -123,13 +142,17 @@ export default class SelfhostAutomation extends AutomationEntrypoint {
   async runScheduled(cron: string, scheduledTime: number) {
     let retry = true;
     try {
-      await this.scheduled({
-        cron,
-        scheduledTime,
-        noRetry() {
-          retry = false;
+      await this.#handler.scheduled(
+        {
+          cron,
+          scheduledTime,
+          noRetry() {
+            retry = false;
+          },
         },
-      });
+        { ...this.env },
+        this.ctx,
+      );
       return { outcome: "ok" };
     } catch {
       return { outcome: retry ? "exception" : "ok" };

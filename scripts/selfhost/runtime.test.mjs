@@ -57,3 +57,45 @@ test("the OAuth connection smoke loads the state bundle Wrangler emits", async (
     `oauth-connection-check.ts must load ${expected}`,
   );
 });
+
+test("the runtime loads every Alchemy bundle chunk with the entry first", async () => {
+  const { alchemyModuleFiles } = await import("./runtime.mjs");
+  const modules = alchemyModuleFiles("/dist/selfhost", "api", {
+    entry: "api.js",
+    files: [
+      { path: "api.js" },
+      { path: "z-chunk.js" },
+      { path: "api.js.map" },
+      { path: "a-chunk.js" },
+    ],
+  });
+  assert.deepEqual(modules, [
+    { type: "ESModule", path: "/dist/selfhost/api/api.js" },
+    { type: "ESModule", path: "/dist/selfhost/api/a-chunk.js" },
+    { type: "ESModule", path: "/dist/selfhost/api/z-chunk.js" },
+  ]);
+  assert.throws(
+    () => alchemyModuleFiles("/dist/selfhost", "api", { entry: "missing.js", files: [] }),
+    /Missing api Alchemy entry/,
+  );
+});
+
+test("the self-host image uses Alchemy Rolldown artifacts instead of Wrangler dry-runs", async () => {
+  const build = await read("scripts/selfhost/build.mjs");
+  assert.match(build, /@alchemy\.run\/cloudflare\/Workers\/Sources\/Rolldown/);
+  assert.match(build, /entry: \{ kind: "external" \}/);
+  assert.match(build, /files\.push\(\{ path: file\.path, bytes:/);
+  assert.doesNotMatch(build, /wrangler deploy|--dry-run|spawnSync/);
+
+  const runtime = await read("scripts/selfhost/runtime.mjs");
+  assert.match(runtime, /modulesRoot: resolve\(dist, name\)/);
+  assert.match(runtime, /modules: alchemyModuleFiles\(dist, name, built\)/);
+  assert.doesNotMatch(runtime, /scriptPath: resolve\(dist, name/);
+});
+
+test("the self-host automation adapter composes the shared application handler", async () => {
+  const source = await read("scripts/selfhost/automation.ts");
+  assert.match(source, /createAutomationHandler\(\)/);
+  assert.match(source, /extends WorkerEntrypoint<AutomationEnv>/);
+  assert.doesNotMatch(source, /extends AutomationEntrypoint/);
+});

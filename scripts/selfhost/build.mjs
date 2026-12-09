@@ -1,6 +1,10 @@
-import { mkdir, readFile, writeFile, rm, cp } from "node:fs/promises";
-import { basename, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as NodePath from "@effect/platform-node/NodePath";
+import { WorkerBundle } from "@alchemy.run/cloudflare/Workers/Sources/Rolldown";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { parseJsonc } from "../lib/jsonc.mjs";
 import {
   workloadBindingNames,
@@ -30,6 +34,40 @@ for (const producer of automation.queues.producers) {
 }
 await writeFile(resolve(output, "queues.json"), JSON.stringify(queues));
 
+const platform = Layer.merge(NodeFileSystem.layer, NodePath.layer);
+const stack = { name: "meltiply-selfhost", stage: "selfhost" };
+const contentBytes = (content) =>
+  ArrayBuffer.isView(content) ? content.byteLength : Buffer.byteLength(content, "utf8");
+
+async function buildWorker(name, entry, compatibility) {
+  const program = Effect.gen(function* () {
+    const bundler = yield* WorkerBundle;
+    return yield* bundler.build({
+      id: `Selfhost${name[0].toUpperCase()}${name.slice(1)}`,
+      main: resolve(root, entry),
+      compatibility,
+      entry: { kind: "external" },
+      stack,
+      extraOptions: undefined,
+    });
+  });
+  const bundle = await Effect.runPromise(Effect.provide(program, platform));
+  if (!bundle.files[0]?.path.endsWith(".js"))
+    throw new Error(`Alchemy emitted no JavaScript entry for ${name}`);
+  const directory = resolve(output, name);
+  await mkdir(directory, { recursive: true });
+  const files = [];
+  for (const file of bundle.files) {
+    if (file.path.startsWith("/") || file.path.split("/").includes(".."))
+      throw new Error(`Unsafe Alchemy bundle path for ${name}: ${file.path}`);
+    const target = resolve(directory, file.path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, file.content);
+    files.push({ path: file.path, bytes: contentBytes(file.content), hash: file.hash });
+  }
+  return { bundle, files };
+}
+
 const metadata = {};
 for (const [name, entry] of Object.entries({
   api: "scripts/selfhost/api.ts",
@@ -44,42 +82,18 @@ for (const [name, entry] of Object.entries({
       ? "frontend/app/wrangler.jsonc"
       : `workers/${["bindings", "diagnostics"].includes(name) ? "automation" : name}/wrangler.jsonc`;
   const source = parseJsonc(await readFile(resolve(root, sourcePath), "utf8"));
-  metadata[name] = {
-    entry: `${basename(entry, ".ts")}.js`,
-    compatibilityDate: source.compatibility_date,
-    compatibilityFlags: source.compatibility_flags ?? [],
+  const compatibility = {
+    date: source.compatibility_date,
+    flags: source.compatibility_flags ?? [],
   };
-  const configPath = resolve(output, `${name}.json`);
-  await writeFile(
-    configPath,
-    JSON.stringify({
-      name: `meltiply-selfhost-${name}`,
-      main: resolve(root, entry),
-      compatibility_date: source.compatibility_date,
-      compatibility_flags: source.compatibility_flags ?? [],
-    }),
-  );
-  try {
-    const result = spawnSync(
-      "bun",
-      [
-        "x",
-        "--no-install",
-        "wrangler",
-        "deploy",
-        "--config",
-        configPath,
-        "--dry-run",
-        "--minify",
-        "--outdir",
-        resolve(output, name),
-      ],
-      { cwd: root, stdio: "inherit", env: { ...process.env, WRANGLER_SEND_METRICS: "false" } },
-    );
-    if (result.status !== 0) throw new Error(`Worker build failed: ${name}`);
-  } finally {
-    await rm(configPath);
-  }
+  const { bundle, files } = await buildWorker(name, entry, compatibility);
+  metadata[name] = {
+    entry: bundle.files[0].path,
+    compatibilityDate: compatibility.date,
+    compatibilityFlags: compatibility.flags,
+    files,
+    hash: bundle.hash,
+  };
 }
 await writeFile(resolve(output, "metadata.json"), JSON.stringify(metadata));
 await writeFile(

@@ -8,13 +8,16 @@ Managed Workers use their own protected release/backend and Cloudflare services.
 This guide instead describes Compose's separate `ENVIRONMENT=selfhost` runtime,
 local binding persistence, and SMTP; it does not deploy a managed staging stack.
 
-Wrangler bundles production Workers with `deploy --dry-run --minify`; Vite builds
-the production app. The public marketing/documentation site is not built or
-included in these images. The runtime image executes immutable app and Worker
-artifacts with Cloudflare's workerd through Miniflare: no Wrangler dev server,
-watcher, HMR, or source compilation runs at startup. Miniflare is the binding
-host, not the Cloudflare managed service or an availability guarantee; the
-[runtime decision](adr/0003-selfhost-worker-runtime.md) records its limits.
+Alchemy's pinned Rolldown `WorkerBundle` pipeline bundles the production
+Worker adapters into immutable artifacts; Vite builds the production app. The
+public marketing/documentation site is not built or included in these images.
+The runtime image executes those app and Worker artifacts with Cloudflare's
+workerd through Miniflare, loading every emitted JavaScript chunk explicitly:
+no Wrangler dev server, watcher, HMR, or source compilation runs at startup.
+Miniflare is the binding host, not the Cloudflare managed service or an
+availability guarantee; the [runtime decision](adr/0003-selfhost-worker-runtime.md)
+and the [Alchemy artifact decision](adr/0005-alchemy-selfhost-worker-runtime.md)
+record its limits.
 
 ## Services and differences
 

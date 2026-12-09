@@ -6,12 +6,12 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 import { registerNativeTracing } from "@meltiply/observability";
-import { Effect } from "effect";
 
-import { classifyJobError, configureJobLogging } from "./effect/index";
+import { configureJobLogging } from "./effect/index";
 import type { AutomationEnv } from "./env";
 import { isReplyWorkflowPayload, type ReplyWorkflowPayload } from "./messages";
-import { createAutomationHandler, runDirectProgram, runOutboxRelayProgram } from "./handler";
+import { relayOutboxDirect, requestCommentsSyncDirect } from "./direct-methods";
+import { createAutomationHandler } from "./handler";
 import type { OutboxRelayResult } from "./outbox";
 import {
   replyWorkflowStepConfig,
@@ -39,30 +39,12 @@ export { createAutomationHandler, runDirectProgram } from "./handler";
 export class AutomationEntrypoint extends WorkerEntrypoint<AutomationEnv> {
   readonly #handler = createAutomationHandler();
 
-  async relayOutbox(): Promise<OutboxRelayResult> {
-    const env = { ...this.env };
-    configureJobLogging(env);
-    return runDirectProgram(env, runOutboxRelayProgram(env));
+  relayOutbox(): Promise<OutboxRelayResult> {
+    return relayOutboxDirect(this.env);
   }
 
-  async requestCommentsSync(
-    organizationId: string,
-    distributionId: string | null,
-  ): Promise<number> {
-    const env = { ...this.env };
-    configureJobLogging(env);
-    const program = Effect.flatMap(
-      Effect.tryPromise({
-        catch: (cause) => classifyJobError(cause),
-        try: () => import("./provider-sync"),
-      }),
-      (module) =>
-        module.requestOnDemandCommentsSync(env, {
-          distributionId,
-          organizationId,
-        }),
-    );
-    return runDirectProgram(env, program);
+  requestCommentsSync(organizationId: string, distributionId: string | null): Promise<number> {
+    return requestCommentsSyncDirect(this.env, organizationId, distributionId);
   }
 
   fetch(request: Request) {

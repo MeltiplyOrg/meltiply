@@ -159,7 +159,7 @@ async function measure(operation: () => Promise<RouteResult>): Promise<Measureme
     ) => {
       const startedAt = performance.now();
       const kind = statementKind(text);
-      if (/^BEGIN$/i.test(text.trim())) transactionStartedAt = startedAt;
+      if (/^BEGIN\b/i.test(text.trim())) transactionStartedAt = startedAt;
       const result = await client.query<Row>(text, values);
       const completedAt = performance.now();
       queries.push({
@@ -672,7 +672,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       },
       {
         maxRows: 100,
-        maxStatements: 5,
+        maxStatements: 4,
         minRows: 100,
         name: "post list",
         run: async () => {
@@ -690,7 +690,7 @@ describeIntegration("core API PostgreSQL query budgets", () => {
       },
       {
         maxRows: 100,
-        maxStatements: 5,
+        maxStatements: 4,
         minRows: 1,
         name: "post detail",
         run: async () => {

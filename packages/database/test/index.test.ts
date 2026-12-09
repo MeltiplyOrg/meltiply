@@ -38,7 +38,7 @@ function setup() {
 const selectOne = (tx: EffectTransactionClient) =>
   tx.query("SELECT 1").pipe(Effect.map(() => "done"));
 const CLAIMS_STATEMENT =
-  "SELECT set_config('request.jwt.claims', $1, true), set_config('statement_timeout', $2, true)";
+  'BEGIN; SELECT set_config(\'request.jwt.claims\', $meltiply${"org_id":"org-test","org_role":"admin","sub":"user-test"}$meltiply$, true), set_config(\'statement_timeout\', \'10000\', true)';
 const REUSED = [false];
 const DESTROYED = [true];
 
@@ -145,7 +145,6 @@ describe("withTransactionEffect", () => {
 
 describe("withAuthenticatedTransactionEffect", () => {
   const claims = { org_id: "org-test", org_role: "admin", sub: "user-test" };
-  const serialized = '{"org_id":"org-test","org_role":"admin","sub":"user-test"}';
 
   it("tenant claims with the default timeout", async () => {
     const { client, pool } = setup();
@@ -155,8 +154,8 @@ describe("withAuthenticatedTransactionEffect", () => {
     );
 
     expect(result).toEqual("done");
-    expect(client.statements).toEqual(["BEGIN", CLAIMS_STATEMENT, "SELECT 1", "COMMIT"]);
-    expect(client.values[1]).toEqual([serialized, "10000"]);
+    expect(client.statements).toEqual([CLAIMS_STATEMENT, "SELECT 1", "COMMIT"]);
+    expect(client.values[0]).toBeUndefined();
   });
 
   it("a requested statement timeout", async () => {
@@ -166,7 +165,43 @@ describe("withAuthenticatedTransactionEffect", () => {
       withAuthenticatedTransactionEffect(pool, claims, selectOne, { statementTimeoutMs: 250 }),
     );
 
-    expect(client.values[1]).toEqual([serialized, "250"]);
+    expect(client.statements[0]).toContain("set_config('statement_timeout', '250', true)");
+  });
+
+  it("claims with quotes, backslashes, and the default dollar tag", async () => {
+    const { client, pool } = setup();
+    const hostile = { org_id: "org'$meltiply$\\test", sub: "us'er\"$meltiply$_" };
+
+    const result = await Effect.runPromise(
+      withAuthenticatedTransactionEffect(pool, hostile, selectOne),
+    );
+
+    expect(result).toEqual("done");
+    const begin = client.statements[0] ?? "";
+    expect(client.statements).toHaveLength(3);
+    expect(begin.startsWith("BEGIN; SELECT set_config('request.jwt.claims', ")).toBe(true);
+    // The payload travels verbatim inside a dollar tag that does not occur in
+    // it. The tag name (never the `$` delimiters) grows until its delimiter is
+    // absent: a tag itself cannot contain `$`.
+    const expectedPayload = JSON.stringify(hostile);
+    let name = "meltiply";
+    while (expectedPayload.includes(`$${name}$`)) name = `_${name}_`;
+    expect(name).toBe("_meltiply_");
+    expect(begin).toContain(`$${name}$${expectedPayload}$${name}$`);
+  });
+
+  it("an authenticated begin that fails rolls back", async () => {
+    const { client, pool } = setup();
+    const failure = new Error("begin failed");
+    client.failures.set(CLAIMS_STATEMENT, failure);
+
+    const error = await Effect.runPromise(
+      Effect.flip(withAuthenticatedTransactionEffect(pool, claims, selectOne)),
+    );
+
+    expect(error).toEqual(new DatabaseError({ cause: failure, message: "begin failed" }));
+    expect(client.statements).toEqual([CLAIMS_STATEMENT, "ROLLBACK"]);
+    expect(client.releases).toEqual(REUSED);
   });
 
   it("claims without a subject", async () => {

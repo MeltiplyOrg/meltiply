@@ -215,6 +215,9 @@ export function meltiplyStackConfigFromEnv(
                 .map((domain) => domain.trim()),
             }
           : {}),
+        ...(commaList(env.MELTIPLY_OPERATOR_ACCESS_TAGS).length > 0
+          ? { tags: commaList(env.MELTIPLY_OPERATOR_ACCESS_TAGS) }
+          : {}),
       },
     },
   };

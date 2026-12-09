@@ -26,6 +26,7 @@ test("release environment captures live storage and zone-security values for ado
     MELTIPLY_R2_JURISDICTION: "eu",
     MELTIPLY_R2_LOCATION_HINT: "weur",
     MELTIPLY_RATE_LIMIT_REQUESTS_PER_MINUTE: "240",
+    MELTIPLY_OPERATOR_ACCESS_TAGS: "environment:staging,service:operator",
   });
   expect(config.storage).toMatchObject({
     allowedOrigins: ["https://example.com", "https://app.example.com"],
@@ -36,6 +37,7 @@ test("release environment captures live storage and zone-security values for ado
   expect(config.edge).toMatchObject({
     protectedAppHostnames: { production: "meltiply.com", staging: "staging.meltiply.com" },
     rateLimitRequestsPerMinute: 240,
+    operatorAccess: { tags: ["environment:staging", "service:operator"] },
   });
 });
 

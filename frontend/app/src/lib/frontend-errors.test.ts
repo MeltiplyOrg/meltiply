@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { apiErrorCode, userFacingErrorMessage } from "./frontend-errors";
+import { loadLanguage } from "./i18n";
 
 const GENERIC = "An error has occurred.";
 const NO_ACCESS = "Your session no longer has access to this workspace.";
@@ -52,7 +53,8 @@ describe("userFacingErrorMessage", () => {
     expect(userFacingErrorMessage(error)).toEqual(message);
   });
 
-  it("a missing item in Spanish", () => {
+  it("a missing item in Spanish", async () => {
+    await loadLanguage("es");
     expect(userFacingErrorMessage({ status: 404 }, "es")).toEqual(
       "Ese elemento ya no está disponible.",
     );

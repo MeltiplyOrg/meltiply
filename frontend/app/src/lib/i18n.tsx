@@ -3,8 +3,10 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -13,21 +15,7 @@ import { readFunctionalStorage, writeFunctionalStorage } from "@meltiply/ui/cook
 import { isDevMode } from "@/lib/env";
 import { TranslationContext } from "@/lib/translation-context";
 
-import statusDe from "../locales/de/status.json";
 import statusEn from "../locales/en/status.json";
-import statusEs from "../locales/es/status.json";
-import statusFr from "../locales/fr/status.json";
-import statusIt from "../locales/it/status.json";
-import statusPtBR from "../locales/pt-BR/status.json";
-import statusVi from "../locales/vi/status.json";
-import statusZh from "../locales/zh/status.json";
-import uiDe from "../locales/de/ui.json";
-import uiEs from "../locales/es/ui.json";
-import uiFr from "../locales/fr/ui.json";
-import uiIt from "../locales/it/ui.json";
-import uiPtBR from "../locales/pt-BR/ui.json";
-import uiVi from "../locales/vi/ui.json";
-import uiZh from "../locales/zh/ui.json";
 import { isPseudoLocalized, pseudoLocaleEvent, pseudoLocalize } from "./pseudo-locale";
 
 const placeholderPattern = /\{(\w+)\}/g;
@@ -48,27 +36,91 @@ export type TranslationValues = Record<string, number | string>;
 
 const languageStorageKey = "meltiply.language";
 
-const uiTranslations: Record<Language, Record<string, string>> = {
-  en: {},
-  es: uiEs,
-  "pt-BR": uiPtBR,
-  fr: uiFr,
-  de: uiDe,
-  it: uiIt,
-  zh: uiZh,
-  vi: uiVi,
+type LocaleCatalog = {
+  ui: Record<string, string>;
+  status: Record<string, string>;
 };
 
-const statusTranslations: Record<Language, Record<string, string>> = {
-  en: statusEn,
-  es: statusEs,
-  "pt-BR": statusPtBR,
-  fr: statusFr,
-  de: statusDe,
-  it: statusIt,
-  zh: statusZh,
-  vi: statusVi,
+type LocaleLoader = () => Promise<LocaleCatalog>;
+
+// Only the active language's catalog is fetched. English UI copy is the
+// message key itself, so English needs no UI catalog chunk.
+const localeLoaders: Record<Language, LocaleLoader> = {
+  en: () => Promise.resolve({ ui: {}, status: statusEn }),
+  es: async () => {
+    const [ui, status] = await Promise.all([
+      import("../locales/es/ui.json"),
+      import("../locales/es/status.json"),
+    ]);
+    return { ui: ui.default, status: status.default };
+  },
+  "pt-BR": async () => {
+    const [ui, status] = await Promise.all([
+      import("../locales/pt-BR/ui.json"),
+      import("../locales/pt-BR/status.json"),
+    ]);
+    return { ui: ui.default, status: status.default };
+  },
+  fr: async () => {
+    const [ui, status] = await Promise.all([
+      import("../locales/fr/ui.json"),
+      import("../locales/fr/status.json"),
+    ]);
+    return { ui: ui.default, status: status.default };
+  },
+  de: async () => {
+    const [ui, status] = await Promise.all([
+      import("../locales/de/ui.json"),
+      import("../locales/de/status.json"),
+    ]);
+    return { ui: ui.default, status: status.default };
+  },
+  it: async () => {
+    const [ui, status] = await Promise.all([
+      import("../locales/it/ui.json"),
+      import("../locales/it/status.json"),
+    ]);
+    return { ui: ui.default, status: status.default };
+  },
+  zh: async () => {
+    const [ui, status] = await Promise.all([
+      import("../locales/zh/ui.json"),
+      import("../locales/zh/status.json"),
+    ]);
+    return { ui: ui.default, status: status.default };
+  },
+  vi: async () => {
+    const [ui, status] = await Promise.all([
+      import("../locales/vi/ui.json"),
+      import("../locales/vi/status.json"),
+    ]);
+    return { ui: ui.default, status: status.default };
+  },
 };
+
+const loadedCatalogs = new Map<Language, LocaleCatalog>([["en", { ui: {}, status: statusEn }]]);
+const catalogLoads = new Map<Language, Promise<void>>();
+
+export function loadLanguage(language: Language): Promise<void> {
+  if (loadedCatalogs.has(language)) return Promise.resolve();
+  const pending = catalogLoads.get(language);
+  if (pending) return pending;
+  const load = (async () => {
+    try {
+      loadedCatalogs.set(language, await localeLoaders[language]());
+    } finally {
+      catalogLoads.delete(language);
+    }
+  })();
+  catalogLoads.set(language, load);
+  return load;
+}
+
+export async function preloadStoredLanguage(): Promise<Language> {
+  const language = readStoredLanguage();
+  await loadLanguage(language);
+  return language;
+}
 
 function interpolate(message: string, values?: TranslationValues): string {
   if (!values) return message;
@@ -78,7 +130,7 @@ function interpolate(message: string, values?: TranslationValues): string {
 }
 
 function lookupMessage(language: Language, message: string): string {
-  return uiTranslations[language][message] ?? message;
+  return loadedCatalogs.get(language)?.ui[message] ?? message;
 }
 
 function translateNodes(
@@ -111,7 +163,7 @@ export function translate(language: Language, message: string, values?: Translat
 }
 
 function translateStatus(language: Language, status: string): string {
-  const label = statusTranslations[language][status] ?? status.replaceAll("_", " ");
+  const label = loadedCatalogs.get(language)?.status[status] ?? status.replaceAll("_", " ");
   return isDevMode() && isPseudoLocalized() ? pseudoLocalize(label) : label;
 }
 
@@ -142,15 +194,49 @@ const I18nContext = createContext<I18nContextValue>(defaultValue);
 
 type I18nProviderProps = {
   children: React.ReactNode;
+  loadingFallback?: React.ReactNode;
 };
 
-export function I18nProvider({ children }: I18nProviderProps): React.ReactElement {
-  const [language, setLanguageState] = useState<Language>(readStoredLanguage);
+export function I18nProvider({ children, loadingFallback }: I18nProviderProps): React.ReactElement {
+  const [catalogState, setCatalogState] = useState<{
+    language: Language;
+    isReady: boolean;
+  }>(() => {
+    const language = readStoredLanguage();
+    return { language, isReady: loadedCatalogs.has(language) };
+  });
+  const { language, isReady } = catalogState;
+  const latestRequestedRef = useRef(catalogState.language);
   const [pseudoTick, setPseudoTick] = useState(0);
 
+  useEffect(() => {
+    if (isReady) return;
+    let isCurrent = true;
+    const markReady = () => {
+      if (isCurrent) {
+        setCatalogState((previous) =>
+          previous.language === language ? { ...previous, isReady: true } : previous,
+        );
+      }
+    };
+    void loadLanguage(language).then(markReady, markReady);
+    return () => {
+      isCurrent = false;
+    };
+  }, [isReady, language]);
+
   const setLanguage = useCallback((nextLanguage: Language) => {
-    setLanguageState(nextLanguage);
+    latestRequestedRef.current = nextLanguage;
     writeFunctionalStorage(languageStorageKey, nextLanguage);
+    if (loadedCatalogs.has(nextLanguage)) {
+      setCatalogState({ language: nextLanguage, isReady: true });
+      return;
+    }
+    const markReady = () => {
+      if (latestRequestedRef.current !== nextLanguage) return;
+      setCatalogState({ language: nextLanguage, isReady: true });
+    };
+    void loadLanguage(nextLanguage).then(markReady, markReady);
   }, []);
 
   useLayoutEffect(() => {
@@ -169,7 +255,7 @@ export function I18nProvider({ children }: I18nProviderProps): React.ReactElemen
         "Prepare assets, schedule distribution, monitor provider state, and respond to your audience from one dependable workspace.",
       );
     }
-  }, [language]);
+  }, [isReady, language]);
   const value = useMemo<I18nContextValue>(() => {
     void pseudoTick;
     return {
@@ -180,6 +266,13 @@ export function I18nProvider({ children }: I18nProviderProps): React.ReactElemen
     };
   }, [language, setLanguage, pseudoTick]);
 
+  if (!isReady) {
+    return (
+      <I18nContext value={value}>
+        <TranslationContext value={value.t}>{loadingFallback ?? <Fragment />}</TranslationContext>
+      </I18nContext>
+    );
+  }
   return (
     <I18nContext value={value}>
       <TranslationContext value={value.t}>{children}</TranslationContext>

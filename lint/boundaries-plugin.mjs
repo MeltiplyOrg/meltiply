@@ -233,7 +233,7 @@ const boundariesPlugin = {
     "no-hand-built-skeleton": restrictedStringRule(
       handBuiltSkeletonPattern,
       "Render loading states with MeasuredSkeleton from @meltiply/ui/measured-skeleton instead of a hand-built pulse or boot-bar placeholder.",
-      { templates: true },
+      { templates: true, exemptFile: "workspace-boot-skeleton.tsx" },
     ),
     "no-provider-color-leak": restrictedStringRule(
       providerColorLeakPattern,

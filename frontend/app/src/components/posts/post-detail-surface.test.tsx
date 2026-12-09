@@ -89,10 +89,10 @@ describe("Post detail publication failures", () => {
     expect(screen.queryByText(rejectedMessage)).not.toBeInTheDocument();
   });
 
-  it("gives that guidance in the active language", () => {
+  it("gives that guidance in the active language", async () => {
     renderDetail(failedRow(unaudited), "de");
 
-    expect(screen.getByText(/TikTok hat diese App noch nicht geprüft/)).toBeInTheDocument();
+    expect(await screen.findByText(/TikTok hat diese App noch nicht geprüft/)).toBeInTheDocument();
   });
 
   it("keeps the provider message for any other failure", () => {

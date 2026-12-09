@@ -27,10 +27,23 @@ const digestPattern = /^[0-9a-f]{64}$/;
 const pullRequestStagePattern = /^pr-([1-9][0-9]*)$/;
 import { validateDatabaseEnvironment } from "./release-lib.mjs";
 
+export function adoptFlag(spec) {
+  return spec?.adopt_existing === true ? ["--adopt"] : [];
+}
+
 async function executeAlchemyPlan({ environment, repoRoot, runCommand, spec }) {
   const result = await runCommand(
     "bun",
-    ["x", "alchemy", "plan", "--stage", spec.environment, "--detailed", "--no-input"],
+    [
+      "x",
+      "alchemy",
+      "plan",
+      "--stage",
+      spec.environment,
+      "--detailed",
+      "--no-input",
+      ...adoptFlag(spec),
+    ],
     { cwd: repoRoot, env: { ...environment, CI: "true" } },
   );
   const planOutput = `${result.stdout}${result.stderr}`;
@@ -252,7 +265,16 @@ export async function deployAlchemyRelease({
   const deployEnv = deploymentEnvironment({ percentage, spec });
   const result = await runCommand(
     "bun",
-    ["x", "alchemy", "deploy", "--stage", spec.environment, "--yes", "--no-input"],
+    [
+      "x",
+      "alchemy",
+      "deploy",
+      "--stage",
+      spec.environment,
+      "--yes",
+      "--no-input",
+      ...adoptFlag(spec),
+    ],
     { cwd: repoRoot, env: { ...environment, ...deployEnv, CI: "true" } },
   );
   const evidence = {

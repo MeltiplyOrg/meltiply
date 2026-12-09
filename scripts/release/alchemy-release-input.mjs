@@ -24,6 +24,7 @@ const httpsOrigin = z.string().refine((value) => {
 
 const releaseInputSchema = z
   .object({
+    adopt_existing: z.boolean().optional().default(false),
     app_url: httpsOrigin,
     deployment_mode: z.enum(["bootstrap", "update"]),
     environment: z.enum(["staging", "production"]),
@@ -77,6 +78,7 @@ export function validateAlchemyReleaseSpec(input) {
 }
 
 export function buildAlchemyReleaseInput({
+  adoptExisting = false,
   appUrl,
   deploymentMode,
   environment,
@@ -86,6 +88,7 @@ export function buildAlchemyReleaseInput({
   now = () => Date.now(),
 }) {
   return validateAlchemyReleaseSpec({
+    adopt_existing: adoptExisting,
     app_url: appUrl,
     deployment_mode: deploymentMode,
     environment,

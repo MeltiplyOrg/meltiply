@@ -41,6 +41,12 @@ The protected flow is then:
 The release input contains no credentials or database URLs. All secrets stay
 in GitHub environment secrets. Evidence files are uploaded as artifacts.
 
+For a one-time adoption cutover, set `adopt_existing: true` in the release
+input (the workflow's `adopt_existing` dispatch input). Plan, revalidation,
+and deploy then all pass `--adopt`, so the reviewed digest binds an adoption
+plan. See [Alchemy adoption cutover](alchemy-adoption.md) for the procedure
+and the zero-replacement gate; leave the flag off for ordinary releases.
+
 ## Gradual rollout
 
 Use 5, 25, 50, then 100 percent. Every step is a separate manual workflow run

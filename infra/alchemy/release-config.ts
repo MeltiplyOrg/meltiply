@@ -14,6 +14,48 @@ const optional = (value: string | undefined) => {
 
 const providerFlag = (env: NodeJS.ProcessEnv, name: string) => booleanEnv(env[name], name) ?? false;
 
+const commaList = (value: string | undefined) =>
+  value === undefined
+    ? []
+    : value
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry !== "");
+
+const jurisdictionValues = ["default", "eu", "us", "fedramp"] as const;
+const locationHintValues = ["apac", "eeur", "enam", "weur", "wnam", "oc"] as const;
+
+const isJurisdiction = (value: string): value is (typeof jurisdictionValues)[number] =>
+  (jurisdictionValues as readonly string[]).includes(value);
+const isLocationHint = (value: string): value is (typeof locationHintValues)[number] =>
+  (locationHintValues as readonly string[]).includes(value);
+
+function protectedAppHostnamesFromEnv(value: string | undefined) {
+  if (value === undefined || value.trim() === "") return undefined;
+  const hostnames: Record<string, string> = {};
+  for (const entry of commaList(value)) {
+    const separator = entry.indexOf("=");
+    const environment = separator === -1 ? "" : entry.slice(0, separator).trim();
+    const hostname = separator === -1 ? "" : entry.slice(separator + 1).trim();
+    if (environment === "" || hostname === "" || environment in hostnames) {
+      throw new TypeError(
+        "MELTIPLY_PROTECTED_APP_HOSTNAMES must be comma-separated environment=hostname pairs",
+      );
+    }
+    hostnames[environment] = hostname;
+  }
+  return hostnames;
+}
+
+function rateLimitFromEnv(value: string | undefined) {
+  if (value === undefined || value.trim() === "") return undefined;
+  const rate = Number(value);
+  if (!Number.isInteger(rate) || rate < 1) {
+    throw new TypeError("MELTIPLY_RATE_LIMIT_REQUESTS_PER_MINUTE must be a positive integer");
+  }
+  return rate;
+}
+
 function runtimeConfigFromEnv(env: NodeJS.ProcessEnv) {
   const objectStorageProvider = optional(env.MELTIPLY_OBJECT_STORAGE_PROVIDER) ?? "r2";
   if (objectStorageProvider !== "r2" && objectStorageProvider !== "s3") {
@@ -99,8 +141,27 @@ export function meltiplyStackConfigFromEnv(
     env.MELTIPLY_ATTACH_CUSTOM_DOMAINS,
     "MELTIPLY_ATTACH_CUSTOM_DOMAINS",
   );
+  const jurisdiction = optional(env.MELTIPLY_R2_JURISDICTION);
+  if (jurisdiction !== undefined && !isJurisdiction(jurisdiction)) {
+    throw new TypeError(`MELTIPLY_R2_JURISDICTION must be one of ${jurisdictionValues.join(", ")}`);
+  }
+  const locationHint = optional(env.MELTIPLY_R2_LOCATION_HINT);
+  if (locationHint !== undefined && !isLocationHint(locationHint)) {
+    throw new TypeError(
+      `MELTIPLY_R2_LOCATION_HINT must be one of ${locationHintValues.join(", ")}`,
+    );
+  }
+  const protectedAppHostnames = protectedAppHostnamesFromEnv(env.MELTIPLY_PROTECTED_APP_HOSTNAMES);
+  const rateLimitRequestsPerMinute = rateLimitFromEnv(env.MELTIPLY_RATE_LIMIT_REQUESTS_PER_MINUTE);
   return {
     ...defaultMeltiplyStackConfig,
+    storage: {
+      ...defaultMeltiplyStackConfig.storage,
+      appUrl: optional(env.MELTIPLY_APP_URL) ?? defaultMeltiplyStackConfig.storage.appUrl,
+      allowedOrigins: commaList(env.MELTIPLY_ALLOWED_ORIGINS),
+      ...(jurisdiction === undefined ? {} : { jurisdiction }),
+      ...(locationHint === undefined ? {} : { locationHint }),
+    },
     queues: {
       ...defaultMeltiplyStackConfig.queues,
       ...(deliveryPaused === undefined ? {} : { deliveryPaused }),
@@ -138,6 +199,8 @@ export function meltiplyStackConfigFromEnv(
       ...(optional(env.MELTIPLY_MANAGED_WAF_RULESET_ID)
         ? { managedWafRulesetId: optional(env.MELTIPLY_MANAGED_WAF_RULESET_ID) }
         : {}),
+      ...(protectedAppHostnames === undefined ? {} : { protectedAppHostnames }),
+      ...(rateLimitRequestsPerMinute === undefined ? {} : { rateLimitRequestsPerMinute }),
       operatorAccess: {
         enabled:
           booleanEnv(env.MELTIPLY_OPERATOR_ACCESS_ENABLED, "MELTIPLY_OPERATOR_ACCESS_ENABLED") ??

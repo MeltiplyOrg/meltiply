@@ -18,6 +18,47 @@ test("release environment controls rollout, queue transition, domains, and zone 
   });
 });
 
+test("release environment captures live storage and zone-security values for adoption", () => {
+  const config = meltiplyStackConfigFromEnv({
+    MELTIPLY_ALLOWED_ORIGINS: "https://example.com, https://app.example.com",
+    MELTIPLY_APP_URL: "https://staging.meltiply.com",
+    MELTIPLY_PROTECTED_APP_HOSTNAMES: "staging=staging.meltiply.com,production=meltiply.com",
+    MELTIPLY_R2_JURISDICTION: "eu",
+    MELTIPLY_R2_LOCATION_HINT: "weur",
+    MELTIPLY_RATE_LIMIT_REQUESTS_PER_MINUTE: "240",
+  });
+  expect(config.storage).toMatchObject({
+    allowedOrigins: ["https://example.com", "https://app.example.com"],
+    appUrl: "https://staging.meltiply.com",
+    jurisdiction: "eu",
+    locationHint: "weur",
+  });
+  expect(config.edge).toMatchObject({
+    protectedAppHostnames: { production: "meltiply.com", staging: "staging.meltiply.com" },
+    rateLimitRequestsPerMinute: 240,
+  });
+});
+
+test("release environment rejects malformed adoption values", () => {
+  expect(() => meltiplyStackConfigFromEnv({ MELTIPLY_R2_JURISDICTION: "moon" })).toThrow(
+    "MELTIPLY_R2_JURISDICTION",
+  );
+  expect(() => meltiplyStackConfigFromEnv({ MELTIPLY_R2_LOCATION_HINT: "moon" })).toThrow(
+    "MELTIPLY_R2_LOCATION_HINT",
+  );
+  expect(() => meltiplyStackConfigFromEnv({ MELTIPLY_PROTECTED_APP_HOSTNAMES: "staging" })).toThrow(
+    "MELTIPLY_PROTECTED_APP_HOSTNAMES",
+  );
+  expect(() =>
+    meltiplyStackConfigFromEnv({
+      MELTIPLY_PROTECTED_APP_HOSTNAMES: "staging=a.com,staging=b.com",
+    }),
+  ).toThrow("MELTIPLY_PROTECTED_APP_HOSTNAMES");
+  expect(() =>
+    meltiplyStackConfigFromEnv({ MELTIPLY_RATE_LIMIT_REQUESTS_PER_MINUTE: "0" }),
+  ).toThrow("MELTIPLY_RATE_LIMIT_REQUESTS_PER_MINUTE");
+});
+
 test("release environment defaults inherit the stack and rejects malformed values", () => {
   const defaults = meltiplyStackConfigFromEnv({});
   expect(defaults.api.rolloutTraffic).toBeUndefined();

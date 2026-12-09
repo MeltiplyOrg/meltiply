@@ -53,6 +53,9 @@ cp "$repo_root/scripts/cloudflare-local/compose.sh" \
   "$fixture/repo/scripts/cloudflare-local/compose.sh"
 cp "$fixture/scripts/cloudflare-local/k6/api-local.js" \
   "$fixture/repo/scripts/cloudflare-local/k6/api-local.js"
+printf '// k6 fixture\n' >"$fixture/repo/scripts/cloudflare-local/k6/posts-local.js"
+printf '// k6 fixture\n' >"$fixture/repo/scripts/cloudflare-local/k6/analytics-local.js"
+printf '// k6 fixture\n' >"$fixture/repo/scripts/cloudflare-local/k6/workspace-local.js"
 printf 'services: {}\n' >"$fixture/repo/scripts/cloudflare-local/compose.yml"
 chmod +x \
   "$fixture/repo/scripts/cloudflare-local/k6-run.sh" \
@@ -91,6 +94,15 @@ if grep -Fq 'experimental-prometheus-rw' "$COMMAND_LOG"; then
 fi
 grep -Fq 'BASE_URL=http://127.0.0.1:9999' "$COMMAND_LOG"
 
+for scenario in posts analytics workspace; do
+  : >"$COMMAND_LOG"
+  (
+    cd "$fixture/repo"
+    ./scripts/cloudflare-local/k6-run.sh --skip-prometheus --scenario "$scenario"
+  )
+  grep -Fq "/scripts/$scenario-local.js" "$COMMAND_LOG"
+done
+
 if (
   cd "$fixture/repo"
   ./scripts/cloudflare-local/k6-run.sh --unknown 2>"$fixture/err"
@@ -99,5 +111,14 @@ if (
   exit 1
 fi
 grep -Fq 'unknown option' "$fixture/err"
+
+if (
+  cd "$fixture/repo"
+  ./scripts/cloudflare-local/k6-run.sh --scenario bogus 2>"$fixture/err"
+); then
+  echo "runner accepted unknown scenario" >&2
+  exit 1
+fi
+grep -Fq 'unknown k6 scenario' "$fixture/err"
 
 printf 'k6-run hermetic tests passed\n'

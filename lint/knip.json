@@ -6,8 +6,7 @@
         "infra/alchemy/*.test.ts",
         "infra/alchemy/test-fixtures/*.ts",
         "alchemy.run.ts",
-        "scripts/cloudflare-local/r2-gateway.mjs",
-        "scripts/cloudflare-local/docker-listener-host.mjs",
+        "alchemy.dev.run.ts",
         "scripts/cloudflare-local/postgres-endpoint.mjs",
         "scripts/cloudflare-local/complete-env.mjs",
         "lint/boundaries-plugin.d.mts",
@@ -15,7 +14,6 @@
         "lint/astro-ui-contract.d.mts",
         "scripts/lib/jsonc.d.mts",
         "scripts/lib/database-roles.d.mts",
-        "scripts/cloudflare-local/worker-types.mjs",
         "scripts/ci/lighthouse-preview.mjs",
         "oxlint.audit.config.ts",
         "lint/audit/*.mjs",
@@ -31,14 +29,14 @@
       ]
     },
     "workers/api": {
-      "entry": ["test-support/index.ts", "test-support/requirements-smoke.ts"],
+      "entry": ["test-support/alchemy.ts", "test-support/requirements-smoke.ts"],
       "vitest": {
         "config": ["vitest*.config.ts"]
       }
     },
     "workers/automation": {
       "entry": [
-        "test-support/index.ts",
+        "test-support/alchemy.ts",
         "test-support/queue-capacity.ts",
         "processor/smoke/check.mjs",
         "processor/smoke/restart-check.mjs",

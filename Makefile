@@ -68,9 +68,9 @@ frontend-preview: ## Preview the built app in the local Workers runtime
 
 frontend-test-e2e: ## Run browser journeys with the configured local API and app ports
 	@set -a; [ ! -f .env ] || . ./.env; set +a; \
-		api_port="$${WRANGLER_DEV_PORT:-8787}"; \
+		api_port="$${MELTIPLY_API_PORT:-8787}"; \
 		frontend_port="$${MELTIPLY_FRONTEND_PORT:-3000}"; \
-		export WRANGLER_DEV_PORT="$$api_port"; \
+		export MELTIPLY_API_PORT="$$api_port"; \
 		export MELTIPLY_E2E_API_BASE_URL="http://127.0.0.1:$$api_port"; \
 		export MELTIPLY_FRONTEND_PORT="$$frontend_port"; \
 		cd $(FRONTEND_DIR) && $(BUN) run test:e2e

@@ -34,17 +34,17 @@ record() {
 
 section() { printf '\n== %s ==\n' "$1"; }
 
-# shellcheck source=wrangler-env.sh
-source "$repo_root/scripts/cloudflare-local/wrangler-env.sh"
+# shellcheck source=local-env.sh
+source "$repo_root/scripts/cloudflare-local/local-env.sh"
 load_local_env "$repo_root/.env"
 
-# The media processor runs in a linux/amd64 Cloudflare Container; `wrangler dev`
+# The media processor runs in a linux/amd64 Cloudflare Container; `alchemy dev`
 # builds and starts that image with the local Docker daemon, so a host without
 # amd64 execution can boot the stack but never process media.
 # shellcheck source=container-runtime.sh
 source "$repo_root/scripts/cloudflare-local/container-runtime.sh"
 
-api_port="${WRANGLER_DEV_PORT:-8787}"
+api_port="${MELTIPLY_API_PORT:-8787}"
 frontend_port="${MELTIPLY_FRONTEND_PORT:-3000}"
 postgres_port="${MELTIPLY_CLOUDFLARE_POSTGRES_PORT:-5433}"
 compose=("$repo_root/scripts/cloudflare-local/compose.sh")
@@ -72,28 +72,30 @@ check_node_version() {
 check_bun_version() {
   [[ "$(bun --version)" == "1.4.2" ]]
 }
-expected_wrangler_version() {
-  node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).catalog.wrangler)' \
+expected_alchemy_version() {
+  node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).devDependencies.alchemy)' \
     "$repo_root/package.json"
 }
 
-check_wrangler_version() {
-  [[ "$(bun run --no-install wrangler --version | tail -n 1 | tr -d '[:space:]')" == "$expected_wrangler_version" ]]
+check_alchemy_version() {
+  [[ "$(bun run --no-install alchemy --version | tail -n 1 | tr -d '[:space:]')" == "alchemyv$expected_alchemy_version" ]]
 }
 check_opentofu_version() {
   .bin/tofu version -json |
     grep -Eq '"terraform_version"[[:space:]]*:[[:space:]]*"1\.12\.0"'
 }
 
-expected_wrangler_version="$(expected_wrangler_version)"
+expected_alchemy_version="$(expected_alchemy_version)"
 record fail "Node v24.18.0" check_node_version
 record fail "Bun 1.4.2" check_bun_version
-record fail "Wrangler $expected_wrangler_version" check_wrangler_version
+record fail "Alchemy $expected_alchemy_version" check_alchemy_version
 record fail "OpenTofu 1.12.0" check_opentofu_version
 record fail "Docker daemon reachable" docker info
 record fail "Docker Compose available" docker compose version
 
-if container_emulation_ready; then
+if [[ "${ALCHEMY_LOCAL_CONTAINER_PLATFORM:-}" == "host" ]]; then
+  note "the media processor builds natively for $(uname -m) (ALCHEMY_LOCAL_CONTAINER_PLATFORM=host)"
+elif container_emulation_ready; then
   ok "local container runtime can execute $(container_image_platform)"
 else
   note "no $(container_image_platform) execution on this $(uname -m) host; the media processor cannot run locally"
@@ -144,6 +146,18 @@ check_root_local_vars() {
   grep -q '^TOKEN_ENCRYPTION_KEY=' "$file"
 }
 record fail "root .env has Better Auth/mail/encryption configuration" check_root_local_vars "$repo_root/.env"
+
+warn_renamed_env() {
+  local old=$1 replacement=$2
+  [[ -z "${!old:-}" ]] || warn "$old is no longer read; use $replacement and delete $old from .env"
+}
+warn_renamed_env WRANGLER_DEV_PORT MELTIPLY_API_PORT
+warn_renamed_env WRANGLER_DEV_IP MELTIPLY_API_HOST
+warn_renamed_env WRANGLER_DEV_ENABLE_CONTAINERS MELTIPLY_DEV_CONTAINERS
+warn_renamed_env WRANGLER_DEV_APP_URL APP_URL
+warn_renamed_env WRANGLER_DEV_ALLOWED_ORIGINS ALLOWED_ORIGINS
+warn_renamed_env CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB_AUTHENTICATED MELTIPLY_DEV_AUTHENTICATED_DATABASE_URL
+warn_renamed_env CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB_SYSTEM MELTIPLY_DEV_SYSTEM_DATABASE_URL
 
 check_compose_services() {
   local services expected i
@@ -216,9 +230,12 @@ if [[ "$frontend_status" == '200' ]]; then
       grep -o '"APP_URL"[^,}]*' | head -1 |
       sed 's/.*: *"\(.*\)"/\1/'
   )"
-  if [[ -z "$baked_base_url" ]]; then
-    warn "could not read APP_URL from the Vite module graph"
-    hint "is the dev entry still at /src/main.tsx? check frontend/index.html"
+  # Alchemy never bakes a loopback origin; the app then calls the page's own origin.
+  if [[ -z "$baked_base_url" && "$frontend_origin" =~ ^https?://(127\.0\.0\.1|localhost)(:|$) ]]; then
+    ok "Browser calls the API through the page's own origin"
+  elif [[ -z "$baked_base_url" ]]; then
+    warn "browser did not bake APP_URL=${frontend_origin}"
+    hint "restart \`make dev\` after changing APP_URL/.env so Vite re-injects it"
   elif [[ "$baked_base_url" != "$frontend_origin" ]]; then
     warn "browser bakes APP_URL=${baked_base_url}, doctor derived ${frontend_origin}"
     hint "restart \`make dev\` after changing APP_URL/.env so Vite re-injects it"
@@ -239,14 +256,6 @@ fi
 
 section 'Diagnostics'
 
-latest_wrangler_log="$(ls -t "${HOME}/.config/.wrangler/logs/"wrangler-*.log 2>/dev/null | head -1 || true)"
-if [[ -n "$latest_wrangler_log" ]] && tail -c 65536 "$latest_wrangler_log" | grep -q 'Network connection lost'; then
-  log_stamp="$(basename "$latest_wrangler_log" | sed -E 's/wrangler-([0-9-]+_[0-9-]+)_.*/\1/')"
-  warn "most recent wrangler session (${log_stamp}) ended with 'Network connection lost'"
-  hint "the API Worker crashed instead of exiting cleanly; see ${latest_wrangler_log}"
-  hint "restart with \`bun run dev:backend\` or \`make dev\`"
-fi
-
 orphan_runtime=''
 if pgrep -f "$repo_root/.*workerd" >/dev/null 2>&1; then
   while IFS= read -r pid; do
@@ -256,7 +265,7 @@ if pgrep -f "$repo_root/.*workerd" >/dev/null 2>&1; then
       walk_pid="$(ps -o ppid= -p "$walk_pid" 2>/dev/null | tr -d ' ')" || break
       [[ -n "$walk_pid" && "$walk_pid" != '1' ]] || break
       walk_cmd="$(ps -o args= -p "$walk_pid" 2>/dev/null || true)"
-      if [[ "$walk_cmd" == *wrangler* || "$walk_cmd" == *vite* ]]; then
+      if [[ "$walk_cmd" == *alchemy* || "$walk_cmd" == *vite* ]]; then
         ancestor_is_supervisor=1
         break
       fi
@@ -267,7 +276,7 @@ if pgrep -f "$repo_root/.*workerd" >/dev/null 2>&1; then
   done < <(pgrep -f "$repo_root/.*workerd" 2>/dev/null)
 fi
 if [[ -n "$orphan_runtime" ]]; then
-  warn "orphaned workerd runtime(s) without a live wrangler/vite parent: $(printf '%s' "$orphan_runtime" | sed 's/ *$//')"
+  warn "orphaned workerd runtime(s) without a live alchemy/vite parent: $(printf '%s' "$orphan_runtime" | sed 's/ *$//')"
   hint "free them with \`bun run local:teardown\`"
 else
   ok "no orphaned workerd runtimes for this checkout"
@@ -281,10 +290,10 @@ if ((api_ok == 0)); then
   fi
 fi
 
-if [[ -d "$repo_root/.wrangler/state" ]]; then
-  ok "local wrangler state present (.wrangler/state)"
+if [[ -d "$repo_root/.alchemy/local" ]]; then
+  ok "local Cloudflare state present (.alchemy/local)"
 else
-  note "no local wrangler state yet; first \`bun run dev:backend\` will create it"
+  note "no local Cloudflare state yet; first \`bun run dev:backend\` will create it"
 fi
 
 section 'Summary'

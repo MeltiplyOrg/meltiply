@@ -5,7 +5,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 # shellcheck source=container-runtime.sh
 source "$repo_root/scripts/cloudflare-local/container-runtime.sh"
-source "$repo_root/scripts/cloudflare-local/wrangler-env.sh"
+# shellcheck source=local-env.sh
+source "$repo_root/scripts/cloudflare-local/local-env.sh"
 load_local_env "$repo_root/.env"
 
 require_container_runtime 'the media processor engine smoke'

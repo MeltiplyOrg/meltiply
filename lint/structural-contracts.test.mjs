@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
@@ -516,4 +517,39 @@ test("the public site leaves the Node prerender environment unbundled in dev", a
     optimizeDeps: { noDiscovery: true, include: [] },
   });
   assert.equal(plugin.configEnvironment("ssr"), undefined);
+});
+
+test("local development runs on alchemy dev, not on wrangler", () => {
+  const tracked = execFileSync("git", ["ls-files", "-z"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter((path) => path && existsSync(join(repositoryRoot, path)));
+  const read = (path) => readFileSync(join(repositoryRoot, path), "utf8");
+
+  assert.deepEqual(
+    tracked.filter((path) => /(?:^|\/)wrangler\.local[^/]*\.jsonc$/.test(path)),
+    [],
+    "add local settings to infra/alchemy/local-stack.ts, not to a Wrangler config",
+  );
+  assert.deepEqual(
+    tracked
+      .filter((path) => /(?:^|\/)package\.json$/.test(path))
+      .filter((path) => /"[^"\n]*": "[^"\n]*\bwrangler (?:dev|types)\b/.test(read(path))),
+    [],
+    "start local services with scripts/cloudflare-local/dev-stack.sh",
+  );
+  const renameWarnings = /^scripts\/cloudflare-local\/doctor(?:\.test)?\.sh$/;
+  assert.deepEqual(
+    tracked
+      .filter((path) => /^(?:\.env\.example|Makefile|\.github\/|scripts\/|frontend\/)/.test(path))
+      .filter((path) => !renameWarnings.test(path) && read(path).includes("WRANGLER_DEV_")),
+    [],
+    "WRANGLER_DEV_* is not read any more; use the names in .env.example",
+  );
+  assert.ok(
+    read(".dockerignore").split("\n").includes("**/.alchemy"),
+    ".alchemy holds local secrets; keep it out of image build contexts",
+  );
 });

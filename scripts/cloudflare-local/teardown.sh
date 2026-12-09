@@ -7,7 +7,7 @@ compose_file="$repo_root/scripts/cloudflare-local/compose.yml"
 project_name="${COMPOSE_PROJECT_NAME:-meltiply-cloudflare}"
 
 frontend_port="${MELTIPLY_FRONTEND_PORT:-3000}"
-api_port="${WRANGLER_DEV_PORT:-8787}"
+api_port="${MELTIPLY_API_PORT:-8787}"
 public_port="${PUBLIC_SITE_DEV_PORT:-4321}"
 
 log() {
@@ -103,10 +103,9 @@ else
 fi
 
 if command -v pgrep >/dev/null 2>&1; then
-  kill_repo_processes "$kill_anchor/.*wrangler"
+  kill_repo_processes "$kill_anchor/.*node_modules/.*alchemy"
   kill_repo_processes "$kill_anchor/.*workerd"
-  kill_repo_processes "$kill_anchor/.*/dev-backend.sh"
-  kill_repo_processes "$kill_anchor/.*/dev-api.sh"
+  kill_repo_processes "$kill_anchor/.*/dev-stack.sh"
   kill_repo_processes "/tmp/meltiply-k6-backend"
   kill_repo_processes "cloudflared .*--url http://127\.0\.0\.1:(${frontend_port}|${api_port}|${public_port})([^0-9]|$)"
 fi

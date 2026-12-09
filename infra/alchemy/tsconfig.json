@@ -4,5 +4,10 @@
     "types": ["bun", "@cloudflare/workers-types"],
     "rootDir": "../.."
   },
-  "include": ["../../alchemy.run.ts", "../../scripts/lib/database-roles.d.mts", "./**/*.ts"]
+  "include": [
+    "../../alchemy.run.ts",
+    "../../alchemy.dev.run.ts",
+    "../../scripts/lib/database-roles.d.mts",
+    "./**/*.ts"
+  ]
 }

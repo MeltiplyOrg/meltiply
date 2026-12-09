@@ -5,12 +5,10 @@
   "type": "module",
   "scripts": {
     "build": "wrangler deploy --dry-run --outdir dist",
-    "dev": "wrangler dev",
     "test": "bun run test:node && bun run test:alchemy",
     "test:alchemy": "bun test ../../infra/alchemy/state-worker.test.ts",
     "test:node": "vp test run --config vitest.node.config.ts",
-    "type-check": "tsc --project tsconfig.json",
-    "types": "wrangler types worker-configuration.d.ts --env-interface WranglerEnv"
+    "type-check": "tsc --project tsconfig.json"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
@@ -21,6 +19,7 @@
     "effect": "4.2.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",

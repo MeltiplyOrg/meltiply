@@ -147,10 +147,10 @@ export default defineConfig(({ mode, command }) => {
   const frontendUrl = uiPreview ? undefined : resolveAppUrl(rootFileEnv, alchemyManaged);
   const canonical = frontendUrl ? new URL(frontendUrl) : undefined;
   const bakedUrl = alchemyManaged ? undefined : frontendUrl;
-  const rawLocalApiPort = process.env.WRANGLER_DEV_PORT || rootFileEnv.WRANGLER_DEV_PORT || "8787";
+  const rawLocalApiPort = process.env.MELTIPLY_API_PORT || rootFileEnv.MELTIPLY_API_PORT || "8787";
   const localApiPort = Number(rawLocalApiPort);
   if (!Number.isInteger(localApiPort) || localApiPort < 1 || localApiPort > 65535) {
-    throw new Error(`Invalid WRANGLER_DEV_PORT: ${rawLocalApiPort}`);
+    throw new Error(`Invalid MELTIPLY_API_PORT: ${rawLocalApiPort}`);
   }
   const localApp = canonical !== undefined && isLoopbackUrl(canonical);
   return {

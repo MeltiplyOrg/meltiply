@@ -61,6 +61,19 @@ type VerifyDatabaseRoles = (
   dev?: boolean,
 ) => Effect.Effect<void, HyperdriveRoleVerificationError, never>;
 
+function assertLocalOverridesAreDevOnly(config: MeltiplyStackConfig, dev: boolean) {
+  const overrides = [
+    config.api.local,
+    config.automation.local,
+    config.automation.localMediaProcessor,
+    config.frontends.localApp,
+    config.frontends.localPublicSite,
+  ];
+  if (!dev && overrides.some((override) => override !== undefined)) {
+    throw new TypeError("local development overrides require alchemy dev");
+  }
+}
+
 export const meltiplyResources = (config: MeltiplyStackConfig, verifyRoles: VerifyDatabaseRoles) =>
   Effect.gen(function* () {
     const stageName = yield* Alchemy.Stage;
@@ -69,6 +82,7 @@ export const meltiplyResources = (config: MeltiplyStackConfig, verifyRoles: Veri
     const urls = yield* readHyperdriveUrls;
     const context = yield* Effect.serviceOption(Alchemy.AlchemyContext);
     const dev = Option.isSome(context) && context.value.dev;
+    assertLocalOverridesAreDevOnly(config, dev);
     yield* Effect.orDie(verifyRoles(urls, dev));
     const assets = yield* assetsBucketResource(stage, config.storage);
     const hyperdrive = yield* hyperdriveConnectionResources(stage, urls);
@@ -162,5 +176,8 @@ export const makeMeltiplyStack = <Requirements extends Alchemy.StackServices>(
     },
     meltiplyResources(config, verifyRoles),
   );
+
+export const meltiplyLocalStack = (config: MeltiplyStackConfig) =>
+  makeMeltiplyStack(Alchemy.localState(), config);
 
 export const meltiplyStack = makeMeltiplyStack(Cloudflare.state(), defaultMeltiplyStackConfig);

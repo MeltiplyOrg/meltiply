@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-unset COMPOSE_PROJECT_NAME WRANGLER_DEV_PORT MELTIPLY_FRONTEND_PORT \
+unset COMPOSE_PROJECT_NAME MELTIPLY_API_PORT MELTIPLY_FRONTEND_PORT \
   MELTIPLY_CLOUDFLARE_POSTGRES_PORT
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -30,7 +30,7 @@ case "${1:-}" in
     printf 'v24.18.0\n'
     ;;
   -e)
-    printf '4.170.0'
+    printf '2.0.0-beta.88'
     ;;
   *)
     # development-host.mjs invocation: print loopback regardless of args.
@@ -46,9 +46,9 @@ if [[ "${1:-}" == "--version" ]]; then
   printf '1.4.2\n'
   exit 0
 fi
-if [[ "${1:-}" == "run" && "${2:-}" == "--no-install" && "${3:-}" == "wrangler" ]]; then
-  # doctor runs: wrangler --version | tail -n 1 | tr -d "[:space:]"
-  printf '4.170.0\n'
+if [[ "${1:-}" == "run" && "${2:-}" == "--no-install" && "${3:-}" == "alchemy" ]]; then
+  # doctor runs: alchemy --version | tail -n 1 | tr -d "[:space:]"
+  printf 'alchemy v2.0.0-beta.88\n'
   exit 0
 fi
 printf 'bun %s\n' "$*" >>"${COMMAND_LOG:?}"
@@ -136,7 +136,9 @@ case "$url" in
     fi
     ;;
   */src/main.tsx)
-    if [[ "$state" == *"frontend-up"* ]]; then
+    if [[ "$state" == *"unbaked"* ]]; then
+      printf 'import.meta.hot = {}'
+    elif [[ "$state" == *"frontend-up"* ]]; then
       printf 'import.meta.env = {"APP_URL": "%s"}' "${STUB_BAKED_ORIGIN:-http://127.0.0.1:3000}"
     else
       exit 7
@@ -174,8 +176,8 @@ exit 0
 EOF
 
 mkdir -p "$fixture/scripts/cloudflare-local"
-cp "$repo_root/scripts/cloudflare-local/wrangler-env.sh" \
-  "$fixture/scripts/cloudflare-local/wrangler-env.sh"
+cp "$repo_root/scripts/cloudflare-local/local-env.sh" \
+  "$fixture/scripts/cloudflare-local/local-env.sh"
 cp "$repo_root/scripts/cloudflare-local/container-runtime.sh" \
   "$fixture/scripts/cloudflare-local/container-runtime.sh"
 cp "$repo_root/scripts/cloudflare-local/dev-tunnel.sh" \
@@ -187,7 +189,7 @@ TOKEN_ENCRYPTION_KEY=test-key
 APP_URL=http://127.0.0.1:3000
 EOF
 mkdir -p "$fixture/node_modules"
-printf '{"catalog":{"wrangler":"4.170.0"}}\n' >"$fixture/package.json"
+printf '{"devDependencies":{"alchemy":"2.0.0-beta.88"}}\n' >"$fixture/package.json"
 
 mkdir -p "$fixture/.bin"
 cat >"$fixture/.bin/tofu" <<'EOF'
@@ -265,13 +267,24 @@ code=0
 run_doctor >"$fixture/r1.stdout" 2>"$fixture/r1.stderr" || code=$?
 expect_status 0 r1
 expect_output "$fixture/r1.stdout" '[ok] Node v24.18.0' toolchain
-expect_output "$fixture/r1.stdout" '[ok] Wrangler 4.170.0' wrangler-version
+expect_output "$fixture/r1.stdout" '[ok] Alchemy 2.0.0-beta.88' alchemy-version
 expect_output "$fixture/r1.stdout" '[ok] API Worker healthy' health
 expect_output "$fixture/r1.stdout" '[ok] API Worker ready' ready
 expect_output "$fixture/r1.stdout" '[ok] Frontend dev server serving' frontend
 expect_output "$fixture/r1.stdout" 'fully healthy' summary
 expect_output "$fixture/r1.stdout" '[ok] local container runtime can execute linux/amd64' container-runtime
 expect_absent "$fixture/r1.stderr" '[error]' clean-stderr
+
+export CURL_STATE="api-up api-ready frontend-up unbaked"
+code=0
+run_doctor >"$fixture/r1a.stdout" 2>"$fixture/r1a.stderr" || code=$?
+expect_status 0 r1a
+expect_output "$fixture/r1a.stdout" "the page's own origin" unbaked-loopback
+code=0
+APP_URL=https://app.example.test run_doctor >"$fixture/r1c.stdout" 2>"$fixture/r1c.stderr" || code=$?
+expect_status 2 r1c
+expect_output "$fixture/r1c.stdout" 'did not bake APP_URL=https://app.example.test' unbaked-public
+export CURL_STATE="api-up api-ready frontend-up"
 
 printf 'threaded\n' >"$MELTIPLY_CGROUP_ROOT/docker/cgroup.type"
 code=0
@@ -314,12 +327,19 @@ run_doctor >"$fixture/r2d.stdout" 2>"$fixture/r2d.stderr" || code=$?
 expect_status 2 r2d
 expect_output "$fixture/r2d.stdout" '[note] no linux/amd64 execution on this aarch64 host' container-runtime
 expect_output "$fixture/r2d.stderr" 'docker run --privileged --rm tonistiigi/binfmt --install amd64' remediation
+export ALCHEMY_LOCAL_CONTAINER_PLATFORM=host
+code=0
+run_doctor >"$fixture/r2e.stdout" 2>"$fixture/r2e.stderr" || code=$?
+expect_status 2 r2e
+expect_output "$fixture/r2e.stdout" '[note] the media processor builds natively for aarch64' native-processor
+expect_absent "$fixture/r2e.stderr" 'tonistiigi/binfmt' native-processor
+unset ALCHEMY_LOCAL_CONTAINER_PLATFORM
 unset STUB_ARCH STUB_KERNEL STUB_DOCKER_ARCH STUB_BUILDX_PLATFORMS
 cat >"$fixture/bin/node" <<'EOF'
 #!/usr/bin/env bash
 case "${1:-}" in
   --version) printf 'v20.99.0\n' ;;
-  -e) printf '4.170.0' ;;
+  -e) printf '2.0.0-beta.88' ;;
   *) printf '127.0.0.1\n' ;;
 esac
 EOF
@@ -342,7 +362,7 @@ case "${1:-}" in
     printf 'v24.18.0\n'
     ;;
   -e)
-    printf '4.170.0'
+    printf '2.0.0-beta.88'
     ;;
   *)
     printf '127.0.0.1\n'
@@ -350,21 +370,14 @@ case "${1:-}" in
 esac
 EOF
 chmod +x "$fixture/bin/node"
-mkdir -p "$HOME/.config/.wrangler/logs"
-cat >"$HOME/.config/.wrangler/logs/wrangler-2026-08-22_05-36-31_555.log" <<'EOF'
---- debug
-Error in ProxyController: Error inside ProxyWorker
-cause:
-message: 'Network connection lost.'
----
-EOF
+printf 'BETTER_AUTH_SECRET=test-auth-secret\nWRANGLER_DEV_PORT=9999\n' >>"$fixture/.env"
 export DOCKER_STATE="pg-running pg-queries"
 export CURL_STATE="api-up api-ready frontend-up"
 export SS_STATE=""
 code=0
 run_doctor >"$fixture/r4.stdout" 2>"$fixture/r4.stderr" || code=$?
-expect_status 1 r4
-expect_output "$fixture/r4.stderr" 'wrangler-2026-08-22_05-36-31_555.log' crash-log-path
-[[ -f "$HOME/.config/.wrangler/logs/wrangler-2026-08-22_05-36-31_555.log" ]]
+expect_status 2 r4
+expect_output "$fixture/r4.stdout" 'WRANGLER_DEV_PORT is no longer read; use MELTIPLY_API_PORT' renamed-env
+expect_output "$fixture/r4.stdout" ':8787' default-port-kept
 
 printf 'cloudflare local doctor tests passed\n'

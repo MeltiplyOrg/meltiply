@@ -146,36 +146,19 @@ require_container_cgroup_limits() {
   return 1
 }
 
-# Prints this namespace's listener address on the route to Docker's gateway.
-#
-# Hosts use their local bridge interface so processor containers can reach the
-# signed R2 listener without exposing management APIs.
-#
-# @return 0 and print the local address, or 1 when it cannot be determined.
-docker_host_address() {
-  command -v docker >/dev/null 2>&1 || return 1
-  docker info >/dev/null 2>&1 || return 1
-  local gateway
-  gateway="$(
-    docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}' \
-      2>/dev/null || true
-  )"
-  [[ -n "$gateway" ]] || return 1
-  node "$(dirname "${BASH_SOURCE[0]}")/docker-listener-host.mjs" "$gateway"
-}
-
 # Fails the caller unless the local container runtime can run the engine image.
 #
 # @param $1 Human-readable use of the runtime, quoted for the failure line.
-# @return 0 when Docker is reachable and amd64 execution is possible; non-zero
-#         after printing the missing prerequisite and its remediation.
+# @return 0 when Docker is reachable and the engine image can run: amd64
+#         execution, or a native build with ALCHEMY_LOCAL_CONTAINER_PLATFORM=host.
+#         Non-zero after printing the missing prerequisite and its remediation.
 require_container_runtime() {
   local purpose=$1
   if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
     printf '%s needs a reachable Docker daemon\n' "$purpose" >&2
     return 1
   fi
-  if container_emulation_ready; then
+  if [[ "${ALCHEMY_LOCAL_CONTAINER_PLATFORM:-}" == "host" ]] || container_emulation_ready; then
     return 0
   fi
   printf '%s needs %s images, but this %s host has no amd64 emulation\n' \

@@ -19,7 +19,7 @@
     "^Makefile$",
     "^compose\\.selfhost\\.yml$",
     "^infra/",
-    "^alchemy\\.run\\.ts$",
+    "^alchemy(?:\\.dev)?\\.run\\.ts$",
     "^frontend/app/(?:vite\\.config\\.ts|public/_headers)$",
     "^frontend/public/astro\\.config\\.mjs$",
     "^frontend/shared/loopback-url\\.ts$",

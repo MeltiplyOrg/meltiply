@@ -291,19 +291,19 @@ for id in c-own-postgres c-own-tempo c-proc-own c-prefix-sib; do
 done
 assert_kept 'meltiply-cloudflare_postgres'
 
-leaked_path="$fixture/ci-workspaces/previous/node_modules/.bin/wrangler"
+leaked_path="$fixture/ci-workspaces/previous/node_modules/.bin/alchemy"
 setsid bash -c 'exec -a "$1" sleep 30' _ "$leaked_path" &
 leaked_pid=$!
 matched=0
 for _ in $(seq 1 10); do
-  if pgrep -f "$fixture/ci-workspaces/.*/wrangler" >/dev/null 2>&1; then
+  if pgrep -f "$fixture/ci-workspaces/.*/alchemy" >/dev/null 2>&1; then
     matched=1
     break
   fi
   sleep 0.1
 done
 if [[ "$matched" != "1" ]]; then
-  echo "failed to start sibling-workspace wrangler fixture" >&2
+  echo "failed to start sibling-workspace alchemy fixture" >&2
   exit 1
 fi
 (
@@ -311,7 +311,7 @@ fi
   ./scripts/cloudflare-local/teardown.sh
 ) >/dev/null
 if kill -0 "$leaked_pid" 2>/dev/null; then
-  echo "teardown left sibling-workspace wrangler running" >&2
+  echo "teardown left sibling-workspace alchemy running" >&2
   exit 1
 fi
 wait "$leaked_pid" 2>/dev/null || true

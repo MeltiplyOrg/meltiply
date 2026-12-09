@@ -132,14 +132,12 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: acceptanceMode
-            ? "bash scripts/cloudflare-local/dev-acceptance-backend.sh"
-            : "bash scripts/cloudflare-local/dev-backend.sh",
+          command: `bash scripts/cloudflare-local/dev-stack.sh ${acceptanceMode ? "acceptance" : "backend"}`,
           cwd: repositoryRoot,
           env: {
             ...process.env,
-            WRANGLER_DEV_ALLOWED_ORIGINS: frontendOrigin,
-            WRANGLER_DEV_APP_URL: frontendOrigin,
+            ALLOWED_ORIGINS: frontendOrigin,
+            APP_URL: frontendOrigin,
           },
           reuseExistingServer: reuseExistingServers,
           gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },

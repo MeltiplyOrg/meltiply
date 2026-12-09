@@ -2,8 +2,6 @@ export const ignorePatterns = [
   "**/dist/**",
   "**/.wrangler/**",
   "**/node_modules/**",
-  "**/worker-configuration.d.ts",
-  "**/cloudflare-env.d.ts",
   "**/generated/**",
   "**/coverage/**",
   "**/playwright-report/**",

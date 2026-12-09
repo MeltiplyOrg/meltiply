@@ -108,9 +108,8 @@
   ],
   // Queue consumers are OpenTofu-owned: infra/cloudflare/modules/queues
   // attaches this Worker to every queue (max_retries/retry_delay/DLQ live in
-  // Terraform). `wrangler dev` therefore cannot route queue messages locally;
-  // the drift gate (scripts/ci/wrangler-drift.test.mjs) pins producer/consumer
-  // parity between this file and Terraform.
+  // Terraform). The drift gate (scripts/ci/wrangler-drift.test.mjs) pins
+  // producer/consumer parity between this file and Terraform.
   "queues": {
     "producers": [
       {

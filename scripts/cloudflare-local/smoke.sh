@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 log_file="$(mktemp)"
-backend_port="${WRANGLER_DEV_PORT:-8787}"
+backend_port="${MELTIPLY_API_PORT:-8787}"
 api_base_url="http://127.0.0.1:${backend_port}"
 backend_pid=
 
@@ -40,14 +40,14 @@ trap 'cleanup_on_signal 130' INT
 trap 'cleanup_on_signal 143' TERM
 trap 'cleanup_on_signal 129' HUP
 
-WRANGLER_DEV_PORT="$backend_port" \
-WRANGLER_DEV_ALLOWED_ORIGINS=http://localhost:3000 \
-WRANGLER_DEV_APP_URL="$api_base_url" \
-  setsid "$repo_root/scripts/cloudflare-local/dev-backend.sh" >"$log_file" 2>&1 &
+MELTIPLY_API_PORT="$backend_port" \
+ALLOWED_ORIGINS=http://localhost:3000 \
+APP_URL="$api_base_url" \
+  setsid "$repo_root/scripts/cloudflare-local/dev-stack.sh" backend >"$log_file" 2>&1 &
 backend_pid=$!
 ready=0
 printf 'smoke: waiting for backend at %s\n' "$api_base_url" >&2
-for _ in $(seq 1 60); do
+for _ in $(seq 1 180); do
   if ! kill -0 "$backend_pid" >/dev/null 2>&1; then
     cat "$log_file" >&2
     echo "Worker-native local backend exited before becoming ready" >&2
@@ -61,7 +61,7 @@ for _ in $(seq 1 60); do
 done
 if [[ "$ready" != "1" ]]; then
   cat "$log_file" >&2
-  echo "Worker-native local backend did not become ready within 60 seconds" >&2
+  echo "Worker-native local backend did not become ready within 180 seconds" >&2
   exit 1
 fi
 printf 'smoke: backend ready\n' >&2
@@ -105,7 +105,7 @@ printf 'smoke: contract prerequisites passed\n' >&2
 timeout --signal=TERM --kill-after=20s 90s \
   env MELTIPLY_API_BASE_URL="$api_base_url" \
     "$repo_root/packages/contracts/node_modules/.bin/vp" \
-    test run test/live-worker.test.ts
+    test run test/live-worker.test.ts --coverage.enabled=false
 printf 'smoke: contract tests passed\n' >&2
 
 printf 'Worker-native smoke passed: live OpenAPI conformance, CORS, and webhook verification.\n'

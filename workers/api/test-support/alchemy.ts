@@ -7,6 +7,7 @@ import {
   type ControlledProviderBucket,
   writeControlledScript,
 } from "../../automation/test-support/controlled-provider";
+import { ApiWorker, apiWorkerImplementationWith } from "../src/alchemy-worker";
 import { createApiApp } from "../src/app";
 import { withSystemTransactionEffect } from "../src/database";
 import type { ApiRuntimeEnv } from "../src/bindings";
@@ -238,23 +239,30 @@ function acceptanceApp(env: ApiRuntimeEnv) {
   });
 }
 
-export default {
-  async fetch(request, env, executionContext) {
-    const url = new URL(request.url);
-    if (url.pathname === automationScheduledRoute) {
-      if (request.method !== "POST") return new Response(null, { status: 405 });
-      if (env.ENVIRONMENT !== "local" && env.ENVIRONMENT !== "test") {
-        return new Response(null, { status: 404 });
-      }
-      const cron = url.searchParams.get("cron") ?? "0 * * * *";
-      if (!(await runAutomationScheduledWork(env.AUTOMATION, cron))) {
-        return new Response("Automation scheduled work is unavailable.", { status: 503 });
-      }
-      return new Response(null, { status: 204 });
+async function acceptanceFetch(
+  request: Request,
+  env: ApiRuntimeEnv,
+  executionContext: Parameters<ReturnType<typeof createApiApp>["fetch"]>[2],
+) {
+  const url = new URL(request.url);
+  if (url.pathname === automationScheduledRoute) {
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    if (env.ENVIRONMENT !== "local" && env.ENVIRONMENT !== "test") {
+      return new Response(null, { status: 404 });
     }
-    if (url.pathname.startsWith(controlledProviderRoutePrefix)) {
-      return controlledProviderRouter.fetch(request, env, executionContext);
+    const cron = url.searchParams.get("cron") ?? "0 * * * *";
+    if (!(await runAutomationScheduledWork(env.AUTOMATION, cron))) {
+      return new Response("Automation scheduled work is unavailable.", { status: 503 });
     }
-    return acceptanceApp(env).fetch(request, { ...env }, executionContext);
-  },
-} satisfies ExportedHandler<ApiRuntimeEnv>;
+    return new Response(null, { status: 204 });
+  }
+  if (url.pathname.startsWith(controlledProviderRoutePrefix)) {
+    return controlledProviderRouter.fetch(request, env, executionContext);
+  }
+  return acceptanceApp(env).fetch(request, { ...env }, executionContext);
+}
+
+export default ApiWorker.make(
+  { main: import.meta.url },
+  apiWorkerImplementationWith(() => acceptanceFetch),
+);

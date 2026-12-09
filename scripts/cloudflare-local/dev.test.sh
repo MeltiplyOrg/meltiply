@@ -40,8 +40,7 @@ export TUNNEL_ORIGIN_CERT="$fixture/cert.pem"
 
 mkdir -p \
   "$fixture/bin" \
-  "$fixture/frontend/app" \
-  "$fixture/frontend/public" \
+  "$fixture/node_modules/.bin" \
   "$fixture/scripts/cloudflare-local"
 cp "$repo_root/scripts/cloudflare-local/dev.sh" \
   "$fixture/scripts/cloudflare-local/dev.sh"
@@ -49,23 +48,15 @@ cp "$repo_root/scripts/cloudflare-local/dev-tunnel.sh" \
   "$fixture/scripts/cloudflare-local/dev-tunnel.sh"
 cp "$repo_root/scripts/cloudflare-local/quick-tunnel-url.mjs" \
   "$fixture/scripts/cloudflare-local/quick-tunnel-url.mjs"
-cp "$repo_root/scripts/cloudflare-local/frontend-api-origin.sh" \
-  "$fixture/scripts/cloudflare-local/frontend-api-origin.sh"
+cp "$repo_root/scripts/cloudflare-local/local-env.sh" \
+  "$fixture/scripts/cloudflare-local/local-env.sh"
+cp "$repo_root/scripts/cloudflare-local/container-runtime.sh" \
+  "$fixture/scripts/cloudflare-local/container-runtime.sh"
 cp "$repo_root/scripts/cloudflare-local/tunnel-config.sh" \
   "$fixture/scripts/cloudflare-local/tunnel-config.sh"
 cp "$repo_root/scripts/cloudflare-local/tunnel-hostname.mjs" \
   "$fixture/scripts/cloudflare-local/tunnel-hostname.mjs"
 chmod +x "$fixture/scripts/cloudflare-local/"*.sh
-
-cat >"$fixture/frontend/app/wrangler.jsonc" <<'EOF'
-{
-  "name": "meltiply-frontend",
-  "vars": {
-    // Local-only fallback origin for /api/* proxying.
-    "API_ORIGIN": "http://127.0.0.1:9911",
-  },
-}
-EOF
 
 cat >"$fixture/.env" <<'EOF'
 ALLOWED_ORIGINS=
@@ -165,63 +156,25 @@ done
 exit 7
 EOF
 
-cat >"$fixture/scripts/cloudflare-local/dev-backend.sh" <<'EOF'
+cat >"$fixture/scripts/cloudflare-local/dev-stack.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 {
-  printf 'backend WRANGLER_DEV_ALLOWED_ORIGINS=%s\n' "${WRANGLER_DEV_ALLOWED_ORIGINS:-}"
-  printf 'backend WRANGLER_DEV_APP_URL=%s\n' "${WRANGLER_DEV_APP_URL:-}"
-} >"$MELTIPLY_DEV_FIXTURE/backend.env"
-for service in frontend public; do
-  for _ in $(seq 1 200); do
-    [[ -e "$MELTIPLY_DEV_FIXTURE/$service.started" ]] && break
-    sleep 0.01
-  done
-  [[ -e "$MELTIPLY_DEV_FIXTURE/$service.started" ]]
-done
+  printf 'scope=%s\n' "${1:-}"
+  printf 'MELTIPLY_API_PORT=%s\n' "${MELTIPLY_API_PORT:-}"
+  printf 'ALLOWED_ORIGINS=%s\n' "${ALLOWED_ORIGINS:-}"
+  printf 'APP_URL=%s\n' "${APP_URL:-}"
+  printf 'PUBLIC_SITE_URL=%s\n' "${PUBLIC_SITE_URL:-}"
+} >"$MELTIPLY_DEV_FIXTURE/stack.env"
+sleep 60 &
+printf '%s\n' "$!" >"$MELTIPLY_DEV_FIXTURE/service.pid"
 exit 17
-EOF
-
-cat >"$fixture/bin/bun" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-# Both workspaces expose a dev script; unavailable raw CLI names must fail
-# here just as they do with the installed toolchain.
-if [[ "${1:-} ${2:-} ${3:-}" != "run --no-install dev" ]]; then
-  printf 'workspace dev script required: %s\n' "$*" >&2
-  exit 2
-fi
-case "$PWD" in
-  "$MELTIPLY_DEV_FIXTURE/frontend/app")
-    service=frontend
-    printf 'frontend APP_URL=%s\n' "${APP_URL:-}" \
-      >>"$MELTIPLY_DEV_FIXTURE/frontend.env"
-    printf 'frontend FRONTEND_DEV_HOST=%s\n' "${FRONTEND_DEV_HOST:-}" \
-      >>"$MELTIPLY_DEV_FIXTURE/frontend.env"
-    ;;
-  "$MELTIPLY_DEV_FIXTURE/frontend/public")
-    service=public
-    printf 'public PUBLIC_SITE_URL=%s\n' "${PUBLIC_SITE_URL:-}" \
-      >>"$MELTIPLY_DEV_FIXTURE/frontend.env"
-    ;;
-  *)
-    printf 'unexpected fake bun invocation: %s\n' "$*" >&2
-    exit 2
-    ;;
-esac
-touch "$MELTIPLY_DEV_FIXTURE/$service.started"
-printf '%s\n' "$$" >"$MELTIPLY_DEV_FIXTURE/$service.pid"
-trap 'exit 0' TERM
-while :; do
-  sleep 1
-done
 EOF
 chmod +x \
   "$fixture/bin/node" \
-  "$fixture/bin/bun" \
   "$fixture/bin/cloudflared" \
   "$fixture/bin/curl" \
-  "$fixture/scripts/cloudflare-local/dev-backend.sh"
+  "$fixture/scripts/cloudflare-local/dev-stack.sh"
 
 fail() {
   printf '%s\n' "$1" >&2
@@ -237,13 +190,12 @@ fail() {
 expect_contains() {
   local file=$1 needle=$2 label=$3
   [[ -f "$file" ]] || fail "$label: $file was never written"
-  grep -Fq "$needle" "$file" || fail "$label: $file does not contain '$needle'"
+  grep -Fq -- "$needle" "$file" || fail "$label: $file does not contain '$needle'"
 }
 
 reset_run_state() {
-  rm -rf "$fixture/.wrangler"
-  rm -f "$fixture"/*.started "$fixture"/*.pid \
-    "$fixture/frontend.env" "$fixture/backend.env"
+  rm -rf "$fixture/.alchemy"
+  rm -f "$fixture"/*.pid "$fixture/stack.env"
 }
 
 log_file="$fixture/dev.log"
@@ -251,8 +203,7 @@ set +e
 (
   cd "$fixture"
   PATH="$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 \
+    MELTIPLY_API_PORT=9911 \
     MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL_MODE=quick \
@@ -287,29 +238,21 @@ if [[ -f "$fixture/.dev-tunnel/config.yml" ]]; then
 fi
 expect_contains "$log_file" "deletes this tunnel and its DNS record" cleanup-promise
 
-expect_contains "$fixture/frontend.env" \
-  "frontend APP_URL=$app_tunnel" vite-canonical-origin
-expect_contains "$fixture/frontend.env" \
-  "public PUBLIC_SITE_URL=$public_tunnel" astro-canonical-origin
+expect_contains "$fixture/stack.env" "scope=full" full-stack-launch
+expect_contains "$fixture/stack.env" "MELTIPLY_API_PORT=9911" api-port
+expect_contains "$fixture/stack.env" "APP_URL=$app_tunnel" app-canonical-origin
+expect_contains "$fixture/stack.env" \
+  "PUBLIC_SITE_URL=$public_tunnel" public-canonical-origin
+expect_contains "$fixture/stack.env" \
+  "ALLOWED_ORIGINS=http://127.0.0.1:9912,$app_tunnel" worker-allowed-origins
 
-expect_contains "$fixture/backend.env" \
-  "backend WRANGLER_DEV_ALLOWED_ORIGINS=http://127.0.0.1:9912,$app_tunnel" \
-  worker-allowed-origins
-expect_contains "$fixture/backend.env" \
-  "backend WRANGLER_DEV_APP_URL=$app_tunnel" worker-frontend-url
-
-for service in frontend public; do
-  [[ -e "$fixture/$service.started" ]] || fail "$service did not start"
-  pid="$(<"$fixture/$service.pid")"
-  if kill -0 "$pid" 2>/dev/null; then
-    fail "$service process $pid survived backend failure"
-  fi
-done
+read -r pid <"$fixture/service.pid"
+! kill -0 "$pid" 2>/dev/null || fail "service $pid survived a stack failure"
 if pgrep -f "$fixture/bin/cloudflared" >/dev/null 2>&1; then
-  fail "a quick tunnel survived backend failure"
+  fail "a quick tunnel survived a stack failure"
 fi
-[[ -s "$fixture/.wrangler/logs/quick-tunnel-app.log" ]] || fail "app tunnel log missing"
-[[ -s "$fixture/.wrangler/logs/quick-tunnel-public.log" ]] ||
+[[ -s "$fixture/.alchemy/logs/quick-tunnel-app.log" ]] || fail "app tunnel log missing"
+[[ -s "$fixture/.alchemy/logs/quick-tunnel-public.log" ]] ||
   fail "public tunnel log missing"
 
 reset_run_state
@@ -320,8 +263,7 @@ set +e
 (
   cd "$fixture"
   PATH="$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 \
+    MELTIPLY_API_PORT=9911 \
     MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL_MODE=named \
@@ -343,10 +285,10 @@ if grep -q 'transport=auto' "$COMMAND_LOG"; then
 fi
 expect_contains "$log_file" "Creating tunnel meltiply-dev-dev-tunnel" tunnel-created
 expect_contains "$log_file" "app + api  https://dev-tunnel.meltiply.com" named-app-url
-expect_contains "$fixture/frontend.env" \
-  "frontend APP_URL=https://dev-tunnel.meltiply.com" named-api-base
-expect_contains "$fixture/backend.env" \
-  "backend WRANGLER_DEV_ALLOWED_ORIGINS=http://127.0.0.1:9912,https://dev-tunnel.meltiply.com" \
+expect_contains "$fixture/stack.env" \
+  "APP_URL=https://dev-tunnel.meltiply.com" named-api-base
+expect_contains "$fixture/stack.env" \
+  "ALLOWED_ORIGINS=http://127.0.0.1:9912,https://dev-tunnel.meltiply.com" \
   named-allowed-origins
 if grep -q 'trycloudflare' "$COMMAND_LOG"; then
   fail "named mode still launched a quick tunnel"
@@ -383,8 +325,7 @@ set +e
 (
   cd "$fixture"
   PATH="$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 \
+    MELTIPLY_API_PORT=9911 \
     MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL_MODE=named \
@@ -411,8 +352,7 @@ set +e
 (
   cd "$fixture"
   PATH="$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 \
+    MELTIPLY_API_PORT=9911 \
     MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL=0 \
@@ -423,10 +363,9 @@ status=$?
 set -e
 [[ "$status" == "17" ]] || fail "expected backend exit 17 with tunnel disabled, got $status"
 expect_contains "$log_file" "Dev tunnel disabled" opt-out-notice
-expect_contains "$fixture/frontend.env" \
-  "frontend APP_URL=http://127.0.0.1:9912" local-app-origin
-expect_contains "$fixture/backend.env" \
-  "backend WRANGLER_DEV_ALLOWED_ORIGINS=http://127.0.0.1:9912" local-allowed-origins
+expect_contains "$fixture/stack.env" "APP_URL=http://127.0.0.1:9912" local-app-origin
+expect_contains "$fixture/stack.env" \
+  "ALLOWED_ORIGINS=http://127.0.0.1:9912" local-allowed-origins
 
 cat >"$fixture/bin/cloudflared" <<'EOF'
 #!/usr/bin/env bash
@@ -440,8 +379,7 @@ set +e
 (
   cd "$fixture"
   PATH="$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 \
+    MELTIPLY_API_PORT=9911 \
     MELTIPLY_FRONTEND_PORT=9912 \
     MELTIPLY_DEV_TUNNEL_MODE=quick \
     MELTIPLY_DEV_FIXTURE="$fixture" \
@@ -452,7 +390,7 @@ set -e
 [[ "$status" == "1" ]] || fail "expected exit 1 when the tunnel cannot publish, got $status"
 expect_contains "$log_file" "Could not publish a quick tunnel" tunnel-failure
 expect_contains "$log_file" "MELTIPLY_DEV_TUNNEL=0 make dev" opt-out-hint
-[[ ! -e "$fixture/frontend.started" ]] ||
+[[ ! -e "$fixture/stack.env" ]] ||
   fail "services booted even though the tunnel could not be published"
 
 export MELTIPLY_CLOUDFLARED_BIN="$fixture/bin/no-cloudflared"
@@ -462,8 +400,7 @@ set +e
 (
   cd "$fixture"
   PATH="$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 \
+    MELTIPLY_API_PORT=9911 \
     MELTIPLY_FRONTEND_PORT=9912 \
     MELTIPLY_DEV_TUNNEL_MODE=quick \
     MELTIPLY_DEV_FIXTURE="$fixture" \
@@ -474,26 +411,6 @@ set -e
 [[ "$status" == "17" ]] || fail "expected backend exit 17 without a connector, got $status"
 expect_contains "$log_file" "cloudflared is not installed" install-hint
 expect_contains "$log_file" "serving local origins only" local-only-notice
-
-reset_run_state
-log_file="$fixture/dev-port-mismatch.log"
-set +e
-(
-  cd "$fixture"
-  PATH="$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9921 \
-    MELTIPLY_FRONTEND_PORT=9912 \
-    MELTIPLY_DEV_FIXTURE="$fixture" \
-    "$fixture/scripts/cloudflare-local/dev.sh" >"$log_file" 2>&1
-)
-status=$?
-set -e
-[[ "$status" == "1" ]] || fail "expected exit 1 on API port mismatch, got $status"
-expect_contains "$log_file" "proxies /api/* to port 9911" proxy-port-reported
-expect_contains "$log_file" "bound the API Worker to port 9921" api-port-reported
-[[ ! -d "$fixture/.wrangler" ]] || fail "a tunnel was published despite the port mismatch"
-[[ ! -e "$fixture/frontend.started" ]] || fail "services booted despite the port mismatch"
 
 cat >"$fixture/bin/cloudflared" <<'EOF'
 #!/usr/bin/env bash
@@ -524,8 +441,7 @@ set +e
 (
   cd "$fixture"
   PATH="$fixture/dns-bin:$LAUNCHER_PATH" \
-    BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 \
+    MELTIPLY_API_PORT=9911 \
     MELTIPLY_FRONTEND_PORT=9912 \
     MELTIPLY_DEV_TUNNEL_MODE=named \
     MELTIPLY_TUNNEL_BRANCH=dev-tunnel \
@@ -540,22 +456,24 @@ expect_contains "$log_file" "cloudflared tunnel login" dns-remedy
 expect_contains "$log_file" "propagate" dns-propagation-hint
 retry_delays="$(grep -c '^dns-retry-delay ' "$COMMAND_LOG")"
 [[ "$retry_delays" == "15" ]] || fail "expected 15 DNS retry delays, got $retry_delays"
-[[ ! -e "$fixture/frontend.started" ]] || fail "services booted with an unresolvable tunnel"
-[[ ! -e "$fixture/.wrangler/logs/named-tunnel.log" ]] ||
+[[ ! -e "$fixture/stack.env" ]] || fail "services booted with an unresolvable tunnel"
+[[ ! -e "$fixture/.alchemy/logs/named-tunnel.log" ]] ||
   fail "the connector was started despite the hostname not resolving"
 
 reset_run_state
-cat >"$fixture/scripts/cloudflare-local/dev-backend.sh" <<'EOF'
+cat >"$fixture/scripts/cloudflare-local/dev-stack.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-printf '%s\n' "$$" >"$MELTIPLY_DEV_FIXTURE/backend.pid"
+sleep 60 &
+printf '%s\n' "$!" >"$MELTIPLY_DEV_FIXTURE/service.pid"
+printf '%s\n' "$$" >"$MELTIPLY_DEV_FIXTURE/stack.pid"
 trap 'exit 0' TERM
 while :; do sleep 0.1; done
 EOF
 
 launch_replacement_fixture() {
-  exec env PATH="$LAUNCHER_PATH" BUN="$fixture/bin/bun" \
-    WRANGLER_DEV_PORT=9911 MELTIPLY_FRONTEND_PORT=9912 \
+  exec env PATH="$LAUNCHER_PATH" \
+    MELTIPLY_API_PORT=9911 MELTIPLY_FRONTEND_PORT=9912 \
     PUBLIC_SITE_DEV_PORT=9913 \
     MELTIPLY_DEV_TUNNEL=0 MELTIPLY_DEV_FIXTURE="$fixture" \
     "$fixture/scripts/cloudflare-local/dev.sh"
@@ -563,8 +481,7 @@ launch_replacement_fixture() {
 
 wait_for_stack() {
   for _ in $(seq 1 200); do
-    if [[ -s "$fixture/backend.pid" && -s "$fixture/frontend.pid" &&
-      -s "$fixture/public.pid" ]]; then
+    if [[ -s "$fixture/stack.pid" && -s "$fixture/service.pid" ]]; then
       return 0
     fi
     sleep 0.05
@@ -574,17 +491,17 @@ wait_for_stack() {
 
 sleep 60 &
 unrelated_pid=$!
-mkdir -p "$fixture/.wrangler"
-printf '%s\n' "$unrelated_pid" >"$fixture/.wrangler/dev.pid"
+mkdir -p "$fixture/.alchemy"
+printf '%s\n' "$unrelated_pid" >"$fixture/.alchemy/dev.pid"
 launch_replacement_fixture >"$fixture/dev-replace-first.log" 2>&1 &
 first_launcher=$!
 wait_for_stack
 old_services=()
-for service in backend frontend public; do
+for service in stack service; do
   read -r pid <"$fixture/$service.pid"
   old_services+=("$pid")
 done
-rm -f "$fixture"/{backend,frontend,public}.pid
+rm -f "$fixture"/{stack,service}.pid
 launch_replacement_fixture >"$fixture/dev-replace-second.log" 2>&1 &
 second_launcher=$!
 wait_for_stack
@@ -598,7 +515,7 @@ for pid in "${old_services[@]}"; do
   ! kill -0 "$pid" 2>/dev/null || fail "replacement left old service $pid alive"
 done
 kill -0 "$unrelated_pid" || fail "replacement killed an unrelated stale PID"
-read -r active_launcher <"$fixture/.wrangler/dev.pid"
+read -r active_launcher <"$fixture/.alchemy/dev.pid"
 kill -TERM "$active_launcher"
 set +e
 wait "$second_launcher"
@@ -606,12 +523,76 @@ status=$?
 set -e
 second_launcher=""
 [[ "$status" == 143 ]] || fail "replacement shutdown exited $status, expected 143"
-for service in backend frontend public; do
+for service in stack service; do
   read -r pid <"$fixture/$service.pid"
   ! kill -0 "$pid" 2>/dev/null || fail "shutdown left replacement service $pid alive"
 done
 kill -TERM "$unrelated_pid"
 wait "$unrelated_pid" 2>/dev/null || true
 unrelated_pid=""
+
+cp "$repo_root/scripts/cloudflare-local/dev-stack.sh" \
+  "$fixture/scripts/cloudflare-local/dev-stack.sh"
+cat >"$fixture/scripts/cloudflare-local/database.sh" <<'EOF'
+#!/usr/bin/env bash
+printf 'database %s\n' "$*" >>"${COMMAND_LOG:?}"
+EOF
+cat >"$fixture/node_modules/.bin/alchemy" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'alchemy %s\n' "$*" >>"${COMMAND_LOG:?}"
+for name in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN CLOUDFLARE_API_KEY \
+  CLOUDFLARE_EMAIL ALCHEMY_PROFILE MELTIPLY_DEV_ACCEPTANCE \
+  MELTIPLY_DEV_SYSTEM_DATABASE_URL; do
+  printf '%s=%s\n' "$name" "${!name-unset}" >>"$COMMAND_LOG"
+done
+EOF
+chmod +x \
+  "$fixture/scripts/cloudflare-local/database.sh" \
+  "$fixture/node_modules/.bin/alchemy"
+cat >>"$fixture/.env" <<'EOF'
+CLOUDFLARE_API_TOKEN=live-token-from-env-file
+CLOUDFLARE_API_KEY=live-key-from-env-file
+ALCHEMY_PROFILE=production
+EOF
+
+run_stack() {
+  : >"$COMMAND_LOG"
+  (
+    cd "$fixture"
+    env PATH="$LAUNCHER_PATH" CLOUDFLARE_ACCOUNT_ID=live-account-from-shell \
+      MELTIPLY_DEV_CONTAINERS="$2" \
+      "$fixture/scripts/cloudflare-local/dev-stack.sh" "$1" \
+      >"$fixture/dev-stack.log" 2>&1
+  )
+}
+
+run_stack backend false || fail "backend scope failed"
+expect_contains "$COMMAND_LOG" "database start" database-first
+expect_contains "$COMMAND_LOG" "--exclude FrontendApp --exclude PublicSite" backend-scope
+expect_contains "$COMMAND_LOG" "alchemy.dev.run.ts" local-stack-file
+expect_contains "$COMMAND_LOG" \
+  "CLOUDFLARE_ACCOUNT_ID=00000000000000000000000000000000" placeholder-account
+expect_contains "$COMMAND_LOG" \
+  "CLOUDFLARE_API_TOKEN=local-development-has-no-cloud-credentials" placeholder-token
+expect_contains "$COMMAND_LOG" "CLOUDFLARE_API_KEY=unset" no-api-key
+expect_contains "$COMMAND_LOG" "ALCHEMY_PROFILE=unset" no-profile
+expect_contains "$COMMAND_LOG" "MELTIPLY_DEV_ACCEPTANCE=false" product-entrypoints
+expect_contains "$COMMAND_LOG" \
+  "MELTIPLY_DEV_SYSTEM_DATABASE_URL=postgres://meltiply_system:" system-database
+if grep -q 'live-' "$COMMAND_LOG"; then
+  fail "a cloud credential reached alchemy dev"
+fi
+
+run_stack full false || fail "full scope failed"
+if grep -q -- '--exclude' "$COMMAND_LOG"; then
+  fail "the full stack excluded a resource"
+fi
+
+for rejected in "acceptance false" "backend sometimes" "everything false"; do
+  read -r scope containers <<<"$rejected"
+  ! run_stack "$scope" "$containers" || fail "dev-stack.sh accepted: $rejected"
+  [[ ! -s "$COMMAND_LOG" ]] || fail "side effects before rejecting: $rejected"
+done
 
 printf 'cloudflare local development lifecycle tests passed\n'

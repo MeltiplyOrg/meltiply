@@ -13,6 +13,7 @@ import { automationQueueEventSourceDeploy } from "./automation-event-source";
 import { dnsStageSuffix } from "./dns-stage";
 import {
   defaultManagedWorkerRuntimeConfig,
+  localDevServer,
   managedRuntimeEnv,
   managedRuntimePlainVars,
   type ManagedWorkerRuntimeConfig,
@@ -29,8 +30,17 @@ const mediaProcessorContext = fileURLToPath(
   new URL("../../workers/automation/processor", import.meta.url),
 );
 
+export type LocalMediaProcessor =
+  | { readonly enabled: false }
+  | {
+      readonly enabled: true;
+      readonly buildArgs: Readonly<Record<string, string>>;
+      readonly env: Readonly<Record<string, string>>;
+    };
+
 export type AutomationWorkerConfig = ManagedWorkerRuntimeConfig & {
   readonly localDevMode?: "worker" | "external";
+  readonly localMediaProcessor?: LocalMediaProcessor;
 };
 
 export const defaultAutomationWorkerConfig = {
@@ -59,6 +69,27 @@ const queueFor = (queues: readonly WorkloadQueueTopology[], workload: WorkloadNa
   return topology.queue;
 };
 
+function mediaProcessorBinding(stage: ParsedStage, local: LocalMediaProcessor | undefined) {
+  if (local?.enabled === false) {
+    return Cloudflare.DurableObject("MEDIA_PROCESSOR", {
+      className: "MediaProcessorContainer",
+      storage: "sqlite",
+    });
+  }
+  return Cloudflare.Container("MediaProcessorContainer", {
+    name: mediaProcessorName(stage),
+    className: "MediaProcessorContainer",
+    context: mediaProcessorContext,
+    dockerfile: "Dockerfile",
+    instanceType: "standard-3",
+    maxInstances: 4,
+    schedulingPolicy: "default",
+    ...(local === undefined
+      ? {}
+      : { build: { args: { ...local.buildArgs } }, env: { ...local.env } }),
+  });
+}
+
 export function automationWorkerResource(
   stage: ParsedStage,
   dependencies: {
@@ -79,34 +110,32 @@ export function automationWorkerResource(
       dependencies.assets,
       dependencies.dev,
     );
-    const mail = yield* Cloudflare.Email.SendEmail("MAIL", {
-      allowedSenderAddresses: [config.mailFromAddress],
-    });
+    const mail =
+      config.local?.mail === false
+        ? undefined
+        : yield* Cloudflare.Email.SendEmail("MAIL", {
+            allowedSenderAddresses: [config.mailFromAddress],
+          });
     return {
       name: automationWorkerName(stage),
-      main: new URL("../../workers/automation/src/alchemy.ts", import.meta.url).href,
+      main:
+        config.local?.main ??
+        new URL("../../workers/automation/src/alchemy.ts", import.meta.url).href,
       compatibility: meltiplyWorkerCompatibility,
       observability: meltiplyWorkerObservability,
       workersDev: ephemeralWorkersDev(stage),
+      ...localDevServer(config.local),
       ...(config.localDevMode === "external" ? { dev: { mode: "external" as const } } : {}),
       limits: { cpuMs: 300_000 },
       env: {
         ...runtimeEnv,
         DB_SYSTEM: dependencies.hyperdrive.system,
-        MAIL: mail,
+        ...(mail ? { MAIL: mail } : {}),
         REPLY_WORKFLOW: Cloudflare.Workflow("REPLY_WORKFLOW", {
           className: "ReplyWorkflow",
           workflowName: replyWorkflowName(stage),
         }),
-        MEDIA_PROCESSOR: Cloudflare.Container("MediaProcessorContainer", {
-          name: mediaProcessorName(stage),
-          className: "MediaProcessorContainer",
-          context: mediaProcessorContext,
-          dockerfile: "Dockerfile",
-          instanceType: "standard-3",
-          maxInstances: 4,
-          schedulingPolicy: "default",
-        }),
+        MEDIA_PROCESSOR: mediaProcessorBinding(stage, config.localMediaProcessor),
         ANALYTICS_QUEUE: queueFor(queues, "analytics"),
         ASSET_PROCESSING_QUEUE: queueFor(queues, "asset-processing"),
         CHANNEL_REVOCATION_QUEUE: queueFor(queues, "channel-revocation"),
@@ -122,6 +151,7 @@ export function automationWorkerResource(
         ...managedRuntimePlainVars(stage, config),
         RECURRING_COMMENTS_ENABLED: "false",
         PUBLISH_BATCH_CONCURRENCY: "1",
+        ...config.local?.vars,
       },
     };
   });

@@ -40,6 +40,11 @@ export interface ProviderErrorDiagnosis {
   code?: string;
   quotaExceeded?: boolean;
   rateLimited?: boolean;
+  /**
+   * Status to classify as when the provider's code contradicts the HTTP status.
+   * Ignored for 408 and 5xx so an uncertain write never becomes a confirmed failure.
+   */
+  status?: number;
 }
 
 export interface ProviderHttpResponse {
@@ -327,6 +332,7 @@ export class ProviderHttpClient {
       }
       if (!response.ok && !accepted.has(response.status)) {
         const { cause, diagnosis } = await this.#diagnose(response, request.classifyErrorBody);
+        const uncertain = response.status === 408 || response.status >= 500;
         throw failure(
           {
             code: diagnosis?.code ?? `provider_http_${response.status}`,
@@ -334,7 +340,7 @@ export class ProviderHttpClient {
             rateLimited: diagnosis?.rateLimited,
             retryAfterSeconds: retryAfterSeconds(response.headers.get("Retry-After"), this.#now()),
             sideEffectPossible,
-            status: response.status,
+            status: uncertain ? response.status : (diagnosis?.status ?? response.status),
           },
           responseDiagnostic,
           cause,

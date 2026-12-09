@@ -1,4 +1,5 @@
 import { malformed, ProviderAdapterError, rejected, rejection } from "../failures";
+import type { ProviderHttpRequest } from "../http";
 import { PROVIDER_LIMITS } from "../limits";
 import { addSeconds } from "../oauth";
 import { confirmedFailure } from "../results";
@@ -19,7 +20,12 @@ const operationPattern = /^(publish|inbox):(.+)$/;
 const maxScopes = 20;
 
 const limits = PROVIDER_LIMITS.tiktok;
-const authErrorCodes = ["access_token_invalid", "scope_not_authorized", "token_not_authorized"];
+const authErrorCodes = [
+  "access_token_invalid",
+  "scope_not_authorized",
+  "scope_permission_missed",
+  "token_not_authorized",
+];
 const retryableFailReasons = ["internal", "video_pull_failed", "photo_pull_failed"];
 const processingStatuses = ["PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD"];
 const requiredScopes = ["user.info.basic"] as const;
@@ -76,9 +82,24 @@ function apiFailureStatus(code: string): number {
   return 400;
 }
 
+const errorCode = (value: string | undefined) =>
+  patternIdentifier(value?.toLowerCase(), errorCodePattern);
+
+export const tiktokErrorDiagnosis: NonNullable<ProviderHttpRequest["classifyErrorBody"]> = (
+  status,
+  body,
+) => {
+  const error = record(body)?.error;
+  const code = errorCode(boundedString(record(error)?.code ?? error, 80));
+  if (!code || code === "ok") return undefined;
+  const named = apiFailureStatus(code);
+  const unnamed = status === 403 ? 400 : status;
+  return { code: `tiktok_${code}`, status: named === 400 ? unnamed : named };
+};
+
 function apiError(code: string): ProviderAdapterError {
-  const normalized = code.trim().toLowerCase();
-  if (!errorCodePattern.test(normalized)) throw malformed();
+  const normalized = errorCode(code);
+  if (!normalized) throw malformed();
   return rejected(`tiktok_${normalized}`, apiFailureStatus(normalized));
 }
 

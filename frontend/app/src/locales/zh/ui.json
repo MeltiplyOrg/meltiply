@@ -1035,6 +1035,7 @@
   "Posting as {name}": "以 {name} 的身份发布",
   "Disclose commercial content": "披露商业内容",
   "Branded content cannot be private.": "品牌合作内容不能设为私密。",
+  "TikTok has not audited this app yet. Direct Post works only if the TikTok account is private and Privacy Level is “Private (Self Only)”. Change both and create a new post, or use Send to TikTok inbox.": "TikTok 尚未审核此应用。仅当 TikTok 账号设为私密且隐私级别为“私有（仅自己可见）”时，才能直接发布。请同时修改这两项并新建帖子，或使用“发送至 TikTok 收件箱”。",
   "Choose your brand, branded content, or both.": "请选择自有品牌、品牌合作内容或两者。",
   "Your post will be labeled Paid partnership.": "你的帖子将标记为付费合作。",
   "Your post will be labeled Promotional content.": "你的帖子将标记为推广内容。",

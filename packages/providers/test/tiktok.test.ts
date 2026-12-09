@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { ProviderAdapterError } from "../src/failures";
 import { createTikTokAdapter } from "../src/tiktok/adapter";
-import type { PublishInput, TikTokPublishOptions } from "../src/types";
+import type { ProviderAdapter, PublishInput, TikTokPublishOptions } from "../src/types";
 import {
   failureOf,
   malformedAnswer,
@@ -47,6 +47,9 @@ function setup(answers: Answer[] = []) {
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const ok = (data: object) => json({ data, error: { code: "ok" } });
 const down = () => json({}, 503);
+const unaudited = "unaudited_client_can_only_post_to_private_accounts";
+const apiRefusal = (code: string, status = 403) =>
+  json({ error: { code, message: "m", log_id: "l" } }, status);
 const post = (path: string, body?: object) => ({
   method: "POST",
   url: `${API}${path}`,
@@ -472,6 +475,114 @@ describe("createTikTokAdapter", () => {
         refused("tiktok_publish_id_required"),
       );
       expect(requests).toEqual([]);
+    });
+  });
+
+  describe("a request TikTok refuses with HTTP 403", () => {
+    const refusal = refused(`tiktok_${unaudited}`);
+    const operation = { providerOperationId: "publish:v_1" };
+
+    it.each<[string, () => Response[], (adapter: ProviderAdapter) => Promise<object | void>]>([
+      ["the token exchange", () => [], (a) => a.exchangeAuthorizationCode!(context, exchange)],
+      ["the profile", () => [token()], (a) => a.exchangeAuthorizationCode!(context, exchange)],
+      ["a token refresh", () => [], (a) => a.refreshAccessToken!(context, "refresh")],
+      ["a revocation", () => [], (a) => a.revoke!("access", context)],
+      ["the creator query", () => [], (a) => a.getPublicationRequirements!(context, credentials)],
+      ["account counters", () => [], (a) => a.getAccountAnalytics!(context, credentials)],
+      [
+        "video counters",
+        () => [],
+        (a) => a.listAnalytics!(context, credentials, { providerPostId: "1" }, { limit: 1 }),
+      ],
+      ["a status lookup", () => [], (a) => a.lookupPublication!(context, credentials, operation)],
+    ])("reading %s keeps TikTok's reason", async (_example, before, call) => {
+      const { adapter } = setup([...before(), apiRefusal(unaudited)]);
+
+      expect(await failureOf(call(adapter))).toEqual(refusal);
+    });
+
+    it("a Direct Post is a confirmed failure, not an expired authorization", async () => {
+      const { adapter } = setup([creator(), apiRefusal(unaudited)]);
+
+      const result = await adapter.publish!(context, credentials, input());
+
+      expect(result).toEqual({ failure: refusal, outcome: "confirmed_failure" });
+    });
+
+    it("a cancellation is a confirmed failure", async () => {
+      const { adapter } = setup([apiRefusal(unaudited)]);
+
+      const result = await adapter.cancelPublication!(context, credentials, operation);
+
+      expect(result).toEqual({
+        failure: refusal,
+        outcome: "confirmed_failure",
+        ...operation,
+      });
+    });
+  });
+
+  describe("an error TikTok names", () => {
+    it.each([
+      ["access_token_invalid", 401, "auth"],
+      ["scope_not_authorized", 403, "auth"],
+      ["scope_permission_missed", 400, "auth"],
+      ["rate_limit_exceeded", 429, "rate_limit"],
+      ["reached_active_user_cap", 403, "quota"],
+    ] as const)("%s on HTTP %i", async (code, status, classification) => {
+      const { adapter } = setup([apiRefusal(code, status)]);
+
+      expect(await failureOf(adapter.getPublicationRequirements!(context, credentials))).toEqual(
+        providerFailure(classification, `tiktok_${code}`),
+      );
+    });
+
+    it.each([
+      [400, "deterministic"],
+      [401, "auth"],
+    ] as const)("an expired grant on HTTP %i", async (status, classification) => {
+      const { adapter } = setup([json({ error: "invalid_grant" }, status)]);
+
+      expect(await failureOf(adapter.refreshAccessToken!(context, "refresh"))).toEqual(
+        providerFailure(classification, "tiktok_invalid_grant"),
+      );
+    });
+
+    it.each([
+      ["internal_error", 500],
+      ["internal_error", 400],
+      ["invalid_params", 503],
+    ])("a Direct Post answered %s on HTTP %i stays unconfirmed", async (code, status) => {
+      const { adapter } = setup([creator(), apiRefusal(code, status)]);
+
+      const result = await adapter.publish!(context, credentials, input());
+
+      expect(result).toEqual({
+        failure: providerFailure("ambiguous", `tiktok_${code}`),
+        outcome: "unknown",
+      });
+    });
+
+    it("an unknown publish ID refused with HTTP 400 is not found", async () => {
+      const { adapter } = setup([apiRefusal("invalid_publish_id", 400)]);
+
+      const result = await adapter.lookupPublication!(context, credentials, {
+        providerOperationId: "publish:v_1",
+      });
+
+      expect(result).toEqual({ state: "not_found" });
+    });
+
+    it("an unknown publish ID reported during an outage still fails the lookup", async () => {
+      const { adapter } = setup([apiRefusal("invalid_publish_id", 503)]);
+
+      expect(
+        await failureOf(
+          adapter.lookupPublication!(context, credentials, {
+            providerOperationId: "publish:v_1",
+          }),
+        ),
+      ).toEqual(providerFailure("transient", "tiktok_invalid_publish_id"));
     });
   });
 

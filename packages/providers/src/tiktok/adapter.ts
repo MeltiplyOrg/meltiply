@@ -1,6 +1,13 @@
 import type { PlatformCapability } from "@meltiply/domain";
 
-import { malformed, rejected, requiredIdentifier, validateSnapshotPage } from "../failures";
+import {
+  malformed,
+  ProviderAdapterError,
+  rejected,
+  requiredIdentifier,
+  validateSnapshotPage,
+} from "../failures";
+import type { ProviderHttpRequest } from "../http";
 import { PROVIDER_LIMITS } from "../limits";
 import {
   assertConfiguredRedirectUri,
@@ -35,6 +42,7 @@ import {
   requiredOperation,
   tiktokAccount,
   tiktokAccountCounts,
+  tiktokErrorDiagnosis,
   tiktokIdentifier,
   tiktokPublicationStatus,
   tiktokVideoCounts,
@@ -87,6 +95,14 @@ export interface TikTokAdapterOptions extends ProviderAdapterOptions {
   mediaUrlPrefix: string;
 }
 
+function unknownPublishId(cause: unknown): boolean {
+  return (
+    cause instanceof ProviderAdapterError &&
+    cause.failure.code === "tiktok_invalid_publish_id" &&
+    cause.failure.classification === "deterministic"
+  );
+}
+
 export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdapter {
   const { clientId, clientSecret, http, now, redirectUri } = adapterRuntime(
     "tiktok",
@@ -95,6 +111,8 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
   );
   const mediaPrefix = configuredMediaPrefix(options.mediaUrlPrefix);
   const tokenUrl = `${apiOrigin}/v2/oauth/token/`;
+  const send = (context: ProviderRequestContext, request: ProviderHttpRequest) =>
+    http.request(context, { ...request, classifyErrorBody: tiktokErrorDiagnosis });
 
   const postJson = (
     context: ProviderRequestContext,
@@ -103,7 +121,7 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
     body: unknown,
     extra: { preserveLargeIntegers?: boolean; sideEffectPossible?: boolean } = {},
   ) =>
-    http.request(context, {
+    send(context, {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       headers: { ...bearer(accessToken), "Content-Type": jsonContentType },
       method: "POST",
@@ -114,7 +132,7 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
   const getUser = async (context: ProviderRequestContext, accessToken: string, fields: string) => {
     const url = new URL("/v2/user/info/", apiOrigin);
     url.searchParams.set("fields", fields);
-    const response = await http.request(context, {
+    const response = await send(context, {
       headers: bearer(accessToken),
       method: "GET",
       url: url.toString(),
@@ -127,7 +145,7 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
     credentials: ProviderCredentials,
   ): Promise<TikTokPublicationRequirements> => {
     accountId(credentials);
-    const response = await http.request(context, {
+    const response = await send(context, {
       headers: bearer(credentials.accessToken),
       method: "POST",
       url: `${apiOrigin}/v2/post/publish/creator_info/query/`,
@@ -168,6 +186,7 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
       assertConfiguredRedirectUri(input.redirectUri, redirectUri);
       const tokens = tokenBody(
         await exchangeAuthorizationCodeForm(http, context, {
+          classifyErrorBody: tiktokErrorDiagnosis,
           clientId,
           clientIdField: "client_key",
           clientSecret,
@@ -220,14 +239,19 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
     async lookupPublication(context, credentials, lookup): Promise<ProviderPublicationStatus> {
       accountId(credentials);
       const operation = requiredOperation(lookup.providerOperationId);
-      const response = await postJson(
-        context,
-        credentials.accessToken,
-        `${apiOrigin}/v2/post/publish/status/fetch/`,
-        { publish_id: operation.publishId },
-        { preserveLargeIntegers: true },
-      );
-      return tiktokPublicationStatus(response.body, operation);
+      try {
+        const response = await postJson(
+          context,
+          credentials.accessToken,
+          `${apiOrigin}/v2/post/publish/status/fetch/`,
+          { publish_id: operation.publishId },
+          { preserveLargeIntegers: true },
+        );
+        return tiktokPublicationStatus(response.body, operation);
+      } catch (cause) {
+        if (unknownPublishId(cause)) return { state: "not_found" };
+        throw cause;
+      }
     },
 
     async publish(context, credentials, input) {
@@ -263,12 +287,18 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
 
     async refreshAccessToken(context, refreshToken): Promise<ProviderTokenSet> {
       const tokens = tokenBody(
-        await postForm(http, context, tokenUrl, {
-          client_key: clientId,
-          client_secret: clientSecret,
-          grant_type: "refresh_token",
-          refresh_token: required("refreshToken", refreshToken, limits.tokenMaxChars),
-        }),
+        await postForm(
+          http,
+          context,
+          tokenUrl,
+          {
+            client_key: clientId,
+            client_secret: clientSecret,
+            grant_type: "refresh_token",
+            refresh_token: required("refreshToken", refreshToken, limits.tokenMaxChars),
+          },
+          tiktokErrorDiagnosis,
+        ),
         now(),
       );
       return {
@@ -282,7 +312,7 @@ export function createTikTokAdapter(options: TikTokAdapterOptions): ProviderAdap
     retryPolicy: { baseDelaySeconds: 30, maxAttempts: 6, maxDelaySeconds: 900 },
 
     async revoke(accessToken, context) {
-      await http.request(
+      await send(
         context ?? { operationId: "tiktok-oauth-revoke", requestId: "tiktok-oauth-revoke" },
         {
           body: new URLSearchParams({

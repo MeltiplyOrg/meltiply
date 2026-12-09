@@ -87,6 +87,13 @@ function ChannelOutcomeRow({
   const scheduledLabel = formatPostDate(distribution?.scheduled_at, timeZone, language);
   const publishedLabel = formatPostDate(distribution?.published_at, timeZone, language);
   const cancellable = distribution ? isCancellablePublicationStatus(status) : false;
+  const retryable = status === "failed" && distribution?.failure?.retryable === true;
+  const failureText =
+    distribution?.failure?.code === "tiktok_unaudited_client_can_only_post_to_private_accounts"
+      ? t(
+          "TikTok has not audited this app yet. Direct Post works only if the TikTok account is private and Privacy Level is “Private (Self Only)”. Change both and create a new post, or use Send to TikTok inbox.",
+        )
+      : item.errorMessage;
   const attachmentSelection = item.target?.attachment_ids ?? null;
   const narrowsMedia =
     !distribution?.publication &&
@@ -214,9 +221,9 @@ function ChannelOutcomeRow({
         </p>
       )}
 
-      {item.errorMessage && (
+      {failureText && (
         <p className="rounded-control border border-red/20 bg-red-tint px-2 py-1.5 text-(length:--font-size-micro) text-red">
-          {item.errorMessage}
+          {failureText}
         </p>
       )}
 
@@ -264,9 +271,9 @@ function ChannelOutcomeRow({
         </a>
       )}
 
-      {canMutate && distribution && (status === "failed" || cancellable) && (
+      {canMutate && distribution && (retryable || cancellable) && (
         <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-line/60">
-          {status === "failed" && (
+          {retryable && (
             <Button
               variant="outline"
               size="sm"

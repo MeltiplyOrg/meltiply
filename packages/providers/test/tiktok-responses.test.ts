@@ -10,6 +10,7 @@ import {
   requiredOperation,
   tiktokAccount,
   tiktokAccountCounts,
+  tiktokErrorDiagnosis,
   tiktokPublicationStatus,
   tiktokVideoCounts,
   tokenBody,
@@ -49,6 +50,54 @@ const creator = {
   stitch_disabled: false,
   max_video_post_duration_sec: 600,
 };
+
+describe("tiktokErrorDiagnosis", () => {
+  const api = (code: string) => ({ error: { code, message: "m", log_id: "l" } });
+
+  it.each([
+    ["unaudited_client_can_only_post_to_private_accounts", 403, 400],
+    ["url_ownership_unverified", 403, 400],
+    ["spam_risk_user_banned_from_posting", 403, 400],
+    ["privacy_level_option_mismatch", 403, 400],
+    ["invalid_params", 400, 400],
+    ["invalid_publish_id", 404, 404],
+    ["access_token_invalid", 401, 401],
+    ["scope_not_authorized", 403, 401],
+    ["scope_permission_missed", 400, 401],
+    ["token_not_authorized_for_specified_publish_id", 403, 400],
+    ["token_not_authorized", 403, 401],
+    ["an_unlisted_code", 401, 401],
+    ["an_unlisted_code", 429, 429],
+    ["rate_limit_exceeded", 403, 429],
+    ["reached_active_user_cap", 403, 507],
+    ["spam_risk_too_many_posts", 403, 507],
+    ["quota_exceeded", 403, 507],
+    ["internal_error", 400, 503],
+    ["server_error", 400, 503],
+  ])("%s on HTTP %i is classified as %i", (code, httpStatus, status) => {
+    expect(tiktokErrorDiagnosis(httpStatus, api(code))).toEqual({
+      code: `tiktok_${code}`,
+      status,
+    });
+  });
+
+  it("an OAuth token error", () => {
+    expect(tiktokErrorDiagnosis(400, { error: " Invalid_Grant " })).toEqual({
+      code: "tiktok_invalid_grant",
+      status: 400,
+    });
+  });
+
+  it.each([
+    ["no body", undefined],
+    ["a body without an error", { data: {} }],
+    ["an error without a code", { error: { message: "m" } }],
+    ["a success code", api("ok")],
+    ["text that is not a code", api("Bearer secret")],
+  ])("says nothing about %s", (_example, body) => {
+    expect(tiktokErrorDiagnosis(403, body)).toEqual(undefined);
+  });
+});
 
 describe("envelope", () => {
   it("a successful body", () => {

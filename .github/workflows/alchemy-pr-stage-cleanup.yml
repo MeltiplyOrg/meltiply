@@ -1,0 +1,63 @@
+name: Alchemy pull request stage cleanup
+
+on:
+  pull_request_target:
+    types: [unlabeled, closed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: alchemy-pr-stage-${{ github.event.pull_request.number }}${{ github.event.action == 'unlabeled' && github.event.label.name != 'alchemy-pr-stage' && format('-ignored-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  WRANGLER_SEND_METRICS: "false"
+  CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.configure.outputs.enabled }}
+      stage: ${{ steps.configure.outputs.stage }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Validate trusted pull request stage cleanup
+        id: configure
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash scripts/release/pr-stage-control.sh
+
+  destroy:
+    needs: validate
+    if: needs.validate.outputs.enabled == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: pull-request
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/install-workspace
+      - name: Destroy the pull request stage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "No Cloudflare credentials are configured; skipping PR stage destroy."
+            exit 0
+          fi
+          bun x alchemy destroy --stage "${{ needs.validate.outputs.stage }}" --yes --no-input

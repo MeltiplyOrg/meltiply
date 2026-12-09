@@ -179,5 +179,3 @@ export const makeMeltiplyStack = <Requirements extends Alchemy.StackServices>(
 
 export const meltiplyLocalStack = (config: MeltiplyStackConfig) =>
   makeMeltiplyStack(Alchemy.localState(), config);
-
-export const meltiplyStack = makeMeltiplyStack(Cloudflare.state(), defaultMeltiplyStackConfig);

@@ -7,6 +7,7 @@
         "infra/alchemy/test-fixtures/*.ts",
         "alchemy.run.ts",
         "alchemy.dev.run.ts",
+        "alchemy.credentials.run.ts",
         "scripts/cloudflare-local/postgres-endpoint.mjs",
         "scripts/cloudflare-local/complete-env.mjs",
         "lint/boundaries-plugin.d.mts",

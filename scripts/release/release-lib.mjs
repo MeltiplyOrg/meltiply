@@ -1,13 +1,7 @@
-import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-
+import { readFile } from "node:fs/promises";
 import { isMailSenderAddress, isMailSenderName } from "../../packages/domain/src/mail-content.mjs";
-import { assertDatabaseRoles } from "../lib/database-roles.mjs";
-import { parseJsonc } from "../lib/jsonc.mjs";
 import { releaseEnvironments } from "../lib/release-environments.mjs";
-import { stableJson, stableValue } from "../lib/stable-json.mjs";
-import { verifyReleaseCheckout } from "./release-guard.mjs";
+import { stableValue } from "../lib/stable-json.mjs";
 import { exactKeys, plainObject } from "./validation.mjs";
 
 const controlCharactersPattern = /[\u0000-\u001f\u007f]/;
@@ -25,13 +19,6 @@ const hostnamePattern = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])$/;
 const trailingDotPattern = /\.$/;
 const neonEndpointPattern = /^ep-[a-z0-9-]+(?:-pooler)?$/;
 const poolerSuffixPattern = /-pooler$/;
-
-const workerConfigs = {
-  api: "workers/api/wrangler.jsonc",
-  automation: "workers/automation/wrangler.jsonc",
-  state: "workers/state/wrangler.jsonc",
-  frontend: "frontend/app/wrangler.jsonc",
-};
 
 export const queueBindings = {
   analytics: "ANALYTICS_QUEUE",
@@ -185,7 +172,7 @@ function outputValue(outputs, name) {
 const credentialMaterialPattern =
   /postgres(?:ql)?:\/\/|-----BEGIN [A-Z ]+PRIVATE KEY-----|sk_(?:test|live)_/i;
 
-export function containsCredentialMaterial(serialized) {
+function containsCredentialMaterial(serialized) {
   return credentialMaterialPattern.test(serialized);
 }
 
@@ -506,164 +493,6 @@ export function validateIacOutputs(input, spec) {
   };
 }
 
-function providerVars(spec) {
-  const values = {
-    FACEBOOK_LIVE_ACCEPTED: String(spec.provider_acceptance.facebook),
-    INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED: String(spec.provider_acceptance.instagram_engagement),
-    INSTAGRAM_LIVE_ACCEPTED: String(spec.provider_acceptance.instagram),
-    THREADS_ENGAGEMENT_LIVE_ACCEPTED: String(spec.provider_acceptance.threads_engagement),
-    THREADS_LIVE_ACCEPTED: String(spec.provider_acceptance.threads),
-    TIKTOK_LIVE_ACCEPTED: String(spec.provider_acceptance.tiktok),
-    YOUTUBE_LIVE_ACCEPTED: String(spec.provider_acceptance.youtube),
-  };
-  for (const fields of Object.values(providerVariables)) {
-    const client = spec.runtime[fields.clientField];
-    if (client) values[fields.client] = client;
-  }
-  if (spec.runtime.tiktok_media_url_prefix) {
-    values.TIKTOK_MEDIA_URL_PREFIX = spec.runtime.tiktok_media_url_prefix;
-  }
-  return values;
-}
-
-function replaceBinding(entries, identifier, replacement, key = "binding") {
-  const filtered = (entries ?? []).filter((entry) => entry[key] !== identifier);
-  return [...filtered, replacement];
-}
-
-export function renderWranglerConfigs(sourceConfigs, spec, iac) {
-  const state = structuredClone(sourceConfigs.state);
-  const automation = structuredClone(sourceConfigs.automation);
-  const api = structuredClone(sourceConfigs.api);
-  const frontend = structuredClone(sourceConfigs.frontend);
-  const frontendEnvironment = frontend.env?.[spec.environment] ?? {};
-  delete frontend.env;
-  Object.assign(frontend, frontendEnvironment, {
-    name: iac.frontend_worker_name,
-    vars: { ENVIRONMENT: spec.environment, VERSION: spec.git_sha },
-    services: (frontendEnvironment.services ?? frontend.services ?? []).map((binding) =>
-      binding.binding === "API" ? { ...binding, service: iac.worker_names.api } : binding,
-    ),
-  });
-  frontend.env = {
-    [spec.environment]: {
-      name: frontend.name,
-      services: frontend.services,
-      vars: frontend.vars,
-      workers_dev: frontend.workers_dev,
-    },
-  };
-  api.name = iac.worker_names.api;
-  automation.name = iac.worker_names.automation;
-  state.name = iac.worker_names.state;
-  state.vars = { ...state.vars, ENVIRONMENT: spec.environment, VERSION: spec.git_sha };
-  api.services = (api.services ?? []).map((binding) =>
-    binding.binding === "AUTOMATION"
-      ? { ...binding, service: iac.worker_names.automation }
-      : binding,
-  );
-  if (api.durable_objects?.bindings) {
-    api.durable_objects.bindings = api.durable_objects.bindings.map((binding) =>
-      binding.name === "OAUTH_STATE"
-        ? { ...binding, script_name: iac.worker_names.state }
-        : binding,
-    );
-  }
-  if (spec.environment !== "staging") {
-    for (const container of automation.containers ?? []) {
-      container.name = `${container.name}-${spec.environment}`;
-    }
-  }
-  for (const workflow of automation.workflows ?? []) {
-    if (workflow.binding === "REPLY_WORKFLOW") workflow.name = `meltiply-reply-${spec.environment}`;
-  }
-  const commonVars = {
-    ENVIRONMENT: spec.environment,
-    DEPLOYMENT_CATEGORY: "managed",
-    ...(spec.runtime.reporting_posthog_host
-      ? {
-          REPORTING_POSTHOG_HOST: spec.runtime.reporting_posthog_host,
-          REPORTING_POSTHOG_PROJECT_TOKEN: spec.runtime.reporting_posthog_project_token,
-        }
-      : {}),
-    REPORTING_FORCED_OFF: String(spec.runtime.reporting_forced_off),
-    APP_URL: spec.app_url,
-    MAIL_FROM_ADDRESS: spec.runtime.mail_from_address,
-    ...(spec.runtime.mail_from_name ? { MAIL_FROM_NAME: spec.runtime.mail_from_name } : {}),
-    ...(spec.runtime.object_storage_provider === "s3"
-      ? {
-          OBJECT_STORAGE_PROVIDER: "s3",
-          S3_BUCKET: spec.runtime.s3_bucket,
-          S3_ENDPOINT: spec.runtime.s3_endpoint,
-          S3_FORCE_PATH_STYLE: String(spec.runtime.s3_force_path_style),
-          S3_REGION: spec.runtime.s3_region,
-        }
-      : { R2_ACCOUNT_ID: spec.runtime.r2_account_id, R2_BUCKET_NAME: iac.assets_bucket }),
-    VERSION: spec.git_sha,
-    ...providerVars(spec),
-  };
-
-  const isS3 = spec.runtime.object_storage_provider === "s3";
-  automation.vars = commonVars;
-  automation.r2_buckets = isS3
-    ? (automation.r2_buckets ?? []).filter((entry) => entry.binding !== "ASSETS")
-    : replaceBinding(automation.r2_buckets, "ASSETS", {
-        binding: "ASSETS",
-        bucket_name: iac.assets_bucket,
-      });
-  automation.hyperdrive = replaceBinding(automation.hyperdrive, "DB_SYSTEM", {
-    binding: "DB_SYSTEM",
-    id: iac.system_hyperdrive_id,
-  });
-  automation.queues = {
-    ...(automation.queues ?? {}),
-    producers: Object.entries(queueBindings).map(([workload, binding]) => ({
-      binding,
-      queue: iac.queues[workload],
-    })),
-  };
-
-  api.vars = {
-    ...commonVars,
-    ALLOWED_ORIGINS: spec.allowed_origins.join(","),
-    ...(iac.access_aud
-      ? {
-          ACCESS_POLICY_AUD: iac.access_aud,
-          ACCESS_TEAM_DOMAIN: iac.access_team_domain,
-          OPERATOR_HOSTNAME: iac.operator_hostname,
-        }
-      : {}),
-  };
-  for (const config of [api, automation]) {
-    config.send_email = replaceBinding(
-      config.send_email,
-      "MAIL",
-      {
-        name: "MAIL",
-        allowed_sender_addresses: [spec.runtime.mail_from_address],
-      },
-      "name",
-    );
-  }
-  api.r2_buckets = isS3
-    ? (api.r2_buckets ?? []).filter((entry) => entry.binding !== "ASSETS")
-    : replaceBinding(api.r2_buckets, "ASSETS", {
-        binding: "ASSETS",
-        bucket_name: iac.assets_bucket,
-      });
-  api.hyperdrive = [
-    { binding: "DB_AUTHENTICATED", id: iac.authenticated_hyperdrive_id },
-    { binding: "DB_SYSTEM", id: iac.system_hyperdrive_id },
-  ];
-  api.preview_urls = true;
-
-  return {
-    api: stableValue(api),
-    automation: stableValue(automation),
-    state: stableValue(state),
-    frontend: stableValue(frontend),
-  };
-}
 export async function loadReleaseInputs({ iacOutputsPath, inputPath }) {
   const [inputSource, outputSource] = await Promise.all([
     readFile(inputPath, "utf8"),
@@ -679,78 +508,6 @@ export async function loadReleaseInputs({ iacOutputsPath, inputPath }) {
   }
   const spec = validateReleaseSpec(rawInput);
   return { iac: validateIacOutputs(rawOutputs, spec), spec };
-}
-
-export async function loadReleaseSpec(inputPath) {
-  let rawInput;
-  try {
-    rawInput = JSON.parse(await readFile(inputPath, "utf8"));
-  } catch {
-    throw new TypeError("release input must be valid JSON");
-  }
-  return validateReleaseSpec(rawInput);
-}
-
-async function loadSourceConfigs(repoRoot) {
-  return Object.fromEntries(
-    await Promise.all(
-      Object.entries(workerConfigs).map(async ([worker, relativePath]) => [
-        worker,
-        parseJsonc(await readFile(path.join(repoRoot, relativePath), "utf8"), relativePath),
-      ]),
-    ),
-  );
-}
-
-function rewriteConfigRelativePath(configDir, sourceDir, value) {
-  if (typeof value !== "string" || value === "" || path.isAbsolute(value)) {
-    return value;
-  }
-  return path.relative(configDir, path.resolve(sourceDir, value)).split(path.sep).join("/");
-}
-
-export async function writeRenderedConfigs({ outDir, repoRoot, spec, iac }) {
-  const sourceConfigs = await loadSourceConfigs(repoRoot);
-  const configs = renderWranglerConfigs(sourceConfigs, spec, iac);
-  const configDir = path.join(outDir, "wrangler");
-  await mkdir(configDir, { mode: 0o700, recursive: true });
-  const paths = {};
-  for (const worker of ["state", "automation", "api", "frontend"]) {
-    const sourceDir = path.dirname(path.join(repoRoot, workerConfigs[worker]));
-    for (const field of ["$schema", "main"]) {
-      configs[worker][field] = rewriteConfigRelativePath(
-        configDir,
-        sourceDir,
-        configs[worker][field],
-      );
-    }
-    if (configs[worker].assets?.directory) {
-      configs[worker].assets.directory = rewriteConfigRelativePath(
-        configDir,
-        sourceDir,
-        configs[worker].assets.directory,
-      );
-    }
-    for (const container of configs[worker].containers ?? []) {
-      container.image = rewriteConfigRelativePath(configDir, sourceDir, container.image);
-      container.image_build_context = rewriteConfigRelativePath(
-        configDir,
-        sourceDir,
-        container.image_build_context,
-      );
-    }
-    const outputPath = path.join(configDir, `${worker}.json`);
-    await writeFile(outputPath, stableJson(configs[worker]), { mode: 0o600 });
-    paths[worker] = outputPath;
-  }
-  const digest = createHash("sha256")
-    .update(
-      ["state", "automation", "api", "frontend"]
-        .map((worker) => stableJson(configs[worker]))
-        .join("\0"),
-    )
-    .digest("hex");
-  return { config_digest: digest, paths };
 }
 
 export function normalizeNeonDatabaseHostname(hostname) {
@@ -809,72 +566,6 @@ export function validateDatabaseEnvironment(environment) {
   }
   return system.connectionString;
 }
-
-export function requiredRemoteSecrets(spec) {
-  const storage =
-    spec.runtime.object_storage_provider === "s3"
-      ? ["S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"]
-      : ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"];
-  const common = [...storage, "TOKEN_ENCRYPTION_KEY"];
-  const api = [...common, "AUTH_SETUP_SECRET", "BETTER_AUTH_SECRET"];
-  const automation = [...common];
-  for (const [provider, fields] of Object.entries(providerVariables)) {
-    if (spec.provider_acceptance[provider]) {
-      api.push(fields.secret);
-      automation.push(fields.secret);
-    }
-  }
-  return { api: api.sort(), automation: automation.sort(), state: [], frontend: [] };
-}
-
-export async function preflightRelease({
-  clientFactory,
-  environment,
-  offline,
-  repoRoot,
-  runCommand,
-  spec,
-}) {
-  const expectedWrangler = JSON.parse(await readFile(path.join(repoRoot, "package.json"), "utf8"))
-    .catalog.wrangler;
-  const [, wranglerVersion] = await Promise.all([
-    verifyReleaseCheckout({ repoRoot, runCommand, spec }),
-    runCommand("bun", ["run", "--no-install", "wrangler", "--version"], {
-      cwd: repoRoot,
-    }),
-  ]);
-  if (wranglerVersion.stdout.trim().split(/\s+/)[0] !== expectedWrangler) {
-    throw new Error(`release requires Wrangler ${expectedWrangler}`);
-  }
-  const requiredSecrets = requiredRemoteSecrets(spec);
-  let databaseRoles = { reason: "offline", status: "skipped" };
-  if (!offline) {
-    const accountId = environment.CLOUDFLARE_ACCOUNT_ID?.trim();
-    if (!accountId || accountId !== spec.runtime.r2_account_id) {
-      throw new Error("CLOUDFLARE_ACCOUNT_ID is missing or does not match release input");
-    }
-    if (!environment.CLOUDFLARE_API_TOKEN?.trim()) {
-      throw new Error("CLOUDFLARE_API_TOKEN is required");
-    }
-    validateDatabaseEnvironment(environment);
-    databaseRoles = await assertDatabaseRoles({ clientFactory, environment });
-  }
-
-  return {
-    database_roles: databaseRoles,
-    environment: spec.environment,
-    deployment_mode: spec.deployment_mode,
-    git_sha: spec.git_sha,
-    offline,
-    release_id: spec.release_id,
-    remote_secret_binding_counts: Object.fromEntries(
-      Object.entries(requiredSecrets).map(([worker, names]) => [worker, names.length]),
-    ),
-    status: "ready",
-    wrangler_version: expectedWrangler,
-  };
-}
-
 export function redactError(error, environment) {
   let message = error instanceof Error ? error.message : String(error);
   const values = [

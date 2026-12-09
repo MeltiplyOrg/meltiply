@@ -1,5 +1,6 @@
 {
   "schema_version": 2,
+  "adopt_existing": false,
   "environment": "staging",
   "deployment_mode": "update",
   "git_sha": "0000000000000000000000000000000000000000",

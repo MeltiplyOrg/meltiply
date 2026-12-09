@@ -300,5 +300,16 @@ CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true bun x al
 
 Use a development stage first. `dev_${USER}` is valid only when `$USER` is
 already lowercase and matches the development stage contract; otherwise pass an
-explicit lowercase stage such as `dev_openbot`. Adoption and protected staging
-or production cutovers are later milestone layers and are outside Layer 1.
+explicit lowercase stage such as `dev_openbot`.
+
+## Adopting existing staging and production resources
+
+Moving an existing OpenTofu/Wrangler-owned environment to Alchemy is an
+adoption, not a recreation. [Alchemy adoption cutover](alchemy-adoption.md)
+inventories every staging and production resource, shows how each physical
+name maps to its Alchemy resource, and defines the zero-replacement plan
+gate, no-loss verification, smoke and acceptance steps, Terraform state
+archival, and the rollback plan. The gate is
+`node scripts/release/adoption-plan.mjs --stage <stage>`; a release input
+with `adopt_existing: true` carries the same flag through the protected
+release workflow.

@@ -209,10 +209,23 @@ describe("relayOutbox", () => {
     });
     expect(store.failedUpdates).toEqual([
       [
-        { delaySeconds: 30, id: eventId(5), lastError: "queue unavailable at [REDACTED_URL]" },
-        { delaySeconds: 30, id: eventId(6), lastError: "queue unavailable at [REDACTED_URL]" },
+        {
+          delaySeconds: expect.any(Number),
+          id: eventId(5),
+          lastError: "queue unavailable at [REDACTED_URL]",
+        },
+        {
+          delaySeconds: expect.any(Number),
+          id: eventId(6),
+          lastError: "queue unavailable at [REDACTED_URL]",
+        },
       ],
     ]);
+    // First relay failure (attempt 1): 5s base, quarter jitter => 8–10s.
+    for (const update of store.failedUpdates[0] ?? []) {
+      expect(update.delaySeconds).toBeGreaterThanOrEqual(8);
+      expect(update.delaySeconds).toBeLessThanOrEqual(10);
+    }
   });
 
   it("moves an exhausted failure to dead and never claims it on the next relay pass", async () => {
@@ -409,11 +422,14 @@ describe("relayOutbox", () => {
     expect(store.failedUpdates).toEqual([
       [
         {
-          delaySeconds: 30,
+          delaySeconds: expect.any(Number),
           id: eventId(22),
           lastError: "channel-revocation Queue binding is unavailable",
         },
       ],
     ]);
+    const update = store.failedUpdates[0]?.[0];
+    expect(update?.delaySeconds).toBeGreaterThanOrEqual(8);
+    expect(update?.delaySeconds).toBeLessThanOrEqual(10);
   });
 });

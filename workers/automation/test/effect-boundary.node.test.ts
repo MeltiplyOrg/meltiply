@@ -132,14 +132,19 @@ describe("automation Effect boundary mapping", () => {
   });
 
   it.each([
-    { attempt: 0, expected: 15 },
-    { attempt: 1, expected: 30 },
-    { attempt: 2, expected: 60 },
-    { attempt: 100, expected: 3_600 },
+    { attempt: 0, min: 4, max: 5 },
+    { attempt: 1, min: 8, max: 10 },
+    { attempt: 2, min: 15, max: 20 },
   ])(
-    "maintains queue backoff of $expected seconds for attempt $attempt",
-    ({ attempt, expected }) => {
-      expect(queueBackoffDelaySeconds(attempt)).toEqual(expected);
+    "keeps queue backoff between $min and $max seconds (quarter jitter on a 5s base) for attempt $attempt",
+    ({ attempt, min, max }) => {
+      const delay = queueBackoffDelaySeconds(attempt);
+      expect(delay).toBeGreaterThanOrEqual(min);
+      expect(delay).toBeLessThanOrEqual(max);
     },
   );
+
+  it("clamps queue backoff at the 3600 second cap", () => {
+    expect(queueBackoffDelaySeconds(100)).toBe(3_600);
+  });
 });

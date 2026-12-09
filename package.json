@@ -99,6 +99,7 @@
     "test:supply-chain": "node --test scripts/ci/supply-chain.test.mjs",
     "test:notices": "node --test scripts/ci/notices.test.mjs",
     "hyperdrive:bootstrap": "node scripts/infra/hyperdrive-bootstrap.mjs",
+    "docs:links": "node scripts/ci/docs-links.mjs",
     "local:k6": "./scripts/cloudflare-local/k6-run.sh",
     "local:k6:ci": "./scripts/cloudflare-local/k6-run.sh --ci",
     "test:k6-runner": "./scripts/cloudflare-local/k6-run.test.sh",

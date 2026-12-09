@@ -26,7 +26,7 @@ function parse(argv) {
     const argument = rest[index];
     if (!argument.startsWith("--")) throw new TypeError(`unexpected argument: ${argument}`);
     const name = argument.slice(2);
-    if (new Set(["help", "offline", "apply"]).has(name)) {
+    if (new Set(["adopt-existing", "help", "offline", "apply"]).has(name)) {
       booleans.add(name);
       continue;
     }
@@ -64,6 +64,7 @@ async function main() {
     const environment = required(values, "environment");
     const gitSha = required(values, "git-sha");
     const input = buildAlchemyReleaseInput({
+      adoptExisting: booleans.has("adopt-existing"),
       appUrl: required(values, "app-url"),
       deploymentMode: values.get("deployment-mode") ?? "update",
       environment,

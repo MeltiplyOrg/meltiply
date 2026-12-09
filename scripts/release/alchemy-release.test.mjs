@@ -7,12 +7,14 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 
 import {
+  adoptFlag,
   buildAlchemyReleaseInput,
   buildAlchemyReleaseSteps,
   deploymentEnvironment,
   pullRequestStageCommands,
   revalidateAlchemyPlan,
   rolloutPercentages,
+  runAlchemyPlan,
   smokeAlchemyRelease,
   validateAlchemyReleaseSpec,
   validatePullRequestStage,
@@ -81,6 +83,97 @@ test("release steps are migration, Alchemy deployment, then smoke for every roll
     () => buildAlchemyReleaseSteps({ environment: "staging", gitSha: sha, percentage: 10 }),
     /percentage/,
   );
+});
+
+test("adopt_existing defaults off, validates as a boolean, and wires --adopt through plan and builder", async () => {
+  assert.equal(spec().adopt_existing, false);
+  assert.deepEqual(adoptFlag(spec()), []);
+  assert.deepEqual(adoptFlag(spec({ adopt_existing: true })), ["--adopt"]);
+  assert.deepEqual(adoptFlag(undefined), []);
+  assert.throws(() => spec({ adopt_existing: "yes" }), /adopt_existing/);
+  assert.equal(
+    buildAlchemyReleaseInput({
+      adoptExisting: true,
+      appUrl: "https://staging.meltiply.com",
+      deploymentMode: "bootstrap",
+      environment: "staging",
+      gitSha: sha,
+      neonBranchId: "br-test",
+      neonProjectId: "project-test",
+    }).adopt_existing,
+    true,
+  );
+
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-adopt-plan-"));
+  const seenArgs = [];
+  const adoptedPlanOutput = "Plan: 31 to adopted, 2 to update\nadopted plan\n";
+  const runCommand = async (command, args) => {
+    if (command === "git" && args[0] === "rev-parse") return { stdout: `${sha}\n`, stderr: "" };
+    if (command === "git" && args[0] === "status") return { stdout: "", stderr: "" };
+    seenArgs.push(args);
+    return { stdout: adoptedPlanOutput, stderr: "" };
+  };
+  try {
+    const planDigest = createHash("sha256").update(adoptedPlanOutput).digest("hex");
+    const evidence = await revalidateAlchemyPlan({
+      outDir,
+      planDigest,
+      repoRoot: process.cwd(),
+      runCommand,
+      spec: spec({ adopt_existing: true }),
+    });
+    assert.equal(evidence.status, "matched");
+    assert.deepEqual(seenArgs, [
+      ["x", "alchemy", "plan", "--stage", "staging", "--detailed", "--no-input", "--adopt"],
+    ]);
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
+
+test("adopt plans with replacements or deletions fail in runAlchemyPlan and revalidation", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-adopt-unsafe-"));
+  const unsafePlan = "Plan: 1 to replace, 2 to delete, 31 to adopted\n";
+  const runCommand = async (command, args) => {
+    if (command === "git" && args[0] === "rev-parse") return { stdout: `${sha}\n`, stderr: "" };
+    if (command === "git" && args[0] === "status") return { stdout: "", stderr: "" };
+    assert.deepEqual(args.slice(0, 3), ["x", "alchemy", "plan"]);
+    return { stdout: unsafePlan, stderr: "" };
+  };
+  try {
+    await assert.rejects(
+      runAlchemyPlan({
+        outDir,
+        repoRoot: process.cwd(),
+        runCommand,
+        spec: spec({ adopt_existing: true }),
+      }),
+      /1 to replace, 2 to delete/,
+    );
+    const planDigest = createHash("sha256").update(unsafePlan).digest("hex");
+    await assert.rejects(
+      revalidateAlchemyPlan({
+        outDir,
+        planDigest,
+        repoRoot: process.cwd(),
+        runCommand,
+        spec: spec({ adopt_existing: true }),
+      }),
+      /1 to replace, 2 to delete/,
+    );
+    // Without the adopt flag the same plan is an ordinary release plan:
+    // the zero-replacement gate only guards adoption takeovers.
+    const evidence = await runAlchemyPlan({
+      outDir,
+      repoRoot: process.cwd(),
+      runCommand,
+      spec: spec(),
+    });
+    assert.equal(evidence.status, "planned");
+    assert.equal(evidence.plan_digest, planDigest);
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
 });
 
 test("deployment environment wires gradual rollout, domain attachment, consumers, and queue pause state", () => {

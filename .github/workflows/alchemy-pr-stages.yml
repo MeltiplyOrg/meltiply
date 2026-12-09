@@ -16,8 +16,6 @@ on:
         description: Reviewed 40-character pull request head SHA; required for deploy
         required: false
         type: string
-  pull_request_target:
-    types: [unlabeled, closed]
 
 permissions:
   actions: read
@@ -25,7 +23,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: alchemy-pr-stage-${{ github.event_name == 'workflow_dispatch' && inputs.pull_request_number || github.event.pull_request.number }}${{ github.event.action == 'unlabeled' && github.event.label.name != 'alchemy-pr-stage' && format('-ignored-{0}', github.run_id) || '' }}
+  group: alchemy-pr-stage-${{ inputs.pull_request_number }}
   cancel-in-progress: true
 
 env:
@@ -34,150 +32,43 @@ env:
   CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
 jobs:
-  preflight:
+  validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       action: ${{ steps.configure.outputs.action }}
       enabled: ${{ steps.configure.outputs.enabled }}
+      number: ${{ steps.configure.outputs.number }}
+      reviewed_sha: ${{ steps.configure.outputs.reviewed_sha }}
       stage: ${{ steps.configure.outputs.stage }}
     steps:
+      - name: Require trusted default-branch control
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          default_branch="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')"
+          [ "$GITHUB_REF_NAME" = "$default_branch" ] || { echo "PR stage control must run from the trusted default branch" >&2; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
       - name: Validate trusted pull request stage control
         id: configure
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_ACTION: ${{ github.event.action }}
-          EVENT_LABEL: ${{ github.event.label.name }}
           EVENT_NAME: ${{ github.event_name }}
-          EVENT_NUMBER: ${{ github.event.pull_request.number }}
           INPUT_ACTION: ${{ inputs.action }}
           INPUT_HEAD_SHA: ${{ inputs.head_sha }}
           INPUT_NUMBER: ${{ inputs.pull_request_number }}
-        run: |
-          set -euo pipefail
-          enabled=0
-          action=""
-          number=""
-          protection_active() {
-            local body branch_body error policy reviewer_count reviewer_rule_count
-            error="$(mktemp)"
-            if ! body="$(gh api "repos/${GITHUB_REPOSITORY}/environments/pull-request" 2>"$error")"; then
-              if grep -q '(HTTP 404)' "$error"; then
-                rm -f "$error"
-                return 2
-              fi
-              echo "GitHub environment protection lookup failed" >&2
-              cat "$error" >&2
-              rm -f "$error"
-              return 1
-            fi
-            rm -f "$error"
-            reviewer_rule_count="$(jq -e '[.protection_rules[] | select(.type == "required_reviewers")] | length' <<<"$body")" || {
-              echo "GitHub environment protection response was malformed" >&2
-              return 1
-            }
-            if [ "$reviewer_rule_count" = "0" ]; then return 2; fi
-            [ "$reviewer_rule_count" = "1" ] || {
-              echo "The pull-request environment has ambiguous required-reviewer rules" >&2
-              return 1
-            }
-            reviewer_count="$(jq -e '[.protection_rules[] | select(.type == "required_reviewers")][0].reviewers // [] | length' <<<"$body")" || {
-              echo "GitHub environment reviewer response was malformed" >&2
-              return 1
-            }
-            [ "$reviewer_count" != "0" ] || {
-              echo "The pull-request environment required-reviewer rule is empty" >&2
-              return 1
-            }
-            jq -e '[.protection_rules[] | select(.type == "required_reviewers")][0].prevent_self_review == true' <<<"$body" >/dev/null || {
-              echo "The pull-request environment does not prevent deployment self-review" >&2
-              return 1
-            }
-            policy="$(jq -er 'if .deployment_branch_policy == null then "missing" elif .deployment_branch_policy.protected_branches == true and .deployment_branch_policy.custom_branch_policies == false then "protected" elif .deployment_branch_policy.protected_branches == false and .deployment_branch_policy.custom_branch_policies == true then "custom" else "invalid" end' <<<"$body")" || {
-              echo "GitHub environment deployment branch policy response was malformed" >&2
-              return 1
-            }
-            case "$policy" in
-              custom) ;;
-              protected)
-                echo 'The pull-request environment must use a custom deployment branch policy exactly matching "master"; protected-branches mode is not sufficient' >&2
-                return 1
-                ;;
-              *)
-                echo "The pull-request environment has no valid deployment branch restriction" >&2
-                return 1
-                ;;
-            esac
-            error="$(mktemp)"
-            if ! branch_body="$(gh api "repos/${GITHUB_REPOSITORY}/environments/pull-request/deployment-branch-policies?per_page=100" 2>"$error")"; then
-              echo "GitHub deployment branch policy lookup failed" >&2
-              cat "$error" >&2
-              rm -f "$error"
-              return 1
-            fi
-            rm -f "$error"
-            jq -e '.total_count == 1 and ([.branch_policies[] | select(.type == "branch") | .name] == ["master"])' <<<"$branch_body" >/dev/null || {
-              echo 'The pull-request environment custom deployment branches must be exactly "master"' >&2
-              return 1
-            }
-          }
-
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            action="$INPUT_ACTION"
-            number="$INPUT_NUMBER"
-            [[ "$number" =~ ^[1-9][0-9]*$ ]] || { echo "pull_request_number must be a positive integer" >&2; exit 1; }
-            [ "$action" = "deploy" ] || [ "$action" = "destroy" ] || { echo "action must be deploy or destroy" >&2; exit 1; }
-            default_branch="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')"
-            [ "$GITHUB_REF_NAME" = "$default_branch" ] || { echo "PR stage control must run from the trusted default branch" >&2; exit 1; }
-            IFS=$'\t' read -r head_repo head_sha state label_count <<< "$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" --jq '[.head.repo.full_name, .head.sha, .state, ([.labels[].name | select(. == "alchemy-pr-stage")] | length)] | @tsv')"
-            [ "$head_repo" = "$GITHUB_REPOSITORY" ] || { echo "PR stage requires a same-repository pull request" >&2; exit 1; }
-            if [ "$action" = "deploy" ]; then
-              [[ "$INPUT_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "head_sha must be a 40-character lowercase commit SHA for deploy" >&2; exit 1; }
-              [ "$state" = "open" ] || { echo "PR stage deploy requires an open pull request" >&2; exit 1; }
-              [ "$head_sha" = "$INPUT_HEAD_SHA" ] || { echo "head_sha does not match the current pull request head" >&2; exit 1; }
-              [ "$label_count" = "1" ] || { echo "PR stage deploy requires the alchemy-pr-stage label" >&2; exit 1; }
-            fi
-            if ! protection_active; then
-              echo "The pull-request environment lacks complete reviewer, self-review, and branch protection" >&2
-              exit 1
-            fi
-            enabled=1
-          else
-            action="destroy"
-            number="$EVENT_NUMBER"
-            if [ "$EVENT_ACTION" = "closed" ] || { [ "$EVENT_ACTION" = "unlabeled" ] && [ "$EVENT_LABEL" = "alchemy-pr-stage" ]; }; then
-              head_repo="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${number}" --jq '.head.repo.full_name')"
-              if [ "$head_repo" = "$GITHUB_REPOSITORY" ]; then
-                if protection_active; then
-                  enabled=1
-                else
-                  protection_status=$?
-                  if [ "$protection_status" = 2 ]; then
-                    echo "Pull-request stage teardown is not configured; skipping."
-                  else
-                    exit "$protection_status"
-                  fi
-                fi
-              else
-                echo "Fork pull request teardown is not owned by this repository; skipping."
-              fi
-            else
-              echo "This label removal does not own a pull request stage; skipping."
-            fi
-          fi
-
-          {
-            echo "action=$action"
-            echo "enabled=$enabled"
-            echo "stage=pr-$number"
-          } >>"$GITHUB_OUTPUT"
+        run: bash scripts/release/pr-stage-control.sh
 
   stage:
-    needs: preflight
+    needs: validate
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      inputs.action == 'deploy' &&
-      needs.preflight.outputs.enabled == '1'
+      needs.validate.outputs.action == 'deploy' &&
+      needs.validate.outputs.enabled == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     cache-mode: none
@@ -186,16 +77,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.head_sha }}
+          ref: ${{ needs.validate.outputs.reviewed_sha }}
       - name: Verify the reviewed pull request ref is still current
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          expected="${{ inputs.head_sha }}"
+          expected="${{ needs.validate.outputs.reviewed_sha }}"
           checked_out="$(git rev-parse HEAD)"
-          current="$(gh api "repos/${{ github.repository }}/pulls/${{ inputs.pull_request_number }}" --jq .head.sha)"
+          IFS=$'\t' read -r head_repo current state label_count <<< "$(gh api "repos/${{ github.repository }}/pulls/${{ needs.validate.outputs.number }}" --jq '[.head.repo.full_name, .head.sha, .state, ([.labels[].name | select(. == "alchemy-pr-stage")] | length)] | @tsv')"
           test "$checked_out" = "$expected"
           test "$current" = "$expected"
+          test "$head_repo" = "${{ github.repository }}"
+          test "$state" = "open"
+          test "$label_count" = "1"
       - uses: ./.github/actions/install-workspace
       - name: Check pull request stage credentials
         id: credentials
@@ -221,14 +115,14 @@ jobs:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY }}
-        run: bun x alchemy deploy --stage "${{ needs.preflight.outputs.stage }}" --yes --no-input
+        run: bun x alchemy deploy --stage "${{ needs.validate.outputs.stage }}" --yes --no-input
 
   destroy:
-    needs: preflight
+    needs: validate
     if: >-
-      needs.preflight.outputs.enabled == '1' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.action == 'destroy') ||
-        github.event_name == 'pull_request_target')
+      github.event_name == 'workflow_dispatch' &&
+      needs.validate.outputs.action == 'destroy' &&
+      needs.validate.outputs.enabled == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: pull-request
@@ -236,7 +130,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.sha }}
       - uses: ./.github/actions/install-workspace
       - name: Destroy the pull request stage
         env:
@@ -246,4 +140,4 @@ jobs:
             echo "No Cloudflare credentials are configured; skipping PR stage destroy."
             exit 0
           fi
-          bun x alchemy destroy --stage "${{ needs.preflight.outputs.stage }}" --yes --no-input
+          bun x alchemy destroy --stage "${{ needs.validate.outputs.stage }}" --yes --no-input

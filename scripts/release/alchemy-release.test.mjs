@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -393,41 +393,64 @@ test("fresh plan revalidation accepts the reviewed digest and rejects drift", as
   }
 });
 
-test("pull request teardown skips only missing protection and fails on API errors", async () => {
-  const workflow = await readFile(
-    new URL("../../.github/workflows/alchemy-pr-stages.yml", import.meta.url),
-    "utf8",
-  );
-  const runMarker = "        run: |";
-  const start = workflow.indexOf(runMarker);
-  const end = workflow.indexOf("\n\n  stage:", start);
-  assert.notEqual(start, -1);
-  assert.notEqual(end, -1);
-  const embedded = workflow
-    .slice(start + runMarker.length, end)
-    .split("\n")
-    .map((line) => line.replace(/^          /, ""))
-    .join("\n");
-  assert.match(embedded, /protection_active\(\)/);
+const stageControlScript = new URL("./pr-stage-control.sh", import.meta.url).pathname;
 
-  const directory = await mkdtemp(path.join(tmpdir(), "alchemy-preflight-"));
+async function withStageControlHarness(runTests) {
+  const directory = await mkdtemp(path.join(tmpdir(), "alchemy-pr-stage-control-"));
   try {
-    const script = path.join(directory, "preflight.sh");
     const bin = path.join(directory, "bin");
     const fakeGh = path.join(bin, "gh");
     await mkdir(bin, { recursive: true });
-    await writeFile(script, embedded, { mode: 0o700 });
     await writeFile(
       fakeGh,
       `#!/usr/bin/env bash
 set -euo pipefail
 args="$*"
 if [[ "$args" == *"/pulls/229"* ]]; then
-  printf '%s\\n' 'MeltiplyOrg/meltiply'
+  if [[ "$args" == *"@tsv"* ]]; then
+    case "$PR_MODE" in
+      fork)
+        printf '%s\\t%s\\t%s\\t%s\\n' 'fork/meltiply' '${sha}' 'open' '1'
+        ;;
+      unlabeled)
+        printf '%s\\t%s\\t%s\\t%s\\n' 'MeltiplyOrg/meltiply' '${sha}' 'open' '0'
+        ;;
+      closed)
+        printf '%s\\t%s\\t%s\\t%s\\n' 'MeltiplyOrg/meltiply' '${sha}' 'closed' '1'
+        ;;
+      mismatch)
+        printf '%s\\t%s\\t%s\\t%s\\n' 'MeltiplyOrg/meltiply' '${"b".repeat(40)}' 'open' '1'
+        ;;
+      valid)
+        printf '%s\\t%s\\t%s\\t%s\\n' 'MeltiplyOrg/meltiply' '${sha}' 'open' '1'
+        ;;
+      *)
+        echo "unexpected pull request mode $PR_MODE" >&2
+        exit 97
+        ;;
+    esac
+    exit 0
+  fi
+  if [ "$PR_MODE" = "fork" ]; then
+    printf '%s\\n' 'fork/meltiply'
+  else
+    printf '%s\\n' 'MeltiplyOrg/meltiply'
+  fi
   exit 0
 fi
 if [[ "$args" == *"/environments/pull-request/deployment-branch-policies"* ]]; then
-  printf '%s\\n' '{"total_count":1,"branch_policies":[{"name":"master","type":"branch"}]}'
+  case "$MODE" in
+    brancherror)
+      echo 'gh: server failure (HTTP 500)' >&2
+      exit 1
+      ;;
+    branchwrong)
+      printf '%s\\n' '{"total_count":1,"branch_policies":[{"name":"feature","type":"branch"}]}'
+      ;;
+    *)
+      printf '%s\\n' '{"total_count":1,"branch_policies":[{"name":"master","type":"branch"}]}'
+      ;;
+  esac
   exit 0
 fi
 if [[ "$args" == *"/environments/pull-request"* ]]; then
@@ -449,7 +472,7 @@ if [[ "$args" == *"/environments/pull-request"* ]]; then
     emptyreviewer)
       printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[]}]}'
       ;;
-    validcustom)
+    validcustom | brancherror | branchwrong)
       printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},"protection_rules":[{"type":"required_reviewers","prevent_self_review":true,"reviewers":[{"type":"User"}]}]}'
       ;;
     protectedonly)
@@ -462,82 +485,196 @@ if [[ "$args" == *"/environments/pull-request"* ]]; then
   esac
   exit 0
 fi
+if [[ "$args" == *"repos/MeltiplyOrg/meltiply --jq .default_branch"* ]]; then
+  if [ "$MODE" = "wrongdefault" ]; then
+    printf '%s\\n' 'other'
+  else
+    printf '%s\\n' 'master'
+  fi
+  exit 0
+fi
 echo "unexpected gh invocation: $args" >&2
 exit 99
 `,
       { mode: 0o700 },
     );
-    await chmod(script, 0o700);
-    await chmod(fakeGh, 0o700);
 
-    const run = async (mode) => {
-      const output = path.join(directory, `output-${mode}`);
-      const result = spawnSync("bash", [script], {
+    let runCount = 0;
+    const run = async ({
+      eventAction = "",
+      eventLabel = "",
+      eventName,
+      inputAction = "",
+      inputHeadSha = "",
+      inputNumber = "",
+      mode = "validcustom",
+      pullRequestMode = "valid",
+    }) => {
+      runCount += 1;
+      const output = path.join(directory, `output-${runCount}`);
+      const result = spawnSync("bash", [stageControlScript], {
         encoding: "utf8",
         env: {
           ...process.env,
-          EVENT_ACTION: "closed",
-          EVENT_LABEL: "",
-          EVENT_NAME: "pull_request_target",
-          EVENT_NUMBER: "229",
+          EVENT_ACTION: eventAction,
+          EVENT_LABEL: eventLabel,
+          EVENT_NAME: eventName,
+          EVENT_NUMBER: eventName === "pull_request_target" ? "229" : "",
           GITHUB_OUTPUT: output,
           GITHUB_REF_NAME: "master",
           GITHUB_REPOSITORY: "MeltiplyOrg/meltiply",
           GITHUB_TOKEN: "workflow-token",
-          INPUT_ACTION: "",
-          INPUT_HEAD_SHA: "",
-          INPUT_NUMBER: "",
+          INPUT_ACTION: inputAction,
+          INPUT_HEAD_SHA: inputHeadSha,
+          INPUT_NUMBER: inputNumber,
           MODE: mode,
           PATH: `${bin}:${process.env.PATH}`,
+          PR_MODE: pullRequestMode,
         },
       });
       const text = await readFile(output, "utf8").catch(() => "");
       return { output: text, result };
     };
-
-    for (const mode of ["missing", "unprotected"]) {
-      const { output, result } = await run(mode);
-      assert.equal(result.status, 0, result.stderr);
-      assert.match(output, /enabled=0/);
-    }
-    const valid = await run("validcustom");
-    assert.equal(valid.result.status, 0, valid.result.stderr);
-    assert.match(valid.output, /enabled=1/);
-    const protectedOnly = await run("protectedonly");
-    assert.notEqual(protectedOnly.result.status, 0);
-    assert.match(protectedOnly.result.stderr, /protected-branches mode is not sufficient/);
-    const failure = await run("error");
-    assert.notEqual(failure.result.status, 0);
-    assert.match(failure.result.stderr, /environment protection lookup failed/);
-    assert.doesNotMatch(failure.output, /enabled=0/);
-    const selfReview = await run("missingprevent");
-    assert.notEqual(selfReview.result.status, 0);
-    assert.match(selfReview.result.stderr, /self-review/);
-    const emptyReviewer = await run("emptyreviewer");
-    assert.notEqual(emptyReviewer.result.status, 0);
-    assert.match(emptyReviewer.result.stderr, /required-reviewer rule is empty/);
+    await runTests({ run });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+test("pull request stage cleanup control skips only missing protection and fails on API errors", async () => {
+  await withStageControlHarness(async ({ run }) => {
+    const cleanup = { eventAction: "closed", eventName: "pull_request_target" };
+    for (const mode of ["missing", "unprotected"]) {
+      const { output, result } = await run({ ...cleanup, mode });
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(output, /enabled=0/);
+    }
+    const valid = await run(cleanup);
+    assert.equal(valid.result.status, 0, valid.result.stderr);
+    assert.match(valid.output, /action=destroy/);
+    assert.match(valid.output, /enabled=1/);
+    assert.match(valid.output, /stage=pr-229/);
+    const protectedOnly = await run({ ...cleanup, mode: "protectedonly" });
+    assert.notEqual(protectedOnly.result.status, 0);
+    assert.match(protectedOnly.result.stderr, /protected-branches mode is not sufficient/);
+    const failure = await run({ ...cleanup, mode: "error" });
+    assert.notEqual(failure.result.status, 0);
+    assert.match(failure.result.stderr, /environment protection lookup failed/);
+    assert.doesNotMatch(failure.output, /enabled=0/);
+    const branchFailure = await run({ ...cleanup, mode: "brancherror" });
+    assert.notEqual(branchFailure.result.status, 0);
+    assert.match(branchFailure.result.stderr, /deployment branch policy lookup failed/);
+    assert.doesNotMatch(branchFailure.output, /enabled=0/);
+    const wrongBranch = await run({ ...cleanup, mode: "branchwrong" });
+    assert.notEqual(wrongBranch.result.status, 0);
+    assert.match(wrongBranch.result.stderr, /exactly "master"/);
+    const selfReview = await run({ ...cleanup, mode: "missingprevent" });
+    assert.notEqual(selfReview.result.status, 0);
+    assert.match(selfReview.result.stderr, /self-review/);
+    const emptyReviewer = await run({ ...cleanup, mode: "emptyreviewer" });
+    assert.notEqual(emptyReviewer.result.status, 0);
+    assert.match(emptyReviewer.result.stderr, /required-reviewer rule is empty/);
+    const ignored = await run({
+      eventAction: "unlabeled",
+      eventLabel: "unrelated",
+      eventName: "pull_request_target",
+      mode: "error",
+    });
+    assert.equal(ignored.result.status, 0, ignored.result.stderr);
+    assert.match(ignored.output, /enabled=0/);
+    const wrongDefault = await run({ ...cleanup, mode: "wrongdefault" });
+    assert.notEqual(wrongDefault.result.status, 0);
+    assert.match(wrongDefault.result.stderr, /trusted default branch/);
+  });
 });
 
-test("pull request stage control uses trusted default-branch triggers only", async () => {
-  const workflow = await readFile(
-    new URL("../../.github/workflows/alchemy-pr-stages.yml", import.meta.url),
-    "utf8",
-  );
+test("manual pull request stage control validates reviewed same-repository deploys", async () => {
+  await withStageControlHarness(async ({ run }) => {
+    const deploy = {
+      eventName: "workflow_dispatch",
+      inputAction: "deploy",
+      inputHeadSha: sha,
+      inputNumber: "229",
+    };
+    const valid = await run(deploy);
+    assert.equal(valid.result.status, 0, valid.result.stderr);
+    assert.match(valid.output, /action=deploy/);
+    assert.match(valid.output, /enabled=1/);
+    assert.match(valid.output, /number=229/);
+    assert.match(valid.output, /reviewed_sha=a{40}/);
+    assert.match(valid.output, /stage=pr-229/);
+
+    for (const [overrides, pattern] of [
+      [{ pullRequestMode: "fork" }, /same-repository/],
+      [{ pullRequestMode: "unlabeled" }, /alchemy-pr-stage label/],
+      [{ pullRequestMode: "closed" }, /open pull request/],
+      [{ pullRequestMode: "mismatch" }, /does not match the current pull request head/],
+      [{ inputHeadSha: "ABC" }, /40-character lowercase commit SHA/],
+      [{ mode: "missing" }, /lacks complete reviewer, self-review, and branch protection/],
+      [{ mode: "wrongdefault" }, /trusted default branch/],
+    ]) {
+      const failure = await run({ ...deploy, ...overrides });
+      assert.notEqual(failure.result.status, 0);
+      assert.match(failure.result.stderr, pattern);
+    }
+
+    const destroy = await run({
+      eventName: "workflow_dispatch",
+      inputAction: "destroy",
+      inputNumber: "229",
+      pullRequestMode: "closed",
+    });
+    assert.equal(destroy.result.status, 0, destroy.result.stderr);
+    assert.match(destroy.output, /action=destroy/);
+    assert.match(destroy.output, /enabled=1/);
+  });
+});
+
+test("pull request stage workflows separate deploy control from trusted cleanup", async () => {
+  const [workflow, cleanup, control] = await Promise.all([
+    readFile(new URL("../../.github/workflows/alchemy-pr-stages.yml", import.meta.url), "utf8"),
+    readFile(
+      new URL("../../.github/workflows/alchemy-pr-stage-cleanup.yml", import.meta.url),
+      "utf8",
+    ),
+    readFile(new URL("./pr-stage-control.sh", import.meta.url), "utf8"),
+  ]);
+
   assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /pull_request_target:/);
+  assert.doesNotMatch(workflow, /pull_request_target:/);
   assert.doesNotMatch(workflow, /^ {2}pull_request:\s*$/m);
-  assert.match(workflow, /types: \[unlabeled, closed\]/);
+  assert.match(workflow, /Require trusted default-branch control/);
   assert.match(workflow, /head_sha:/);
-  assert.match(workflow, /ref: \$\{\{ inputs\.head_sha \}\}/);
-  assert.match(workflow, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
-  assert.doesNotMatch(workflow, /ref: \$\{\{ github\.event\.pull_request\./);
+  assert.match(workflow, /ref: \$\{\{ needs\.validate\.outputs\.reviewed_sha \}\}/);
+  assert.doesNotMatch(workflow, /ref: \$\{\{ inputs\.head_sha \}\}/);
+  assert.match(workflow, /ref: \$\{\{ github\.sha \}\}/);
+  assert.doesNotMatch(workflow, /github\.event\.pull_request/);
   assert.match(workflow, /cache-mode: none/);
-  assert.match(workflow, /prevent_self_review/);
-  assert.match(workflow, /deployment-branch-policies/);
-  assert.match(workflow, /format\('-ignored-\{0\}', github\.run_id\)/);
+  assert.match(workflow, /Verify the reviewed pull request ref is still current/);
+  assert.match(workflow, /test "\$state" = "open"/);
+  assert.match(workflow, /test "\$label_count" = "1"/);
+  assert.match(workflow, /test "\$head_repo" = "\$\{\{ github\.repository \}\}"/);
+  assert.match(workflow, /scripts\/release\/pr-stage-control\.sh/);
+
+  assert.match(cleanup, /pull_request_target:/);
+  assert.doesNotMatch(cleanup, /workflow_dispatch:/);
+  assert.match(cleanup, /types: \[unlabeled, closed\]/);
+  assert.deepEqual(
+    [...cleanup.matchAll(/^ {10}ref: (.+)$/gm)].map((match) => match[1]),
+    ["${{ github.sha }}", "${{ github.sha }}"],
+  );
+  assert.doesNotMatch(cleanup, /github\.event\.repository\.default_branch/);
+  assert.doesNotMatch(cleanup, /ref: \$\{\{ inputs\.head_sha \}\}/);
+  assert.doesNotMatch(cleanup, /github\.event\.pull_request\.head/);
+  assert.doesNotMatch(cleanup, /alchemy deploy/);
+  assert.match(cleanup, /alchemy destroy/);
+  assert.match(cleanup, /format\('-ignored-\{0\}', github\.run_id\)/);
+  assert.match(cleanup, /scripts\/release\/pr-stage-control\.sh/);
+
+  assert.match(control, /prevent_self_review/);
+  assert.match(control, /deployment-branch-policies/);
+  assert.match(control, /protected_branches == true/);
+  assert.match(control, /custom_branch_policies == true/);
 });
 
 test("pull request stages are canonical positive pr stages", () => {

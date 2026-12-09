@@ -42,12 +42,15 @@ The release input contains no credentials or database URLs. All secrets stay
 in GitHub environment secrets. Evidence files are uploaded as artifacts.
 
 For a one-time adoption cutover, set `adopt_existing: true` in the release
-input (the workflow's `adopt_existing` dispatch input, repeated on every
-dispatch). Plan, revalidation, and deploy then all pass `--adopt`, so the
-reviewed digest binds an adoption plan, and the plan and revalidation steps
-fail closed unless the plan replaces, deletes, and orphans nothing. See
-[Alchemy adoption cutover](alchemy-adoption.md) for the procedure and the
-zero-replacement gate; leave the flag off for ordinary releases.
+input (the workflow's `adopt_existing` dispatch input) on the first
+percentage dispatch only. That dispatch's plan, revalidation, and deploy
+all pass `--adopt`, so the reviewed digest binds an adoption plan, and the
+plan and revalidation steps fail closed unless the plan replaces, deletes,
+and orphans nothing. Later percentage dispatches omit the flag: the first
+apply already wrote Alchemy state, so they deploy as ordinary releases
+against owned resources. See [Alchemy adoption cutover](alchemy-adoption.md)
+for the procedure and the zero-replacement gate; leave the flag off for
+ordinary releases.
 
 ## Gradual rollout
 

@@ -72,7 +72,7 @@ async function bootstrap(): Promise<void> {
     <StrictMode>
       <link rel="icon" type="image/svg+xml" href={favicon} />
       <ThemeProvider>
-        <I18nProvider>
+        <I18nProvider loadingFallback={<WorkspaceBootSkeleton />}>
           <FrontendErrorBoundary>
             <SmoothScroll />
             <Suspense fallback={null}>

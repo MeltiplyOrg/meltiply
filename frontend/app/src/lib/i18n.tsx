@@ -6,6 +6,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -193,9 +194,10 @@ const I18nContext = createContext<I18nContextValue>(defaultValue);
 
 type I18nProviderProps = {
   children: React.ReactNode;
+  loadingFallback?: React.ReactNode;
 };
 
-export function I18nProvider({ children }: I18nProviderProps): React.ReactElement {
+export function I18nProvider({ children, loadingFallback }: I18nProviderProps): React.ReactElement {
   const [catalogState, setCatalogState] = useState<{
     language: Language;
     isReady: boolean;
@@ -204,6 +206,7 @@ export function I18nProvider({ children }: I18nProviderProps): React.ReactElemen
     return { language, isReady: loadedCatalogs.has(language) };
   });
   const { language, isReady } = catalogState;
+  const latestRequestedRef = useRef(catalogState.language);
   const [pseudoTick, setPseudoTick] = useState(0);
 
   useEffect(() => {
@@ -223,12 +226,14 @@ export function I18nProvider({ children }: I18nProviderProps): React.ReactElemen
   }, [isReady, language]);
 
   const setLanguage = useCallback((nextLanguage: Language) => {
+    latestRequestedRef.current = nextLanguage;
     writeFunctionalStorage(languageStorageKey, nextLanguage);
     if (loadedCatalogs.has(nextLanguage)) {
       setCatalogState({ language: nextLanguage, isReady: true });
       return;
     }
     const markReady = () => {
+      if (latestRequestedRef.current !== nextLanguage) return;
       setCatalogState({ language: nextLanguage, isReady: true });
     };
     void loadLanguage(nextLanguage).then(markReady, markReady);
@@ -261,7 +266,13 @@ export function I18nProvider({ children }: I18nProviderProps): React.ReactElemen
     };
   }, [language, setLanguage, pseudoTick]);
 
-  if (!isReady) return <Fragment />;
+  if (!isReady) {
+    return (
+      <I18nContext value={value}>
+        <TranslationContext value={value.t}>{loadingFallback ?? <Fragment />}</TranslationContext>
+      </I18nContext>
+    );
+  }
   return (
     <I18nContext value={value}>
       <TranslationContext value={value.t}>{children}</TranslationContext>

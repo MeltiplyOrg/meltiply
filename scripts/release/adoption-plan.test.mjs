@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import {
   adoptionPlanCommand,
   assertZeroReplacementAdoptionPlan,
   runAdoptionPlan,
+  saveAdoptionPlanArtifact,
   summarizeAdoptionPlan,
 } from "./adoption-plan.mjs";
 
@@ -20,14 +25,46 @@ test("adoption plan summary counts every action and defaults missing actions to 
     replace: 0,
     update: 14,
   });
-  assert.deepEqual(summarizeAdoptionPlan("Plan: no changes\n"), {
-    adopted: 0,
-    create: 0,
-    delete: 0,
-    orphaned: 0,
-    replace: 0,
-    update: 0,
-  });
+});
+
+test("adoption plan summary fails closed on a second Plan line covering a replacement", () => {
+  assert.throws(
+    () => assertZeroReplacementAdoptionPlan("Plan: 3 to adopted\nPlan: 1 to replace\n"),
+    /exactly one/,
+  );
+  assert.throws(
+    () => assertZeroReplacementAdoptionPlan("Plan: no resources\nPlan: 1 to delete\n"),
+    /exactly one/,
+  );
+});
+
+test("adoption plan summary fails closed on a repeated action segment", () => {
+  assert.throws(
+    () => assertZeroReplacementAdoptionPlan("Plan: 1 to replace, 0 to replace\n"),
+    /repeats action: replace/,
+  );
+  assert.throws(
+    () => assertZeroReplacementAdoptionPlan("Plan: 31 to adopted, 31 to adopted\n"),
+    /repeats action: adopted/,
+  );
+});
+
+test("adoption plan summary fails closed on no-resources and no-changes summaries", () => {
+  assert.throws(() => summarizeAdoptionPlan("Plan: no resources\n"), /no resources or no changes/);
+  assert.throws(() => summarizeAdoptionPlan("Plan: no changes\n"), /no resources or no changes/);
+  assert.throws(() => assertZeroReplacementAdoptionPlan("Plan: no changes\n"), /no resources/);
+});
+
+test("saveAdoptionPlanArtifact writes the full plan and returns its SHA-256", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "adoption-plan-artifact-"));
+  try {
+    const outPath = path.join(outDir, "plan.txt");
+    const digest = await saveAdoptionPlanArtifact(safePlan, outPath);
+    assert.equal(digest, createHash("sha256").update(safePlan).digest("hex"));
+    assert.equal(await readFile(outPath, "utf8"), safePlan);
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
 });
 
 test("zero-replacement gate accepts adopted and update plans and strips ANSI colors", () => {

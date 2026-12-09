@@ -12,6 +12,7 @@ import {
   fetchGithubEnvironmentApproval,
   verifyGithubEnvironmentProtection,
 } from "./github-environment.mjs";
+import { assertZeroReplacementAdoptionPlan } from "./adoption-plan.mjs";
 import { validateAlchemyReleaseInput } from "./alchemy-release-input.mjs";
 
 export {
@@ -48,6 +49,12 @@ async function executeAlchemyPlan({ environment, repoRoot, runCommand, spec }) {
   );
   const planOutput = `${result.stdout}${result.stderr}`;
   if (planOutput.trim() === "") throw new Error("alchemy plan produced no reviewable output");
+  // `alchemy plan` exits 0 even when it would replace or delete adopted
+  // resources, and the digest only proves the plan did not change. When
+  // adopting, the zero-replacement gate must therefore run here so the
+  // plan job, revalidation, and (through revalidation) deploy all fail
+  // closed on an unsafe plan before anything is applied.
+  if (adoptFlag(spec).length > 0) assertZeroReplacementAdoptionPlan(planOutput);
   return { digest: sha256(planOutput), planOutput };
 }
 

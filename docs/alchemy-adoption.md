@@ -79,6 +79,18 @@ stop and name the exact secret and its holder.
 | `TF_HTTP_USERNAME`, `TF_HTTP_PASSWORD` plus `/protected/meltiply/staging/backend.hcl` and `foundation.tfvars`                        | Operator vault / protected host                                                                                                                                   | Read-only Terraform inventory and state archive only. Never commit these files.                                              |
 | GitHub `staging` environment with required reviewers, self-review prevention, and **Selected branches and tags** limited to `master` | Repository administrator                                                                                                                                          | The protected release workflow; configure before storing any secret. See [Alchemy release and rollback](alchemy-release.md). |
 
+Create the GitHub `staging` environment in this order, storing no secret
+until the protection rules are in place (see
+[Alchemy release and rollback](alchemy-release.md) for the exact settings):
+
+1. Create the `staging` environment with no variables or secrets yet.
+2. Require reviewers, turn on self-review prevention, and set **Selected
+   branches and tags** to `master` only.
+3. Add the non-secret variables: `CLOUDFLARE_ACCOUNT_ID` and the matched
+   `MELTIPLY_*` values from Step 2.
+4. Add the secrets: Cloudflare and Neon tokens, the database URLs, and the
+   worker secrets.
+
 Bootstrap the Alchemy state store once per account before the first
 staging plan, from a trusted operator checkout:
 
@@ -96,16 +108,22 @@ CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account-id> CI=true \
 
 ## Step 1: Capture live values (read-only)
 
-Initialize the staging installation against its real backend, then export
-evidence without applying:
+Install OpenTofu, initialize the staging installation against its real
+backend, and pull the state snapshot immediately after that real init,
+before anything else runs. `iac:check` re-initializes with
+`-backend=false`, so the archived snapshot must come from the real backend
+first; archiving after it risks saving an empty state as the rollback
+record. Then export the plan evidence without applying:
 
 ```sh
+scripts/infra/install-opentofu.sh
 .bin/tofu -chdir=infra/cloudflare init \
   -reconfigure \
   -backend-config=/protected/meltiply/staging/backend.hcl
-MELTIPLY_IAC_TFVARS=/protected/meltiply/staging/foundation.tfvars bun run iac:check
 .bin/tofu -chdir=infra/cloudflare state pull > /protected/meltiply/staging/state-backup.json
 shasum -a 256 /protected/meltiply/staging/state-backup.json
+CLOUDFLARE_API_TOKEN=<token> \
+  MELTIPLY_IAC_TFVARS=/protected/meltiply/staging/foundation.tfvars bun run iac:check
 ```
 
 `iac:check` with protected inputs runs a no-refresh, no-lock plan and
@@ -153,13 +171,19 @@ replacement, which the gate in Step 3 rejects.
 ## Step 3: Plan and pass the zero-replacement gate
 
 ```sh
-node scripts/release/adoption-plan.mjs --stage staging
+node scripts/release/adoption-plan.mjs --stage staging \
+  --out /protected/meltiply/staging/adoption-plan.txt
 ```
 
 This runs `alchemy plan --adopt --stage staging --detailed --no-input`,
-prints the action counts as JSON, and exits nonzero unless `replace`,
-`delete`, and `orphaned` are all zero. Review the full detailed plan
-artifact, not just the counts:
+saves the full detailed plan to the `--out` file (mode `0600`), prints the
+action counts and the plan's SHA-256 (`plan_sha256`) as JSON, and exits
+nonzero unless `replace`, `delete`, and `orphaned` are all zero. Review the
+saved plan file line by line against that digest, not just the counts. The
+protected release workflow path saves the same artifact and digest as
+release evidence (`alchemy-plan.txt` plus `alchemy-plan-evidence.json`),
+and its plan and revalidation steps run the same zero-replacement gate
+whenever `adopt_existing` is set.
 
 - Existing resources appear as `adopted` or `update`.
 - `create` is expected only for genuinely new resources (the public site)
@@ -241,7 +265,10 @@ flag, WAF ruleset id, bucket jurisdiction/location, Hyperdrive ids).
 Prefer the protected release workflow so the reviewed plan digest binds
 the deployment: dispatch `Alchemy release` with `environment: staging`,
 `deployment_mode: bootstrap`, `adopt_existing: true`, and percentages
-5, 25, 50, then 100. Each step revalidates the plan digest, keeps queue
+5, 25, 50, then 100. `adopt_existing` is a per-dispatch input, so set it
+`true` on every dispatch of this cutover, including each percentage step;
+a dispatch without it plans and deploys as an ordinary release against
+unowned resources. Each step revalidates the plan digest, keeps queue
 delivery paused below 100 percent, and attaches consumers and custom
 domains. Equivalent operator CLI, with the Step 2 environment exported:
 

@@ -1,0 +1,21 @@
+id: no-unbounded-promise-all-map
+language: Tsx
+severity: error
+message: "Do not fan out with Promise.all over an unbounded .map(...). Bound the concurrency (Effect.forEach with { concurrency: 4 } as in readProgressDetails, or chunked Promise.allSettled over .slice(...) windows) so one action cannot fire unbounded parallel requests. Past mistake: bulk-cancel fired one request per selected distribution all at once."
+ignores:
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.spec.ts"
+  - "**/e2e/**"
+  - "**/test/**"
+  - "**/test-support/**"
+  - "frontend/public/**"
+rule:
+  all:
+    - any:
+        - pattern: Promise.all($OBJ.map($CALLBACK))
+        - pattern: Promise.allSettled($OBJ.map($CALLBACK))
+    - not:
+        any:
+          - pattern: Promise.all($SLICE_OBJ.slice($$$SLICE_ARGS).map($SLICE_CALLBACK))
+          - pattern: Promise.allSettled($SLICE_OBJ.slice($$$SLICE_ARGS).map($SLICE_CALLBACK))

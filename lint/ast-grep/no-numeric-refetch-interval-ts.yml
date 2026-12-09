@@ -1,0 +1,7 @@
+id: no-numeric-refetch-interval-ts
+language: TypeScript
+severity: error
+message: "Do not set a numeric refetchInterval. Use the function form refetchInterval: (query) => pollingInterval(query.state.data) so polling stops on terminal states (see frontend/app/src/lib/query-defaults.ts). Past mistake: unconditional 10s polling in queries.ts kept firing per-post requests after publishing finished (perf audit finding 5, fixed by making the interval data-dependent)."
+rule:
+  kind: pair
+  regex: "refetchInterval:\\s*[0-9_]"

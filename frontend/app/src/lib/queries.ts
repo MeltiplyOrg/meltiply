@@ -204,6 +204,7 @@ export const mutationInvalidations = {
 } satisfies Record<string, (...args: string[]) => QueryKey[]>;
 
 export async function invalidateQueryKeys(queryClient: QueryClient, keys: QueryKey[]) {
+  // ast-grep-ignore: no-unbounded-promise-all-map-ts -- keys are internal fixed key sets from queryKeys factories (largest: deleteBrandProfile, 9 entries), never user-sized lists.
   await Promise.all(
     keys.map(async (queryKey) => {
       if (queryKey.length === 1 && queryKey[0] === "analytics") {

@@ -550,6 +550,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
       dependencies.probeDatabase
         ? dependencies.probeDatabase(c.env, component)
         : probeHyperdrive(database, component);
+    // ast-grep-ignore: no-unbounded-promise-all-map-ts -- readinessComponents() returns a fixed internal list (~10-12 entries by construction; only the two DB probes do network work).
     await Promise.all(
       components.map(async (component) => {
         if (

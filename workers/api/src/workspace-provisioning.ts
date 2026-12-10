@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
+import { ensureWorkspaceEntitlement } from "@meltiply/database/entitlements";
 import { isWorkspaceRole, type DatabaseError } from "@meltiply/domain";
 
 import { CoreApiError } from "./api-errors";
@@ -85,6 +86,7 @@ export function ensureCloudWorkspace(
        ON CONFLICT (org_id) DO NOTHING`,
       [orgId],
     );
+    yield* ensureWorkspaceEntitlement(client, orgId);
   });
 }
 

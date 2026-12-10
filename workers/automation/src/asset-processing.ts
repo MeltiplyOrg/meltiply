@@ -1,10 +1,12 @@
 import { Effect, Result } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
+import { loadWorkspaceEntitlementOrDefault } from "@meltiply/database/entitlements";
 import {
   ASSET_UPLOAD_POLICY,
   assetOrphanGraceSeconds,
   type DatabaseError,
   COMMUNITY_LIMITS,
+  effectiveEntitlementLimits,
   errorMessage,
   mediaUploadMaximum,
 } from "@meltiply/domain";
@@ -219,6 +221,7 @@ interface CapacityWindow {
 function lockCapacityWindow(
   client: EffectTransactionClient,
   organizationId: string,
+  env: AutomationEnv,
 ): Effect.Effect<CapacityWindow, TerminalJobError> {
   return Effect.gen(function* () {
     const capacityReadFailed = () =>
@@ -246,8 +249,16 @@ function lockCapacityWindow(
       }>(chargedCapacitySql, [organizationId])
       .pipe(Effect.mapError(capacityReadFailed));
     const row = charged.rows[0];
+    const ceiling =
+      env.DEPLOYMENT_MODE?.trim().toLowerCase() === "cloud"
+        ? effectiveEntitlementLimits(
+            yield* loadWorkspaceEntitlementOrDefault(client, organizationId).pipe(
+              Effect.mapError(capacityReadFailed),
+            ),
+          ).maxStorageBytes
+        : COMMUNITY_LIMITS.max_storage_bytes;
     return {
-      ceiling: COMMUNITY_LIMITS.max_storage_bytes,
+      ceiling,
       charged: bytesOf(row?.resident_bytes) + bytesOf(row?.reserved_bytes),
     } satisfies CapacityWindow;
   });
@@ -287,7 +298,7 @@ function reserveProtectedCopy(
           }),
         );
       }
-      const window = yield* lockCapacityWindow(client, asset.org_id);
+      const window = yield* lockCapacityWindow(client, asset.org_id, env);
       let releasedBytes = 0;
       if (destination.releaseFrom) {
         const released = yield* client.query<{ id: string }>(
@@ -675,7 +686,7 @@ function reserveOutputs(
 ): Effect.Effect<ProfileReservation, Error> {
   return withSystemTransactionEffect(env, (client) =>
     Effect.gen(function* () {
-      const window = yield* lockCapacityWindow(client, asset.org_id);
+      const window = yield* lockCapacityWindow(client, asset.org_id, env);
       const { ceiling, charged } = window;
       const fileCeiling = mediaUploadMaximum(asset.mime_type);
       if (fileCeiling === null) {
@@ -903,7 +914,7 @@ function clearStagingForRetry(
     }
     const rearmed = yield* withSystemTransactionEffect(env, (client) =>
       Effect.gen(function* () {
-        const window = yield* lockCapacityWindow(client, asset.org_id);
+        const window = yield* lockCapacityWindow(client, asset.org_id, env);
         const current = yield* client.query<{
           bytes: number | string | null;
           reserved_bytes: number | string | null;

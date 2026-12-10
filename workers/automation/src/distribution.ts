@@ -8,6 +8,7 @@ import {
   type ProviderService,
 } from "@meltiply/providers";
 import {
+  entitlementPublishBlock,
   isPlatform,
   rateLimitBudgetFreshSeconds,
   type DatabaseError,
@@ -15,6 +16,7 @@ import {
   type PlatformCapability,
 } from "@meltiply/domain";
 import type { EffectTransactionClient } from "@meltiply/database";
+import { loadWorkspaceEntitlementOrDefault } from "@meltiply/database/entitlements";
 import { executeTypedQuery } from "@meltiply/database/typed-sql";
 import { errorDiagnostic, log } from "@meltiply/observability";
 import {
@@ -53,6 +55,7 @@ import {
   type PublicationMediaEntry,
 } from "./distribution-provider";
 import {
+  failBlockedDistribution,
   failUnavailableDistributionMedia,
   insertProviderOperationIntent,
   latestPublicationSnapshot,
@@ -389,6 +392,24 @@ function prepare(
       ) {
         yield* finishJobLease(client, eventKey(message), "skipped");
         return { outcome: "skipped" };
+      }
+      if (operationType === "publish" && env.DEPLOYMENT_MODE?.trim().toLowerCase() === "cloud") {
+        const record = yield* loadWorkspaceEntitlementOrDefault(client, distribution.org_id);
+        const block = entitlementPublishBlock(record);
+        if (block) {
+          yield* executeTypedQuery(
+            client,
+            failBlockedDistribution(
+              distribution.id,
+              block,
+              block === "workspace_suspended"
+                ? "This workspace is suspended."
+                : "Publishing is frozen for this workspace.",
+            ),
+          );
+          yield* finishJobLease(client, eventKey(message), "succeeded");
+          return { outcome: "skipped" };
+        }
       }
       const parkSeconds =
         operationType === "publish" && distribution.platform_user_id !== null

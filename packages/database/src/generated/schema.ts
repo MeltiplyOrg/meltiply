@@ -836,6 +836,24 @@ export interface WorkspaceAuditEntries {
   target_type: string;
 }
 
+export interface WorkspaceEntitlements {
+  created_at: Generated<Timestamp>;
+  max_connected_accounts: Generated<number>;
+  max_daily_publishes: Generated<number>;
+  max_storage_bytes: Generated<Int8>;
+  org_id: string;
+  override_connected_accounts: number | null;
+  override_daily_publishes: number | null;
+  override_storage_bytes: Int8 | null;
+  plan_tier: Generated<string>;
+  publishing_frozen: Generated<boolean>;
+  status: Generated<string>;
+  subscription_status: Generated<string>;
+  suspended_at: Timestamp | null;
+  suspension_reason: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface WorkspaceInvitations {
   accepted_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -908,5 +926,6 @@ export interface DB {
   verification: Verification;
   webhook_events: WebhookEvents;
   workspace_audit_entries: WorkspaceAuditEntries;
+  workspace_entitlements: WorkspaceEntitlements;
   workspace_invitations: WorkspaceInvitations;
 }

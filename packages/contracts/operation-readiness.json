@@ -176,6 +176,10 @@
       "state": "specified",
       "evidenceAndGate": "Workspace Audit read; hosted database acceptance required."
     },
+    "getWorkspaceEntitlements": {
+      "state": "specified",
+      "evidenceAndGate": "Workspace plan, limits, usage, and moderation read; hosted database acceptance required."
+    },
     "updateWorkspace": {
       "state": "specified",
       "evidenceAndGate": "Contract specified in the Better Auth cutover; Worker route, admin role check, and conformance evidence remain."

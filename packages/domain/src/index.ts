@@ -216,6 +216,75 @@ export const COMMUNITY_LIMITS: CommunityLimits = Object.freeze({
   max_uploads: null,
 });
 
+export type WorkspaceEntitlementStatus = "active" | "suspended";
+export type WorkspacePlanTier = "enterprise" | "free" | "pro" | "team" | "trial";
+export type WorkspaceSubscriptionStatus = "active" | "canceled" | "none" | "past_due" | "trialing";
+
+export interface WorkspaceEntitlementLimits {
+  readonly maxConnectedAccounts: number;
+  readonly maxDailyPublishes: number;
+  readonly maxStorageBytes: number;
+}
+
+// Tight free/trial cloud defaults. Mirrors the column defaults of migration
+// 039_workspace_entitlements; provisioning relies on those defaults, and this
+// constant covers workspaces with no entitlement row yet.
+export const CLOUD_FREE_ENTITLEMENT_LIMITS: WorkspaceEntitlementLimits = Object.freeze({
+  maxConnectedAccounts: 2,
+  maxDailyPublishes: 10,
+  maxStorageBytes: 268_435_456,
+});
+
+export interface WorkspaceEntitlementOverrides {
+  readonly maxConnectedAccounts: number | null;
+  readonly maxDailyPublishes: number | null;
+  readonly maxStorageBytes: number | null;
+}
+
+export interface WorkspaceEntitlementRecord {
+  readonly limits: WorkspaceEntitlementLimits;
+  readonly overrides: WorkspaceEntitlementOverrides;
+  readonly planTier: WorkspacePlanTier;
+  readonly publishingFrozen: boolean;
+  readonly status: WorkspaceEntitlementStatus;
+  readonly subscriptionStatus: WorkspaceSubscriptionStatus;
+  readonly suspendedAt: Date | string | null;
+  readonly suspensionReason: string | null;
+}
+
+export function effectiveEntitlementLimits(
+  record: WorkspaceEntitlementRecord,
+): WorkspaceEntitlementLimits {
+  return {
+    maxConnectedAccounts:
+      record.overrides.maxConnectedAccounts ?? record.limits.maxConnectedAccounts,
+    maxDailyPublishes: record.overrides.maxDailyPublishes ?? record.limits.maxDailyPublishes,
+    maxStorageBytes: record.overrides.maxStorageBytes ?? record.limits.maxStorageBytes,
+  };
+}
+
+export function entitlementPublishBlock(record: {
+  readonly publishingFrozen: boolean;
+  readonly status: WorkspaceEntitlementStatus;
+}): "publishing_frozen" | "workspace_suspended" | null {
+  if (record.status === "suspended") return "workspace_suspended";
+  if (record.publishingFrozen) return "publishing_frozen";
+  return null;
+}
+
+export function defaultWorkspaceEntitlementRecord(): WorkspaceEntitlementRecord {
+  return {
+    limits: CLOUD_FREE_ENTITLEMENT_LIMITS,
+    overrides: { maxConnectedAccounts: null, maxDailyPublishes: null, maxStorageBytes: null },
+    planTier: "free",
+    publishingFrozen: false,
+    status: "active",
+    subscriptionStatus: "none",
+    suspendedAt: null,
+    suspensionReason: null,
+  };
+}
+
 export function isoDateTimeOrNull(value: Date | string | null | undefined): string | null {
   if (value === null || value === undefined) return null;
   const parsed = value instanceof Date ? value : new Date(value);

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./entitlements": "./src/entitlements.ts",
     "./typed-sql": "./src/typed-sql.ts"
   },
   "scripts": {

@@ -12,6 +12,7 @@ import {
 } from "@meltiply/domain";
 
 import { CoreApiError, toCoreApiErrorOrRethrow } from "./api-errors";
+import { requireDailyPublishCapacityEffect, requireEntitlementAccessEffect } from "./entitlements";
 import {
   activeBrandProfilePredicate,
   requireActiveBrandProfileEffect,
@@ -568,7 +569,7 @@ export function createDistributionMethods(
     },
 
     updateDistribution(
-      _env: ApiWorkerEnv,
+      env: ApiWorkerEnv,
       session: SessionClaims,
       id: string,
       patch: DistributionPatch,
@@ -591,6 +592,7 @@ export function createDistributionMethods(
             const owner = yield* requireActiveDistributionProfileEffect(client, organizationId, id);
             if (patch.scheduledAt !== undefined) {
               yield* lockOrganizationEffect(client, organizationId);
+              yield* requireEntitlementAccessEffect(client, env, organizationId, "publishing");
               yield* requireNoQueueMembershipEffect(client, owner.postId);
             }
             const result = yield* client.query<DistributionRow>(
@@ -718,7 +720,7 @@ export function createDistributionMethods(
     },
 
     retryDistribution(
-      _env: ApiWorkerEnv,
+      env: ApiWorkerEnv,
       session: SessionClaims,
       id: string,
       idempotencyKey: string,
@@ -740,6 +742,8 @@ export function createDistributionMethods(
                 organizationId,
                 id,
               );
+              yield* lockOrganizationEffect(client, organizationId);
+              yield* requireEntitlementAccessEffect(client, env, organizationId, "publishing");
               if (!owner.postActive) {
                 return yield* Effect.fail(
                   new CoreApiError(
@@ -749,6 +753,19 @@ export function createDistributionMethods(
                   ),
                 );
               }
+              // A retry publishes today, so it consumes today's daily budget:
+              // without this check, re-queueing failures created on earlier
+              // days would bypass the cap entirely. The row itself is
+              // excluded from today's count (a same-day retry re-adds it via
+              // the +1) so creation is never double-counted.
+              yield* requireDailyPublishCapacityEffect(
+                client,
+                env,
+                organizationId,
+                1,
+                new Date(),
+                id,
+              );
               const result = yield* client.query<DistributionRow>(
                 `UPDATE distributions SET status = 'queued', next_attempt_at = now(), error_message = NULL, failure_code = NULL, failure_retryable = NULL, updated_at = now()
                  WHERE id = $1 AND status = 'failed' AND failure_retryable = true RETURNING ${distributionColumns}`,

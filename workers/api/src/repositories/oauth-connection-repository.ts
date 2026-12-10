@@ -1,4 +1,5 @@
-import type { DatabaseError, Platform } from "@meltiply/domain";
+import type { DatabaseError, Platform, WorkspaceEntitlementRecord } from "@meltiply/domain";
+import { loadWorkspaceEntitlement } from "@meltiply/database/entitlements";
 import { Effect } from "effect";
 
 import { requireActiveBrandProfileEffect } from "../brand-profile-guard";
@@ -23,7 +24,7 @@ interface OAuthConnectionUpsert {
   readonly username: string | null;
 }
 
-interface OAuthConnectionTransaction {
+export interface OAuthConnectionTransaction {
   readonly findOrganizationId: (
     organizationId: string,
   ) => Effect.Effect<string | null, DatabaseError>;
@@ -51,6 +52,14 @@ interface OAuthConnectionTransaction {
   ) => Effect.Effect<boolean, DatabaseError>;
   readonly countOrganizationPlatformAccounts: (
     organizationId: string,
+  ) => Effect.Effect<number, DatabaseError>;
+  readonly loadEntitlements: (
+    organizationId: string,
+  ) => Effect.Effect<WorkspaceEntitlementRecord | null, DatabaseError>;
+  readonly countConnectedPlatformAccounts: (
+    organizationId: string,
+    excludePlatform: Platform | null,
+    excludePlatformUserId: string | null,
   ) => Effect.Effect<number, DatabaseError>;
   readonly upsertPlatformAccount: (
     input: OAuthConnectionUpsert,
@@ -138,6 +147,25 @@ export function createPostgresOAuthConnectionRepository(): OAuthConnectionReposi
               (result) => Number(result.rows[0]?.count ?? 0),
             ),
 
+          loadEntitlements: (organizationId) => loadWorkspaceEntitlement(client, organizationId),
+
+          countConnectedPlatformAccounts: (
+            organizationId,
+            excludePlatform,
+            excludePlatformUserId,
+          ) =>
+            Effect.map(
+              client.query<{ count: string }>(
+                `SELECT COUNT(*)::text AS count
+                 FROM platform_accounts
+                 WHERE org_id = $1
+                   AND revoked_at IS NULL
+                   AND ($2::text IS NULL OR NOT (platform = $2 AND platform_user_id = $3))`,
+                [organizationId, excludePlatform, excludePlatformUserId],
+              ),
+              (result) => Number(result.rows[0]?.count ?? 0),
+            ),
+
           upsertPlatformAccount: (input) =>
             Effect.map(
               client.query(
@@ -202,6 +230,7 @@ export interface FakeOAuthPlatformAccount extends OAuthConnectionUpsert {
 }
 
 export class FakeOAuthConnectionStore {
+  readonly entitlements = new Map<string, WorkspaceEntitlementRecord>();
   readonly organizations = new Set<string>();
   readonly members = new Set<string>();
   readonly brandProfiles = new Map<string, { deletedAt: string | null; organizationId: string }>();
@@ -269,6 +298,23 @@ export function createFakeOAuthConnectionRepository(
     countOrganizationPlatformAccounts: (organizationId) =>
       Effect.sync(
         () => store.accounts.filter((row) => row.organizationId === organizationId).length,
+      ),
+
+    loadEntitlements: (organizationId) =>
+      Effect.sync(() => store.entitlements.get(organizationId) ?? null),
+
+    countConnectedPlatformAccounts: (organizationId, excludePlatform, excludePlatformUserId) =>
+      Effect.sync(
+        () =>
+          store.accounts.filter(
+            (row) =>
+              row.organizationId === organizationId &&
+              !(
+                excludePlatform !== null &&
+                row.platform === excludePlatform &&
+                row.platformUserId === excludePlatformUserId
+              ),
+          ).length,
       ),
 
     upsertPlatformAccount: (input) =>

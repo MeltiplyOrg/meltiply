@@ -423,11 +423,38 @@ describe("PublishingQueueRepository", () => {
             organizationFirst ? tx.lockOrganization(tenant.organizationId) : Effect.void,
             () => Effect.map(tx.lockQueuedPost(postId), (post) => post.queueId),
           );
+        let contenderBegan = false;
+        const contender = (tx: Parameters<Parameters<typeof repository.transaction>[1]>[0]) => {
+          contenderBegan = true;
+          return locked(tx);
+        };
+        const contenderBlocked = organizationFirst
+          ? undefined
+          : async () => {
+              if (_name !== "Postgres") return contenderBegan;
+              // A first row-lock waiter holds the post's tuple lock and waits on the
+              // holder's transaction id.
+              const result = await database().query<{ exists: boolean }>(
+                `SELECT EXISTS (
+                   SELECT 1
+                   FROM pg_locks AS waiting
+                   JOIN pg_locks AS held ON held.pid = waiting.pid
+                   WHERE NOT waiting.granted
+                     AND waiting.locktype = 'transactionid'
+                     AND held.granted
+                     AND held.locktype = 'tuple'
+                     AND held.relation = 'posts'::regclass
+                     AND held.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                 ) AS exists`,
+              );
+              return result.rows[0]?.exists === true;
+            };
         const second = await contend(
           repository,
           tenant.editor,
           { lock: locked, write: (tx) => tx.releaseQueueMembership(postId) },
-          locked,
+          contender,
+          contenderBlocked ? { contenderBlocked } : undefined,
         );
         return { queueId: queue.id, second };
       };

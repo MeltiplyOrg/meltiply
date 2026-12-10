@@ -21,7 +21,7 @@
     "@meltiply/secrets": "workspace:*",
     "@meltiply/storage": "workspace:*",
     "alchemy": "2.0.0-beta.88",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "kysely": "catalog:"
   },
   "devDependencies": {

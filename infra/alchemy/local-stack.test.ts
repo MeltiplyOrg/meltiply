@@ -32,6 +32,16 @@ unitTest("runs every queue consumer against the local Workers on the default por
   expect(config.frontends.localPublicSite).toEqual({ host: "127.0.0.1", port: 4321 });
 });
 
+unitTest("keeps the automation Worker on loopback when the API host is network-wide", () => {
+  // A non-loopback MELTIPLY_DEV_HOST makes local-env.sh set MELTIPLY_API_HOST
+  // to 0.0.0.0 so the browser-facing API is reachable; the queue-only
+  // automation Worker must not follow it onto the network.
+  const config = localStackConfig({ MELTIPLY_API_HOST: "0.0.0.0" }, "x64");
+
+  expect(config.api.local?.host).toBe("0.0.0.0");
+  expect(config.automation.local?.host).toBe("127.0.0.1");
+});
+
 unitTest("takes ports, origins, and Provider settings from the environment", () => {
   const config = localStackConfig(
     {

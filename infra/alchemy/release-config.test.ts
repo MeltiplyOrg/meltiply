@@ -41,7 +41,7 @@ test("release environment captures storage and zone-security values for the inst
   });
 });
 
-test("release environment rejects malformed adoption values", () => {
+test("release environment rejects malformed install values", () => {
   expect(() => meltiplyStackConfigFromEnv({ MELTIPLY_R2_JURISDICTION: "moon" })).toThrow(
     "MELTIPLY_R2_JURISDICTION",
   );

@@ -21,6 +21,7 @@ import {
   type AuthSessionSnapshot,
 } from "@/lib/auth-session";
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
+import { readFunctionalStorage, writeFunctionalStorage } from "@meltiply/ui/cookie-consent";
 import { WorkspaceLoadingSkeleton } from "@/components/layout/workspace-loading-skeleton";
 
 export interface MeltiplyAuthContextValue {
@@ -43,23 +44,11 @@ function selectedWorkspaceStorageKey(userId: string): string {
 }
 
 function readSelectedWorkspaceId(userId: string): string | null {
-  try {
-    return localStorage.getItem(selectedWorkspaceStorageKey(userId));
-  } catch {
-    return null;
-  }
+  return readFunctionalStorage(selectedWorkspaceStorageKey(userId));
 }
 
 function persistSelectedWorkspaceId(userId: string, workspaceId: string | null): void {
-  try {
-    if (workspaceId === null) {
-      localStorage.removeItem(selectedWorkspaceStorageKey(userId));
-    } else {
-      localStorage.setItem(selectedWorkspaceStorageKey(userId), workspaceId);
-    }
-  } catch {
-    return;
-  }
+  writeFunctionalStorage(selectedWorkspaceStorageKey(userId), workspaceId);
 }
 
 export function AppAuthProvider({ children }: { children: React.ReactNode }): React.ReactElement {

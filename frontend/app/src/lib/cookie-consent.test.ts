@@ -70,6 +70,7 @@ describe("optional cookie and storage consent", () => {
       "meltiply.theme",
       "meltiply.language",
       "meltiply.composer.v2.brand",
+      "meltiply.selected-workspace.user-1",
       "meltiply.upload.v1.file",
       "meltiply.upload.create.v1.file",
     ])

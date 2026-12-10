@@ -16,6 +16,7 @@ export const functionalStorageKeys = [
 ] as const;
 export const functionalStoragePrefixes = [
   "meltiply.composer.",
+  "meltiply.selected-workspace.",
   "meltiply.upload.v1.",
   "meltiply.upload.create.v1.",
 ] as const;

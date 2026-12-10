@@ -16,6 +16,7 @@ export function useComposerIdentity(initialPostId: string | undefined) {
   const [ownerProfileId, setOwnerProfileId] = useState<string | null>(() =>
     initialPostId === undefined ? collectionProfileId : null,
   );
+  const [ownerWorkspaceId, setOwnerWorkspaceId] = useState(scope.workspaceId);
   const recoveryNamespaceRef = useRef("");
   const composerIdentityRef = useRef("");
   const postIdRef = useRef<string | null>(null);
@@ -32,6 +33,11 @@ export function useComposerIdentity(initialPostId: string | undefined) {
     initialPostId !== undefined
       ? postQuery.data?.brand_profile_id
       : (collectionProfileId ?? brandProfiles[0]?.id);
+  // A brand profile belongs to one workspace; repick under the new workspace after a switch.
+  if (ownerWorkspaceId !== scope.workspaceId) {
+    setOwnerWorkspaceId(scope.workspaceId);
+    setOwnerProfileId(null);
+  }
   if (ownerProfileId === null && candidateOwnerId) setOwnerProfileId(candidateOwnerId);
 
   return {

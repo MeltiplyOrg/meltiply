@@ -8,6 +8,7 @@ import { http, HttpResponse } from "msw/http";
 import { setupServer } from "msw/node";
 import { TestMemoryRouter } from "@/test/router";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
 
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
 import { authSessionQueryKey } from "@/lib/auth-session";
@@ -108,6 +109,7 @@ function mockGetSessionSequence(entries: Array<{ email: string; userId: string }
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  document.cookie = "meltiply-consent=; Path=/; Max-Age=0";
   sessionUserState.email = "user@example.com";
   sessionUserState.id = "user-1";
   vi.restoreAllMocks();
@@ -206,6 +208,7 @@ describe("Better Auth JWT session lifecycle", () => {
   });
 
   it("restores the selected workspace for the same user after a reload", async () => {
+    writeCookieConsent({ functional: true });
     const first = render(
       <AppAuthProvider>
         <SessionConsumer name="primary" />
@@ -234,6 +237,7 @@ describe("Better Auth JWT session lifecycle", () => {
   });
 
   it("does not restore another user's selected workspace", async () => {
+    writeCookieConsent({ functional: true });
     sessionUserState.email = "first@example.com";
 
     const first = render(
@@ -262,6 +266,37 @@ describe("Better Auth JWT session lifecycle", () => {
     );
     await waitFor(() =>
       expect(screen.getByLabelText("primary")).toHaveTextContent("other@example.com:personal"),
+    );
+  });
+
+  it("does not persist or restore the selected workspace without functional consent", async () => {
+    writeCookieConsent({ functional: false });
+    const first = render(
+      <AppAuthProvider>
+        <SessionConsumer name="primary" />
+        <WorkspaceSelector />
+      </AppAuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:personal"),
+    );
+    act(() => {
+      screen.getByText("select-workspace").click();
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:ws-1"),
+    );
+    expect(localStorage.getItem("meltiply.selected-workspace.user-1")).toBeNull();
+    first.unmount();
+
+    localStorage.setItem("meltiply.selected-workspace.user-1", "ws-1");
+    render(
+      <AppAuthProvider>
+        <SessionConsumer name="primary" />
+      </AppAuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:personal"),
     );
   });
 

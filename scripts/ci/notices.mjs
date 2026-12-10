@@ -57,7 +57,7 @@ const COPIED_INTERFACE_NOTICES = [
   {
     name: "Gr8r Studio",
     license: "Used with written permission",
-    note: "The workspace layout and component styling adapt Gr8r Studio revision 904205c626918ee96054eb35495c394a60c0c601. The upstream repository publishes no general license. Meltiply's repository owner obtained Gr8r Studio's written permission to reuse that source and to sublicense the adapted material under the GNU Affero General Public License. That permission names the AGPL and must be extended in writing to the Elastic License 2.0 before this license change is released.",
+    note: "The workspace layout and component styling adapt Gr8r Studio revision 904205c626918ee96054eb35495c394a60c0c601. The upstream repository publishes no general license. Meltiply's repository owner obtained Gr8r Studio's written permission to reuse that source and to sublicense the adapted material under the GNU Affero General Public License. The repository owner confirms that Gr8r Studio has also allowed it under the Elastic License 2.0, so redistributors receive it under the same terms as the rest of Meltiply.",
     licenseFile: null,
   },
 ];

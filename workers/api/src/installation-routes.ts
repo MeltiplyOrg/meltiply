@@ -22,7 +22,7 @@ import * as installation from "./contract/installation";
 import { getWorkspaceEntitlements } from "./contract/entitlements";
 import { loadWorkspaceEntitlementOrDefault } from "@meltiply/database/entitlements";
 import { loadEntitlementUsageEffect } from "./entitlements";
-import { deploymentMode } from "./env";
+import { deploymentSettings } from "./env";
 import { NoContentResult, VerbatimJson } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
 import { listWorkspaceAudit } from "./contract/workspace-audit";
@@ -233,7 +233,7 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
           const usage = yield* loadEntitlementUsageEffect(client, workspaceId);
           const limits = effectiveEntitlementLimits(record);
           return {
-            deployment_mode: deploymentMode(c.env),
+            deployment_mode: deploymentSettings(c.env).mode,
             limits: {
               connected_accounts: limits.maxConnectedAccounts,
               daily_publishes: limits.maxDailyPublishes,

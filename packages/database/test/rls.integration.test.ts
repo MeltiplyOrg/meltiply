@@ -217,7 +217,7 @@ describe("PostgreSQL authenticated-role tenant isolation", () => {
     );
   });
 
-  it("resolves the shared workspace from the org claim", async () => {
+  it("resolves the workspace from the org claim", async () => {
     const sharedOrgId = "20000000-0000-4000-8000-000000000005";
     const shared = await Effect.runPromise(
       withAuthenticatedTransactionEffect(
@@ -226,13 +226,11 @@ describe("PostgreSQL authenticated-role tenant isolation", () => {
         (client) =>
           client.query<{
             active_user_id: string | null;
-            is_shared: boolean;
             role: string | null;
             visible_memberships: string;
             visible_users: string;
           }>(
             `SELECT
-             o.is_shared,
              public.auth_active_user_id()::text AS active_user_id,
              public.auth_active_org_role() AS role,
              (SELECT count(*)::text FROM users) AS visible_users,
@@ -245,7 +243,6 @@ describe("PostgreSQL authenticated-role tenant isolation", () => {
 
     expect(shared.rows[0]).toEqual({
       active_user_id: alphaUserId,
-      is_shared: true,
       role: "admin",
       visible_memberships: "1",
       visible_users: "1",

@@ -10,7 +10,7 @@ const OnboardingProgress = z
     }),
     workspace_name: z.string().nullable().meta({
       description:
-        "Canonical shared Workspace name, or null when no Workspace exists\nyet. Reflects a rename performed in Settings.\n",
+        "Canonical Workspace name, or null when no Workspace exists\nyet. Reflects a rename performed in Settings.\n",
     }),
     workspace_named: z
       .boolean()

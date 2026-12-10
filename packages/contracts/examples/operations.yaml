@@ -89,6 +89,9 @@ fixtures:
     role: admin
     created_at: 2026-01-01T00:00:00Z
     updated_at: 2026-01-01T00:00:00Z
+  my_workspace: &my_workspace
+    <<: *workspace
+    is_personal: true
   workspace_member: &workspace_member
     user_id: 00000000-0000-4000-8000-000000000012
     email: beta-member@example.test
@@ -648,6 +651,24 @@ operations:
         body: *not_found_error
       - status: 422
         body: *validation_error
+  listMyWorkspaces:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body:
+        workspaces:
+          - *my_workspace
+          - <<: *my_workspace
+            id: 00000000-0000-4000-8000-000000000002
+            name: Beta Studio
+            slug: beta-studio
+            role: viewer
+            is_personal: false
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
   listWorkspaceMembers:
     headers: *bearer_authorization
     success:

@@ -10,7 +10,7 @@ import { Effect } from "effect";
 
 import { CoreApiError } from "./api-errors";
 import { connectedAccountLimitError, entitlementGateError } from "./entitlements";
-import { deploymentMode, type ApiWorkerEnv } from "./env";
+import { deploymentSettings, type ApiWorkerEnv } from "./env";
 import {
   createPostgresOAuthConnectionRepository,
   type OAuthConnectionRepository,
@@ -41,17 +41,18 @@ function expiresAt(value: string | undefined): Date | null {
 
 type ConnectEntitlements = WorkspaceEntitlementRecord;
 
-// Cloud gate for connecting an account: suspension blocks the attempt, and
-// the connected-account count (excluding the account being connected, so a
-// reconnect never consumes its own slot) must stay under the effective limit.
-// Selfhost never loads entitlements and never blocks.
+// Entitlement gate for connecting an account: suspension blocks the
+// attempt, and the connected-account count (excluding the account being
+// connected, so a reconnect never consumes its own slot) must stay under
+// the effective limit. Where quotas are disabled (selfhost default) this
+// never loads entitlements and never blocks.
 function loadConnectEntitlementsEffect(
   tx: OAuthConnectionTransaction,
   env: ApiWorkerEnv,
   organizationId: string,
 ): Effect.Effect<ConnectEntitlements | null, CoreApiError | DatabaseError> {
   return Effect.gen(function* () {
-    if (deploymentMode(env) !== "cloud") return null;
+    if (!deploymentSettings(env).entitlementsEnforced) return null;
     const record =
       (yield* tx.loadEntitlements(organizationId)) ?? defaultWorkspaceEntitlementRecord();
     const gateError = entitlementGateError(record, "mutation");

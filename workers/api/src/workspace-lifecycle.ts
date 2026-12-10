@@ -192,8 +192,8 @@ function requireMembership(
       `SELECT o.id, o.name, o.slug, o.created_at, o.updated_at, om.role AS member_role
        FROM organizations o
        JOIN org_members om ON om.org_id = o.id AND om.user_id = $2
-       WHERE o.id = $1 AND (o.is_shared OR $3::boolean)`,
-      [workspaceId, actor.userId, actor.deploymentMode === "cloud"],
+       WHERE o.id = $1`,
+      [workspaceId, actor.userId],
     )
     .pipe(
       Effect.flatMap((result) => {
@@ -353,6 +353,29 @@ export function registerWorkspaceLifecycleRoutes(
   app: Hono<ApiWorkerEnvironment>,
   dependencies: WorkspaceLifecycleDependencies = {},
 ): void {
+  registerQuery(app, workspaces.listMyWorkspaces, (c) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      const personalSlug = `workspace-${actor.userId.replaceAll("-", "")}`;
+      const result = yield* withSystemTransactionEffect((client) =>
+        client.query<OrganizationRow & { member_role: string }>(
+          `SELECT o.id, o.name, o.slug, o.created_at, o.updated_at, om.role AS member_role
+           FROM org_members om
+           JOIN organizations o ON o.id = om.org_id
+           WHERE om.user_id = $1
+           ORDER BY om.created_at ASC, (o.slug = $2::text) DESC, o.id ASC`,
+          [actor.userId, personalSlug],
+        ),
+      );
+      return {
+        workspaces: result.rows.map((row) => ({
+          ...workspaceBody(row, normalizeWorkspaceRole(row.member_role)),
+          is_personal: row.slug === personalSlug,
+        })),
+      };
+    }),
+  );
+
   registerQuery(app, workspaces.listWorkspaceMembers, (c, { workspaceId }) =>
     Effect.gen(function* () {
       const actor = requireActor(c);

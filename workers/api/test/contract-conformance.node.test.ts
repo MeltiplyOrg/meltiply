@@ -163,6 +163,7 @@ const cases: ConformanceCase[] = [
     operationId: "updateWorkspace",
     path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001",
   },
+  { method: "GET", operationId: "listMyWorkspaces", path: "/api/v1/workspaces" },
   {
     method: "GET",
     operationId: "listWorkspaceMembers",
@@ -865,6 +866,7 @@ function workspaceContractResponse(operationId: string): Response {
 }
 
 function registerWorkspaceContractRoutes(lifecycleApp: Hono<ApiWorkerEnvironment>): void {
+  lifecycleApp.get("/api/v1/workspaces", () => workspaceContractResponse("listMyWorkspaces"));
   lifecycleApp.get("/api/v1/workspaces/:workspaceId/members", () =>
     workspaceContractResponse("listWorkspaceMembers"),
   );

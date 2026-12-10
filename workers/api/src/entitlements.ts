@@ -9,7 +9,7 @@ import {
 import { Effect } from "effect";
 
 import { CoreApiError } from "./api-errors";
-import { deploymentMode, type ApiWorkerEnv } from "./env";
+import { deploymentSettings, type DeploymentSettingsEnv } from "./env";
 
 export type EntitlementGate = "mutation" | "publishing";
 
@@ -124,18 +124,19 @@ export function dailyPublishLimitError(
 
 function loadRecord(
   client: EffectTransactionClient,
-  env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">,
+  env: DeploymentSettingsEnv,
   organizationId: string,
 ): Effect.Effect<WorkspaceEntitlementRecord | null, DatabaseError> {
-  // Selfhost is always unlimited: skip the lookup entirely so no entitlement
-  // row (or limit) can ever block a self-hosted install.
-  if (deploymentMode(env) === "selfhost") return Effect.succeed(null);
+  // Quotas are off unless the deployment settings enforce entitlements
+  // (cloud default): skip the lookup entirely so no entitlement row (or
+  // limit) can ever block a workspace where quotas are disabled.
+  if (!deploymentSettings(env).entitlementsEnforced) return Effect.succeed(null);
   return loadWorkspaceEntitlementOrDefault(client, organizationId);
 }
 
 export function requireEntitlementAccessEffect(
   client: EffectTransactionClient,
-  env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">,
+  env: DeploymentSettingsEnv,
   organizationId: string,
   gate: EntitlementGate,
 ): Effect.Effect<void, CoreApiError | DatabaseError> {
@@ -150,7 +151,7 @@ export function requireEntitlementAccessEffect(
 
 export function requireStorageCapacityEffect(
   client: EffectTransactionClient,
-  env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">,
+  env: DeploymentSettingsEnv,
   organizationId: string,
   projectedBytes: number,
 ): Effect.Effect<void, CoreApiError | DatabaseError> {
@@ -186,7 +187,7 @@ function countPublishesTodayEffect(
 
 export function requireDailyPublishCapacityEffect(
   client: EffectTransactionClient,
-  env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">,
+  env: DeploymentSettingsEnv,
   organizationId: string,
   additional: number,
   instant: Date = new Date(),

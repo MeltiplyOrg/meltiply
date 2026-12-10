@@ -124,7 +124,11 @@
       "state": "specified",
       "evidenceAndGate": "Worker/RLS implementation and local tests exist; preview conformance remains."
     },
-    "listWorkspaceMembers": {
+    "listMyWorkspaces": {
+    "state": "specified",
+    "evidenceAndGate": "Unified workspace model implementation; hosted database and browser acceptance required."
+  },
+  "listWorkspaceMembers": {
       "state": "specified",
       "evidenceAndGate": "Multi-user Workspace implementation; hosted database and browser acceptance required."
     },

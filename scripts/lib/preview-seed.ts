@@ -59,7 +59,10 @@ async function compileSeedSnapshot(): Promise<SeedSnapshot> {
       u.created_at, u.updated_at, w.id AS org_id, w.name AS workspace_name, w.slug AS workspace_slug, membership.role
       FROM users u JOIN org_members membership ON membership.user_id = u.id
       JOIN organizations w ON w.id = membership.org_id
-      WHERE u.installation_owner AND w.is_shared`);
+      WHERE u.installation_owner
+      ORDER BY (w.slug = 'workspace-' || replace(u.id::text, '-', '')) DESC,
+               membership.created_at ASC, w.id ASC
+      LIMIT 1`);
     if (
       !owner ||
       typeof owner.id !== "string" ||
@@ -67,9 +70,7 @@ async function compileSeedSnapshot(): Promise<SeedSnapshot> {
       typeof owner.auth_user_id !== "string" ||
       typeof owner.role !== "string"
     )
-      throw new Error(
-        "The canonical seed must contain one Installation Owner in the shared Workspace",
-      );
+      throw new Error("The canonical seed must contain one Installation Owner with a workspace");
     const orgId = owner.org_id;
     const claims = {
       subject: owner.auth_user_id,

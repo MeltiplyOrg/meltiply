@@ -5,6 +5,7 @@ import { isWorkspaceRole, type DatabaseError } from "@meltiply/domain";
 
 import { CoreApiError } from "./api-errors";
 import { auditActorFrom, recordWorkspaceAuditEffect } from "./audit";
+import type { DeploymentSettings } from "./env";
 import { requireSeatCapacityEffect } from "./seats";
 
 export interface ProvisioningUser extends Record<string, unknown> {
@@ -12,9 +13,10 @@ export interface ProvisioningUser extends Record<string, unknown> {
   display_name: string | null;
   email: string;
   id: string;
+  installation_owner?: boolean;
 }
 
-export function bootstrapWorkspaceName(
+function bootstrapWorkspaceName(
   client: EffectTransactionClient,
   user: ProvisioningUser,
 ): Effect.Effect<string | null, DatabaseError> {
@@ -43,11 +45,17 @@ export function bootstrapWorkspaceName(
   });
 }
 
-// Cloud workspaces are personal and isolated per user: the deterministic slug is the
-// idempotency key, so concurrent or retried resolution converges on one workspace.
-export function ensureCloudWorkspace(
+// Every user gets one personal workspace in both deployment modes: the
+// deterministic slug is the idempotency key, so concurrent or retried
+// resolution converges on one workspace. Invited users additionally join the
+// inviter's workspace through invitation acceptance; the personal workspace
+// is only their default when no earlier membership exists (see
+// actor-resolution ordering), which keeps pre-unification selfhost members
+// landing on the workspace that already holds their content.
+export function ensurePersonalWorkspace(
   client: EffectTransactionClient,
   user: ProvisioningUser,
+  settings: Pick<DeploymentSettings, "setupSecretRequired">,
 ): Effect.Effect<void, CoreApiError | DatabaseError> {
   return Effect.gen(function* () {
     const chosenName = yield* bootstrapWorkspaceName(client, user);
@@ -57,8 +65,8 @@ export function ensureCloudWorkspace(
     );
     const slug = `workspace-${user.id.replaceAll("-", "")}`;
     yield* client.query(
-      `INSERT INTO organizations (name, slug, is_shared)
-       VALUES ($1, $2, FALSE)
+      `INSERT INTO organizations (name, slug)
+       VALUES ($1, $2)
        ON CONFLICT (slug) DO NOTHING`,
       [chosenName ?? `${label}'s workspace`, slug],
     );
@@ -87,6 +95,37 @@ export function ensureCloudWorkspace(
       [orgId],
     );
     yield* ensureWorkspaceEntitlement(client, orgId);
+    if (settings.setupSecretRequired) {
+      // Selfhost defaults: the first resolved user becomes the Installation
+      // Owner. Promotion happens at most once (the partial unique index is
+      // the final arbiter); onboarding state is recorded only for the user
+      // promoted by this call, never duplicated onto a returning owner.
+      const promoted = yield* client.query<{ id: string }>(
+        `UPDATE users
+         SET installation_owner = TRUE, updated_at = now()
+         WHERE id = $1
+           AND NOT EXISTS (SELECT 1 FROM users WHERE installation_owner)
+         RETURNING id`,
+        [user.id],
+      );
+      if (!user.installation_owner && promoted.rows.length > 0) {
+        yield* client.query(
+          `INSERT INTO installation_onboarding (org_id, workspace_name, workspace_named)
+           SELECT o.id, $2::text, $2::text IS NOT NULL
+           FROM organizations o
+           JOIN users u ON u.id = $1 AND u.installation_owner
+           WHERE o.id = $3
+             AND EXISTS (
+               SELECT 1 FROM installation_bootstrap b WHERE b.auth_user_id = u.auth_user_id
+             )
+           ON CONFLICT (org_id) DO UPDATE
+             SET workspace_name = COALESCE(installation_onboarding.workspace_name, EXCLUDED.workspace_name),
+                 workspace_named = installation_onboarding.workspace_named OR EXCLUDED.workspace_named,
+                 updated_at = now()`,
+          [user.id, chosenName, orgId],
+        );
+      }
+    }
   });
 }
 

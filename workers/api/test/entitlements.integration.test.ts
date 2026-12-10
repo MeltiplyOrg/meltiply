@@ -79,9 +79,8 @@ const app: Hono<ApiWorkerEnvironment> = createApiApp({
   assetService,
   coreService,
   postService,
-  resolveActor: async (env) => ({
+  resolveActor: async () => ({
     authUserId: "auth_user_local_alpha",
-    ...(env.DEPLOYMENT_MODE === "cloud" ? { deploymentMode: "cloud" as const } : {}),
     claims: {
       organizationId,
       organizationRole: "admin",

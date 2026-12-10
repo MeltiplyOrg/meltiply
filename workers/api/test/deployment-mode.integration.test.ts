@@ -305,8 +305,8 @@ describe("cloud deployment mode", () => {
     expect(concurrentA.workspace.name).toBe("Cloud Two's workspace");
 
     const pool = systemPoolFor(databaseOf(systemEnv()));
-    const workspaceRows = await pool.query<{ id: string; is_shared: boolean; slug: string }>(
-      "SELECT id, is_shared, slug FROM organizations ORDER BY created_at, id",
+    const workspaceRows = await pool.query<{ id: string; slug: string }>(
+      "SELECT id, slug FROM organizations ORDER BY created_at, id",
     );
     expect(workspaceRows.rows.map((row) => row.slug).sort()).toEqual(
       [
@@ -315,7 +315,6 @@ describe("cloud deployment mode", () => {
       ].sort(),
     );
     expect(workspaceRows.rows).toHaveLength(2);
-    expect(workspaceRows.rows.every((row) => row.is_shared === false)).toBe(true);
 
     const crossMemberships = await pool.query<{ count: string }>(
       `SELECT count(*)::text AS count
@@ -561,5 +560,196 @@ describe("cloud deployment mode", () => {
       [inviterActor.workspace.id, actor.userId],
     );
     expect(memberships.rows[0]?.count).toBe("0");
+  });
+
+  function selfhostSignUp(
+    application: ReturnType<typeof app>,
+    env: ReturnType<typeof selfhostEnv>,
+    body: CloudSignUpBody,
+    headers: Record<string, string> = {},
+  ) {
+    return application.request(
+      "/api/auth/sign-up/email",
+      {
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json", ...headers },
+        method: "POST",
+      },
+      env,
+    );
+  }
+
+  async function bootstrapSelfhostOwner(
+    application: ReturnType<typeof app>,
+    env: ReturnType<typeof selfhostEnv>,
+    body: { email: string; name: string; workspace_name?: string },
+  ): Promise<JwtIdentity> {
+    const response = await selfhostSignUp(
+      application,
+      env,
+      { ...body, password: "correct horse battery staple" },
+      { "X-Setup-Secret": setupSecret },
+    );
+    expect(response.status).toBe(200);
+    const subject = await signedUpSubject(response);
+    return { email: body.email, emailVerified: true, name: body.name, subject };
+  }
+
+  it("gives the selfhost first user a personal workspace and installation ownership", async () => {
+    const env = selfhostEnv(recordingMailBinding());
+    const application = app();
+    const ownerIdentity = await bootstrapSelfhostOwner(application, env, {
+      email: "selfhost-owner@example.test",
+      name: "Selfhost Owner",
+      workspace_name: "Selfhost Studio",
+    });
+    const actor = await resolveActor(databaseOf(env), ownerIdentity, actorRequest(), "t", env);
+    expect(actor.workspace.name).toBe("Selfhost Studio");
+    expect(actor.workspace.slug).toBe(`workspace-${actor.userId.replaceAll("-", "")}`);
+    expect(actor.isInstallationOwner).toBe(true);
+    expect(actor.role).toBe("admin");
+
+    const pool = systemPoolFor(databaseOf(systemEnv()));
+    const owners = await pool.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM users WHERE installation_owner",
+    );
+    expect(owners.rows[0]?.count).toBe("1");
+  });
+
+  it("selfhost invitee joins the inviter workspace and can list and select both workspaces", async () => {
+    const env = selfhostEnv(recordingMailBinding());
+    const application = app();
+    const database = databaseOf(env);
+    const ownerIdentity = await bootstrapSelfhostOwner(application, env, {
+      email: "selfhost-host@example.test",
+      name: "Selfhost Host",
+    });
+    const ownerActor = await resolveActor(database, ownerIdentity, actorRequest(), "t", env);
+
+    // Invite-only by default: a second sign-up without a token is refused.
+    const refused = await selfhostSignUp(application, env, {
+      email: "selfhost-invited@example.test",
+      name: "Selfhost Invited",
+      password: "correct horse battery staple",
+    });
+    expect(refused.status).toBe(403);
+    await expect(refused.json()).resolves.toMatchObject({ code: "INVITATION_REQUIRED" });
+
+    // The operator may open sign-up; the same request then succeeds.
+    const opened = await selfhostSignUp(
+      application,
+      { ...env, ALLOW_PUBLIC_SIGN_UP: "true" },
+      {
+        email: "selfhost-invited@example.test",
+        name: "Selfhost Invited",
+        password: "correct horse battery staple",
+      },
+    );
+    expect(opened.status).toBe(200);
+    const inviteeSubject = await signedUpSubject(opened);
+    const inviteeIdentity: JwtIdentity = {
+      email: "selfhost-invited@example.test",
+      emailVerified: true,
+      name: "Selfhost Invited",
+      subject: inviteeSubject,
+    };
+
+    await inviteToWorkspace(
+      ownerActor.workspace.id,
+      inviteeIdentity.email,
+      ownerIdentity.subject,
+      "viewer",
+    );
+    const actor = await resolveActor(database, inviteeIdentity, actorRequest(), "t", env);
+    expect(actor.workspace.slug).toBe(`workspace-${actor.userId.replaceAll("-", "")}`);
+
+    const selected = await resolveActor(
+      database,
+      inviteeIdentity,
+      new Request("https://api.deployment-mode.test/api/v1/users/me", {
+        headers: { "x-workspace-id": ownerActor.workspace.id },
+      }),
+      "t",
+      env,
+    );
+    expect(selected.workspace.id).toBe(ownerActor.workspace.id);
+    expect(selected.role).toBe("viewer");
+
+    const listApp = createApiApp({
+      resolveActor: (environment, identity, request, requestId) =>
+        resolveActor(databaseOf(environment), identity, request, requestId, environment),
+      verifyJwtToken: async () => inviteeIdentity,
+    });
+    const listed = await listApp.request(
+      "/api/v1/workspaces",
+      { headers: { Authorization: "Bearer test" }, method: "GET" },
+      env,
+    );
+    expect(listed.status).toBe(200);
+    const body = z
+      .object({
+        workspaces: z.array(
+          z.object({
+            id: z.string(),
+            is_personal: z.boolean(),
+            role: z.string(),
+            slug: z.string(),
+          }),
+        ),
+      })
+      .parse(await listed.json());
+    expect(body.workspaces).toHaveLength(2);
+    const personal = body.workspaces.find((workspace) => workspace.is_personal);
+    expect(personal?.slug).toBe(`workspace-${actor.userId.replaceAll("-", "")}`);
+    expect(personal?.role).toBe("admin");
+    const host = body.workspaces.find((workspace) => workspace.id === ownerActor.workspace.id);
+    expect(host?.role).toBe("viewer");
+    expect(host?.is_personal).toBe(false);
+  });
+
+  it("keeps pre-unification selfhost members on their original workspace", async () => {
+    const env = selfhostEnv(recordingMailBinding());
+    const pool = systemPoolFor(databaseOf(systemEnv()));
+    const legacyOrgId = "20000000-0000-4000-8000-000000000701";
+    const legacyOwnerId = "10000000-0000-4000-8000-000000000701";
+    const legacyMemberId = "10000000-0000-4000-8000-000000000702";
+    await pool.query(
+      `INSERT INTO users (id, auth_user_id, email, display_name, installation_owner)
+       VALUES ($1, 'legacy-owner-auth', 'legacy-owner@example.test', 'Legacy Owner', TRUE),
+              ($2, 'legacy-member-auth', 'legacy-member@example.test', 'Legacy Member', FALSE)`,
+      [legacyOwnerId, legacyMemberId],
+    );
+    await pool.query(
+      "INSERT INTO organizations (id, name, slug) VALUES ($1, 'Legacy Studio', 'legacy-studio')",
+      [legacyOrgId],
+    );
+    await pool.query(
+      `INSERT INTO org_members (org_id, user_id, role, created_at)
+       VALUES ($1, $2, 'admin', '2024-01-01T00:00:00Z'),
+              ($1, $3, 'editor', '2024-01-02T00:00:00Z')`,
+      [legacyOrgId, legacyOwnerId, legacyMemberId],
+    );
+
+    const memberIdentity: JwtIdentity = {
+      email: "legacy-member@example.test",
+      emailVerified: true,
+      name: "Legacy Member",
+      subject: "legacy-member-auth",
+    };
+    const database = databaseOf(env);
+    const actor = await resolveActor(database, memberIdentity, actorRequest(), "t", env);
+    expect(actor.workspace.id).toBe(legacyOrgId);
+
+    // Identity drift takes the provisioning path and creates a personal
+    // workspace, but the older membership still wins by default.
+    const drifted: JwtIdentity = { ...memberIdentity, name: "Renamed Member" };
+    const driftedActor = await resolveActor(database, drifted, actorRequest(), "t", env);
+    expect(driftedActor.workspace.id).toBe(legacyOrgId);
+    const personal = await pool.query<{ id: string }>(
+      "SELECT id FROM organizations WHERE slug = $1",
+      [`workspace-${legacyMemberId.replaceAll("-", "")}`],
+    );
+    expect(personal.rows[0]?.id).toBeTypeOf("string");
+    expect(personal.rows[0]?.id).not.toBe(legacyOrgId);
   });
 });

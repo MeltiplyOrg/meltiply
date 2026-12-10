@@ -28,7 +28,7 @@ import {
   TerminalJobError,
   type AutomationJobError,
 } from "./effect/index";
-import type { AutomationEnv } from "./env";
+import { entitlementsEnforced, type AutomationEnv } from "./env";
 import { AutomationError, automationError, toError as asError } from "./errors";
 
 const imageProfile: NativeProcessorProfile = {
@@ -249,14 +249,13 @@ function lockCapacityWindow(
       }>(chargedCapacitySql, [organizationId])
       .pipe(Effect.mapError(capacityReadFailed));
     const row = charged.rows[0];
-    const ceiling =
-      env.DEPLOYMENT_MODE?.trim().toLowerCase() === "cloud"
-        ? effectiveEntitlementLimits(
-            yield* loadWorkspaceEntitlementOrDefault(client, organizationId).pipe(
-              Effect.mapError(capacityReadFailed),
-            ),
-          ).maxStorageBytes
-        : COMMUNITY_LIMITS.max_storage_bytes;
+    const ceiling = entitlementsEnforced(env)
+      ? effectiveEntitlementLimits(
+          yield* loadWorkspaceEntitlementOrDefault(client, organizationId).pipe(
+            Effect.mapError(capacityReadFailed),
+          ),
+        ).maxStorageBytes
+      : COMMUNITY_LIMITS.max_storage_bytes;
     return {
       ceiling,
       charged: bytesOf(row?.resident_bytes) + bytesOf(row?.reserved_bytes),

@@ -74,6 +74,25 @@ const WorkspaceInvitationListResponse = z
   .strictObject({ invitations: z.array(WorkspaceInvitation) })
   .meta({ id: "WorkspaceInvitationListResponse" });
 
+// One entry per workspace the caller belongs to, for the workspace switcher.
+// `is_personal` marks the caller's own private workspace; select any listed
+// workspace per request with the X-Workspace-ID header.
+const MyWorkspace = z
+  .strictObject({
+    id: z.string().meta({ format: "uuid" }),
+    name: z.string(),
+    slug: z.string(),
+    role: z.lazy(() => WorkspaceRole),
+    is_personal: z.boolean(),
+    created_at: timestamp,
+    updated_at: timestamp,
+  })
+  .meta({ id: "MyWorkspace" });
+
+const MyWorkspaceListResponse = z
+  .strictObject({ workspaces: z.array(MyWorkspace) })
+  .meta({ id: "MyWorkspaceListResponse" });
+
 const InvitationPreview = z
   .strictObject({
     email: z.string().meta({ format: "email" }),
@@ -157,13 +176,31 @@ const invitationParams = z.object({ workspaceId, invitationId });
 const memberParams = z.object({ workspaceId, memberId });
 const tokenParams = z.object({ token: invitationToken });
 
+export const listMyWorkspaces = defineQuery({
+  method: "get",
+  path: "/workspaces",
+  operationId: "listMyWorkspaces",
+  summary: "List my workspaces",
+  description:
+    "Returns every workspace the caller is a member of, with the caller's\n" +
+    "role and whether it is their personal workspace, oldest membership\n" +
+    "first. Select the active workspace for a request with the\n" +
+    "X-Workspace-ID header set to a listed workspace id; without the header\n" +
+    "the oldest membership is active.\n",
+  params: noInput,
+  query: noInput,
+  status: 200,
+  success: { description: "Caller's workspaces.", schema: MyWorkspaceListResponse },
+  errors: [401, 403],
+});
+
 export const updateWorkspace = defineMutation({
   method: "patch",
   path: "/workspaces/{workspaceId}",
   operationId: "updateWorkspace",
   summary: "Rename or re-slug a workspace",
   description:
-    "Updates workspace display fields. Requires the admin role in the\naddressed shared Workspace.\n",
+    "Updates workspace display fields. Requires the admin role in the\naddressed workspace.\n",
   params: workspaceParams,
   body: UpdateWorkspaceRequest,
   status: 200,
@@ -315,6 +352,7 @@ export const workspaceRoutes: RouteFamily = {
   },
   workspaceHeader: false,
   operations: [
+    listMyWorkspaces,
     updateWorkspace,
     listWorkspaceInvitations,
     createWorkspaceInvitation,

@@ -100,6 +100,7 @@ function request(
       body: init.body,
       headers: {
         ...(as ? { Authorization: `Bearer ${as}` } : {}),
+        "X-Workspace-ID": sharedWorkspaceId,
         ...init.headers,
       },
       method: init.method,

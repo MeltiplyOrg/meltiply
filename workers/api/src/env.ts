@@ -8,6 +8,7 @@ import {
 export interface ApiWorkerEnv extends Partial<Record<ProviderOriginSetting, string>> {
   ACCESS_POLICY_AUD?: string;
   ACCESS_TEAM_DOMAIN?: string;
+  ALLOW_PUBLIC_SIGN_UP?: string;
   ALLOWED_ORIGINS?: string;
   BETTER_AUTH_SECRET?: string;
   AUTH_SETUP_SECRET?: string;
@@ -69,15 +70,45 @@ export function deploymentMode(env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">): Depl
   throw new Error('DEPLOYMENT_MODE must be "selfhost" or "cloud"');
 }
 
-export function isCloudDeployment(env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">): boolean {
-  return deploymentMode(env) === "cloud";
-}
-
-export function requiresEmailVerification(env: ApiWorkerEnv): boolean {
-  if (isCloudDeployment(env)) return true;
+export function requiresEmailVerification(env: DeploymentSettingsEnv): boolean {
+  if (deploymentMode(env) === "cloud") return true;
   if (env.ENVIRONMENT === "selfhost" && env.REQUIRE_EMAIL_VERIFICATION?.trim() === "false")
     return false;
   return !isDevelopmentEnvironment(env.ENVIRONMENT);
+}
+
+export interface DeploymentSettingsEnv {
+  ALLOW_PUBLIC_SIGN_UP?: string;
+  DEPLOYMENT_MODE?: string;
+  ENVIRONMENT?: ApiWorkerEnv["ENVIRONMENT"];
+  REQUIRE_EMAIL_VERIFICATION?: string;
+}
+
+// The one workspace model serves both deployment modes; DEPLOYMENT_MODE only
+// picks defaults for the operator-visible settings below. Everything else
+// (personal workspace per user, invitation joins, membership roles) is
+// identical in selfhost and cloud.
+export interface DeploymentSettings {
+  // Cloud enforces workspace entitlements; selfhost is always unlimited.
+  readonly entitlementsEnforced: boolean;
+  readonly mode: DeploymentMode;
+  // Sign-up without an invitation token (cloud default; selfhost opt-in).
+  readonly openSignUp: boolean;
+  readonly requireEmailVerification: boolean;
+  // First-ever account needs AUTH_SETUP_SECRET and becomes Installation Owner.
+  readonly setupSecretRequired: boolean;
+}
+
+export function deploymentSettings(env: DeploymentSettingsEnv): DeploymentSettings {
+  const mode = deploymentMode(env);
+  const cloud = mode === "cloud";
+  return {
+    entitlementsEnforced: cloud,
+    mode,
+    openSignUp: cloud || env.ALLOW_PUBLIC_SIGN_UP?.trim().toLowerCase() === "true",
+    requireEmailVerification: requiresEmailVerification(env),
+    setupSecretRequired: !cloud,
+  };
 }
 
 export function applicationOrigin(env: ApiWorkerEnv): string {

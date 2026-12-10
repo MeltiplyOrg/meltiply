@@ -2,12 +2,7 @@ import type { BetterAuthInstance } from "@meltiply/auth";
 
 import type { DatabaseBinding } from "./bindings";
 import { lazySystemPoolFor } from "./database-module";
-import {
-  applicationOrigin,
-  isCloudDeployment,
-  requiresEmailVerification,
-  type ApiWorkerEnv,
-} from "./env";
+import { applicationOrigin, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { clonedJsonRecord } from "./request-json";
 
 const nonAlphanumericPattern = /[^a-zA-Z0-9]/g;
@@ -289,15 +284,14 @@ async function deviceSessionEligibility(
             EXISTS (
               SELECT 1
               FROM org_members om
-              JOIN organizations o ON o.id = om.org_id
-              WHERE om.user_id = iu.id AND (o.is_shared OR $2::boolean)
+              WHERE om.user_id = iu.id
             ) AS has_membership
      FROM "session" s
      JOIN "user" u ON u.id = s."userId"
      LEFT JOIN users iu ON iu.auth_user_id = u.id
      WHERE s.token = $1 AND s."expiresAt" > now()
      LIMIT 1`,
-    [sessionToken, isCloudDeployment(env)],
+    [sessionToken],
   );
   const session = result.rows[0];
   if (!session || !session.member_id || session.suspended_at !== null) {

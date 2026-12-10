@@ -20,6 +20,10 @@ const pauseDefault = (ms) =>
     setTimeout(resolve, ms);
   });
 
+// Only this deliberate mismatch fast-fails. Fetch TypeErrors (ENOTFOUND/TLS
+// on a fresh hostname) carry a `cause` and must retry while DNS/cert settle.
+class HealthEnvironmentMismatchError extends Error {}
+
 export async function smokeAlchemyRelease({
   fetchImpl = fetch,
   outDir,
@@ -29,7 +33,10 @@ export async function smokeAlchemyRelease({
 }) {
   validateAlchemyReleaseInput({ environment: spec.environment, gitSha: spec.git_sha, percentage });
   let lastError;
-  for (let attempt = 1; attempt <= 12; attempt += 1) {
+  // 30 attempts at 2s intervals (plus per-request time) leaves room for a
+  // freshly attached custom domain's DNS record and certificate to settle
+  // on a first install, where the hostname did not resolve before deploy.
+  for (let attempt = 1; attempt <= 30; attempt += 1) {
     try {
       const response = await fetchImpl(new URL(`${spec.app_url}/api/v1/health`), {
         headers: { Accept: "application/json" },
@@ -41,7 +48,9 @@ export async function smokeAlchemyRelease({
         await readBoundedJsonResponse(response, maximumResponseBytes, "API health response"),
       );
       if (body.environment !== spec.environment) {
-        throw new TypeError("API health response is not the expected release environment");
+        throw new HealthEnvironmentMismatchError(
+          "API health response is not the expected release environment",
+        );
       }
       if (percentage === 100 && body.version !== spec.git_sha) {
         throw new Error("100% rollout does not serve the release commit");
@@ -60,8 +69,10 @@ export async function smokeAlchemyRelease({
       return evidence;
     } catch (error) {
       lastError = error;
-      if (error instanceof TypeError || error instanceof z.ZodError) throw error;
-      if (attempt < 12) await pause(2_000);
+      if (error instanceof HealthEnvironmentMismatchError || error instanceof z.ZodError) {
+        throw error;
+      }
+      if (attempt < 30) await pause(2_000);
     }
   }
   throw lastError instanceof Error ? lastError : new Error("API health smoke did not pass");

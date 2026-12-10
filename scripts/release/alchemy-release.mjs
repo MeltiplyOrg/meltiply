@@ -12,6 +12,7 @@ import {
   fetchGithubEnvironmentApproval,
   verifyGithubEnvironmentProtection,
 } from "./github-environment.mjs";
+import { assertBootstrapPlanCreatesOnly } from "./bootstrap-plan.mjs";
 import { validateAlchemyReleaseInput } from "./alchemy-release-input.mjs";
 
 export {
@@ -35,6 +36,11 @@ async function executeAlchemyPlan({ environment, repoRoot, runCommand, spec }) {
   );
   const planOutput = `${result.stdout}${result.stderr}`;
   if (planOutput.trim() === "") throw new Error("alchemy plan produced no reviewable output");
+  // A bootstrap release is a first install against an empty account: the
+  // reviewed plan must contain only creates. `alchemy plan` exits 0 either
+  // way and the digest only proves the plan did not change, so gate here —
+  // this one call site covers the plan job and revalidation.
+  if (spec.deployment_mode === "bootstrap") assertBootstrapPlanCreatesOnly(planOutput);
   return { digest: sha256(planOutput), planOutput };
 }
 

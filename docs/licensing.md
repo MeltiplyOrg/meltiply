@@ -2,9 +2,9 @@
 
 ## What the repository license means
 
-Original Meltiply material is licensed under the [Elastic License 2.0](../LICENSE.md). It is source-available, not OSI-approved open source: anyone may use, modify, and share the software, including inside a business, but may not provide it to third parties as a hosted or managed service. The license also requires keeping licensing notices, passing the terms on with copies, and marking modified copies. Versions published before the change remain available under [AGPL-3.0-or-later](../LICENSES/AGPL-3.0-or-later.txt).
+Original Meltiply material is licensed under the [PolyForm Noncommercial License 1.0.0](../LICENSE.md). It is source-available, not OSI-approved open source: anyone may use, modify, and share it for noncommercial purposes. Businesses and any other commercial use need a paid commercial license from the maintainers ([ask in Discussions](https://github.com/MeltiplyOrg/meltiply/discussions)). Copies must carry the terms and the `Required Notice:` line. Versions published before the change remain available under the license that shipped with them.
 
-Third-party material is excluded from that grant and keeps its own terms. Ship [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the applicable [`LICENSES`](../LICENSES) files with source distributions. Do not describe the whole checkout or its dependencies as AGPL-only, MIT-only, or cleared for unrestricted commercial redistribution.
+Third-party material is excluded from that grant and keeps its own terms. Ship [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the applicable [`LICENSES`](../LICENSES) files with source distributions. Do not describe the whole checkout or its dependencies as PolyForm-only, MIT-only, or cleared for unrestricted commercial redistribution.
 
 ## Source publication
 
@@ -50,7 +50,7 @@ The media-processor Dockerfile installs FFmpeg and libvips through Alpine; JavaS
 For every image/binary release:
 
 - Record the exact image digest, OS, architecture, installed package versions, build configuration, and dependencies from the **built artifact**, not just an Alpine release name.
-- Preserve copyright and license texts for FFmpeg, libvips, codecs, and their transitive native libraries. Alpine's FFmpeg package can contain GPL- and LGPL-covered code; do not label the whole image LGPL or AGPL. The canonical [`LGPL-3.0-or-later`](../LICENSES/LGPL-3.0-or-later.txt) and [`GPL-3.0-or-later`](../LICENSES/GPL-3.0-or-later.txt) texts cover the libvips fallback used by the notice generator; they do not replace the corresponding-source obligation.
+- Preserve copyright and license texts for FFmpeg, libvips, codecs, and their transitive native libraries. Alpine's FFmpeg package can contain GPL- and LGPL-covered code; do not label the whole image LGPL or PolyForm. The canonical [`LGPL-3.0-or-later`](../LICENSES/LGPL-3.0-or-later.txt) and [`GPL-3.0-or-later`](../LICENSES/GPL-3.0-or-later.txt) texts cover the libvips fallback used by the notice generator; they do not replace the corresponding-source obligation.
 - Provide the exact corresponding source, patches, build/install scripts, and any relinking/install information required by the applicable GPL/LGPL versions using a license-compliant distribution method. A package URL, generic upstream checkout, SBOM, or unsupported promise to supply source is not automatically sufficient.
 - Keep those third-party rights separate from Meltiply's terms. Review the actual subprocess/linking boundaries; invocation of FFmpeg as a separate executable does not by itself determine every combined-work question.
 - Review codec patents and trademark permissions separately from copyright licensing.
@@ -64,9 +64,9 @@ publish such artifacts until their exact-version notices and source obligations 
 
 The repository owner confirmed control of the rights to original Meltiply code and branding, including necessary employer/contractor permissions, and permission to publish under the project license. This is an owner attestation, not an independently verified legal opinion. Third-party material remains under its original terms.
 
-The Gr8r Studio adaptation recorded in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) is used under written permission that includes sublicensing the adapted material under the GNU Affero General Public License. The repository owner confirms that Gr8r Studio has also allowed it under the Elastic License 2.0.
+The Gr8r Studio adaptation recorded in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) is used under written permission that includes sublicensing the adapted material under the GNU Affero General Public License. The repository owner confirms that Gr8r Studio has also allowed it under the Elastic License 2.0 and the PolyForm Noncommercial License 1.0.0, including paid commercial licenses sold by the repository owner.
 
-Continue retaining third-party notices and obtaining the required rights for new contributions. Contributions need the maintainer grant in [contribution licensing](../CONTRIBUTING.md#licensing): without it, ELv2 would not let the maintainers offer a contributor's code in their own hosted service. Contributions received earlier under the AGPL alone do not carry that grant.
+Continue retaining third-party notices and obtaining the required rights for new contributions. Contributions need the maintainer grant in [contribution licensing](../CONTRIBUTING.md#licensing): without it, the maintainers could not sell commercial licenses for a contributor's code or use it commercially themselves. Contributions received before the grant existed do not carry it.
 
 Source publication does not certify binary/image releases or codec patents; apply the
 artifact-specific requirements above when distributing them.

@@ -41,13 +41,13 @@ The protected flow is then:
 The release input contains no credentials or database URLs. All secrets stay
 in GitHub environment secrets. Evidence files are uploaded as artifacts.
 
-For a one-time adoption cutover, set `adopt_existing: true` in the release
-input (the workflow's `adopt_existing` dispatch input, repeated on every
-dispatch). Plan, revalidation, and deploy then all pass `--adopt`, so the
-reviewed digest binds an adoption plan, and the plan and revalidation steps
-fail closed unless the plan replaces, deletes, and orphans nothing. See
-[Alchemy adoption cutover](alchemy-adoption.md) for the procedure and the
-zero-replacement gate; leave the flag off for ordinary releases.
+A first install needs no adoption step: there is no pre-existing
+Terraform/Wrangler-owned installation to take over. Dispatch with
+`deployment_mode: bootstrap` and leave the workflow's `adopt_existing`
+input at its default `false`; the plan creates every resource fresh and
+the zero-replacement adoption gate in `executeAlchemyPlan` only runs when
+the adopt flag is set. (The `--adopt` code path stays in the workflow and
+scripts for a separate follow-up; do not set it for a fresh install.)
 
 ## Gradual rollout
 
@@ -56,7 +56,7 @@ with its own reviewed plan and protected approval. The deploy command sets
 `MELTIPLY_API_ROLLOUT_PERCENTAGE`; the API Worker uses Cloudflare gradual
 deployments. Queue consumers are attached while delivery remains paused below
 100 percent; the 100 percent step unpauses delivery. Custom domains are part of
-the same declarative stack rather than a separate Terraform cutover.
+the same declarative Alchemy stack.
 
 Cloudflare sends the first deployment of a new Worker script to 100 percent.
 For a bootstrap, the database bootstrap phase and health smoke are therefore

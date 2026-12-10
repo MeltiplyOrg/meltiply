@@ -13,7 +13,6 @@ permissions:
 
 env:
   CI: "true"
-  WRANGLER_SEND_METRICS: "false"
   COMPOSE_PARALLEL_LIMIT: "1"
   SELFHOST_IMAGE_TAG: ci
 
@@ -168,7 +167,7 @@ jobs:
       - name: Build disposable network Provider acceptance artifacts
         run: |
           bunx --no-install tsc --project scripts/selfhost/tsconfig.json
-          bunx --no-install wrangler deploy workers/api/test-support/requirements-smoke.ts --config workers/api/wrangler.test.jsonc --dry-run --outdir artifacts/cache-provider-worker
+          node scripts/build-worker.mjs workers/api/test-support/requirements-smoke.ts artifacts/cache-provider-worker
           bun build scripts/selfhost/requirements-cache-check.ts --target=node --external miniflare --external pg --outfile=scripts/selfhost/.requirements-cache-check.mjs
       - name: Exercise application, email, storage, jobs, workflows, and crash recovery
         run: node scripts/selfhost/smoke.mjs

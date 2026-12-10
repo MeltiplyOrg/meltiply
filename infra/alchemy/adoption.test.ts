@@ -16,17 +16,14 @@ import {
   defaultStorageConfig,
 } from "./storage";
 
-// Adoption identity contract: every physical name and Durable Object class
-// below is the name the Terraform/Wrangler-owned staging (and production)
-// installation already uses. Alchemy adoption finds live resources by these
-// identities, so a rename here turns an in-place adoption into a
-// replacement. Keep this table in lockstep with infra/cloudflare and the
-// Wrangler configs; docs/alchemy-adoption.md inventories the same mapping.
+// Physical identity contract: every name and Durable Object class below is
+// the identity a fresh Alchemy install creates for staging (and production).
+// Keep this table in lockstep with docs/alchemy.md.
 
 const staging = parseStageName("staging");
 const production = parseStageName("production");
 
-test("staging adoption names match the Terraform-owned physical names", () => {
+test("staging physical names match the fresh-install identities", () => {
   expect(assetsBucketName(staging)).toBe("meltiply-assets-staging");
   expect(hyperdriveName("authenticated", staging)).toBe("meltiply-authenticated-staging");
   expect(hyperdriveName("system", staging)).toBe("meltiply-system-staging");
@@ -36,11 +33,11 @@ test("staging adoption names match the Terraform-owned physical names", () => {
   expect(mediaProcessorName(staging)).toBe("meltiply-media-processor");
   expect(replyWorkflowName(staging)).toBe("meltiply-reply-staging");
   expect(frontendAppProps(staging, {}, { version: "test" }).name).toBe("meltiply-frontend-staging");
-  // The public site has no Terraform predecessor; adoption creates it.
+  // The public site is created fresh by the same first install.
   expect(publicSiteProps(staging, {}).name).toBe("meltiply-public-staging");
 });
 
-test("production adoption names match the Terraform-owned physical names", () => {
+test("production physical names match the fresh-install identities", () => {
   expect(assetsBucketName(production)).toBe("meltiply-assets-production");
   expect(hyperdriveName("authenticated", production)).toBe("meltiply-authenticated-production");
   expect(hyperdriveName("system", production)).toBe("meltiply-system-production");
@@ -55,7 +52,7 @@ test("production adoption names match the Terraform-owned physical names", () =>
   expect(publicSiteProps(production, {}).name).toBe("meltiply-public");
 });
 
-test("queue and DLQ names cover the twelve Terraform workloads in both stages", () => {
+test("queue and DLQ names cover the twelve workloads in both stages", () => {
   expect(workloadNames).toHaveLength(12);
   for (const workload of workloadNames) {
     expect(queueName(workload, staging)).toBe(`meltiply-${workload}-staging`);
@@ -65,7 +62,7 @@ test("queue and DLQ names cover the twelve Terraform workloads in both stages", 
   }
 });
 
-test("workload consumer settings match the Terraform workload table", () => {
+test("workload consumer settings match the workload table", () => {
   const expected = {
     analytics: [10, 3, 3, 120000],
     "asset-processing": [5, 4, 3, 30000],
@@ -99,7 +96,7 @@ test("workload consumer settings match the Terraform workload table", () => {
   }
 });
 
-test("bucket CORS and lifecycle rule ids match the Terraform storage module", () => {
+test("bucket CORS and lifecycle rule ids are the installed contract", () => {
   const [cors] = assetsCorsRules(defaultStorageConfig);
   expect(cors?.id).toBe("direct-browser-upload");
   expect(assetsLifecycleRules(defaultStorageConfig).map((rule) => rule.id)).toEqual([
@@ -108,18 +105,14 @@ test("bucket CORS and lifecycle rule ids match the Terraform storage module", ()
   ]);
 });
 
-test("Durable Object classes match the live Wrangler migration history", () => {
-  const stateWrangler = readFileSync(
-    new URL("../../workers/state/wrangler.jsonc", import.meta.url),
-    "utf8",
-  );
-  expect(stateWrangler).toContain(`"new_sqlite_classes": ["${oauthStateClassName}"]`);
+test("Durable Object classes match the live migration history", () => {
+  // The Wrangler configs that originally pinned these names were removed
+  // with the Terraform/Wrangler stack (#233); the Alchemy stack itself and
+  // the literals below are now the only record of the live identities.
   expect(oauthStateClassName).toBe("OAuthStateCoordinator");
+  expect(replyWorkflowName(staging)).toBe("meltiply-reply-staging");
 
-  const automationWrangler = readFileSync(
-    new URL("../../workers/automation/wrangler.jsonc", import.meta.url),
-    "utf8",
-  );
-  expect(automationWrangler).toContain('"new_sqlite_classes": ["MediaProcessorContainer"]');
-  expect(automationWrangler).toContain('"name": "meltiply-reply-staging"');
+  const automationWorker = readFileSync(new URL("./automation-worker.ts", import.meta.url), "utf8");
+  expect(automationWorker).toContain('className: "MediaProcessorContainer"');
+  expect(automationWorker).toContain('className: "ReplyWorkflow"');
 });

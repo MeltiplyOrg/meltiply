@@ -142,7 +142,7 @@ Both destination bindings are optional; absent or malformed values keep reportin
 unavailable without failing deployment. Use a publishable project token, never a
 personal API key. Keep it out of browser bundles and logs.
 
-The [managed deployment guide](../infra/cloudflare/README.md) owns release-input
+The [managed deployment guide](alchemy-release.md) owns release-input
 configuration. [Self-hosting](self-hosting.md) owns image defaults and operator
 overrides: released images can carry the maintainer destination, so operators
 need no PostHog account. Explicit environment values override image defaults;

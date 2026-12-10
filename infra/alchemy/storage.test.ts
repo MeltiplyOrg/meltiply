@@ -10,7 +10,7 @@ import {
   validateStorageConfig,
 } from "./storage";
 
-test("assets bucket matches Terraform CORS and lifecycle parity", () => {
+test("assets bucket matches the established CORS and lifecycle contract", () => {
   expect(assetsCorsRules(defaultStorageConfig)).toEqual([
     {
       id: "direct-browser-upload",

@@ -1,6 +1,6 @@
 # Production self-hosting
 
-Meltiply supports two deployment targets: [managed Cloudflare staging/production](../infra/cloudflare/README.md#release-and-rollback)
+Meltiply supports two deployment targets: [managed Cloudflare staging/production](alchemy-release.md)
 and a single-host [Docker Compose deployment](../compose.selfhost.yml). Both run
 production-built API, automation handlers, state coordinator, reply workflow,
 and application frontend; neither replaces the development stack (`make dev`).

@@ -1,7 +1,0 @@
-# Credentials come from TF_HTTP_USERNAME and TF_HTTP_PASSWORD.
-address        = "https://state.example.com/meltiply/cloudflare/staging"
-lock_address   = "https://state.example.com/meltiply/cloudflare/staging/lock"
-unlock_address = "https://state.example.com/meltiply/cloudflare/staging/lock"
-lock_method    = "POST"
-unlock_method  = "DELETE"
-retry_wait_min = 5

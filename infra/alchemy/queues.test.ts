@@ -110,7 +110,7 @@ const expected: Record<WorkloadName, WorkloadSettings> = {
   },
 };
 
-test("all twelve workload consumer settings match the Terraform table exactly", () => {
+test("all twelve workload consumer settings match the shared workload table exactly", () => {
   expect(workloadNames).toEqual([
     "analytics",
     "asset-processing",
@@ -130,7 +130,7 @@ test("all twelve workload consumer settings match the Terraform table exactly", 
   );
 });
 
-test("queue and DLQ names match Terraform conventions", () => {
+test("queue and DLQ names match the established naming conventions", () => {
   for (const stageName of ["staging", "production", "dev_openbot", "pr-218"]) {
     const stage = parseStageName(stageName);
     expect(queueName("analytics", stage)).toBe(`meltiply-analytics-${stageName}`);

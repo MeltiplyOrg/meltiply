@@ -15,7 +15,6 @@ concurrency:
 
 env:
   CI: "true"
-  WRANGLER_SEND_METRICS: "false"
 
 jobs:
   changes:
@@ -159,7 +158,6 @@ jobs:
           bun run test:doctor
           bun run test:k6-runner
           bun run security:supply-chain
-          node scripts/infra/cost-model.mjs --check
 
   frontend-performance:
     needs: changes

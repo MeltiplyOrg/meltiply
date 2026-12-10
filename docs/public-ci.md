@@ -73,10 +73,10 @@ screenshots are retained in the lane artifact before the next journey.
 `managed-release` runs the full application, infrastructure, release, staging, and
 documentation checks. It smokes credentials-free preflight and reviewed frontend
 bundles for staging and production, plus role gates, migrations, and installed RLS
-on fresh PostgreSQL. It validates the [managed runbook](../infra/cloudflare/README.md#release-and-rollback),
+on fresh PostgreSQL. It validates the [managed runbook](alchemy-release.md),
 not live Cloudflare/Neon resources, email delivery, or external Provider approval.
 
-Wrangler fires no cron triggers locally, so the acceptance API exposes a fixture-only
+The local Alchemy runtime fires no cron triggers locally, so the acceptance API exposes a fixture-only
 route that invokes the Automation Worker's scheduled dispatcher through its existing
 service binding; stored due times are unchanged and no future clock is injected.
 
@@ -88,7 +88,7 @@ on default-branch history alone can publish. See the
 [release procedure](../packages/contracts/README.md#prepare-and-publish).
 
 Live deployments follow the
-[operator-run release path](../infra/cloudflare/README.md#release-and-rollback).
+[operator-run release path](alchemy-release.md).
 
 ## Self-hosted release images
 

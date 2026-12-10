@@ -1,14 +1,15 @@
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodePath from "@effect/platform-node/NodePath";
 import { WorkerBundle } from "@alchemy.run/cloudflare/Workers/Sources/Rolldown";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { parseJsonc } from "../lib/jsonc.mjs";
+import { meltiplyWorkerCompatibility } from "../../infra/alchemy/worker-defaults.ts";
 import {
   workloadBindingNames,
   workloadNames,
+  workloadQueueName,
   workloadSettings,
 } from "../../workers/automation/src/queue-workloads.ts";
 
@@ -16,20 +17,16 @@ const root = resolve(import.meta.dirname, "../..");
 const output = resolve(root, "dist/selfhost");
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-const automation = parseJsonc(
-  await readFile(resolve(root, "workers/automation/wrangler.jsonc"), "utf8"),
-);
 const queues = {};
-for (const producer of automation.queues.producers) {
-  const workload = workloadNames.find((name) => workloadBindingNames[name] === producer.binding);
-  if (!workload) throw new Error(`Missing queue policy for ${producer.binding}`);
+for (const workload of workloadNames) {
+  const binding = workloadBindingNames[workload];
   const { batchSize, maxRetries, retryDelay } = workloadSettings(workload);
-  queues[producer.queue.replace(/-staging$/, "-selfhost")] = {
-    binding: producer.binding,
+  queues[workloadQueueName(workload, "selfhost")] = {
+    binding,
     maxBatchSize: batchSize,
     maxRetries,
     retryDelay,
-    deadLetterQueue: producer.queue.replace(/-staging$/, "-selfhost-dlq"),
+    deadLetterQueue: `${workloadQueueName(workload, "selfhost")}-dlq`,
   };
 }
 await writeFile(resolve(output, "queues.json"), JSON.stringify(queues));
@@ -77,15 +74,13 @@ for (const [name, entry] of Object.entries({
   diagnostics: "scripts/selfhost/diagnostics.ts",
   frontend: "frontend/app/src/worker.ts",
 })) {
-  const sourcePath =
+  const compatibility =
     name === "frontend"
-      ? "frontend/app/wrangler.jsonc"
-      : `workers/${["bindings", "diagnostics"].includes(name) ? "automation" : name}/wrangler.jsonc`;
-  const source = parseJsonc(await readFile(resolve(root, sourcePath), "utf8"));
-  const compatibility = {
-    date: source.compatibility_date,
-    flags: source.compatibility_flags ?? [],
-  };
+      ? { date: meltiplyWorkerCompatibility.date, flags: [] }
+      : {
+          date: meltiplyWorkerCompatibility.date,
+          flags: [...meltiplyWorkerCompatibility.flags],
+        };
   const { bundle, files } = await buildWorker(name, entry, compatibility);
   metadata[name] = {
     entry: bundle.files[0].path,

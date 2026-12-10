@@ -37,7 +37,6 @@
     "remark-parse": "^11.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "catalog:typescript5",
-    "unified": "^11.0.5",
-    "wrangler": "catalog:"
+    "unified": "^11.0.5"
   }
 }

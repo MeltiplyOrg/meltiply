@@ -35,7 +35,6 @@ concurrency:
 
 env:
   CI: "true"
-  WRANGLER_SEND_METRICS: "false"
   CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
   CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
   MELTIPLY_APP_URL: ${{ vars.MELTIPLY_APP_URL }}

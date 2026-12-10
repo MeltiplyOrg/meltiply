@@ -1,4 +1,4 @@
-# Environment loading remains owned by Make, direnv, Vite, and Wrangler.
+# Environment loading remains owned by Make, direnv, Vite, and Bun.
 env = false
 
 [install]

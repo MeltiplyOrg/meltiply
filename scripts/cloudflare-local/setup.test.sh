@@ -32,12 +32,6 @@ set -euo pipefail
 printf 'npm %s\n' "$*" >>"$COMMAND_LOG"
 EOF
 
-cat >"$fixture/scripts/infra/install-opentofu.sh" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-printf 'install-opentofu\n' >>"$COMMAND_LOG"
-EOF
-
 cp "$repo_root/scripts/cloudflare-local/compose.sh" \
   "$fixture/scripts/cloudflare-local/compose.sh"
 cp "$repo_root/scripts/cloudflare-local/complete-env.mjs" \
@@ -53,7 +47,6 @@ chmod +x \
   "$fixture/bin/bun" \
   "$fixture/bin/docker" \
   "$fixture/bin/npm" \
-  "$fixture/scripts/infra/install-opentofu.sh" \
   "$fixture/scripts/cloudflare-local/compose.sh" \
   "$fixture/scripts/cloudflare-local/database.sh"
 
@@ -93,7 +86,6 @@ git init --quiet "$fixture"
 assert_logged "bun install --frozen-lockfile"
 assert_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
 [[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
-assert_logged "install-opentofu"
 grep -Fq 'pull postgres' "$COMMAND_LOG" ||
   { echo "expected a postgres image pull" >&2; cat "$COMMAND_LOG" >&2; exit 1; }
 assert_logged "database seed"
@@ -108,7 +100,6 @@ cp "$fixture/.env" "$fixture/first-setup.env"
 )
 assert_not_logged "bun install --frozen-lockfile"
 assert_not_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
-assert_not_logged "install-opentofu"
 [[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 if grep -Fq 'pull postgres' "$COMMAND_LOG"; then
   echo "--skip-image-pull still pulled postgres" >&2

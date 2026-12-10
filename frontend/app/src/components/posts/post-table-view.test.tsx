@@ -112,7 +112,7 @@ describe("PostTableView loading", () => {
 });
 
 describe("PostTableView analytics", () => {
-  it("formats metric cells in the active language", () => {
+  it("formats metric cells in the active language", async () => {
     render(
       <I18nProvider>
         <InGerman>
@@ -135,6 +135,6 @@ describe("PostTableView analytics", () => {
         </InGerman>
       </I18nProvider>,
     );
-    expect(screen.getByText("1.234")).toBeInTheDocument();
+    expect(await screen.findByText("1.234")).toBeInTheDocument();
   });
 });

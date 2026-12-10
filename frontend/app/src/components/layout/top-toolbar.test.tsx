@@ -11,7 +11,7 @@ import {
   TopToolbarSearch,
   TopToolbarReset,
 } from "@/components/layout/top-toolbar";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider, loadLanguage } from "@/lib/i18n";
 
 afterEach(() => {
   cleanup();
@@ -24,6 +24,7 @@ describe("collection toolbar interactions", () => {
   it("clears a localized search, restores filter disclosure focus, and animates the close", async () => {
     writeCookieConsent({ functional: true });
     window.localStorage.setItem("meltiply.language", "es");
+    await loadLanguage("es");
     const onChange = vi.fn();
     render(
       <I18nProvider>

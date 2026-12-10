@@ -12,7 +12,6 @@ import {
   fetchGithubEnvironmentApproval,
   verifyGithubEnvironmentProtection,
 } from "./github-environment.mjs";
-import { assertZeroReplacementAdoptionPlan } from "./adoption-plan.mjs";
 import { validateAlchemyReleaseInput } from "./alchemy-release-input.mjs";
 
 export {
@@ -28,33 +27,14 @@ const digestPattern = /^[0-9a-f]{64}$/;
 const pullRequestStagePattern = /^pr-([1-9][0-9]*)$/;
 import { validateDatabaseEnvironment } from "./release-lib.mjs";
 
-export function adoptFlag(spec) {
-  return spec?.adopt_existing === true ? ["--adopt"] : [];
-}
-
 async function executeAlchemyPlan({ environment, repoRoot, runCommand, spec }) {
   const result = await runCommand(
     "bun",
-    [
-      "x",
-      "alchemy",
-      "plan",
-      "--stage",
-      spec.environment,
-      "--detailed",
-      "--no-input",
-      ...adoptFlag(spec),
-    ],
+    ["x", "alchemy", "plan", "--stage", spec.environment, "--detailed", "--no-input"],
     { cwd: repoRoot, env: { ...environment, CI: "true" } },
   );
   const planOutput = `${result.stdout}${result.stderr}`;
   if (planOutput.trim() === "") throw new Error("alchemy plan produced no reviewable output");
-  // `alchemy plan` exits 0 even when it would replace or delete adopted
-  // resources, and the digest only proves the plan did not change. When
-  // adopting, the zero-replacement gate must therefore run here so the
-  // plan job, revalidation, and (through revalidation) deploy all fail
-  // closed on an unsafe plan before anything is applied.
-  if (adoptFlag(spec).length > 0) assertZeroReplacementAdoptionPlan(planOutput);
   return { digest: sha256(planOutput), planOutput };
 }
 
@@ -272,16 +252,7 @@ export async function deployAlchemyRelease({
   const deployEnv = deploymentEnvironment({ percentage, spec });
   const result = await runCommand(
     "bun",
-    [
-      "x",
-      "alchemy",
-      "deploy",
-      "--stage",
-      spec.environment,
-      "--yes",
-      "--no-input",
-      ...adoptFlag(spec),
-    ],
+    ["x", "alchemy", "deploy", "--stage", spec.environment, "--yes", "--no-input"],
     { cwd: repoRoot, env: { ...environment, ...deployEnv, CI: "true" } },
   );
   const evidence = {

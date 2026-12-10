@@ -116,23 +116,42 @@ export async function contend<Transaction extends TenantTransaction, HeldFailure
     write: (tx: Transaction) => Effect.Effect<unknown, HeldFailure>;
   },
   contender: (tx: Transaction) => Effect.Effect<Value, Failure>,
+  options?: { readonly contenderBlocked?: () => Promise<boolean> },
 ): Promise<Value> {
   const locked = signal();
   const contending = signal();
   const contended = signal();
+  let contenderSettled = false;
+  void contended.promise.then(() => {
+    contenderSettled = true;
+  });
   const first = inTransaction(repository, session, (tx) =>
     Effect.gen(function* () {
       yield* holder.lock(tx);
       locked.resolve();
       yield* Effect.promise(() => contending.promise);
-      yield* Effect.promise(() =>
-        Promise.race([
-          contended.promise,
-          new Promise((resolve) => {
-            setTimeout(resolve, contentionWindowMilliseconds);
-          }),
-        ]),
-      );
+      yield* Effect.promise(async () => {
+        if (!options?.contenderBlocked) {
+          await Promise.race([
+            contended.promise,
+            new Promise((resolve) => {
+              setTimeout(resolve, contentionWindowMilliseconds);
+            }),
+          ]);
+          return;
+        }
+        for (let attempt = 0; attempt < 300 && !contenderSettled; attempt += 1) {
+          if (await options.contenderBlocked()) return;
+          await new Promise((resolve) => {
+            setTimeout(resolve, 5);
+          });
+        }
+        if (!contenderSettled) {
+          throw new Error(
+            "contend: contender lock wait was never observed; refusing to release the holder",
+          );
+        }
+      });
       yield* holder.write(tx);
     }),
   );

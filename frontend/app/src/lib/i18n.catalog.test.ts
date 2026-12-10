@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import glossary from "../locales/glossary.json";
 import sourceCatalog from "../locales/en/ui.json";
-import { translate } from "./i18n";
+import { loadLanguage, translate } from "./i18n";
 
 const sourceRoot = fileURLToPath(new URL("../", import.meta.url));
 
@@ -58,7 +58,8 @@ function isCovered(message: string): boolean {
 }
 
 describe("Spanish i18n catalog", () => {
-  it("resolves Spanish from locale data and falls back to the English key", () => {
+  it("resolves Spanish from locale data and falls back to the English key", async () => {
+    await loadLanguage("es");
     expect(translate("es", "Dashboard")).toBe("Panel");
     expect(translate("en", "Dashboard")).toBe("Dashboard");
     expect(translate("es", "Not a catalog key")).toBe("Not a catalog key");

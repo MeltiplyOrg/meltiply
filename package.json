@@ -125,6 +125,7 @@
     "dependency-cruiser": "18.9.0",
     "effect": "4.2.0",
     "eslint-plugin-react-hooks": "^7.0.1",
+    "fast-check": "catalog:",
     "knip": "^6.32.2",
     "kysely": "catalog:",
     "kysely-codegen": "0.20.0",
@@ -218,7 +219,8 @@
     "pg": "8.23.1",
     "better-auth": "1.7.29",
     "jose": "6.2.19",
-    "kysely": "0.29.5"
+    "kysely": "0.29.5",
+    "fast-check": "^4.11.0"
   },
   "catalogs": {
     "typescript5": {

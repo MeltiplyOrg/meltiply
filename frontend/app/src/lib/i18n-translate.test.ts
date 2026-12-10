@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { supportedLanguages, translate } from "./i18n";
+import { loadLanguage, supportedLanguages, translate } from "./i18n";
 
 const languages = supportedLanguages.map(({ code }) => code);
+
+beforeAll(async () => {
+  await Promise.all(languages.map((code) => loadLanguage(code)));
+});
 
 describe("translate", () => {
   it.each([

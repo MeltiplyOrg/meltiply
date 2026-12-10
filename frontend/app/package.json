@@ -62,6 +62,7 @@
     "@vitest/coverage-v8": "catalog:",
     "agentation": "3.0.2",
     "axe-core": "4.12.1",
+    "fast-check": "catalog:",
     "jsdom": "31.0.1",
     "miniflare": "5.20261129.0-beta",
     "msw": "3.0.8",

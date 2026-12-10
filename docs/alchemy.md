@@ -228,8 +228,7 @@ observability (`headSamplingRate: 0.1` for traces), stage-scoped `workersDev`
 (`false` on `staging` and `production`), and its SQLite-backed
 `OAuthStateCoordinator` Durable Object bound as `OAUTH_STATE`. Keeping the
 binding name (`OAUTH_STATE`), class name (`OAuthStateCoordinator`), and
-`storage: "sqlite"` preserves the existing `v1` SQLite migration history on
-adoption.
+`storage: "sqlite"` preserves the `v1` SQLite migration history.
 
 `workers/state` tests run through Node unit/storage-invariant tests and the
 Alchemy test harness (`bun run --filter @meltiply/state-worker test`).
@@ -308,11 +307,10 @@ There is no pre-existing Terraform/Wrangler-owned installation to take
 over: the first Alchemy release creates every staging and production
 resource fresh, under the physical names pinned in `infra/alchemy/`
 (see the resource sections above and the identity tests in
-`infra/alchemy/adoption.test.ts`). A first install is
+`infra/alchemy/physical-identities.test.ts`). A first install is
 an ordinary bootstrap release through the protected flow in
 [Alchemy release and rollback](alchemy-release.md): configure the GitHub
 environment protections and secrets it lists, bootstrap the Alchemy
 state store once per account, then dispatch with
-`deployment_mode: bootstrap` and `adopt_existing` left at its default
-`false`. The reviewed plan creates the resources; rollout, smoke, and
-rollback follow the release document.
+`deployment_mode: bootstrap`. The reviewed plan creates the resources;
+rollout, smoke, and rollback follow the release document.

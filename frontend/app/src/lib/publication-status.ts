@@ -157,7 +157,9 @@ export function summarizePublicationStatuses(
     if (status === "unknown") continue;
     if (
       best === null ||
-      PUBLICATION_STATUSES[status].summary < PUBLICATION_STATUSES[best].summary
+      PUBLICATION_STATUSES[status].summary < PUBLICATION_STATUSES[best].summary ||
+      (PUBLICATION_STATUSES[status].summary === PUBLICATION_STATUSES[best].summary &&
+        PUBLICATION_STATUSES[status].group < PUBLICATION_STATUSES[best].group)
     ) {
       best = status;
     }

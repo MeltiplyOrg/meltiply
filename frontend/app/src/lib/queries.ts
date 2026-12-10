@@ -36,6 +36,7 @@ import type {
   CreateBrandProfileInput,
   CreatePostInput,
   DiscoverySource,
+  Distribution,
   DistributionQueryParams,
   OAuthSelectionConfirmRequest,
   Platform,
@@ -203,6 +204,7 @@ export const mutationInvalidations = {
 } satisfies Record<string, (...args: string[]) => QueryKey[]>;
 
 export async function invalidateQueryKeys(queryClient: QueryClient, keys: QueryKey[]) {
+  // ast-grep-ignore: no-unbounded-promise-all-map-ts -- keys are internal fixed key sets from queryKeys factories (largest: deleteBrandProfile, 9 entries), never user-sized lists.
   await Promise.all(
     keys.map(async (queryKey) => {
       if (queryKey.length === 1 && queryKey[0] === "analytics") {
@@ -307,7 +309,7 @@ function selectPostPages(data: InfiniteData<PostListResponse, number>): Post[] {
   return [...posts.values()];
 }
 
-function isDueScheduled(
+export function isDueScheduled(
   item: { status: string; scheduled_at: string | null },
   now: number,
 ): boolean {
@@ -316,6 +318,10 @@ function isDueScheduled(
     item.scheduled_at !== null &&
     Date.parse(item.scheduled_at) <= now
   );
+}
+
+export function postHasDueWork(post: Post, now: number): boolean {
+  return post.distributions.some((distribution) => isDueScheduled(distribution, now));
 }
 
 function useDueWorkClock(hasScheduled: boolean): number {
@@ -348,6 +354,56 @@ function readProgressDetails<A>(
     }
     return { values, missing, error };
   });
+}
+
+const progressPollingIntervalMs = 10_000;
+
+// Polling stops once every tracked id is represented by a terminal result
+// (no in-flight state, nothing due-scheduled), matching single-post polling.
+// It continues while a result is missing, failed, does not cover a tracked
+// id, or still shows active/due work. A collection refreshed after the
+// progress result (e.g. a retry back in `processing`) resumes polling.
+function progressPollDecision<A extends { id: string }>(input: {
+  trackedIds: readonly string[];
+  data: { values: readonly A[]; missing: ReadonlySet<string>; error: Error | null } | undefined;
+  hasQueryError: boolean;
+  progressUpdatedAt: number;
+  collectionUpdatedAt: number;
+  hasDueWork: (value: A) => boolean;
+}): number | false {
+  if (input.trackedIds.length === 0) return false;
+  if (input.hasQueryError) return progressPollingIntervalMs;
+  const { data } = input;
+  if (!data || data.error) return progressPollingIntervalMs;
+  const represented = new Set(data.values.map((value) => value.id));
+  if (input.trackedIds.some((id) => !represented.has(id) && !data.missing.has(id)))
+    return progressPollingIntervalMs;
+  if (data.values.some((value) => pollingInterval(value) !== false || input.hasDueWork(value)))
+    return progressPollingIntervalMs;
+  return input.collectionUpdatedAt > input.progressUpdatedAt ? progressPollingIntervalMs : false;
+}
+
+export function progressRefetchInterval<A extends { id: string }>(input: {
+  queryClient: QueryClient;
+  collectionKey: QueryKey;
+  trackedIds: readonly string[];
+  hasDueWork: (value: A) => boolean;
+}) {
+  return (query: {
+    state: {
+      data: { values: readonly A[]; missing: ReadonlySet<string>; error: Error | null } | undefined;
+      error: Error | null;
+      dataUpdatedAt: number;
+    };
+  }) =>
+    progressPollDecision({
+      trackedIds: input.trackedIds,
+      data: query.state.data,
+      hasQueryError: query.state.error !== null,
+      progressUpdatedAt: query.state.dataUpdatedAt,
+      collectionUpdatedAt: input.queryClient.getQueryState(input.collectionKey)?.dataUpdatedAt ?? 0,
+      hasDueWork: input.hasDueWork,
+    });
 }
 
 function newestPost(previous: Post | undefined, received: Post): Post {
@@ -443,7 +499,12 @@ function usePostProgress(scope: SessionScope, posts: readonly Post[], collection
       return runApiQuery(scope, (api) => readProgressDetails(ids, (id) => api.getPost(id)), signal);
     },
     enabled: scope.isSignedIn && ids.length > 0,
-    refetchInterval: 10_000,
+    refetchInterval: progressRefetchInterval({
+      queryClient,
+      collectionKey,
+      trackedIds: ids,
+      hasDueWork: (post: Post) => postHasDueWork(post, now),
+    }),
     staleTime: 10_000,
     gcTime: 0,
   });
@@ -984,7 +1045,12 @@ function useCalendarProgress(
       );
     },
     enabled: scope.isSignedIn && ids.length > 0,
-    refetchInterval: 10_000,
+    refetchInterval: progressRefetchInterval({
+      queryClient,
+      collectionKey,
+      trackedIds: ids,
+      hasDueWork: (distribution: Distribution) => isDueScheduled(distribution, now),
+    }),
     staleTime: 10_000,
     gcTime: 0,
   });

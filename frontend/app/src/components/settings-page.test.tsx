@@ -186,7 +186,7 @@ async function renderSettings() {
 }
 
 describe("settings administration surface", () => {
-  it("formats invitation expiry dates in the selected application language", () => {
+  it("formats invitation expiry dates in the selected application language", async () => {
     const { container } = render(
       <I18nProvider>
         <LanguageProbe />
@@ -197,8 +197,10 @@ describe("settings administration surface", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Use Spanish" }));
     const expiry = container.querySelector('time[datetime="2026-01-08T00:00:00.000Z"]');
-    expect(expiry).toHaveTextContent(
-      new Intl.DateTimeFormat("es").format(new Date("2026-01-08T00:00:00.000Z")),
+    await waitFor(() =>
+      expect(expiry).toHaveTextContent(
+        new Intl.DateTimeFormat("es").format(new Date("2026-01-08T00:00:00.000Z")),
+      ),
     );
   });
 

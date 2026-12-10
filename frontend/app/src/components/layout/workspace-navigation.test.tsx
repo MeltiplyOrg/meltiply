@@ -19,7 +19,7 @@ import { renderTestRoutes } from "@/test/router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import DashboardLayout from "../../app/(dashboard)/layout";
-import { I18nProvider } from "@/lib/i18n";
+import { I18nProvider, loadLanguage } from "@/lib/i18n";
 import RouteErrorFallback from "@/components/layout/route-error";
 import * as frontendTelemetry from "@/lib/frontend-telemetry";
 
@@ -246,6 +246,7 @@ describe("workspace navigation selection", () => {
   it("localizes the fallback workspace name and navigation labels", async () => {
     writeCookieConsent({ functional: true });
     window.localStorage.setItem("meltiply.language", "de");
+    await loadLanguage("de");
 
     await renderWorkspace();
 

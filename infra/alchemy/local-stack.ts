@@ -163,7 +163,9 @@ export function localStackConfig(
     mailFromName: value(env, "MAIL_FROM_NAME") ?? "Meltiply Local",
   } satisfies ManagedWorkerRuntimeConfig;
   const workerRuntime = (worker: "api" | "automation"): LocalWorkerRuntime => ({
-    host: apiHost,
+    // Only the browser-facing API may follow a network-wide dev host; the
+    // queue-only automation Worker stays on loopback.
+    host: worker === "automation" ? "127.0.0.1" : apiHost,
     mail: !acceptance,
     ...(acceptance ? { main: acceptanceEntry(worker) } : {}),
     vars: {

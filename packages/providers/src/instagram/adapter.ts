@@ -44,6 +44,7 @@ import {
   record,
   required,
   requireIdempotencyKey,
+  STANDARD_VIDEO_MIME_TYPES,
 } from "../values";
 import { applyInstagramContent } from "./options";
 import { instagramAccount, instagramGrantedPermissions, instagramLoginRecord } from "./login";
@@ -52,7 +53,6 @@ import {
   instagramPublishPlan,
   instagramPublishWarnings,
   singleParameters,
-  videoTypes,
 } from "./publication";
 
 export const instagramGraphOrigin = "https://graph.instagram.com";
@@ -72,7 +72,7 @@ const engagementScopes = [
 ] as const;
 
 const capability: PlatformCapability = {
-  accepted_mime_types: ["image/jpeg", ...videoTypes],
+  accepted_mime_types: ["image/jpeg", ...STANDARD_VIDEO_MIME_TYPES],
   analytics: true,
   asset_types: ["image", "video"],
   comments: true,

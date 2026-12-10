@@ -106,7 +106,7 @@ function InGerman({ children }: { children: React.ReactNode }) {
 }
 
 describe("top posts localization", () => {
-  it("formats destination counts in the active language", () => {
+  it("formats destination counts in the active language", async () => {
     render(
       <I18nProvider>
         <InGerman>
@@ -122,7 +122,7 @@ describe("top posts localization", () => {
         </InGerman>
       </I18nProvider>,
     );
-    expect(screen.getAllByText(/1\.234/).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/1\.234/)).length).toBeGreaterThan(0);
   });
 });
 

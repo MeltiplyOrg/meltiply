@@ -6,6 +6,7 @@ import {
   mediaKind,
   normalizeContentType,
   secureUrl,
+  STANDARD_VIDEO_MIME_TYPES,
   validFileSize,
 } from "../values";
 import {
@@ -15,7 +16,6 @@ import {
 } from "./options";
 
 const limits = PROVIDER_LIMITS.instagram;
-export const videoTypes = ["video/mp4", "video/quicktime"];
 
 export interface InstagramAttachment {
   kind: "image" | "video";
@@ -32,7 +32,7 @@ export function instagramAttachment(media: ProviderMedia, postType: string): Ins
       : postType === "reel"
         ? limits.maxReelBytes
         : limits.maxVideoBytes;
-  const kind = videoTypes.includes(contentType)
+  const kind = STANDARD_VIDEO_MIME_TYPES.includes(contentType)
     ? "video"
     : contentType === "image/jpeg"
       ? "image"

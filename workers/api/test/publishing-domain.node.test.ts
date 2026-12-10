@@ -642,6 +642,19 @@ describe("Post reads and drafts", () => {
 
   it("sums the latest analytics across published Channels", async () => {
     scriptDatabase((sql) => {
+      if (sql.includes("LEFT JOIN LATERAL"))
+        return [
+          distributionRow({
+            status: "published",
+            analytics_distribution_id: distributionId,
+            analytics_likes: "2",
+            analytics_comments: 1,
+            analytics_shares: 0,
+            analytics_views: "10",
+            analytics_impressions: 12,
+            analytics_reach: 9,
+          }),
+        ];
       if (sql.includes("JOIN LATERAL"))
         return [
           {

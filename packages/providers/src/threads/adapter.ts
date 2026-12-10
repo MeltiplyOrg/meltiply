@@ -42,6 +42,7 @@ import {
   record,
   required,
   requireIdempotencyKey,
+  STANDARD_VIDEO_MIME_TYPES,
 } from "../values";
 import { applyThreadsOptions } from "./options";
 import {
@@ -50,7 +51,6 @@ import {
   threadsPublishPlan,
   threadsPublishWarnings,
   threadsTextParameters,
-  videoTypes,
 } from "./publication";
 import {
   confirmsThreadsDeletion,
@@ -80,7 +80,7 @@ const engagementScopes = [
 ] as const;
 
 const capability: PlatformCapability = {
-  accepted_mime_types: [...imageTypes, ...videoTypes],
+  accepted_mime_types: [...imageTypes, ...STANDARD_VIDEO_MIME_TYPES],
   analytics: true,
   asset_types: ["image", "video"],
   comments: true,

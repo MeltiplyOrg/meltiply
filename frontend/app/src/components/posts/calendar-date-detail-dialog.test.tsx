@@ -47,13 +47,13 @@ function renderDialog() {
 }
 
 describe("Calendar date detail localization", () => {
-  it("titles the day in the active language", () => {
+  it("titles the day in the active language", async () => {
     render(
       <I18nProvider>
         <InGerman>{dialog}</InGerman>
       </I18nProvider>,
     );
-    expect(screen.getByRole("heading", { name: /Oktober 2026/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Oktober 2026/ })).toBeInTheDocument();
   });
 });
 

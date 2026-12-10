@@ -64,6 +64,32 @@ import type {
   PostSelectionEntry,
 } from "./types";
 
+// Bounded fan-out for bulk mutations: at most 4 in flight, every item is
+// attempted, and the first failure is rethrown after the rest settle (the
+// same outcome Promise.all over the whole list produced, without firing
+// every request at once).
+async function runBounded<TItem, TResult>(
+  items: readonly TItem[],
+  run: (item: TItem) => Promise<TResult>,
+): Promise<void> {
+  let failed = false;
+  let firstError: unknown;
+  for (let index = 0; index < items.length; index += 4) {
+    const results = await Promise.allSettled(items.slice(index, index + 4).map(run));
+    for (const result of results) {
+      if (result.status === "rejected" && !failed) {
+        failed = true;
+        firstError = result.reason;
+      }
+    }
+  }
+  if (failed) {
+    throw firstError instanceof Error
+      ? firstError
+      : new Error("A bounded bulk operation failed.", { cause: firstError });
+  }
+}
+
 export function PostsView({
   initialViewMode = "table",
   initialStatusFilter = "all",
@@ -344,7 +370,7 @@ export function PostsView({
     const work =
       action.kind === "delete-post"
         ? deletePost.mutateAsync({ id: action.postId, brandProfileId: action.brandProfileId })
-        : Promise.all(action.distributionIds.map((id) => cancelDistribution.mutateAsync(id)));
+        : runBounded(action.distributionIds, (id) => cancelDistribution.mutateAsync(id));
     work
       .then(() => {
         const row = rowByPostId.get(action.postId);

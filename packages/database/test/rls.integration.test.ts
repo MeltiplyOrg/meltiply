@@ -119,6 +119,24 @@ describe("PostgreSQL authenticated-role tenant isolation", () => {
     }
   });
 
+  it("round-trips hostile claims text through the combined BEGIN statement", async () => {
+    // Contains the default dollar-quote tag, quotes, and a backslash. The
+    // combined BEGIN must still parse (tag name grows to `_meltiply_`) and the
+    // claims JSON must arrive byte-for-byte.
+    const hostileSub = "us'er\"$meltiply$\\$meltiply$_";
+    const result = await Effect.runPromise(
+      withAuthenticatedTransactionEffect(pool, { org_id: alphaOrgId, sub: hostileSub }, (client) =>
+        client.query<{ claims: string }>(
+          "SELECT current_setting('request.jwt.claims', true) AS claims",
+        ),
+      ),
+    );
+    expect(JSON.parse(result.rows[0]?.claims ?? "{}")).toEqual({
+      org_id: alphaOrgId,
+      sub: hostileSub,
+    });
+  });
+
   it("does not leak transaction-local claims through the pool", async () => {
     await Effect.runPromise(
       withAuthenticatedTransactionEffect(

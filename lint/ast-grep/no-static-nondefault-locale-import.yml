@@ -1,0 +1,7 @@
+id: no-static-nondefault-locale-import
+language: Tsx
+severity: error
+message: "Do not statically import non-default locale files. The default (en) catalog may be static; load every other language with dynamic import() so users only download their own language (see frontend/app/src/lib/i18n.tsx). Past mistake: all eight languages were statically bundled into the initial JS (perf audit finding 2)."
+rule:
+  kind: import_statement
+  regex: 'from\s+"\.\./locales/(de|es|fr|it|pt-BR|vi|zh)/'

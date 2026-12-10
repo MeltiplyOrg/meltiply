@@ -3,17 +3,19 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw/http";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { writeCookieConsent } from "@meltiply/ui/cookie-consent";
 
 import { AppAuthProvider, useMeltiplyAuth } from "@/components/auth/auth-provider";
-import type { MyWorkspace } from "@/types";
+import { useComposerIdentity } from "@/components/composer/use-composer-identity";
+import type { BrandProfile, MyWorkspace } from "@/types";
 
 import { useWorkspace, WorkspaceProvider } from "./workspace.context";
 
-const state = { workspaces: [] as MyWorkspace[] };
+const state = { brandProfiles: [] as BrandProfile[], workspaces: [] as MyWorkspace[] };
 
 const server = setupServer(
   http.all("http://localhost:8787/api/*", ({ request }) => {
@@ -34,7 +36,8 @@ const server = setupServer(
         is_installation_owner: false,
         updated_at: "2026-01-01T00:00:00.000Z",
       });
-    if (pathname.endsWith("/brand-profiles")) return HttpResponse.json({ profiles: [] });
+    if (pathname.endsWith("/brand-profiles"))
+      return HttpResponse.json({ profiles: state.brandProfiles });
     if (pathname.endsWith("/platforms")) return HttpResponse.json({ accounts: [] });
     if (pathname.endsWith("/workspaces"))
       return HttpResponse.json({ workspaces: state.workspaces });
@@ -61,14 +64,25 @@ function WorkspaceProbe() {
   );
 }
 
-function renderWorkspace() {
+function ComposerIdentityProbe() {
+  const identity = useComposerIdentity(undefined);
+  const { setWorkspaceId } = useMeltiplyAuth();
+  return (
+    <>
+      <output aria-label="composer-identity">
+        {identity.composerIdentity}:{identity.ownerProfileId ?? "none"}
+      </output>
+      <button onClick={() => setWorkspaceId("ws-b")}>switch-to-b</button>
+    </>
+  );
+}
+
+function renderWorkspace(children: React.ReactNode = <WorkspaceProbe />) {
   const queryClient = new QueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
       <AppAuthProvider>
-        <WorkspaceProvider>
-          <WorkspaceProbe />
-        </WorkspaceProvider>
+        <WorkspaceProvider>{children}</WorkspaceProvider>
       </AppAuthProvider>
     </QueryClientProvider>,
   );
@@ -77,12 +91,15 @@ function renderWorkspace() {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  document.cookie = "meltiply-consent=; Path=/; Max-Age=0";
   server.resetHandlers();
+  state.brandProfiles = [];
   state.workspaces = [];
 });
 
 describe("WorkspaceProvider selected workspace", () => {
   it("keeps a saved workspace that is still in the member list", async () => {
+    writeCookieConsent({ functional: true });
     state.workspaces = [
       {
         id: "ws-team",
@@ -105,6 +122,7 @@ describe("WorkspaceProvider selected workspace", () => {
   });
 
   it("falls back to the default when the saved workspace is no longer allowed", async () => {
+    writeCookieConsent({ functional: true });
     state.workspaces = [
       {
         id: "ws-personal",
@@ -125,6 +143,50 @@ describe("WorkspaceProvider selected workspace", () => {
     );
     await waitFor(() =>
       expect(screen.getByLabelText("selection")).toHaveTextContent("default:ws-personal"),
+    );
+  });
+
+  it("repicks the composer owner profile when the selected workspace changes", async () => {
+    writeCookieConsent({ functional: true });
+    const profile = (id: string): BrandProfile => ({
+      color: "#b91c1c",
+      created_at: "2026-01-01T00:00:00.000Z",
+      deleted_at: null,
+      description: null,
+      id,
+      name: id,
+      org_id: "org-1",
+      purge_at: null,
+      updated_at: "2026-01-01T00:00:00.000Z",
+    });
+    state.brandProfiles = [profile("profile-a")];
+    state.workspaces = [
+      {
+        id: "ws-b",
+        name: "Beta Studio",
+        slug: "beta-studio",
+        role: "editor",
+        is_personal: false,
+        created_at: "2026-01-02T00:00:00.000Z",
+        updated_at: "2026-01-02T00:00:00.000Z",
+      },
+    ];
+
+    renderWorkspace(<ComposerIdentityProbe />);
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("composer-identity")).toHaveTextContent(
+        "personal::profile-a::new:profile-a",
+      ),
+    );
+
+    state.brandProfiles = [profile("profile-b")];
+    fireEvent.click(screen.getByText("switch-to-b"));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("composer-identity")).toHaveTextContent(
+        "ws-b::profile-b::new:profile-b",
+      ),
     );
   });
 });

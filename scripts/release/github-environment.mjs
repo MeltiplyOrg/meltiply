@@ -105,18 +105,16 @@ export function assertRequiredReviewerProtection(payload, environmentName, branc
     throw new TypeError(`GitHub environment ${environmentName} has no required-reviewer rule`);
   }
   const rule = reviewerRuleSchema.parse(rules[0]);
-  if (rule.prevent_self_review !== true) {
-    throw new TypeError(
-      `GitHub environment ${environmentName} does not prevent deployment self-review`,
-    );
-  }
   const deployment_branch_restriction = assertDeploymentBranchRestriction(
     environment.deployment_branch_policy,
     branchPoliciesPayload,
   );
   return {
     deployment_branch_restriction,
-    prevent_self_review: true,
+    // Record the environment's actual setting. Self-review prevention is
+    // not required: a solo maintainer approves their own run, so the
+    // reviewer list must hold only trusted maintainers.
+    prevent_self_review: rule.prevent_self_review ?? false,
     reviewer_count: rule.reviewers.length,
     required_reviewers: true,
   };

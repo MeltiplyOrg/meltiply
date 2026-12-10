@@ -11,14 +11,16 @@ pull-request CI.
 
 `.github/workflows/alchemy-release.yml` is manual-only. Before any secret is
 used, a secret-free `protection` job reads the GitHub environment through the
-REST API and fails closed unless all three deployment controls are active:
-at least one required reviewer, prevention of self-review, and a deployment
-branch restriction. Choose **Selected branches and tags** and configure exactly
-one branch policy: `master`. Do not choose **Protected branches only**; on a
-repository whose `master` branch is protected by rulesets rather than classic
-branch protection rules, that option can fail to restrict deployments. The
-selected `staging` or `production` environment must be configured with all
-three controls before any secret is stored in it.
+REST API and fails closed unless both deployment controls are active: at
+least one required reviewer and a deployment branch restriction. Self-review
+prevention is **not** required: a solo maintainer approves their own run, and
+anyone on the reviewer list can approve their own run, so the list must hold
+only trusted maintainers. Choose **Selected branches and tags** and configure
+exactly one branch policy: `master`. Do not choose **Protected branches
+only**; on a repository whose `master` branch is protected by rulesets rather
+than classic branch protection rules, that option can fail to restrict
+deployments. The selected `staging` or `production` environment must be
+configured with both controls before any secret is stored in it.
 
 The protected flow is then:
 
@@ -28,9 +30,10 @@ The protected flow is then:
    uploads the raw plan plus its SHA-256 digest.
 2. **Release approval and proof.** A reviewer inspects that artifact and
    approves the separate `release` job. The job reads GitHub's workflow-run
-   approval history with `actions: read` and records the real reviewer login,
-   never the dispatcher or `GITHUB_ACTOR`, in evidence bound to the commit,
-   environment, and plan digest.
+   approval history with `actions: read` and records the real approver login
+   from that history (for a solo maintainer, their own login), never
+   `GITHUB_ACTOR`, in evidence bound to the commit, environment, and plan
+   digest.
 3. **Revalidation and mutation.** Immediately before database or Cloudflare
    mutation, the job regenerates the Alchemy plan with the same release input
    and rollout environment and fails closed if its digest differs from the
@@ -94,10 +97,10 @@ contains it.
 | `MELTIPLY_MANAGE_ZONE_SECURITY=false` | variable | recommended first install | On the Free zone plan the managed-WAF ruleset may be unavailable; leave `MELTIPLY_MANAGED_WAF_RULESET_ID` unset until the plan is confirmed, then revisit |
 | All other `MELTIPLY_*`, provider `*_LIVE_ACCEPTED`/`*_CLIENT_ID`, `S3_*`, PostHog names | variable/secret | optional | See `optionalVariables`/`optionalSecrets` in `scripts/release/load-environment.mjs`; provider client secrets are required only when the matching `*_LIVE_ACCEPTED` flag is `true` |
 
-The person who dispatches the workflow cannot approve its environment
-jobs (self-review prevention). Arrange a second reviewer identity before
-the window; with a single collaborator the dispatch deadlocks at the
-first approval.
+A solo maintainer approves their own run: the person who dispatches the
+workflow can also approve its environment jobs. Anyone on the reviewer list
+can approve their own run, so keep the list to trusted maintainers only —
+with a single collaborator, that is just that one person.
 
 ## Gradual rollout
 
@@ -139,12 +142,12 @@ automatic privileged path never contains an untrusted checkout:
 
 The workflow split alone is not the security boundary: a branch can still add
 or edit workflow YAML. The boundary is the `pull-request` GitHub environment.
-Before storing any secret there, a repository administrator must configure all
-three controls:
+Before storing any secret there, a repository administrator must configure
+both controls:
 
-1. at least one required reviewer;
-2. prevention of self-review;
-3. deployment branches set to **Selected branches and tags** with exactly one
+1. at least one required reviewer (anyone on the list can approve their own
+   run, so keep it to trusted maintainers only); and
+2. deployment branches set to **Selected branches and tags** with exactly one
    branch policy: `master`.
 
 The environment branch restriction is what enforces `master`-only execution of

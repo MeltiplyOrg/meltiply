@@ -37,10 +37,6 @@ protection_active() {
     echo "The pull-request environment required-reviewer rule is empty" >&2
     return 1
   }
-  jq -e '[.protection_rules[] | select(.type == "required_reviewers")][0].prevent_self_review == true' <<<"$body" >/dev/null || {
-    echo "The pull-request environment does not prevent deployment self-review" >&2
-    return 1
-  }
   policy="$(jq -er 'if .deployment_branch_policy == null then "missing" elif .deployment_branch_policy.protected_branches == true and .deployment_branch_policy.custom_branch_policies == false then "protected" elif .deployment_branch_policy.protected_branches == false and .deployment_branch_policy.custom_branch_policies == true then "custom" else "invalid" end' <<<"$body")" || {
     echo "GitHub environment deployment branch policy response was malformed" >&2
     return 1
@@ -92,7 +88,7 @@ if [ "${EVENT_NAME:-}" = "workflow_dispatch" ]; then
     reviewed_sha="${INPUT_HEAD_SHA:-}"
   fi
   if ! protection_active; then
-    echo "The pull-request environment lacks complete reviewer, self-review, and branch protection" >&2
+    echo "The pull-request environment lacks complete reviewer and branch protection" >&2
     exit 1
   fi
   enabled=1

@@ -56,8 +56,8 @@ const COPIED_INTERFACE_NOTICES = [
   },
   {
     name: "Gr8r Studio",
-    license: "Used with written permission; redistributable under this project's license",
-    note: "The workspace layout and component styling adapt Gr8r Studio revision 904205c626918ee96054eb35495c394a60c0c601. The upstream repository publishes no general license. Meltiply's repository owner obtained Gr8r Studio's written permission to reuse that source and to sublicense the adapted material under the GNU Affero General Public License, so redistributors receive it under the same terms as the rest of this project.",
+    license: "Used with written permission",
+    note: "The workspace layout and component styling adapt Gr8r Studio revision 904205c626918ee96054eb35495c394a60c0c601. The upstream repository publishes no general license. Meltiply's repository owner obtained Gr8r Studio's written permission to reuse that source and to sublicense the adapted material under the GNU Affero General Public License. That permission names the AGPL and must be extended in writing to the Elastic License 2.0 before this license change is released.",
     licenseFile: null,
   },
 ];
@@ -145,13 +145,11 @@ function projectLicenseSection() {
   return [
     "=".repeat(80),
     "Meltiply",
-    "License: GNU Affero General Public License v3.0 or later",
+    "License: Elastic License 2.0",
     "-".repeat(80),
-    "Original Meltiply code and branding are licensed under the GNU Affero General",
-    "Public License, version 3 or (at your option) any later version. You may run,",
-    "modify, and redistribute the software, including commercially. Section 13",
-    "requires a network-service operator running a modified version to offer its",
-    "Corresponding Source to that service's users.",
+    "Original Meltiply code and branding are licensed under the Elastic License 2.0.",
+    "You may use, modify, and share the software, including inside a business. You",
+    "may not provide it to third parties as a hosted or managed service.",
     "The third-party notices below do not relicense Meltiply material.",
     "",
     normalizeText(readFileSync(projectLicensePath, "utf8")),

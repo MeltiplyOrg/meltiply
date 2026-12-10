@@ -10,7 +10,7 @@ const script = fileURLToPath(new URL("./notices.mjs", import.meta.url));
 test("notice bundle covers runtime dependencies and excludes development tools", () => {
   const text = buildNoticeBundle("frontend/public");
   assert.match(text, /^Meltiply — Third-party notices/m);
-  assert.match(text, /^License: GNU Affero General Public License v3\.0 or later$/m);
+  assert.match(text, /^License: Elastic License 2\.0$/m);
   for (const dependency of ["react", "astro", "fumadocs-ui"]) {
     assert.match(
       text,

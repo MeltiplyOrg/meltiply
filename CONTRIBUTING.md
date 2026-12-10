@@ -6,13 +6,13 @@ for release acceptance.
 
 ## Licensing
 
-Original contributions are submitted under the [GNU Affero General Public License
-version 3 or later](LICENSE.md) unless a separate agreement applies. Identify
-third-party sources and licenses, preserve required notices, and update
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Submit only code and assets you
-have permission to redistribute. Submission under the AGPL is not a copyright
-assignment; it licenses your contribution to everyone who receives the software under
-the same terms and grants the maintainers no additional rights.
+Original contributions are submitted under the [Elastic License 2.0](LICENSE.md)
+unless a separate agreement applies. By submitting a contribution you also grant the
+maintainers a perpetual, worldwide, royalty-free, irrevocable right to use, modify,
+distribute, relicense, and offer it as part of a hosted or paid service. You keep the
+copyright. Identify third-party sources and licenses, preserve required notices, and
+update [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Submit only code and assets
+you have the right to license this way.
 
 For dependency or license changes run `bun run test:supply-chain` and
 `bun run security:supply-chain`. See [release licensing](docs/licensing.md) for

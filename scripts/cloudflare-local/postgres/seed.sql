@@ -97,24 +97,17 @@ SET name = EXCLUDED.name,
     slug = EXCLUDED.slug,
     updated_at = now();
 
-UPDATE organizations
-SET is_shared = FALSE
-WHERE is_shared
-  AND id <> '20000000-0000-4000-8000-000000000005';
-
-INSERT INTO organizations (id, name, slug, is_shared)
+INSERT INTO organizations (id, name, slug)
 VALUES
   (
     '20000000-0000-4000-8000-000000000005',
     'Alpha Creator''s workspace',
-    'workspace-10000000000040008000000000000001',
-    TRUE
+    'workspace-10000000000040008000000000000001'
   ),
   (
     '20000000-0000-4000-8000-000000000006',
     'Beta Studio Archive',
-    'workspace-10000000000040008000000000000002',
-    FALSE
+    'workspace-10000000000040008000000000000002'
   )
 ON CONFLICT (id) DO UPDATE
 SET name = EXCLUDED.name,
@@ -136,9 +129,6 @@ VALUES
   ('30000000-0000-4000-8000-000000000006', '20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000004', 'viewer'),
   ('30000000-0000-4000-8000-000000000007', '20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000005', 'viewer')
 ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role;
-
-UPDATE organizations SET is_shared = TRUE
-WHERE id = '20000000-0000-4000-8000-000000000005';
 
 INSERT INTO workspace_invitations (
   id, org_id, email, role, invited_by, token_hash, expires_at

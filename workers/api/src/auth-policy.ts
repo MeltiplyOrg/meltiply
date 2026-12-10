@@ -9,13 +9,21 @@ import {
   isDuplicateSignUpResponse,
 } from "./auth-signup-duplicate";
 import {
+  bindBootstrapIntent,
+  discardBootstrapIntent,
+  recordBootstrap,
+  recordBootstrapIntent,
+  signedUpSubject,
+  withoutWorkspaceName,
+} from "./auth-bootstrap";
+import {
   deviceCodeRequest,
   deviceDecisionRequest,
   deviceTokenRequest,
   deviceVerificationRequest,
   noStore,
 } from "./device-authorization";
-import { deploymentMode, requiresEmailVerification, type ApiWorkerEnv } from "./env";
+import { deploymentSettings, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { Database, type DatabaseBinding } from "./bindings";
 import { clonedJsonRecord, clonedStringField } from "./request-json";
 import { workspaceName } from "./contract/fields";
@@ -166,78 +174,6 @@ async function signUpWorkspaceName(request: Request): Promise<string | undefined
   );
 }
 
-async function recordBootstrapIntent(
-  database: DatabaseBinding,
-  email: string,
-  workspaceName: string | undefined,
-): Promise<void> {
-  if (!email) return;
-  const pool = await lazySystemPoolFor(database);
-  await pool.query(
-    `INSERT INTO installation_bootstrap_intent (email, workspace_name)
-     VALUES ($1, $2)
-     ON CONFLICT (email) DO UPDATE
-       SET workspace_name = COALESCE(EXCLUDED.workspace_name, installation_bootstrap_intent.workspace_name)`,
-    [email.toLowerCase(), workspaceName ?? null],
-  );
-}
-
-async function discardBootstrapIntent(database: DatabaseBinding, email: string): Promise<void> {
-  if (!email) return;
-  const pool = await lazySystemPoolFor(database);
-  await pool.query(
-    "DELETE FROM installation_bootstrap_intent WHERE email = $1 AND auth_user_id IS NULL",
-    [email.toLowerCase()],
-  );
-}
-
-async function bindBootstrapIntent(
-  database: DatabaseBinding,
-  email: string,
-  authUserId: string,
-): Promise<void> {
-  if (!email) return;
-  const pool = await lazySystemPoolFor(database);
-  await pool.query("UPDATE installation_bootstrap_intent SET auth_user_id = $2 WHERE email = $1", [
-    email.toLowerCase(),
-    authUserId,
-  ]);
-}
-
-async function recordBootstrap(
-  database: DatabaseBinding,
-  authUserId: string | undefined,
-  workspaceName: string | undefined,
-): Promise<boolean> {
-  if (!authUserId) return false;
-  const pool = await lazySystemPoolFor(database);
-  await pool.query(
-    `INSERT INTO installation_bootstrap (auth_user_id, workspace_name)
-     VALUES ($1, $2)
-     ON CONFLICT (auth_user_id) DO UPDATE
-       SET workspace_name = COALESCE(EXCLUDED.workspace_name, installation_bootstrap.workspace_name)`,
-    [authUserId, workspaceName ?? null],
-  );
-  return true;
-}
-
-async function withoutWorkspaceName(request: Request): Promise<Request> {
-  const body = await clonedJsonRecord(request);
-  if (!body || !("workspace_name" in body)) return request;
-  const { workspace_name: _ignored, ...rest } = body;
-  const headers = new Headers(request.headers);
-  headers.delete("Content-Length");
-  return new Request(request.url, { body: JSON.stringify(rest), headers, method: request.method });
-}
-
-async function signedUpSubject(response: Response): Promise<string | undefined> {
-  if (!response.ok) return undefined;
-  const body = await clonedJsonRecord(response);
-  const user = body?.user;
-  if (!user || typeof user !== "object" || !("id" in user)) return undefined;
-  return typeof user.id === "string" ? user.id : undefined;
-}
-
 export function authPolicyHandler(
   env: ApiWorkerEnv,
   database: DatabaseBinding,
@@ -246,10 +182,14 @@ export function authPolicyHandler(
   return {
     handler: async (request) => {
       const path = new URL(request.url).pathname;
+      const settings = deploymentSettings(env);
       if (path === "/api/auth/setup-status" && request.method === "GET") {
-        const mode = deploymentMode(env);
         const initialized = await installationInitialized(database);
-        if (mode === "selfhost" && !initialized && (env.AUTH_SETUP_SECRET?.length ?? 0) < 32) {
+        if (
+          settings.setupSecretRequired &&
+          !initialized &&
+          (env.AUTH_SETUP_SECRET?.length ?? 0) < 32
+        ) {
           return Response.json(
             {
               message:
@@ -259,23 +199,30 @@ export function authPolicyHandler(
           );
         }
         return Response.json(
-          { deploymentMode: mode, initialized },
+          { deploymentMode: settings.mode, initialized },
           { headers: { "Cache-Control": "no-store" } },
         );
       }
       if (path === "/api/auth/sign-up/email" && request.method === "POST") {
-        if (deploymentMode(env) === "cloud") {
-          const token = request.headers.get("X-Invitation-Token")?.trim() ?? "";
-          if (token) {
-            const gate = await invitationTokenGateResponse(database, request, token);
-            if (gate) return gate;
-          }
-          const workspaceName = await signUpWorkspaceName(request);
-          if (workspaceName instanceof Response) return workspaceName;
-          const invalidProfile = await profileValidationResponse(request);
-          if (invalidProfile) return invalidProfile;
-          const email = await requestEmail(request);
-          const existing = email ? await existingAuthUserByEmail(database, email) : null;
+        const initialized = await installationInitialized(database);
+        const token = request.headers.get("X-Invitation-Token")?.trim() ?? "";
+        if (token && (initialized || settings.openSignUp)) {
+          const gate = await invitationTokenGateResponse(database, request, token);
+          if (gate) return gate;
+        }
+        const workspaceName = await signUpWorkspaceName(request);
+        if (workspaceName instanceof Response) return workspaceName;
+        const invalidProfile = await profileValidationResponse(request);
+        if (invalidProfile) return invalidProfile;
+        const email = await requestEmail(request);
+        // One sign-up flow for both modes; the deployment settings decide
+        // who may sign up without an invitation and whether a duplicate
+        // sign-up is masked behind a generic success (open sign-up only,
+        // so an account-existence oracle cannot be used against strangers).
+        const openSignUp = async (): Promise<Response> => {
+          if (!settings.openSignUp && !token) return invitationRequiredResponse();
+          const existing =
+            settings.openSignUp && email ? await existingAuthUserByEmail(database, email) : null;
           const response = await auth.handler(await withoutWorkspaceName(request));
           if (response.ok) {
             // Only a genuinely new sign-up (no pre-existing account for the
@@ -283,12 +230,12 @@ export function authPolicyHandler(
             // BetterAuth answers by replacing an unverified account — must not
             // write bootstrap state under the replacement subject.
             const subject = await signedUpSubject(response);
-            if (subject && existing === null) {
+            if (subject && settings.openSignUp && existing === null) {
               await recordBootstrap(database, subject, workspaceName);
             }
             return response;
           }
-          if (await isDuplicateSignUpResponse(response)) {
+          if (settings.openSignUp && (await isDuplicateSignUpResponse(response))) {
             const name = (await clonedStringField(request, "name")) ?? "User";
             // Echo the request's own (already profile-validated) image, never
             // the existing account's: a stored image must not become an
@@ -300,15 +247,18 @@ export function authPolicyHandler(
             );
           }
           return response;
-        }
-        if (await installationInitialized(database)) {
-          const token = request.headers.get("X-Invitation-Token")?.trim() ?? "";
-          if (!token) return invitationRequiredResponse();
-          const gate = await invitationTokenGateResponse(database, request, token);
-          if (gate) return gate;
-        } else {
+        };
+        if (!initialized && settings.setupSecretRequired) {
           return withBootstrapLock(database, async () => {
-            if (await installationInitialized(database)) return invitationRequiredResponse();
+            if (await installationInitialized(database)) {
+              // The outer gate saw an uninitialized install and skipped the
+              // token check; a racing first sign-up changed that, so gate now.
+              if (token) {
+                const gate = await invitationTokenGateResponse(database, request, token);
+                if (gate) return gate;
+              }
+              return openSignUp();
+            }
             if (!(await validSetupSecret(env, request))) {
               const configured = (env.AUTH_SETUP_SECRET?.length ?? 0) >= 32;
               return Response.json(
@@ -320,11 +270,6 @@ export function authPolicyHandler(
                 { status: configured ? 403 : 503 },
               );
             }
-            const workspaceName = await signUpWorkspaceName(request);
-            if (workspaceName instanceof Response) return workspaceName;
-            const invalidProfile = await profileValidationResponse(request);
-            if (invalidProfile) return invalidProfile;
-            const email = await requestEmail(request);
             if (email) await recordBootstrapIntent(database, email, workspaceName);
             const response = await auth.handler(await withoutWorkspaceName(request));
             if (response.ok) {
@@ -337,11 +282,9 @@ export function authPolicyHandler(
             return response;
           });
         }
+        return openSignUp();
       }
-      if (
-        request.method === "POST" &&
-        (path === "/api/auth/sign-up/email" || path === "/api/auth/update-user")
-      ) {
+      if (request.method === "POST" && path === "/api/auth/update-user") {
         const invalidProfile = await profileValidationResponse(request);
         if (invalidProfile) return invalidProfile;
       }

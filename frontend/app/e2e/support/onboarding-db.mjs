@@ -12,7 +12,12 @@ try {
     await client.query(
       `INSERT INTO installation_onboarding (org_id, workspace_name, workspace_named,
                                              progress_step)
-       SELECT o.id, o.name, TRUE, 'improvement' FROM organizations o WHERE o.is_shared
+       SELECT o.id, o.name, TRUE, 'improvement'
+       FROM organizations o
+       JOIN org_members om ON om.org_id = o.id
+       JOIN users u ON u.id = om.user_id AND u.installation_owner
+       ORDER BY om.created_at ASC, o.id ASC
+       LIMIT 1
        ON CONFLICT (org_id) DO UPDATE
          SET completed_at = NULL, workspace_named = TRUE,
              progress_step = 'improvement', updated_at = now()`,
@@ -23,7 +28,11 @@ try {
   } else if (action === "complete") {
     await client.query(
       `UPDATE installation_onboarding SET completed_at = now(), updated_at = now()
-       WHERE org_id IN (SELECT id FROM organizations WHERE is_shared)`,
+       WHERE org_id IN (
+         SELECT o.id FROM organizations o
+         JOIN org_members om ON om.org_id = o.id
+         JOIN users u ON u.id = om.user_id AND u.installation_owner
+       )`,
     );
   } else {
     throw new Error(`unknown action: ${action}`);

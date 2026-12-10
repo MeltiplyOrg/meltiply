@@ -452,7 +452,6 @@ export interface OrganizationLocks {
 export interface Organizations {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
-  is_shared: Generated<boolean>;
   name: string;
   slug: string;
   updated_at: Generated<Timestamp>;

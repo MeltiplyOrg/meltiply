@@ -412,7 +412,7 @@ export interface paths {
         /**
          * Rename or re-slug a workspace
          * @description Updates workspace display fields. Requires the admin role in the
-         *     addressed shared Workspace.
+         *     addressed workspace.
          */
         patch: operations["updateWorkspace"];
         trace?: never;
@@ -635,7 +635,7 @@ export interface paths {
         /**
          * Read installation settings and Seat usage
          * @description Returns the Seat limit, active members, pending invitations, and the
-         *     shared Workspace. Requires the Workspace Admin role or Installation
+         *     caller's active Workspace. Requires the Workspace Admin role or Installation
          *     Ownership.
          */
         get: operations["getInstallation"];
@@ -2189,6 +2189,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my workspaces
+         * @description Returns every workspace the caller is a member of, with the caller's
+         *     role and whether it is their personal workspace, oldest membership
+         *     first. Select the active workspace for a request with the
+         *     X-Workspace-ID header set to a listed workspace id; without the header
+         *     the oldest membership is active.
+         */
+        get: operations["listMyWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2502,14 +2526,7 @@ export interface components {
              */
             status: "not_applicable" | "in_progress" | "completed";
             /**
-             * @description Optional screen the Owner reached. Persisted independently of
-             *     consent, attribution and completion, so a browser restart after
-             *     either skipping or opting in resumes at the same screen.
-             * @enum {string}
-             */
-            step: "improvement" | "ready";
-            /**
-             * @description Canonical shared Workspace name, or null when no Workspace exists
+             * @description Canonical Workspace name, or null when no Workspace exists
              *     yet. Reflects a rename performed in Settings.
              */
             workspace_name: string | null;
@@ -2517,6 +2534,13 @@ export interface components {
             workspace_named: boolean;
             /** Format: date-time */
             completed_at: string | null;
+            /**
+             * @description Optional screen the Owner reached. Persisted independently of
+             *     consent, attribution and completion, so a browser restart after
+             *     either skipping or opting in resumes at the same screen.
+             * @enum {string}
+             */
+            step: "improvement" | "ready";
         };
         /** @description Records the reached optional screen in one idempotent write. */
         OnboardingSaveRequest: {
@@ -4040,6 +4064,21 @@ export interface components {
                 daily_publishes_today: number;
                 storage_bytes: number;
             };
+        };
+        MyWorkspaceListResponse: {
+            workspaces: components["schemas"]["MyWorkspace"][];
+        };
+        MyWorkspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            role: components["schemas"]["WorkspaceRole"];
+            is_personal: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
     };
     responses: {
@@ -7672,6 +7711,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listMyWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Caller's workspaces. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyWorkspaceListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

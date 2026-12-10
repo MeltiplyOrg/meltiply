@@ -77,7 +77,7 @@ import {
   updateReconciliationDistributionOutcome,
   type DistributionOutcomeWriteRow,
 } from "./distribution-outcome-sql";
-import { recurringCommentsEnabled, type AutomationEnv } from "./env";
+import { entitlementsEnforced, recurringCommentsEnabled, type AutomationEnv } from "./env";
 import { createProviderMediaResolver, providerMediaRetrievalLeaseSeconds } from "./provider-media";
 import { armDistributionReconcile, armOutboxCommand, outboxDedupeKey } from "./outbox-commands";
 import {
@@ -393,7 +393,7 @@ function prepare(
         yield* finishJobLease(client, eventKey(message), "skipped");
         return { outcome: "skipped" };
       }
-      if (operationType === "publish" && env.DEPLOYMENT_MODE?.trim().toLowerCase() === "cloud") {
+      if (operationType === "publish" && entitlementsEnforced(env)) {
         const record = yield* loadWorkspaceEntitlementOrDefault(client, distribution.org_id);
         const block = entitlementPublishBlock(record);
         if (block) {

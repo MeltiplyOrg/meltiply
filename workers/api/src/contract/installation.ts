@@ -73,7 +73,7 @@ export const getInstallation = defineQuery({
   operationId: "getInstallation",
   summary: "Read installation settings and Seat usage",
   description:
-    "Returns the Seat limit, active members, pending invitations, and the\nshared Workspace. Requires the Workspace Admin role or Installation\nOwnership.\n",
+    "Returns the Seat limit, active members, pending invitations, and the\ncaller's active Workspace. Requires the Workspace Admin role or Installation\nOwnership.\n",
   params: noInput,
   query: noInput,
   status: 200,

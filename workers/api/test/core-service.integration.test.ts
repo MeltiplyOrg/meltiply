@@ -283,6 +283,7 @@ const alphaActor: ResolvedActor = {
 
 const alphaIdentity: JwtIdentity = {
   email: "alpha@meltiply.local",
+  emailVerified: true,
   name: "Alpha Creator",
   subject: alpha.subject,
 };
@@ -708,7 +709,7 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     await systemPoolFor(databaseOf(env)).end();
   });
 
-  it("rolls back provisioning when a first identity has no workspace membership", async () => {
+  it("provisions a personal workspace for a first identity with no membership", async () => {
     await systemTransaction((client) =>
       client.query(
         `INSERT INTO "user" (id, name, email, "emailVerified")
@@ -723,10 +724,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       name: "Actor Personal",
     });
 
-    await expect(resolveActor(env, actorIdentity, actorRequest())).rejects.toMatchObject({
-      code: "workspace_membership_required",
-      status: 403,
-    });
+    const actor = await resolveActor(env, actorIdentity, actorRequest());
+    expect(actor.role).toBe("admin");
+    expect(actor.workspace.slug).toBe(`workspace-${actor.userId.replaceAll("-", "")}`);
 
     const identity = await systemTransaction((client) =>
       client.query<{ membership_count: string; user_count: string }>(
@@ -738,10 +738,14 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
         [personalActorUserId],
       ),
     );
-    expect(identity.rows).toEqual([{ membership_count: "0", user_count: "0" }]);
+    expect(identity.rows).toEqual([{ membership_count: "1", user_count: "1" }]);
+
+    await systemTransaction((client) =>
+      client.query("DELETE FROM users WHERE auth_user_id = $1", [personalActorUserId]),
+    );
   });
 
-  it("resolves the seeded shared workspace and rejects a non-shared selection", async () => {
+  it("resolves the personal workspace by default and the seeded workspace when selected", async () => {
     await systemTransaction((client) =>
       Effect.gen(function* () {
         yield* client.query(
@@ -763,13 +767,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       id: organizationActorUserId,
       name: "Actor Organization",
     });
-    const provisioned = await resolveActor(env, actorIdentity, actorRequest()).catch(
-      (cause: unknown) => cause,
-    );
-    expect(provisioned).toMatchObject({
-      code: "workspace_membership_required",
-      status: 403,
-    });
+    const provisioned = await resolveActor(env, actorIdentity, actorRequest());
+    expect(provisioned.role).toBe("admin");
+    expect(provisioned.workspace.slug).toBe(`workspace-${provisioned.userId.replaceAll("-", "")}`);
 
     await systemTransaction((client) =>
       Effect.gen(function* () {
@@ -786,10 +786,19 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
       }),
     );
 
+    // The personal workspace membership is older, so it stays the default;
+    // the seeded workspace is reached by selecting it explicitly.
     const first = await resolveActor(env, actorIdentity, actorRequest());
     const second = await resolveActor(env, actorIdentity, actorRequest());
     expect(second).toEqual(first);
-    expect(first).toMatchObject({
+    expect(first.workspace.id).toBe(provisioned.workspace.id);
+
+    const selected = await resolveActor(
+      env,
+      actorIdentity,
+      actorRequest({ "x-workspace-id": "20000000-0000-4000-8000-000000000005" }),
+    );
+    expect(selected).toMatchObject({
       claims: {
         organizationId: "20000000-0000-4000-8000-000000000005",
         organizationRole: "editor",
@@ -843,7 +852,15 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
     });
 
     const actor = await resolveActor(env, actorIdentity, actorRequest());
-    expect(actor).toMatchObject({
+    expect(actor.role).toBe("admin");
+    expect(actor.workspace.slug).toBe(`workspace-${actor.userId.replaceAll("-", "")}`);
+
+    const selected = await resolveActor(
+      env,
+      actorIdentity,
+      actorRequest({ "x-workspace-id": "20000000-0000-4000-8000-000000000005" }),
+    );
+    expect(selected).toMatchObject({
       role: "editor",
       workspace: { id: "20000000-0000-4000-8000-000000000005" },
     });

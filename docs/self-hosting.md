@@ -168,20 +168,26 @@ The `verification` profile contains a capture-only Mailpit service for CI,
 
 Open `<APP_URL>/sign-in`. On an empty installation, the first-run
 setup screen asks for the private `AUTH_SETUP_SECRET` from `.env.selfhost`, your
-name, email, a unique password, and the shared Workspace name. With SMTP
+name, email, a unique password, and your Workspace name. With SMTP
 configured, follow the emailed verification link, then sign in; without SMTP,
 setup completes without a verification step. The next screen offers the optional
 discovery-source question and the two independently off improvement-reporting
 choices, each of which can be skipped. Once the owner exists, registration closes,
-including direct API requests. Development fixtures and passwords are not
-installed. PostgreSQL and the runtime expose no host ports by default.
+including direct API requests, unless you set `ALLOW_PUBLIC_SIGN_UP=true` in
+`.env.selfhost` to open sign-up to anyone. Every account gets its own personal
+Workspace; people you invite also join your Workspace and can switch between
+the two. Development fixtures and passwords are not installed. PostgreSQL and
+the runtime expose no host ports by default.
 
 Set optional Provider/billing variables in `.env.selfhost` using the names in
 [`.env.example`](../.env.example). Self-hosting does not bypass Provider live-mode
 checks or account permissions. Do not change `ENVIRONMENT` to control verification;
 use `SELFHOST_REQUIRE_EMAIL_VERIFICATION` instead. Self-hosting always runs in
-`selfhost` deployment mode (`DEPLOYMENT_MODE=selfhost`); the public-signup
-`cloud` mode is for the managed deployment only.
+`selfhost` deployment mode (`DEPLOYMENT_MODE=selfhost`): workspace quotas are
+always off, and sign-up stays invite-only unless you opt in with
+`ALLOW_PUBLIC_SIGN_UP=true`. The `cloud` mode (public sign-up, verified email,
+enforced quotas) is for the managed deployment only. Workspaces, roles, and
+invitations behave the same in both modes.
 
 ## Improvement reporting
 
@@ -272,9 +278,11 @@ and deletes fixture objects. Never use production credentials or a real bucket.
 
 ## Authentication, invitations, and owner recovery
 
-The first bootstrapped account becomes the Installation Owner and creates the
-single shared Workspace. The Owner and Workspace Admins invite people by email;
-public registration then stays closed, including direct API requests. Invitations
+The first bootstrapped account becomes the Installation Owner and gets its own
+personal Workspace. The Owner and Workspace Admins invite people by email;
+public registration then stays closed (unless `ALLOW_PUBLIC_SIGN_UP=true`),
+including direct API requests. Invited people join the inviter's Workspace in
+addition to their own personal one. Invitations
 are bound to the invited address, expire after seven days, and require email
 verification before membership activates. Each installation supports at most ten
 people, counting active members and pending invitations; suspension or revocation
@@ -291,7 +299,7 @@ characters. Existing environment files must add it; the generator does not
 overwrite them. It is an API-only bootstrap credential, never a browser build
 variable. Setup status reveals only whether the installation has an Owner.
 
-The first sign-up may carry the shared Workspace name as `workspace_name`. It is
+The first sign-up may carry the Workspace name as `workspace_name`. It is
 recorded before the account is created and promoted to the bootstrap record when
 the account exists, so a failed verification mail or an interrupted invocation
 cannot lose the choice; the name is applied once, when that sign-up's first

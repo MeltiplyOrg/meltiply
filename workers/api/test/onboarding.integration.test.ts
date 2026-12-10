@@ -211,7 +211,12 @@ async function progressOf(response: Response): Promise<OnboardingProgressBody> {
 
 async function sharedWorkspace(): Promise<{ id: string; name: string } | undefined> {
   const result = await systemPoolFor(databaseOf(env())).query<{ id: string; name: string }>(
-    "SELECT id, name FROM organizations WHERE is_shared",
+    `SELECT o.id, o.name
+     FROM organizations o
+     JOIN org_members om ON om.org_id = o.id
+     JOIN users u ON u.id = om.user_id AND u.installation_owner
+     ORDER BY om.created_at ASC, o.id ASC
+     LIMIT 1`,
   );
   return result.rows[0];
 }
@@ -519,8 +524,8 @@ describe("onboarding save and completion", () => {
       [legacyId, subject, legacyEmail],
     );
     await systemPoolFor(databaseOf(env())).query(
-      `INSERT INTO organizations (id, name, slug, is_shared)
-       VALUES ($1, 'Legacy Workspace', 'legacy-workspace', TRUE)`,
+      `INSERT INTO organizations (id, name, slug)
+       VALUES ($1, 'Legacy Workspace', 'legacy-workspace')`,
       [workspaceId],
     );
     await systemPoolFor(databaseOf(env())).query(
@@ -720,8 +725,8 @@ describe("recoverable setup-name handoff", () => {
       ["10000000-0000-4000-8000-000000009921", subject, email],
     );
     await systemPoolFor(databaseOf(env())).query(
-      `INSERT INTO organizations (id, name, slug, is_shared)
-       VALUES ($1, 'Upgraded Workspace', 'upgraded-slow-path', TRUE)`,
+      `INSERT INTO organizations (id, name, slug)
+       VALUES ($1, 'Upgraded Workspace', 'upgraded-slow-path')`,
       ["20000000-0000-4000-8000-000000009921"],
     );
     await systemPoolFor(databaseOf(env())).query(

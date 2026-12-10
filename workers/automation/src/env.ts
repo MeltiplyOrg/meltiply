@@ -6,6 +6,13 @@ export function recurringCommentsEnabled(env: Pick<AutomationEnv, "RECURRING_COM
   return env.RECURRING_COMMENTS_ENABLED === "true";
 }
 
+// Quotas are enforced only where deployment settings say so (cloud default);
+// selfhost workspaces stay unlimited. Mirrors deploymentSettings() in the
+// API worker; invalid modes are the API worker's boundary error to raise.
+export function entitlementsEnforced(env: Pick<AutomationEnv, "DEPLOYMENT_MODE">): boolean {
+  return env.DEPLOYMENT_MODE?.trim().toLowerCase() === "cloud";
+}
+
 export interface MediaProcessorStub extends Rpc.DurableObjectBranded {
   process(job: NativeProcessorJob): Promise<MediaProcessorRpcOutcome>;
 }

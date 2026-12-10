@@ -23,6 +23,7 @@ const values = {
   SELFHOST_OPERATOR_SECRET: randomBytes(32).toString("hex"),
   PROCESSOR_JOB_TOKEN: randomBytes(32).toString("hex"),
   DEPLOYMENT_MODE: "selfhost",
+  ALLOW_PUBLIC_SIGN_UP: "false",
   RECURRING_COMMENTS_ENABLED: "false",
   PUBLISH_BATCH_CONCURRENCY: "1",
   R2_ACCESS_KEY_ID: randomBytes(16).toString("hex"),

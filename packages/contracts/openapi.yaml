@@ -707,12 +707,13 @@ paths:
     parameters:
       - $ref: "#/components/parameters/WorkspaceIdPath"
     patch:
-      tags: [Workspaces]
+      tags:
+        - Workspaces
       operationId: updateWorkspace
       summary: Rename or re-slug a workspace
       description: |
         Updates workspace display fields. Requires the admin role in the
-        addressed shared Workspace.
+        addressed workspace.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -1020,12 +1021,13 @@ paths:
           $ref: "#/components/responses/RateLimited"
   /installation:
     get:
-      tags: [Installation]
+      tags:
+        - Installation
       operationId: getInstallation
       summary: Read installation settings and Seat usage
       description: |
         Returns the Seat limit, active members, pending invitations, and the
-        shared Workspace. Requires the Workspace Admin role or Installation
+        caller's active Workspace. Requires the Workspace Admin role or Installation
         Ownership.
       responses:
         "200":
@@ -3076,6 +3078,29 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /workspaces:
+    get:
+      tags:
+        - Workspaces
+      operationId: listMyWorkspaces
+      summary: List my workspaces
+      description: |
+        Returns every workspace the caller is a member of, with the caller's
+        role and whether it is their personal workspace, oldest membership
+        first. Select the active workspace for a request with the
+        X-Workspace-ID header set to a listed workspace id; without the header
+        the oldest membership is active.
+      responses:
+        "200":
+          description: Caller's workspaces.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyWorkspaceListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -4059,33 +4084,47 @@ components:
           type: [string, "null"]
     OnboardingProgress:
       type: object
-      additionalProperties: false
-      required: [status, workspace_name, workspace_named, completed_at, step]
       properties:
         status:
           type: string
-          enum: [not_applicable, in_progress, completed]
+          enum:
+            - not_applicable
+            - in_progress
+            - completed
           description: |
             `not_applicable` marks an installation whose Owner predates
             onboarding and is never forced through setup.
-        step:
-          type: string
-          enum: [improvement, ready]
-          description: |
-            Optional screen the Owner reached. Persisted independently of
-            consent, attribution and completion, so a browser restart after
-            either skipping or opting in resumes at the same screen.
         workspace_name:
-          type: [string, "null"]
+          type:
+            - string
+            - "null"
           description: |
-            Canonical shared Workspace name, or null when no Workspace exists
+            Canonical Workspace name, or null when no Workspace exists
             yet. Reflects a rename performed in Settings.
         workspace_named:
           type: boolean
           description: True once the chosen setup name was applied to the Workspace.
         completed_at:
-          type: [string, "null"]
+          type:
+            - string
+            - "null"
           format: date-time
+        step:
+          type: string
+          enum:
+            - improvement
+            - ready
+          description: |
+            Optional screen the Owner reached. Persisted independently of
+            consent, attribution and completion, so a browser restart after
+            either skipping or opting in resumes at the same screen.
+      required:
+        - status
+        - workspace_name
+        - workspace_named
+        - completed_at
+        - step
+      additionalProperties: false
     OnboardingSaveRequest:
       type: object
       additionalProperties: false
@@ -7477,4 +7516,43 @@ components:
         - limits
         - overrides
         - usage
+      additionalProperties: false
+    MyWorkspaceListResponse:
+      type: object
+      properties:
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyWorkspace"
+      required:
+        - workspaces
+      additionalProperties: false
+    MyWorkspace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          $ref: "#/components/schemas/WorkspaceRole"
+        is_personal:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - slug
+        - role
+        - is_personal
+        - created_at
+        - updated_at
       additionalProperties: false

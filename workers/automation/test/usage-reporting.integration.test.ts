@@ -357,8 +357,8 @@ beforeAll(async () => {
   }
   await runSystemTransaction(env, async (client) => {
     await client.query(
-      `INSERT INTO organizations (id, name, slug, is_shared)
-       VALUES ($1, 'Usage Workspace', 'usage-workspace', TRUE)`,
+      `INSERT INTO organizations (id, name, slug)
+       VALUES ($1, 'Usage Workspace', 'usage-workspace')`,
       [organizationId],
     );
   });

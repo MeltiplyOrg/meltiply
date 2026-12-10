@@ -72,9 +72,16 @@ export async function startControl(diagnostics, jobs, queuePolicies, secret, sys
           );
           const account = target.rows[0];
           if (!account) throw new Error("No account exists for that email");
-          const shared = await client.query("SELECT id FROM organizations WHERE is_shared LIMIT 1");
-          const organizationId = shared.rows[0]?.id;
-          if (!organizationId) throw new Error("No shared workspace exists");
+          const ownerWorkspace = await client.query(
+            `SELECT om.org_id AS id
+             FROM org_members om
+             JOIN users u ON u.id = om.user_id
+             WHERE u.installation_owner
+             ORDER BY om.created_at ASC, om.org_id ASC
+             LIMIT 1`,
+          );
+          const organizationId = ownerWorkspace.rows[0]?.id;
+          if (!organizationId) throw new Error("No installation owner workspace exists");
           const previousOwner = await client.query(
             "SELECT id FROM users WHERE installation_owner AND id <> $1 LIMIT 1 FOR UPDATE",
             [account.id],

@@ -7,7 +7,7 @@ import {
   DEVICE_POLL_INTERVAL,
   deviceVerificationUri,
 } from "./device-authorization";
-import { deploymentMode, requiresEmailVerification, type ApiWorkerEnv } from "./env";
+import { deploymentSettings, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { sha256Hex } from "./crypto";
 import { allowedOriginsFor } from "./verifier-cache";
 import { mailSenderConfiguration } from "@meltiply/domain/mail-content";
@@ -20,7 +20,7 @@ let betterAuthCached:
   | {
       baseURL: string | undefined;
       databaseConnectionString: string | undefined;
-      deploymentMode: string;
+      deploymentSettingsKey: string;
       environment: ApiWorkerEnv["ENVIRONMENT"];
       mailBinding: unknown;
       mailFromAddress: string | undefined;
@@ -63,7 +63,8 @@ export async function betterAuthFor(
   const baseURL = env.APP_URL?.trim() || undefined;
   const deviceVerification = deviceVerificationUri(env);
   const origins = `${baseURL ?? ""}\n${env.ALLOWED_ORIGINS?.trim() || ""}`;
-  const mode = deploymentMode(env);
+  const settings = deploymentSettings(env);
+  const deploymentSettingsKey = `${settings.mode}:${settings.openSignUp}:${settings.setupSecretRequired}`;
   const requireEmailVerification = requiresEmailVerification(env);
   const senderAddress = mailSenderConfiguration(env);
   const mailUsable = senderAddress !== undefined && mail.bound;
@@ -82,7 +83,7 @@ export async function betterAuthFor(
     betterAuthCached.baseURL === baseURL &&
     betterAuthCached.origins === origins &&
     betterAuthCached.environment === env.ENVIRONMENT &&
-    betterAuthCached.deploymentMode === mode &&
+    betterAuthCached.deploymentSettingsKey === deploymentSettingsKey &&
     betterAuthCached.requireEmailVerification === requireEmailVerification &&
     betterAuthCached.databaseConnectionString === databaseConnectionString &&
     betterAuthCached.mailBinding === mail.identity &&
@@ -131,7 +132,7 @@ export async function betterAuthFor(
     betterAuthCached = {
       baseURL,
       databaseConnectionString,
-      deploymentMode: mode,
+      deploymentSettingsKey,
       environment: env.ENVIRONMENT,
       mailBinding: mail.identity,
       mailFromAddress: senderAddress?.email,

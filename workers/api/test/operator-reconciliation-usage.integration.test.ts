@@ -54,7 +54,7 @@ async function seedDomain(): Promise<void> {
   await database.query("DELETE FROM organizations WHERE id = $1", [organizationId]);
 
   await database.query(
-    `INSERT INTO organizations (id, name, slug, is_shared) VALUES ($1, 'Ops Usage', 'ops-usage', FALSE)`,
+    `INSERT INTO organizations (id, name, slug) VALUES ($1, 'Ops Usage', 'ops-usage')`,
     [organizationId],
   );
   await database.query(

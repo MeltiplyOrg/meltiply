@@ -41,6 +41,7 @@ const config = z
     SELFHOST_OPERATOR_SECRET: z.string().min(32),
     PROCESSOR_JOB_TOKEN: z.string().min(32),
     DEPLOYMENT_MODE: z.enum(["selfhost"]).optional(),
+    ALLOW_PUBLIC_SIGN_UP: z.enum(["true", "false"]).optional(),
     MAIL_FROM_ADDRESS: optionalEmail,
     SELFHOST_SMTP_URL: optionalUrl,
     SELFHOST_REQUIRE_EMAIL_VERIFICATION: z.enum(["true", "false"]).optional(),
@@ -146,6 +147,7 @@ async function host(request) {
 
 const bindings = {
   DEPLOYMENT_MODE: config.DEPLOYMENT_MODE ?? "selfhost",
+  ...(config.ALLOW_PUBLIC_SIGN_UP ? { ALLOW_PUBLIC_SIGN_UP: config.ALLOW_PUBLIC_SIGN_UP } : {}),
   ENVIRONMENT: "selfhost",
   DATABASE_POOL_MODE: "request",
   VERSION: process.env.VERSION || "selfhost",

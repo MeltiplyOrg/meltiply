@@ -64,7 +64,7 @@ publish such artifacts until their exact-version notices and source obligations 
 
 The repository owner confirmed control of the rights to original Meltiply code and branding, including necessary employer/contractor permissions, and permission to publish under the project license. This is an owner attestation, not an independently verified legal opinion. Third-party material remains under its original terms.
 
-The Gr8r Studio adaptation recorded in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) is used under written permission that includes sublicensing the adapted material under the GNU Affero General Public License. That permission does not name the Elastic License 2.0. Get it extended in writing before releasing under ELv2, or replace the adapted material.
+The Gr8r Studio adaptation recorded in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) is used under written permission that includes sublicensing the adapted material under the GNU Affero General Public License. The repository owner confirms that Gr8r Studio has also allowed it under the Elastic License 2.0.
 
 Continue retaining third-party notices and obtaining the required rights for new contributions. Contributions need the maintainer grant in [contribution licensing](../CONTRIBUTING.md#licensing): without it, ELv2 would not let the maintainers offer a contributor's code in their own hosted service. Contributions received earlier under the AGPL alone do not carry that grant.
 

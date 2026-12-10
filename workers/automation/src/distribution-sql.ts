@@ -243,6 +243,28 @@ export function parkDistributionForRateLimit(distributionId: string, parkSeconds
     .where("status", "in", ["queued", "processing", "scheduled"]);
 }
 
+// Suspension/freeze gate: the distribution is settled as a retryable failure
+// (a user retry after unsuspension re-enters through the API gate) and no
+// provider intent is recorded, so the halt leaves a clear audit trail.
+export function failBlockedDistribution(
+  distributionId: string,
+  failureCode: "publishing_frozen" | "workspace_suspended",
+  message: string,
+) {
+  return typedSql
+    .updateTable("distributions")
+    .set({
+      error_message: message,
+      failure_code: failureCode,
+      failure_retryable: true,
+      next_attempt_at: null,
+      status: "failed",
+      updated_at: sqlNow,
+    })
+    .where("id", "=", distributionId)
+    .where("status", "in", ["queued", "scheduled"]);
+}
+
 export function failUnavailableDistributionMedia(distributionId: string) {
   return typedSql
     .updateTable("distributions")

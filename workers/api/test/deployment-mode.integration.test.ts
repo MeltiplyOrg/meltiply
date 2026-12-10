@@ -43,6 +43,7 @@ const copiedTables = [
   "installation_bootstrap",
   "installation_bootstrap_intent",
   "installation_onboarding",
+  "workspace_entitlements",
 ];
 
 const truncatedTables = [
@@ -57,6 +58,7 @@ const truncatedTables = [
   "installation_bootstrap",
   "installation_bootstrap_intent",
   "installation_onboarding",
+  "workspace_entitlements",
   "usage_reconciliation_state",
   "org_members",
   "organizations",
@@ -403,12 +405,18 @@ describe("cloud deployment mode", () => {
       ["cloud-duplicate@example.test"],
     );
     expect(accountsAfter.rows[0]?.count).toBe("1");
-    const bootstrap = await pool.query<{ workspace_name: string | null }>(
-      "SELECT workspace_name FROM installation_bootstrap WHERE auth_user_id = $1",
+    // Duplicate attempts never write bootstrap state: the genuine first
+    // sign-up kept its name, and the replacement subject has no row at all.
+    const replacementBootstrap = await pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM installation_bootstrap WHERE auth_user_id = $1`,
       [secondBody.user.id],
     );
-    expect(bootstrap.rows[0]?.workspace_name).toBe("Attacker Studio");
-    expect(firstSubject).toBeTypeOf("string");
+    expect(replacementBootstrap.rows[0]?.count).toBe("0");
+    const originalBootstrap = await pool.query<{ workspace_name: string | null }>(
+      "SELECT workspace_name FROM installation_bootstrap WHERE auth_user_id = $1",
+      [firstSubject],
+    );
+    expect(originalBootstrap.rows[0]?.workspace_name).toBe("Original Studio");
   });
 
   async function signUpVerified(

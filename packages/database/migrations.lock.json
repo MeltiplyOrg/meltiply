@@ -36,5 +36,6 @@
   "035_usage_reporting.sql": "026c4432c4f78970db87351223a37bce3f6d65dc983b4feddf0fe0e1686a582e",
   "036_reporting_retention_and_progress.sql": "3ae58ff49304139b208483bd91ecd97aea59040126b36a4a1a6b51d4866ebc21",
   "037_index_hygiene_and_reporting_claim.sql": "051073c71ff10dda39d5507fc6cc9ae8d04320e13ac2410afc7291b47cdc70c5",
-  "038_drop_dormant_billing_columns.sql": "8395c5bbca0f9f2382bb83d0ad9b0a56c939a4a0c00c99c2bf0fd2ebc09737a8"
+  "038_drop_dormant_billing_columns.sql": "8395c5bbca0f9f2382bb83d0ad9b0a56c939a4a0c00c99c2bf0fd2ebc09737a8",
+  "039_workspace_entitlements.sql": "1bd916d661ccaf9a5558ed2e0794b899f2041c8804bacbca4d182f09243c26e8"
 }

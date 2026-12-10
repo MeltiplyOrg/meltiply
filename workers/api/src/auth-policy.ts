@@ -278,18 +278,24 @@ export function authPolicyHandler(
           const existing = email ? await existingAuthUserByEmail(database, email) : null;
           const response = await auth.handler(await withoutWorkspaceName(request));
           if (response.ok) {
-            // An unverified duplicate is replaced by a fresh account (new
-            // subject); only a genuinely new subject earns the bootstrap name.
+            // Only a genuinely new sign-up (no pre-existing account for the
+            // email) earns the bootstrap name. A duplicate attempt — even one
+            // BetterAuth answers by replacing an unverified account — must not
+            // write bootstrap state under the replacement subject.
             const subject = await signedUpSubject(response);
-            if (subject && subject !== existing?.id) {
+            if (subject && existing === null) {
               await recordBootstrap(database, subject, workspaceName);
             }
             return response;
           }
           if (await isDuplicateSignUpResponse(response)) {
             const name = (await clonedStringField(request, "name")) ?? "User";
+            // Echo the request's own (already profile-validated) image, never
+            // the existing account's: a stored image must not become an
+            // account-existence oracle for unauthenticated probers.
+            const image = await clonedStringField(request, "image");
             return Response.json(
-              { token: null, user: freshSignUpUser(email ?? "", name) },
+              { token: null, user: freshSignUpUser(email ?? "", name, image ?? null) },
               { status: 200 },
             );
           }

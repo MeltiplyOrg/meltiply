@@ -155,6 +155,11 @@ function ensureInstallation(
        ON CONFLICT (org_id) DO NOTHING`,
     );
     yield* client.query(
+      `INSERT INTO workspace_entitlements (org_id)
+       SELECT id FROM organizations WHERE is_shared
+       ON CONFLICT (org_id) DO NOTHING`,
+    );
+    yield* client.query(
       `INSERT INTO installation_onboarding (org_id, workspace_name, workspace_named)
        SELECT o.id, $2::text, $2::text IS NOT NULL
        FROM organizations o

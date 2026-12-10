@@ -243,6 +243,11 @@ const cases: ConformanceCase[] = [
   },
   {
     method: "GET",
+    operationId: "getWorkspaceEntitlements",
+    path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001/entitlements",
+  },
+  {
+    method: "GET",
     operationId: "listBrandProfiles",
     path: "/api/v1/brand-profiles",
   },
@@ -892,6 +897,9 @@ function registerWorkspaceContractRoutes(lifecycleApp: Hono<ApiWorkerEnvironment
   );
   lifecycleApp.get("/api/v1/workspaces/:workspaceId/audit", () =>
     workspaceContractResponse("listWorkspaceAudit"),
+  );
+  lifecycleApp.get("/api/v1/workspaces/:workspaceId/entitlements", () =>
+    workspaceContractResponse("getWorkspaceEntitlements"),
   );
 }
 

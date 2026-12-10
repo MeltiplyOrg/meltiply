@@ -47,6 +47,7 @@ import {
   reserveIdempotencyEffect,
 } from "./idempotency";
 import { lockActiveOrganizationEffect } from "./organization-lock";
+import { requireEntitlementAccessEffect, requireStorageCapacityEffect } from "./entitlements";
 import type { Database } from "./bindings";
 
 type Schemas = components["schemas"];
@@ -837,7 +838,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
       );
     },
 
-    createUploadSession(_env, session, input, idempotencyKey, _requestId) {
+    createUploadSession(env, session, input, idempotencyKey, _requestId) {
       return withStorage(
         Effect.gen(function* () {
           const normalized = yield* Effect.try({
@@ -895,6 +896,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                   isoPeriodKey(current),
                   current,
                 );
+                yield* requireEntitlementAccessEffect(client, env, usage.id, "mutation");
                 const replay = yield* reserveIdempotencyEffect(
                   client,
                   usage.id,
@@ -955,6 +957,14 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
                     ),
                   );
                 }
+                yield* requireStorageCapacityEffect(
+                  client,
+                  env,
+                  usage.id,
+                  Number(usage.storage_bytes) +
+                    Number(usage.active_reservation_bytes) +
+                    normalized.fileSize,
+                );
 
                 const assetId = preparedAssetId ?? randomUUID();
                 const sessionId = preparedSessionId ?? randomUUID();

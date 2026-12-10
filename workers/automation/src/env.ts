@@ -23,6 +23,7 @@ export interface AutomationEnv extends Partial<Record<ProviderOriginSetting, str
   REPORTING_POSTHOG_PROJECT_TOKEN?: string;
   DATABASE_POOL_MODE?: "request";
   DEPLOYMENT_CATEGORY?: string;
+  DEPLOYMENT_MODE?: string;
   DB_SYSTEM?: Hyperdrive;
   ENVIRONMENT: string;
   LOG_SAMPLE_RATE?: string;

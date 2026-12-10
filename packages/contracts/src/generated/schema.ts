@@ -2158,6 +2158,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read workspace plan, limits, usage, and moderation status
+         * @description Returns the workspace plan tier, subscription status, effective limits
+         *     (a manual override wins over the base limit), live usage for connected
+         *     accounts, today's publishes and R2 storage, and moderation state.
+         *     Any workspace member may read it. In selfhost mode the limits are
+         *     informational only and never block operations.
+         */
+        get: operations["getWorkspaceEntitlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3978,6 +4009,37 @@ export interface components {
              */
             brand_profile_id: string;
             text: string;
+        };
+        WorkspaceEntitlements: {
+            /** Format: uuid */
+            workspace_id: string;
+            /** @enum {string} */
+            deployment_mode: "selfhost" | "cloud";
+            /** @enum {string} */
+            plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
+            /** @enum {string} */
+            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled";
+            /** @enum {string} */
+            status: "active" | "suspended";
+            publishing_frozen: boolean;
+            /** Format: date-time */
+            suspended_at: string | null;
+            suspension_reason: string | null;
+            limits: {
+                connected_accounts: number;
+                daily_publishes: number;
+                storage_bytes: number;
+            };
+            overrides: {
+                connected_accounts: number | null;
+                daily_publishes: number | null;
+                storage_bytes: number | null;
+            };
+            usage: {
+                connected_accounts: number;
+                daily_publishes_today: number;
+                storage_bytes: number;
+            };
         };
     };
     responses: {
@@ -7580,6 +7642,36 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWorkspaceEntitlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace entitlements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceEntitlements"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

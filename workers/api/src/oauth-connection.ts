@@ -1,13 +1,20 @@
-import { COMMUNITY_LIMITS, DatabaseError } from "@meltiply/domain";
-import type { Platform } from "@meltiply/domain";
+import {
+  COMMUNITY_LIMITS,
+  DatabaseError,
+  defaultWorkspaceEntitlementRecord,
+  type Platform,
+  type WorkspaceEntitlementRecord,
+} from "@meltiply/domain";
 import type { OAuthConnection } from "@meltiply/providers";
 import { Effect } from "effect";
 
 import { CoreApiError } from "./api-errors";
-import type { ApiWorkerEnv } from "./env";
+import { connectedAccountLimitError, entitlementGateError } from "./entitlements";
+import { deploymentMode, type ApiWorkerEnv } from "./env";
 import {
   createPostgresOAuthConnectionRepository,
   type OAuthConnectionRepository,
+  type OAuthConnectionTransaction,
 } from "./repositories/oauth-connection-repository";
 import { tokenCipherFor } from "./token-credentials";
 import type { Database } from "./bindings";
@@ -30,6 +37,46 @@ function expiresAt(value: string | undefined): Date | null {
     throw new TypeError("provider token expiry must be an RFC3339 timestamp");
   }
   return parsed;
+}
+
+type ConnectEntitlements = WorkspaceEntitlementRecord;
+
+// Cloud gate for connecting an account: suspension blocks the attempt, and
+// the connected-account count (excluding the account being connected, so a
+// reconnect never consumes its own slot) must stay under the effective limit.
+// Selfhost never loads entitlements and never blocks.
+function loadConnectEntitlementsEffect(
+  tx: OAuthConnectionTransaction,
+  env: ApiWorkerEnv,
+  organizationId: string,
+): Effect.Effect<ConnectEntitlements | null, CoreApiError | DatabaseError> {
+  return Effect.gen(function* () {
+    if (deploymentMode(env) !== "cloud") return null;
+    const record =
+      (yield* tx.loadEntitlements(organizationId)) ?? defaultWorkspaceEntitlementRecord();
+    const gateError = entitlementGateError(record, "mutation");
+    if (gateError) return yield* Effect.fail(gateError);
+    return record;
+  });
+}
+
+function requireConnectedCapacityEffect(
+  tx: OAuthConnectionTransaction,
+  record: ConnectEntitlements | null,
+  organizationId: string,
+  platform: Platform,
+  platformUserId: string,
+): Effect.Effect<void, CoreApiError | DatabaseError> {
+  if (!record) return Effect.void;
+  return Effect.gen(function* () {
+    const currentConnected = yield* tx.countConnectedPlatformAccounts(
+      organizationId,
+      platform,
+      platformUserId,
+    );
+    const limitError = connectedAccountLimitError(record, currentConnected);
+    if (limitError) return yield* Effect.fail(limitError);
+  });
 }
 
 export function saveOAuthConnectionEffect(
@@ -123,6 +170,8 @@ export function saveOAuthConnectionEffect(
 
         yield* tx.requireActiveBrandProfile(organizationId, owner.brandProfileId);
 
+        const entitlementRecord = yield* loadConnectEntitlementsEffect(tx, env, organizationId);
+
         const existingRow = yield* tx.findPlatformAccount(platform, platformUserId);
         if (existingRow && existingRow.brand_profile_id !== owner.brandProfileId) {
           return yield* Effect.fail(
@@ -161,6 +210,13 @@ export function saveOAuthConnectionEffect(
             }
           }
         }
+        yield* requireConnectedCapacityEffect(
+          tx,
+          entitlementRecord,
+          organizationId,
+          platform,
+          platformUserId,
+        );
 
         const tokenRefreshNextAttemptAt =
           tokenExpiresAt === null

@@ -3049,6 +3049,33 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+  /workspaces/{workspaceId}/entitlements:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    get:
+      tags:
+        - Workspaces
+      operationId: getWorkspaceEntitlements
+      summary: Read workspace plan, limits, usage, and moderation status
+      description: |
+        Returns the workspace plan tier, subscription status, effective limits
+        (a manual override wins over the base limit), live usage for connected
+        accounts, today's publishes and R2 storage, and moderation state.
+        Any workspace member may read it. In selfhost mode the limits are
+        informational only and never block operations.
+      responses:
+        "200":
+          description: Workspace entitlements.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceEntitlements"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
 components:
   securitySchemes:
     bearerAuth:
@@ -7338,3 +7365,116 @@ components:
           type: string
           minLength: 1
           maxLength: 5000
+    WorkspaceEntitlements:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        deployment_mode:
+          type: string
+          enum:
+            - selfhost
+            - cloud
+        plan_tier:
+          type: string
+          enum:
+            - free
+            - trial
+            - pro
+            - team
+            - enterprise
+        subscription_status:
+          type: string
+          enum:
+            - none
+            - trialing
+            - active
+            - past_due
+            - canceled
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        publishing_frozen:
+          type: boolean
+        suspended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        suspension_reason:
+          type:
+            - string
+            - "null"
+        limits:
+          type: object
+          properties:
+            connected_accounts:
+              type: integer
+              minimum: 0
+            daily_publishes:
+              type: integer
+              minimum: 0
+            storage_bytes:
+              type: integer
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+        overrides:
+          type: object
+          properties:
+            connected_accounts:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            daily_publishes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            storage_bytes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+        usage:
+          type: object
+          properties:
+            connected_accounts:
+              type: integer
+              minimum: 0
+            daily_publishes_today:
+              type: integer
+              minimum: 0
+            storage_bytes:
+              type: integer
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes_today
+            - storage_bytes
+          additionalProperties: false
+      required:
+        - workspace_id
+        - deployment_mode
+        - plan_tier
+        - subscription_status
+        - status
+        - publishing_frozen
+        - suspended_at
+        - suspension_reason
+        - limits
+        - overrides
+        - usage
+      additionalProperties: false

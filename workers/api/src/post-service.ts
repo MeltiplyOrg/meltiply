@@ -26,6 +26,7 @@ import {
 } from "./brand-profile-guard";
 import { withTenantTransactionEffect, type EffectTransactionClient } from "./database";
 import type { ApiWorkerEnv } from "./env";
+import { requireDailyPublishCapacityEffect, requireEntitlementAccessEffect } from "./entitlements";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { withTenantIdempotentMutation } from "./idempotent-mutation";
 import { lockOrganizationEffect } from "./organization-lock";
@@ -1393,7 +1394,7 @@ export function createPostApiService(
     },
 
     schedulePost(
-      _env: ApiWorkerEnv,
+      env: ApiWorkerEnv,
       session: SessionClaims,
       postId: string,
       input: SchedulePostInput,
@@ -1413,6 +1414,7 @@ export function createPostApiService(
         (client, organizationId) =>
           Effect.gen(function* () {
             yield* lockOrganizationEffect(client, organizationId);
+            yield* requireEntitlementAccessEffect(client, env, organizationId, "publishing");
             const post = yield* lockPostEffect(client, postId);
             yield* Effect.try({
               try: () => requireMatchingBrandProfile(post, input.brandProfileId),
@@ -1532,6 +1534,13 @@ export function createPostApiService(
             }
             if (created.length > 0) {
               yield* usageGuardEffect(client, organizationId, created.length);
+              yield* requireDailyPublishCapacityEffect(
+                client,
+                env,
+                organizationId,
+                created.length,
+                now,
+              );
             }
             if (input.queueId && actionable.length === 0) {
               return yield* Effect.fail(

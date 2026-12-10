@@ -125,6 +125,27 @@ fixtures:
     members_active: 3
     invitations_pending: 1
     workspace: *workspace
+  workspace_entitlements: &workspace_entitlements
+    workspace_id: 00000000-0000-4000-8000-000000000001
+    deployment_mode: cloud
+    plan_tier: free
+    subscription_status: none
+    status: active
+    publishing_frozen: false
+    suspended_at: null
+    suspension_reason: null
+    limits:
+      connected_accounts: 2
+      daily_publishes: 10
+      storage_bytes: 268435456
+    overrides:
+      connected_accounts: null
+      daily_publishes: null
+      storage_bytes: null
+    usage:
+      connected_accounts: 1
+      daily_publishes_today: 3
+      storage_bytes: 4194304
   onboarding_progress: &onboarding_progress
     status: in_progress
     step: improvement
@@ -972,6 +993,18 @@ operations:
         has_more: false
         limit: 50
         offset: 0
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+  getWorkspaceEntitlements:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body: *workspace_entitlements
     errors:
       - status: 401
         body: *authentication_error

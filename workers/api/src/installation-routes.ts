@@ -1,5 +1,10 @@
 import { Effect } from "effect";
-import { INSTALLATION_SEAT_LIMIT, isoDateTime, isoDateTimeOrNull } from "@meltiply/domain";
+import {
+  effectiveEntitlementLimits,
+  INSTALLATION_SEAT_LIMIT,
+  isoDateTime,
+  isoDateTimeOrNull,
+} from "@meltiply/domain";
 import type { EffectTransactionClient } from "@meltiply/database";
 import type { DatabaseError } from "@meltiply/domain";
 import type { Hono } from "hono";
@@ -14,6 +19,10 @@ import {
   requireWorkspaceAdminEffect,
 } from "./authorization";
 import * as installation from "./contract/installation";
+import { getWorkspaceEntitlements } from "./contract/entitlements";
+import { loadWorkspaceEntitlementOrDefault } from "@meltiply/database/entitlements";
+import { loadEntitlementUsageEffect } from "./entitlements";
+import { deploymentMode } from "./env";
 import { NoContentResult, VerbatimJson } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
 import { listWorkspaceAudit } from "./contract/workspace-audit";
@@ -204,6 +213,50 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
               updated_at: isoDateTime(row.updated_at),
             },
           } satisfies InstallationBody;
+        }),
+      );
+      return body;
+    }),
+  );
+
+  registerQuery(app, getWorkspaceEntitlements, (c, { workspaceId }) =>
+    Effect.gen(function* () {
+      const actor = requireActor(c);
+      if (workspaceId !== actor.workspace.id) {
+        return yield* Effect.fail(
+          new CoreApiError(404, "workspace_not_found", "The workspace was not found."),
+        );
+      }
+      const body = yield* withSystemTransactionEffect((client) =>
+        Effect.gen(function* () {
+          const record = yield* loadWorkspaceEntitlementOrDefault(client, workspaceId);
+          const usage = yield* loadEntitlementUsageEffect(client, workspaceId);
+          const limits = effectiveEntitlementLimits(record);
+          return {
+            deployment_mode: deploymentMode(c.env),
+            limits: {
+              connected_accounts: limits.maxConnectedAccounts,
+              daily_publishes: limits.maxDailyPublishes,
+              storage_bytes: limits.maxStorageBytes,
+            },
+            overrides: {
+              connected_accounts: record.overrides.maxConnectedAccounts,
+              daily_publishes: record.overrides.maxDailyPublishes,
+              storage_bytes: record.overrides.maxStorageBytes,
+            },
+            plan_tier: record.planTier,
+            publishing_frozen: record.publishingFrozen,
+            status: record.status,
+            subscription_status: record.subscriptionStatus,
+            suspended_at: isoDateTimeOrNull(record.suspendedAt),
+            suspension_reason: record.suspensionReason,
+            usage: {
+              connected_accounts: usage.connectedAccounts,
+              daily_publishes_today: usage.dailyPublishes,
+              storage_bytes: usage.storageBytes,
+            },
+            workspace_id: workspaceId,
+          };
         }),
       );
       return body;

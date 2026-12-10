@@ -53,14 +53,14 @@ function randomAuthUserId(): string {
 // sign-up success (token null while verification is pending) but with a
 // throwaway id, so probing an already-registered verified address reveals
 // neither that the account exists nor its real identifier.
-export function freshSignUpUser(email: string, name: string) {
+export function freshSignUpUser(email: string, name: string, image: string | null) {
   const now = new Date().toISOString();
   return {
     createdAt: now,
     email,
     emailVerified: false,
     id: randomAuthUserId(),
-    image: null,
+    image,
     name,
     twoFactorEnabled: false,
     updatedAt: now,

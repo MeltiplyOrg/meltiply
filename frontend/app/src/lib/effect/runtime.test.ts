@@ -70,6 +70,7 @@ const unstubbedShape: ApiClientServiceShape = {
   getReportingPolicy: unstubbed("getReportingPolicy"),
   getUploadSession: unstubbed("getUploadSession"),
   listBrandProfiles: unstubbed("listBrandProfiles"),
+  listMyWorkspaces: unstubbed("listMyWorkspaces"),
   listPlatformCapabilities: unstubbed("listPlatformCapabilities"),
   listPlatforms: unstubbed("listPlatforms"),
   listPosts: unstubbed("listPosts"),

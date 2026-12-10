@@ -128,6 +128,7 @@ export type DiscoverySource = components["schemas"]["DiscoverySource"];
 export type UserProfile = components["schemas"]["UserProfile"];
 export type WorkspaceRole = components["schemas"]["WorkspaceRole"];
 export type WorkspaceMember = components["schemas"]["WorkspaceMember"];
+export type MyWorkspace = components["schemas"]["MyWorkspace"];
 type AuditListResponse = components["schemas"]["AuditListResponse"];
 export type AuditEntry = AuditListResponse["entries"][number];
 export type AuditQueryParams = NonNullable<operations["listWorkspaceAudit"]["parameters"]["query"]>;

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 const state = vi.hoisted(() => ({
   acceptMutate: vi.fn(),
   isSignedIn: false,
+  setWorkspaceId: vi.fn(),
   preview: {
     data: null as {
       email: string;
@@ -33,6 +34,7 @@ vi.mock("@/components/auth/auth-provider", () => ({
   useMeltiplyAuth: () => ({
     isSignedIn: state.isSignedIn,
     refreshSession: vi.fn(),
+    setWorkspaceId: state.setWorkspaceId,
   }),
 }));
 vi.mock("@/hooks/use-session-scope", () => ({
@@ -151,12 +153,16 @@ describe("invitation acceptance route", () => {
       isPending: false,
     };
     state.acceptMutate.mockImplementationOnce(
-      (_token: string, callbacks: { onSuccess: () => Promise<void> }) => {
-        void callbacks.onSuccess();
+      (
+        _token: string,
+        callbacks: { onSuccess: (result: { workspace: { id: string } }) => void },
+      ) => {
+        callbacks.onSuccess({ workspace: { id: "ws-team-1" } });
       },
     );
     const view = renderRoute(`?token=${token}`);
     await screen.findByText("You joined the workspace.");
+    expect(state.setWorkspaceId).toHaveBeenCalledWith("ws-team-1");
 
     state.preview = {
       ...state.preview,

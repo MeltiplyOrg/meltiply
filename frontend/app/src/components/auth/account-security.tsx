@@ -88,7 +88,7 @@ export function AccountSecurity(): React.ReactElement {
     <section aria-label={t("Account security")} className="space-y-5">
       <p className="text-sm text-ink-2">
         {t(
-          "Protect the only account for this installation. Changes to your password or authenticator sign out previous sessions.",
+          "Protect your account. Changes to your password or authenticator sign out previous sessions.",
         )}
       </p>
       {error && <Alert variant="destructive">{error}</Alert>}
@@ -281,7 +281,7 @@ export function AccountSecurity(): React.ReactElement {
             <CenterAlertDialogTitle>{t("Disable two-factor")}</CenterAlertDialogTitle>
             <CenterAlertDialogDescription>
               {t(
-                "Protect the only account for this installation. Changes to your password or authenticator sign out previous sessions.",
+                "Protect your account. Changes to your password or authenticator sign out previous sessions.",
               )}
             </CenterAlertDialogDescription>
           </CenterAlertDialogHeader>

@@ -39,7 +39,7 @@ function InvitationAcceptance(): React.ReactElement {
   const queryClient = useContext(QueryClientContext);
   const [params] = useSearchParamsState();
   const token = params.get("token");
-  const { isSignedIn, refreshSession } = useMeltiplyAuth();
+  const { isSignedIn, refreshSession, setWorkspaceId } = useMeltiplyAuth();
   const scope = useSessionScope();
   const preview = useInvitationPreview(token);
   const accept = useAcceptWorkspaceInvitation(scope);
@@ -67,13 +67,24 @@ function InvitationAcceptance(): React.ReactElement {
           setError(userFacingErrorMessage(cause, language));
         }
       },
-      onSuccess: () => {
+      onSuccess: (result) => {
+        setWorkspaceId(result.workspace.id);
         if (queryClient) clearQueryCacheForCredentialTransition(queryClient);
         setAccepted(true);
         void refreshSession();
       },
     });
-  }, [acceptInvitation, isSignedIn, language, pending, queryClient, refreshSession, t, token]);
+  }, [
+    acceptInvitation,
+    isSignedIn,
+    language,
+    pending,
+    queryClient,
+    refreshSession,
+    setWorkspaceId,
+    t,
+    token,
+  ]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();

@@ -154,6 +154,15 @@ describe("API requests", () => {
     ]);
   });
 
+  it("the workspace list without a workspace header", async () => {
+    answer = () => Response.json({ workspaces: [{ id: "ws-1" }, { id: "ws-2" }] });
+
+    const body = await Effect.runPromise(api.listMyWorkspaces());
+
+    expect(body).toEqual({ workspaces: [{ id: "ws-1" }, { id: "ws-2" }] });
+    expect(requests).toEqual([{ ...anonymous, url: "http://localhost:8787/api/v1/workspaces" }]);
+  });
+
   it("a refused request", async () => {
     answer = () => Response.json({ error: envelope }, { status: 429 });
 

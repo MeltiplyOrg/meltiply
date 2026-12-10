@@ -7,7 +7,7 @@ import pg from "pg";
 import { z } from "zod";
 import { TokenCipher } from "../../packages/secrets/src/index";
 import { LOCAL_ADMIN_URL, LOCAL_SYSTEM_URL } from "../lib/integration-database";
-import { wranglerCompatibilityDate } from "../lib/wrangler-config";
+import { workerBundleModules, workerCompatibilityDate } from "../lib/worker-compatibility";
 
 const bundle = process.env.QUEUE_CAPACITY_BUNDLE;
 if (!bundle)
@@ -91,12 +91,9 @@ async function verifyBatch(concurrency: 1 | 2) {
         workers: [
           {
             name: "queue-capacity",
-            modules: true,
             modulesRoot: dirname(scriptPath),
-            scriptPath,
-            compatibilityDate: wranglerCompatibilityDate(
-              new URL("../../workers/automation/wrangler.test.jsonc", import.meta.url),
-            ),
+            modules: await workerBundleModules(scriptPath),
+            compatibilityDate: workerCompatibilityDate(),
             compatibilityFlags: ["nodejs_compat"],
             bindings: {
               ENVIRONMENT: "test",

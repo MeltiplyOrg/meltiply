@@ -192,18 +192,8 @@ mkdir -p "$fixture/node_modules"
 printf '{"devDependencies":{"alchemy":"2.0.0-beta.88"}}\n' >"$fixture/package.json"
 
 mkdir -p "$fixture/.bin"
-cat >"$fixture/.bin/tofu" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-if [[ "${1:-}" == version && "${2:-}" == -json ]]; then
-  printf '{"terraform_version":"1.12.0"}\n'
-  exit 0
-fi
-exit 0
-EOF
 chmod +x "$fixture/bin/node" "$fixture/bin/bun" "$fixture/bin/docker" \
-  "$fixture/bin/curl" "$fixture/bin/ss" "$fixture/bin/cloudflared" \
-  "$fixture/.bin/tofu"
+  "$fixture/bin/curl" "$fixture/bin/ss" "$fixture/bin/cloudflared"
 
 cat >"$fixture/bin/uname" <<'EOF'
 #!/usr/bin/env bash

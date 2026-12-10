@@ -105,7 +105,7 @@ function validateRenovateSecurityAutomation(config) {
   );
   assert.deepEqual(
     config.enabledManagers,
-    ["bun", "npm", "github-actions", "docker-compose", "terraform"],
+    ["bun", "npm", "github-actions", "docker-compose"],
     "Renovate security coverage must match Dependabot's routine ecosystems",
   );
   assert.equal(config.osvVulnerabilityAlerts, true, "Renovate must use OSV vulnerability data");

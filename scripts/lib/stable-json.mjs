@@ -1,4 +1,4 @@
-export function stableValue(value) {
+function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(

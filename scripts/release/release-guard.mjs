@@ -180,34 +180,6 @@ export async function verifyReleaseCheckout({ repoRoot, runCommand, spec }) {
   return currentSha;
 }
 
-const iacPhaseStates = Object.freeze({
-  active: [true, true, false],
-  "consumers-paused": [false, true, true],
-  "domains-paused": [true, true, true],
-  foundation: [false, false, true],
-});
-
-export function assertIacState(iac, phase, spec) {
-  const expected = iacPhaseStates[phase];
-  if (!expected) throw new TypeError(`unknown IaC release phase: ${phase}`);
-  if (phase === "foundation" && spec.deployment_mode !== "bootstrap") {
-    throw new TypeError("foundation IaC state is valid only for bootstrap releases");
-  }
-  const resources = plainObject(iac.release_resources, "IaC release_resources");
-  const actual = [
-    resources.app_custom_domains_attached,
-    resources.queue_consumers_attached,
-    resources.queue_delivery_paused,
-  ];
-  if (actual.some((value) => typeof value !== "boolean")) {
-    throw new TypeError("IaC release activation outputs must be boolean");
-  }
-  if (actual.some((value, index) => value !== expected[index])) {
-    throw new TypeError(`IaC outputs do not prove the ${phase} release state`);
-  }
-  return phase;
-}
-
 export async function writeEvidence(outDir, filename, value) {
   if (!evidenceFilenamePattern.test(filename)) {
     throw new TypeError("evidence filename is invalid");

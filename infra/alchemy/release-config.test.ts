@@ -18,7 +18,7 @@ test("release environment controls rollout, queue transition, domains, and zone 
   });
 });
 
-test("release environment captures live storage and zone-security values for adoption", () => {
+test("release environment captures storage and zone-security values for the install", () => {
   const config = meltiplyStackConfigFromEnv({
     MELTIPLY_ALLOWED_ORIGINS: "https://example.com, https://app.example.com",
     MELTIPLY_APP_URL: "https://staging.meltiply.com",

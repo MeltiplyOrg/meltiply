@@ -4,8 +4,15 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      wrangler: {
-        configPath: "./wrangler.test.jsonc",
+      main: "src/index.ts",
+      miniflare: {
+        name: "meltiply-automation-test",
+        compatibilityDate: "2026-11-29",
+        compatibilityFlags: ["nodejs_compat"],
+        bindings: {
+          ENVIRONMENT: "test",
+          VERSION: "1.0.0-target.0",
+        },
       },
     }),
   ],

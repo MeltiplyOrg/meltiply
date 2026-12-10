@@ -13,7 +13,7 @@ fail() {
 }
 
 command -v curl >/dev/null 2>&1 ||
-  fail "curl is required to install Bun and OpenTofu"
+  fail "curl is required to install Bun"
 
 node_version="$(node --version 2>/dev/null || true)"
 [[ "$node_version" == "v$required_node" ]] ||

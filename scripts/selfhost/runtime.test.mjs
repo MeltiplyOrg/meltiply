@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
-import { parseJsonc } from "../lib/jsonc.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (path) => readFile(resolve(root, path), "utf8");
@@ -19,21 +18,15 @@ test("the self-host image installs only the pre-releases ADR 0003 excepts", () =
   );
 });
 
-test("the pinned workerd supports every self-hosted compatibility date", async () => {
+test("the pinned workerd supports the self-hosted compatibility date", async () => {
+  const { meltiplyWorkerCompatibility } = await import("../../infra/alchemy/worker-defaults.ts");
   const { version } = lock.packages["node_modules/workerd"];
   const [, year, month, day] = version.match(/^\d+\.(\d{4})(\d{2})(\d{2})\./);
-  for (const path of [
-    "frontend/app/wrangler.jsonc",
-    "workers/api/wrangler.jsonc",
-    "workers/automation/wrangler.jsonc",
-    "workers/state/wrangler.jsonc",
-  ]) {
-    const { compatibility_date: date } = parseJsonc(await read(path), path);
-    assert.ok(
-      date <= `${year}-${month}-${day}`,
-      `${path} needs ${date}; upgrade miniflare in scripts/selfhost/package.json`,
-    );
-  }
+  const date = meltiplyWorkerCompatibility.date;
+  assert.ok(
+    date <= `${year}-${month}-${day}`,
+    `self-hosted workers need ${date}; upgrade miniflare in scripts/selfhost/package.json`,
+  );
 });
 
 test("only the runtime adapter of the self-host image imports Miniflare", async () => {
@@ -45,15 +38,14 @@ test("only the runtime adapter of the self-host image imports Miniflare", async 
   assert.deepEqual(importers, ["scripts/selfhost/runtime.mjs"]);
 });
 
-test("the OAuth connection smoke loads the state bundle Wrangler emits", async () => {
-  const stateConfig = parseJsonc(
-    await read("workers/state/wrangler.jsonc"),
-    "workers/state/wrangler.jsonc",
-  );
-  const expected = `workers/state/dist/${basename(stateConfig.main, ".ts")}.js`;
+test("the OAuth connection smoke loads the state bundle the build emits", async () => {
+  const statePackage = JSON.parse(await read("workers/state/package.json"));
+  const buildEntry = statePackage.scripts.build.match(/(\S+\.ts)/)?.[1];
+  assert.ok(buildEntry, "state build script must name its entry");
+  const expected = `workers/state/dist/${basename(buildEntry, ".ts")}.js`;
   const smoke = await read("scripts/selfhost/oauth-connection-check.ts");
   assert.ok(
-    smoke.includes(`scriptPath: "${expected}"`),
+    smoke.includes(`workerBundleModules("${expected}")`),
     `oauth-connection-check.ts must load ${expected}`,
   );
 });

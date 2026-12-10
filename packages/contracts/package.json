@@ -45,6 +45,7 @@
     "@vitest/coverage-v8": "catalog:",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
+    "miniflare": "5.20261129.0-beta",
     "openapi-typescript": "7.13.0",
     "typescript": "catalog:typescript5",
     "vite-plus": "catalog:",

@@ -70,19 +70,13 @@ Backend secrets belong only in protected Worker configuration, never browser var
 Local mail is simulated in development output; signup success does not prove
 email delivery. Deployed sign-in requires verified email.
 
-Managed releases deploy this Worker through the release CLI, not a separate manual
-frontend deployment. `frontend-bootstrap --step initialize` builds and activates
-the frontend; updates use `frontend-update --step upload` followed by `--step activate`.
-The release renders the reviewed infrastructure Worker name, `API` service target,
-environment, and commit SHA into its private `wrangler/frontend.json`. Vite selects
-that configuration with `CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH` and `CLOUDFLARE_ENV`
-while building the environment's production bundle. Its stable generated config is
-`dist/frontend/wrangler.json`; release packaging rebases it into private
-`wrangler/frontend-built.json` and uploads that flattened config without `--env`.
-Keep both private configs alongside candidate/deployment evidence until domain
-attachment and manifest validation finish. Built assets stay in `dist/client`,
-outside published release evidence. The `API` binding and SPA/Worker-first asset
-routing are preserved.
+Managed releases deploy this Worker through the Alchemy release CLI, not a separate manual
+frontend deployment. The Alchemy stack (`infra/alchemy/frontends.ts`) declares the Worker
+name, the `API` service binding, and the SPA/Worker-first asset routing, and builds the app
+with Vite. Local and standalone builds use the Cloudflare Vite plugin configuration declared
+inline in [`vite.config.ts`](vite.config.ts), which selects the local, staging, or production
+shape from `CLOUDFLARE_ENV`. Built assets stay in `dist/client`. The `API` binding and
+SPA/Worker-first asset routing are the same in both paths.
 
 ## Verification
 
@@ -150,8 +144,9 @@ an explicit `MELTIPLY_E2E_PUSHGATEWAY_URL`; without it, nothing is pushed.
 
 ## Deployment
 
-[wrangler.jsonc](wrangler.jsonc) owns the application's Cloudflare configuration.
-Use the workspace's explicit staging/production upload and deploy scripts: they
-select the same `CLOUDFLARE_ENV` for Vite and Wrangler, keeping the built bundle
-and deployment environment aligned. `APP_URL` is the only public application
-origin; the browser can use its page origin when it is omitted.
+The application's Cloudflare configuration lives in [`vite.config.ts`](vite.config.ts)
+(inline Cloudflare plugin configuration for local and standalone builds) and in the Alchemy
+stack under `infra/alchemy` for deployed environments. Use the workspace's explicit
+staging/production build scripts: they select the same `CLOUDFLARE_ENV` for Vite and the
+plugin configuration, keeping the built bundle and deployment environment aligned. `APP_URL`
+is the only public application origin; the browser can use its page origin when it is omitted.

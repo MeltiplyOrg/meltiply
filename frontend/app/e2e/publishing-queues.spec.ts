@@ -225,7 +225,7 @@ test("configures a Queue, preserves two Posts after reload, and delivers through
   await expect
     .poll(
       async () => {
-        // Wrangler runs no cron locally, so ask the acceptance entry to invoke
+        // The local runtime runs no cron locally, so ask the acceptance entry to invoke
         // the real scheduled dispatcher at wall-clock time. Stored due times are
         // never changed, and repeated ticks exercise the normal idempotent relay.
         if (Date.now() >= firstInstant.getTime()) await tickScheduledDispatcher(request, headers);

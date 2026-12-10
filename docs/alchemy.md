@@ -107,7 +107,7 @@ provisioning.
 ## Assets bucket
 
 The stack declares the private assets bucket as `meltiply-assets-<stage>`.
-It mirrors the Terraform CORS contract for direct browser uploads (`GET` and
+It mirrors the established CORS contract for direct browser uploads (`GET` and
 `PUT`, the six signed-upload headers, `etag` and `x-amz-request-id` exposed,
 and a 3600 second preflight cache). Lifecycle rules abort incomplete multipart
 uploads after 86400 seconds and expire objects below `staging/` after 604800
@@ -134,17 +134,17 @@ while DLQs always remain pullable with `deliveryPaused: false`. Staging and prod
 
 Every DLQ has an `http_pull` consumer with `batchSize: 100`, `retryDelay: 60`, and
 `visibilityTimeoutMs: 300000`. When `attachConsumers` is enabled, every workload queue receives a
-`worker` consumer with the workload's exact Terraform batch, concurrency, retry, wait, retry-delay,
+`worker` consumer with the workload's exact batch, concurrency, retry, wait, retry-delay,
 visibility, and dead-letter-queue settings. The consumer provider is the custom
 `Meltiply.Queues.Consumer` resource in `infra/alchemy/queue-consumer.ts`: it uses the distilled
 Cloudflare queues API so pull consumers and worker `visibilityTimeoutMs` are represented, performs
 idempotent conflict discovery and deletion, and has a local in-memory mode for offline tests.
 For `analytics`, `comments`, and `token-refresh`, visibility must remain greater than the 60000 ms
-provider attempt lease, matching the Terraform precondition.
+provider attempt lease, matching the shared workload precondition.
 
 ## Automation Worker
 
-The stack declares `AutomationWorker` (`workers/automation/src/index.ts`) after the queue
+The stack declares `AutomationWorker` (`workers/automation/src/alchemy.ts`) after the queue
 topology and before optional worker queue consumers. It uses the shared compatibility and
 observability defaults, a 300000 ms CPU limit (`cpuMs` in Alchemy's typed API, `cpu_ms` on the
 Cloudflare wire), and the two cron triggers `0 * * * *` and `0 0 * * *`. Worker names are
@@ -153,7 +153,7 @@ Cloudflare wire), and the two cron triggers `0 * * * *` and `0 0 * * *`. Worker 
 `meltiply-automation-dev-<owner>-<hash8>` name on development stages (matching Cloudflare's
 lowercase alphanumeric/hyphen limit).
 
-Its bindings mirror the release-rendered Wrangler contract:
+Its bindings mirror the release contract:
 
 - `ASSETS` binds the assets bucket for R2 object storage and is omitted in S3 mode.
 - `DB_SYSTEM` binds only the system Hyperdrive configuration.
@@ -196,7 +196,7 @@ collision-free DNS-safe `meltiply-api-dev-<owner>-<hash8>` name on development s
 stages enable workers.dev without preview URLs; staging and production keep workers.dev disabled but
 enable preview URLs, matching the release-rendered API contract.
 
-Its bindings mirror the release-rendered Wrangler contract: `ASSETS` in R2 mode only, both
+Its bindings mirror the release contract: `ASSETS` in R2 mode only, both
 `DB_AUTHENTICATED` and `DB_SYSTEM` Hyperdrive configurations, a restricted `MAIL` sender binding,
 the cross-script `OAUTH_STATE` Durable Object owned by `StateWorker`, and a default-entrypoint
 service binding `AUTOMATION` to `AutomationWorker`. Plain variables include the shared managed
@@ -214,10 +214,11 @@ a direct read elsewhere in `workers/api/src`. The stack must supply every name i
 `ApiPlatformBindings`, so a missing or wrong resource fails `bun run alchemy:type-check`. The Worker
 does not validate bindings at startup; `/api/v1/ready` reports a component that is not available.
 
-`alchemy dev` uses the same entry as the stack. Wrangler release and local development use
-`workers/api/src/index.ts`, which builds the same services from the same binding names. Self-hosting
+`alchemy dev` uses the same entry as the stack. Standalone Worker bundles build through
+`scripts/build-worker.mjs`, which uses the same Alchemy Rolldown pipeline. Self-hosting
 uses the narrow adapter in `scripts/selfhost/api.ts`; the self-host image bundles that adapter with
-Alchemy's Rolldown `WorkerBundle` pipeline. The type check does not cover the Wrangler configuration.
+Alchemy's Rolldown `WorkerBundle` pipeline. Deployed configuration lives in the Alchemy stack
+under `infra/alchemy`; there is no separate Wrangler configuration to drift from it.
 
 ## State Worker
 
@@ -231,8 +232,7 @@ binding name (`OAUTH_STATE`), class name (`OAuthStateCoordinator`), and
 adoption.
 
 `workers/state` tests run through Node unit/storage-invariant tests and the
-Alchemy test harness (`bun run --filter @meltiply/state-worker test`), without
-using `workers/state/wrangler.jsonc`.
+Alchemy test harness (`bun run --filter @meltiply/state-worker test`).
 
 ## Frontends
 
@@ -302,14 +302,17 @@ Use a development stage first. `dev_${USER}` is valid only when `$USER` is
 already lowercase and matches the development stage contract; otherwise pass an
 explicit lowercase stage such as `dev_openbot`.
 
-## Adopting existing staging and production resources
+## First install of staging and production
 
-Moving an existing OpenTofu/Wrangler-owned environment to Alchemy is an
-adoption, not a recreation. [Alchemy adoption cutover](alchemy-adoption.md)
-inventories every staging and production resource, shows how each physical
-name maps to its Alchemy resource, and defines the zero-replacement plan
-gate, no-loss verification, smoke and acceptance steps, Terraform state
-archival, and the rollback plan. The gate is
-`node scripts/release/adoption-plan.mjs --stage <stage>`; a release input
-with `adopt_existing: true` carries the same flag through the protected
-release workflow.
+There is no pre-existing Terraform/Wrangler-owned installation to take
+over: the first Alchemy release creates every staging and production
+resource fresh, under the physical names pinned in `infra/alchemy/`
+(see the resource sections above and the identity tests in
+`infra/alchemy/adoption.test.ts`). A first install is
+an ordinary bootstrap release through the protected flow in
+[Alchemy release and rollback](alchemy-release.md): configure the GitHub
+environment protections and secrets it lists, bootstrap the Alchemy
+state store once per account, then dispatch with
+`deployment_mode: bootstrap` and `adopt_existing` left at its default
+`false`. The reviewed plan creates the resources; rollout, smoke, and
+rollback follow the release document.

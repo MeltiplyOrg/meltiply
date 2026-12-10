@@ -17,7 +17,7 @@ import { processProviderSyncMessage } from "../../workers/automation/src/provide
 import { createQueuePublisherLive } from "../../workers/automation/src/effect/services";
 import { systemPoolFor as automationPoolFor } from "../../workers/automation/src/database";
 import { tokenCipherFor } from "../../workers/api/src/token-credentials";
-import { wranglerCompatibilityDate } from "../lib/wrangler-config";
+import { workerBundleModules, workerCompatibilityDate } from "../lib/worker-compatibility";
 
 const nonce = randomUUID().replaceAll("-", "");
 const organizationId = "20000000-0000-4000-8000-000000000001";
@@ -201,12 +201,10 @@ const runtime = new Miniflare(
     workers: [
       {
         name: "oauth-state-smoke",
-        modules: true,
-        compatibilityDate: wranglerCompatibilityDate(
-          new URL("../../workers/state/wrangler.jsonc", import.meta.url),
-        ),
+        modulesRoot: "workers/state/dist",
+        modules: await workerBundleModules("workers/state/dist/selfhost.js"),
+        compatibilityDate: workerCompatibilityDate(),
         compatibilityFlags: ["nodejs_compat"],
-        scriptPath: "workers/state/dist/selfhost.js",
         durableObjects: { OAUTH_STATE: { className: "OAuthStateCoordinator", useSQLite: true } },
         hyperdrives: {
           DB_AUTHENTICATED:

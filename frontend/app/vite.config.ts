@@ -140,6 +140,55 @@ function alchemyAppUrlPlugin(): Plugin {
   };
 }
 
+function frontendWorkerConfig(localApp: boolean, localApiPort: number) {
+  const selected = process.env.CLOUDFLARE_ENV;
+  const environment = selected === "staging" || selected === "production" ? selected : undefined;
+  return {
+    name: environment === "staging" ? "meltiply-frontend-staging" : "meltiply-frontend",
+    main: "src/worker.ts",
+    workers_dev: environment === "staging",
+    preview_urls: false,
+    compatibility_date: "2026-11-29",
+    assets: {
+      directory: "dist/client",
+      binding: "ASSETS",
+      not_found_handling: "single-page-application" as const,
+      run_worker_first: ["/api", "/api/*", "/health", "/__frontend-telemetry"],
+    },
+    ...(environment === undefined
+      ? {}
+      : { services: [{ binding: "API", service: "meltiply-api" }] }),
+    vars: {
+      ENVIRONMENT: environment ?? "local",
+      VERSION: "1.0.0-target.0",
+      // Local fallback origin for /api/* proxying. A production-mode
+      // build bakes this config for `vp preview`, which serves locally
+      // even though CLOUDFLARE_ENV selected a deployed environment;
+      // the loopback app URL is what marks the build as local. Deployed
+      // environments have a non-loopback URL, omit the var, and route
+      // through the API service binding above. The worker prefers
+      // API_ORIGIN over the binding, matching the old Wrangler config.
+      ...(environment === undefined || localApp
+        ? { API_ORIGIN: `http://127.0.0.1:${localApp ? localApiPort : 8787}` }
+        : {}),
+    },
+    observability: {
+      enabled: true,
+      logs: {
+        enabled: true,
+        head_sampling_rate: 1,
+        invocation_logs: true,
+        persist: true,
+      },
+      traces: {
+        enabled: true,
+        head_sampling_rate: 0.1,
+        persist: true,
+      },
+    },
+  };
+}
+
 export default defineConfig(({ mode, command }) => {
   const uiPreview = mode === "ui-preview";
   const alchemyManaged = process.env.ALCHEMY_CLOUDFLARE_VITE_INJECTED === "1";
@@ -178,15 +227,7 @@ export default defineConfig(({ mode, command }) => {
         cloudflare({
           inspectorPort: 9230,
           viteEnvironment: { name: "frontend" },
-          config: (config) =>
-            localApp
-              ? {
-                  vars: {
-                    ...config.vars,
-                    API_ORIGIN: `http://127.0.0.1:${localApiPort}`,
-                  },
-                }
-              : {},
+          config: () => frontendWorkerConfig(localApp, localApiPort),
         }),
       rootEnvReloadPlugin(),
       canonicalFrontendOriginPlugin(canonical),

@@ -131,7 +131,7 @@ export default {
       },
     },
     {
-      files: ["scripts/selfhost/build.mjs"],
+      files: ["scripts/selfhost/build.mjs", "scripts/build-worker.mjs"],
       rules: {
         "effecttsgo/any-unknown-in-error-context": "off",
         "effecttsgo/unstable-api-usage": "off",

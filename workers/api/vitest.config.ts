@@ -4,8 +4,21 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      wrangler: {
-        configPath: "./wrangler.test.jsonc",
+      main: "src/index.ts",
+      miniflare: {
+        name: "meltiply-api-test",
+        compatibilityDate: "2026-11-29",
+        compatibilityFlags: ["nodejs_compat"],
+        bindings: {
+          ENVIRONMENT: "local",
+          APP_URL: "http://localhost:3000",
+          MAIL_FROM_ADDRESS: "no-reply@meltiply.test",
+          MAIL_FROM_NAME: "Meltiply Test",
+          VERSION: "1.0.0-target.0",
+        },
+        sendEmail: {
+          MAIL: { allowedSenderAddresses: ["no-reply@meltiply.test"] },
+        },
       },
     }),
   ],

@@ -11,8 +11,7 @@
     "build:staging": "bun run notices && tsc -b && CLOUDFLARE_ENV=staging vp build --mode staging",
     "build:production": "bun run notices && tsc -b && CLOUDFLARE_ENV=production vp build --mode production",
     "build:ui-preview": "bun run notices && tsc -b && vp build --mode ui-preview && msw init dist/ui-preview --no-save",
-    "deploy:ui-preview": "wrangler deploy --config wrangler.ui-preview.jsonc",
-    "preview:ui-preview": "wrangler preview --config wrangler.ui-preview.jsonc",
+    "preview:ui-preview": "node ../../scripts/build-worker.mjs src/preview/worker.ts dist/ui-preview-worker && node e2e/preview-server.mjs --bundle dist/ui-preview-worker/worker.js --assets dist/ui-preview --port 4173",
     "start": "vp preview",
     "preview:cloudflare": "bun run build && vp preview",
     "check": "bun run --cwd ../.. --no-install i18n:check && bun run format-check && bun run type-check && bun run lint && bun run test && bun run build:production",
@@ -65,6 +64,7 @@
     "axe-core": "4.12.1",
     "fast-check": "catalog:",
     "jsdom": "31.0.1",
+    "miniflare": "5.20261129.0-beta",
     "msw": "3.0.8",
     "oxc-parser": "^0.154.0",
     "pg": "catalog:",
@@ -73,7 +73,6 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:",
-    "wrangler": "catalog:",
     "yaml": "2.9.0"
   }
 }

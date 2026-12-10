@@ -26,7 +26,6 @@ jobs:
     timeout-minutes: 30
     env:
       CI: "true"
-      WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,12 +41,12 @@ jobs:
       - name: Build isolated UI preview and validate deployment
         run: |
           bun run --filter frontend-app build:ui-preview
-          bun run --cwd frontend/app deploy:ui-preview --dry-run
       - name: Install Chromium
         run: bun run --cwd frontend/app --no-install playwright install --only-shell chromium
       - name: Exercise development and preview startup in Chromium
         run: |
-          bun run --cwd frontend/app --no-install wrangler dev --config wrangler.ui-preview.jsonc --port 4173 > /tmp/ui-preview.log 2>&1 &
+          node scripts/build-worker.mjs frontend/app/src/preview/worker.ts artifacts/ui-preview-worker
+          node frontend/app/e2e/preview-server.mjs --bundle artifacts/ui-preview-worker/worker.js --assets frontend/app/dist/ui-preview --port 4173 > /tmp/ui-preview.log 2>&1 &
           server=$!
           APP_URL=http://127.0.0.1:4174 bun run --cwd frontend/app dev --host 127.0.0.1 --port 4174 > /tmp/ui-development.log 2>&1 &
           development=$!

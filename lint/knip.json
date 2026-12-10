@@ -13,7 +13,6 @@
         "lint/boundaries-plugin.d.mts",
         "lint/codebase-plugin.d.mts",
         "lint/astro-ui-contract.d.mts",
-        "scripts/lib/jsonc.d.mts",
         "scripts/lib/database-roles.d.mts",
         "scripts/ci/lighthouse-preview.mjs",
         "oxlint.audit.config.ts",
@@ -24,19 +23,27 @@
     "frontend/app": {
       "entry": [
         "src/app/globals.css",
+        "src/worker.ts",
         "src/preview/worker.ts",
         "e2e/support/invitation-db.mjs",
         "e2e/support/onboarding-db.mjs"
       ]
     },
     "workers/api": {
-      "entry": ["test-support/alchemy.ts", "test-support/requirements-smoke.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/alchemy.ts",
+        "test-support/alchemy.ts",
+        "test-support/requirements-smoke.ts"
+      ],
       "vitest": {
         "config": ["vitest*.config.ts"]
       }
     },
     "workers/automation": {
       "entry": [
+        "src/index.ts",
+        "src/alchemy.ts",
         "test-support/alchemy.ts",
         "test-support/queue-capacity.ts",
         "processor/smoke/check.mjs",
@@ -48,6 +55,7 @@
       }
     },
     "workers/state": {
+      "entry": ["src/index.ts", "src/selfhost.ts"],
       "vitest": {
         "config": ["vitest*.config.ts"]
       }
@@ -75,13 +83,14 @@
   "ignoreDependencies": [
     "cloudflare",
     "typescript-language-server",
-    "wrangler",
     "@swc/core",
     "@oxlint/plugins",
     "oxlint-plugin-effect"
   ],
-  "ignoreBinaries": ["tofu", "osv-scanner"],
+  "ignoreBinaries": ["osv-scanner"],
   "ignoreIssues": {
-    "packages/database/src/generated/schema.ts": ["types"]
+    "packages/database/src/generated/schema.ts": ["types"],
+    "workers/automation/src/alchemy.ts": ["duplicates"],
+    "workers/automation/src/index.ts": ["duplicates"]
   }
 }

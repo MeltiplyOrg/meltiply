@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
-import { chmod, copyFile, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { closeSync, openSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { ownerBrowserSession } from "../../frontend/app/e2e/selfhost-auth-smoke.mjs";
 import { cacheSmoke } from "../lib/cache-smoke.mjs";
-import { parseJsonc } from "../lib/jsonc.mjs";
+import { workerCompatibilityDate } from "../lib/worker-compatibility.ts";
 import { crash } from "./crash.mjs";
 
 const hexPattern = /^[0-9a-f]+$/u;
@@ -179,28 +179,37 @@ execFileSync(
      const payload = JSON.parse(readFileSync(0, 'utf8'));
      await mkdir('/tmp/cache-proof', {recursive:true});
      await symlink('/app/scripts/selfhost/node_modules', '/tmp/cache-proof/node_modules');
-     await writeFile('/tmp/cache-proof/worker.js', payload.worker);
+     for (const [name, content] of Object.entries(payload.workerFiles)) {
+       if (name.includes('/') || name.includes('\\\\')) throw new Error('unsafe bundle file ' + name);
+       await writeFile('/tmp/cache-proof/' + name, content);
+     }
      await writeFile('/tmp/cache-proof/check.mjs', payload.driver);`,
   ],
   {
     input: JSON.stringify({
-      worker: await readFile("artifacts/cache-provider-worker/requirements-smoke.js", "utf8"),
+      workerFiles: Object.fromEntries(
+        await Promise.all(
+          (await readdir("artifacts/cache-provider-worker"))
+            .filter((name) => name.endsWith(".js"))
+            .map(async (name) => [
+              name,
+              await readFile(`artifacts/cache-provider-worker/${name}`, "utf8"),
+            ]),
+        ),
+      ),
       driver: await readFile("scripts/selfhost/.requirements-cache-check.mjs", "utf8"),
     }),
-    maxBuffer: 1024 * 1024,
+    maxBuffer: 16 * 1024 * 1024,
   },
 );
-const requirementsCompatibilityDate = parseJsonc(
-  await readFile("workers/api/wrangler.test.jsonc", "utf8"),
-  "workers/api/wrangler.test.jsonc",
-).compatibility_date;
+const requirementsCompatibilityDate = workerCompatibilityDate();
 compose(
   "exec",
   "-T",
   "-e",
   `MELTIPLY_WORKER_COMPATIBILITY_DATE=${requirementsCompatibilityDate}`,
   "-e",
-  "REQUIREMENTS_SMOKE_BUNDLE=/tmp/cache-proof/worker.js",
+  "REQUIREMENTS_SMOKE_BUNDLE=/tmp/cache-proof/requirements-smoke.js",
   "-e",
   "REQUIREMENTS_SMOKE_OUTPUT=/tmp/cache-proof/artifacts",
   "runtime",

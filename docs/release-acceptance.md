@@ -257,7 +257,7 @@ from this checklist. Use isolated clones for destructive recovery drills.
 
 ### Managed Cloudflare
 
-- [ ] Follow the [managed runbook](../infra/cloudflare/README.md#release-and-rollback)
+- [ ] Follow the [managed runbook](alchemy-release.md)
       for a fresh installation and an update from the previous deployed revision. Verify
       environment separation, least-privilege credentials, protected inputs/state, real
       resource bindings, TLS, mail, and disabled fixture/operator exposure.

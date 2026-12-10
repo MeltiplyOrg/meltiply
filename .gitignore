@@ -13,7 +13,6 @@
 .alchemy/
 .dev-tunnel/
 .release/
-.terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan

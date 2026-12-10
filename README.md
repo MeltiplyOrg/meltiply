@@ -44,8 +44,8 @@ The seed also includes a pending invitation and sample Audit entries, so Members
 
 ## Deployment targets
 
-Deploy a complete [managed Cloudflare staging or production installation](infra/cloudflare/README.md#release-and-rollback)
-with the operator-run release flow, or run the production-built application and
+Deploy a complete [managed Cloudflare staging or production installation](docs/alchemy-release.md)
+with the operator-run Alchemy release flow, or run the production-built application and
 Workers on your own host with [one Docker Compose file](docs/self-hosting.md).
 The managed target requires your own Cloudflare/Neon accounts and Email Sending
 domain. The self-hosted stack includes PostgreSQL, persistent workerd bindings,
@@ -88,7 +88,7 @@ Bun monorepo. Cloudflare Workers provide the API and asynchronous publishing pip
 - **Coding agents:** [`AGENTS.md`](AGENTS.md) for repository invariants and verification commands.
 - **API work:** [`packages/contracts/README.md`](packages/contracts/README.md) for OpenAPI and generated clients.
 - **UI translations:** [`docs/i18n.md`](docs/i18n.md).
-- **Deployment:** [`infra/cloudflare/README.md`](infra/cloudflare/README.md) for infrastructure ownership and release safety.
+- **Deployment:** [`docs/alchemy.md`](docs/alchemy.md) and [`docs/alchemy-release.md`](docs/alchemy-release.md) for infrastructure ownership and release safety.
 - **Alchemy:** [`docs/alchemy.md`](docs/alchemy.md) for stage names, encrypted state, and offline verification.
 - **Release acceptance:** [MVP checklist](docs/release-acceptance.md) for real-account verification, deployment, upgrade, and recovery before production.
 - **CI:** [CI checks](docs/public-ci.md).

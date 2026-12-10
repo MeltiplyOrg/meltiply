@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import Ajv from "ajv/dist/2020.js";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import YAML from "yaml";
+
+import { workerCompatibilityDate } from "../../../scripts/lib/worker-compatibility.ts";
 
 import { git } from "./contract-source.mjs";
 
@@ -182,42 +183,50 @@ async function releaseSmoke() {
 
 async function healthSmoke() {
   const source = YAML.parse(await readFile("packages/contracts/openapi.yaml", "utf8"));
-  const log = createWriteStream(resolve(output, "worker.log"));
-  const state = await mkdtemp(resolve(tmpdir(), "meltiply-contract-preview-"));
-  const child = spawn(
-    "bunx",
-    [
-      "--no-install",
-      "wrangler",
-      "dev",
-      "--config",
-      "workers/api/wrangler.test.jsonc",
-      "--local",
-      "--ip",
-      "127.0.0.1",
-      "--port",
-      "8798",
-      "--inspector-port",
-      "0",
-      "--persist-to",
-      state,
-      "--show-interactive-dev-session=false",
-      "--var",
-      "VERSION:contract-smoke-app",
-    ],
-    {
-      detached: true,
-      stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-    },
+  const bundleDir = await mkdtemp(resolve(tmpdir(), "meltiply-contract-preview-"));
+  const bundled = spawnSync(
+    process.execPath,
+    ["scripts/build-worker.mjs", "workers/api/src/index.ts", bundleDir],
+    { encoding: "utf8" },
   );
-  child.stdout.pipe(log, { end: false });
-  child.stderr.pipe(log, { end: false });
-  const exited = once(child, "exit");
+  assert.equal(bundled.status, 0, `${bundled.stdout}${bundled.stderr}`);
+  const runtime = new Miniflare(
+    convertV4MiniflareOptions({
+      host: "127.0.0.1",
+      port: 8798,
+      telemetry: { enabled: false },
+      workers: [
+        {
+          name: "meltiply-api-test",
+          modulesRoot: bundleDir,
+          modules: [
+            resolve(bundleDir, "index.js"),
+            ...(await readdir(bundleDir))
+              .filter((file) => file !== "index.js" && file.endsWith(".js"))
+              .sort()
+              .map((file) => resolve(bundleDir, file)),
+          ].map((path) => ({ type: "ESModule", path })),
+          compatibilityDate: workerCompatibilityDate(),
+          compatibilityFlags: ["nodejs_compat"],
+          bindings: {
+            ENVIRONMENT: "local",
+            APP_URL: "http://localhost:3000",
+            MAIL_FROM_ADDRESS: "no-reply@meltiply.test",
+            MAIL_FROM_NAME: "Meltiply Test",
+            VERSION: "contract-smoke-app",
+          },
+          sendEmail: {
+            MAIL: { allowedSenderAddresses: ["no-reply@meltiply.test"] },
+          },
+        },
+      ],
+    }),
+  );
   let response;
   try {
+    await runtime.ready;
     const deadline = Date.now() + 120_000;
-    while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
+    while (Date.now() < deadline) {
       try {
         response = await fetch("http://127.0.0.1:8798/api/v1/health", {
           signal: AbortSignal.timeout(1500),
@@ -227,7 +236,7 @@ async function healthSmoke() {
         await delay(250);
       }
     }
-    assert.ok(response, `Worker failed to start; see ${output}/worker.log`);
+    assert.ok(response, "Worker failed to start");
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.deepEqual(body, {
@@ -246,7 +255,7 @@ async function healthSmoke() {
       sourceCommit: git("rev-parse", "HEAD"),
       contractVersion: source.info.version,
       runtime:
-        "isolated local workerd via Wrangler; production API entry; no authentication or dependencies",
+        "isolated local workerd via Miniflare; production API entry; no authentication or dependencies",
       workflowRun: process.env.GITHUB_RUN_ID
         ? `https://github.com/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
         : null,
@@ -263,16 +272,8 @@ async function healthSmoke() {
       `Health smoke: unauthenticated HTTP 200, contract_version=${body.contract_version}, independent application version=${body.version}; OpenAPI conformance passed.`,
     );
   } finally {
-    if (child.pid && child.exitCode === null && child.signalCode === null) {
-      process.kill(-child.pid, "SIGTERM");
-      await Promise.race([exited, delay(5000)]);
-      if (child.exitCode === null && child.signalCode === null) {
-        process.kill(-child.pid, "SIGKILL");
-        await exited;
-      }
-    }
-    log.end();
-    await rm(state, { force: true, recursive: true });
+    await runtime.dispose();
+    await rm(bundleDir, { force: true, recursive: true });
   }
 }
 

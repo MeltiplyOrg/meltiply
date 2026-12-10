@@ -5,7 +5,6 @@ import path from "node:path";
 import { test } from "node:test";
 
 import {
-  assertIacState,
   assertMutatingIntent,
   loadApprovalMetadata,
   validateApprovalMetadata,
@@ -212,22 +211,6 @@ test("approval loading enforces expected job and reviewed plan", async (context)
     }),
     /one release session/,
   );
-});
-
-test("IaC state transitions are exact and foundation is bootstrap-only", () => {
-  const iac = {
-    release_resources: {
-      app_custom_domains_attached: false,
-      queue_consumers_attached: false,
-      queue_delivery_paused: true,
-    },
-  };
-  assert.equal(assertIacState(iac, "foundation", spec), "foundation");
-  assert.throws(
-    () => assertIacState(iac, "foundation", { ...spec, deployment_mode: "update" }),
-    /valid only for bootstrap/,
-  );
-  assert.throws(() => assertIacState(iac, "active", spec), /do not prove the active release state/);
 });
 
 test("evidence writes atomically with private permissions", async (context) => {

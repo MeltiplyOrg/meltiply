@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { test } from "node:test";
-
-import { parseJsonc } from "../lib/jsonc.mjs";
 
 import {
   KNOWN_QUEUE_WORKLOADS,
@@ -12,31 +8,6 @@ import {
   replayPayload,
   runQueueCommand,
 } from "./queue-ops.mjs";
-
-const repositoryRoot = resolve(import.meta.dirname, "../..");
-
-function terraformWorkloadNames(source) {
-  const marker = "workloads = {";
-  const markerIndex = source.indexOf(marker);
-  assert.notEqual(markerIndex, -1, "Terraform workloads local is missing");
-  const start = markerIndex + marker.length - 1;
-  let depth = 0;
-  let end = -1;
-  for (let index = start; index < source.length; index += 1) {
-    if (source[index] === "{") depth += 1;
-    if (source[index] === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        end = index;
-        break;
-      }
-    }
-  }
-  assert.notEqual(end, -1, "Terraform workloads local is unclosed");
-  return [...source.slice(start + 1, end).matchAll(/^    "([^"]+)" = \{$/gm)]
-    .map((match) => match[1])
-    .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-}
 
 const environment = {
   CLOUDFLARE_ACCOUNT_ID: "account-id",
@@ -87,29 +58,17 @@ function replayOptions(apply = false) {
   ]);
 }
 
-test("Terraform, staging Wrangler, and queue operations share one workload set", async () => {
-  const [terraformSource, wranglerSource] = await Promise.all([
-    readFile(resolve(repositoryRoot, "infra/cloudflare/main.tf"), "utf8"),
-    readFile(resolve(repositoryRoot, "workers/automation/wrangler.jsonc"), "utf8"),
-  ]);
-  const wrangler = parseJsonc(wranglerSource);
-  const producers = wrangler.queues.producers;
-  const knownWorkloads = [...KNOWN_QUEUE_WORKLOADS].sort();
-  const wranglerWorkloads = producers
-    .map(({ queue }) => {
-      const match = /^meltiply-(.+)-staging$/.exec(queue);
-      assert.ok(match, `unexpected staging Queue name: ${queue}`);
-      return match[1];
-    })
-    .sort();
-
+test("queue operations share the Alchemy workload set", async () => {
+  const { workloadBindingNames, workloadNames } =
+    await import("../../workers/automation/src/queue-workloads.ts");
+  const sorted = (values) => [...values].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  assert.deepEqual(sorted(KNOWN_QUEUE_WORKLOADS), sorted(workloadNames));
+  assert.deepEqual(sorted(Object.keys(workloadBindingNames)), sorted(workloadNames));
   assert.equal(
-    new Set(producers.map(({ binding }) => binding)).size,
-    producers.length,
-    "staging Queue bindings must be unique",
+    new Set(Object.values(workloadBindingNames)).size,
+    workloadNames.length,
+    "queue bindings must be unique",
   );
-  assert.deepEqual(terraformWorkloadNames(terraformSource), knownWorkloads);
-  assert.deepEqual(wranglerWorkloads, knownWorkloads);
 });
 
 test("argument parsing keeps replay dry-run by default and requires exact apply confirmation", () => {

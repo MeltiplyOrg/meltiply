@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { S3ObjectStore, S3SigV4Signer } from "../../packages/storage/src/index";
-import { wranglerCompatibilityDate } from "../lib/wrangler-config";
+import { workerCompatibilityDate } from "../lib/worker-compatibility";
 
 const bucket = process.env.S3_CHECK_BUCKET ?? "meltiply-assets";
 const credentials = {
@@ -38,9 +38,7 @@ const runtime = externalEndpoint
         telemetry: { enabled: false },
         workers: [
           {
-            compatibilityDate: wranglerCompatibilityDate(
-              new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
-            ),
+            compatibilityDate: workerCompatibilityDate(),
             compatibilityFlags: [],
             modules: true,
             name: "s3-gateway",

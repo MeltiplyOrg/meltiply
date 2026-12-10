@@ -59,7 +59,7 @@ const securityConfig = {
   rateLimitRequestsPerMinute: 240,
 } satisfies EdgeConfig;
 
-test("edge helpers match the Terraform host, rate-limit, and ownership expressions", () => {
+test("edge helpers match the established host, rate-limit, and ownership expressions", () => {
   expect(hostnameFromAppUrl("https://staging.meltiply.com")).toBe("staging.meltiply.com");
   expect(() => hostnameFromAppUrl("https://staging.meltiply.com/path")).toThrow(
     "without credentials",
@@ -125,7 +125,7 @@ test("operator Access settings reject empty and wildcard email domains", () => {
 });
 
 harness.test.provider(
-  "operator Access plan matches the Terraform application and email-domain-only policy",
+  "operator Access plan matches the established application and email-domain-only policy",
   (stack) =>
     Effect.gen(function* () {
       const plan = yield* planForTest(
@@ -167,7 +167,7 @@ harness.test.provider(
 );
 
 harness.test.provider(
-  "zone owner declares rate-limit and managed-WAF entrypoint rules with Terraform parity",
+  "zone owner declares rate-limit and managed-WAF entrypoint rules with established parity",
   (stack) =>
     Effect.gen(function* () {
       const plan = yield* planForTest(

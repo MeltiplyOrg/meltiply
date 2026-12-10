@@ -14,7 +14,7 @@ import type { AutomationEnv } from "../../workers/automation/src/env";
 import { runRetention } from "../../workers/automation/src/retention";
 import { createProviderMediaResolver } from "../../workers/automation/src/provider-media";
 import { processNativeJob } from "../lib/processor-client";
-import { wranglerCompatibilityDate } from "../lib/wrangler-config";
+import { workerCompatibilityDate } from "../lib/worker-compatibility";
 
 const organizationId = "20000000-0000-4000-8000-000000000001";
 const subject = "auth_user_local_alpha";
@@ -32,9 +32,7 @@ const runtime = new Miniflare(
       {
         name: "pipeline-r2",
         modules: true,
-        compatibilityDate: wranglerCompatibilityDate(
-          new URL("../../workers/api/wrangler.test.jsonc", import.meta.url),
-        ),
+        compatibilityDate: workerCompatibilityDate(),
         compatibilityFlags: [],
         r2Buckets: {
           ASSETS: {

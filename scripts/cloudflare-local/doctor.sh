@@ -80,16 +80,10 @@ expected_alchemy_version() {
 check_alchemy_version() {
   [[ "$(bun run --no-install alchemy --version | tail -n 1 | tr -d '[:space:]')" == "alchemyv$expected_alchemy_version" ]]
 }
-check_opentofu_version() {
-  .bin/tofu version -json |
-    grep -Eq '"terraform_version"[[:space:]]*:[[:space:]]*"1\.12\.0"'
-}
-
 expected_alchemy_version="$(expected_alchemy_version)"
 record fail "Node v24.18.0" check_node_version
 record fail "Bun 1.4.2" check_bun_version
 record fail "Alchemy $expected_alchemy_version" check_alchemy_version
-record fail "OpenTofu 1.12.0" check_opentofu_version
 record fail "Docker daemon reachable" docker info
 record fail "Docker Compose available" docker compose version
 

@@ -391,7 +391,7 @@ operations:
   getSetupStatus:
     success:
       status: 200
-      body: { initialized: false }
+      body: { initialized: false, deploymentMode: selfhost }
     errors:
       - status: 503
         body: *auth_error

@@ -1,15 +1,19 @@
 import { Effect } from "effect";
 import type { JwtIdentity } from "@meltiply/auth";
 import type { EffectTransactionClient } from "@meltiply/database";
-import { isWorkspaceRole, RFC4122_UUID_PATTERN, type DatabaseError } from "@meltiply/domain";
+import { RFC4122_UUID_PATTERN, type DatabaseError } from "@meltiply/domain";
 
 import type { ResolvedActor } from "./actor-types";
 import { Database, type DatabaseBinding } from "./bindings";
 import { CoreApiError } from "./api-errors";
-import { auditActorFrom, recordWorkspaceAuditEffect } from "./audit";
 import { normalizeWorkspaceRole } from "./authorization";
 import { lazyWithSystemTransactionEffect } from "./database-module";
-import { requireSeatCapacityEffect } from "./seats";
+import { deploymentMode, type ApiWorkerEnv } from "./env";
+import {
+  acceptPendingInvitationEffect,
+  bootstrapWorkspaceName,
+  ensureCloudWorkspace,
+} from "./workspace-provisioning";
 
 export type { ResolvedActor } from "./actor-types";
 
@@ -27,16 +31,6 @@ interface WorkspaceRow extends Record<string, unknown> {
   name: string;
   role: string;
   slug: string;
-}
-
-interface InvitationRow extends Record<string, unknown> {
-  accepted_at: Date | string | null;
-  email: string;
-  expires_at: Date | string;
-  id: string;
-  org_id: string;
-  revoked_at: Date | string | null;
-  role: string;
 }
 
 function verifiedIdentity(identity: JwtIdentity) {
@@ -109,35 +103,6 @@ function ensureInternalUser(
   });
 }
 
-function bootstrapWorkspaceName(
-  client: EffectTransactionClient,
-  user: InternalUserRow,
-): Effect.Effect<string | null, DatabaseError> {
-  return Effect.gen(function* () {
-    const recorded = yield* client.query<{ workspace_name: string | null }>(
-      `SELECT workspace_name FROM installation_bootstrap WHERE auth_user_id = $1`,
-      [user.auth_user_id],
-    );
-    if (recorded.rows.length > 0) return recorded.rows[0]?.workspace_name ?? null;
-    const recovered = yield* client.query<{ workspace_name: string | null }>(
-      `UPDATE installation_bootstrap_intent
-       SET auth_user_id = $2
-       WHERE lower(email) = lower($1) AND auth_user_id IS NULL
-       RETURNING workspace_name`,
-      [user.email, user.auth_user_id],
-    );
-    const intent = recovered.rows[0];
-    if (!intent) return null;
-    yield* client.query(
-      `INSERT INTO installation_bootstrap (auth_user_id, workspace_name)
-       VALUES ($1, $2)
-       ON CONFLICT (auth_user_id) DO NOTHING`,
-      [user.auth_user_id, intent.workspace_name],
-    );
-    return intent.workspace_name;
-  });
-}
-
 function ensureInstallation(
   client: EffectTransactionClient,
   user: InternalUserRow,
@@ -207,68 +172,11 @@ function ensureInstallation(
   });
 }
 
-function acceptPendingInvitationEffect(
-  client: EffectTransactionClient,
-  user: InternalUserRow,
-  requestId: string,
-): Effect.Effect<boolean, CoreApiError | DatabaseError> {
-  return Effect.gen(function* () {
-    const pending = yield* client.query<InvitationRow>(
-      `SELECT id, org_id, email, role, expires_at, accepted_at, revoked_at
-       FROM workspace_invitations
-       WHERE lower(email) = lower($1)
-         AND accepted_at IS NULL
-         AND revoked_at IS NULL
-         AND expires_at > now()
-       ORDER BY created_at, id
-       LIMIT 1
-       FOR UPDATE`,
-      [user.email],
-    );
-    const invitation = pending.rows[0];
-    if (!invitation) return false;
-    if (!isWorkspaceRole(invitation.role)) {
-      return yield* Effect.fail(
-        new CoreApiError(409, "invalid_state", "The invitation carries an unsupported role."),
-      );
-    }
-    yield* client.query("SELECT id FROM organizations WHERE id = $1 FOR UPDATE", [
-      invitation.org_id,
-    ]);
-    yield* requireSeatCapacityEffect(client, invitation.org_id);
-    const membership = yield* client.query<{ role: string }>(
-      `INSERT INTO org_members (org_id, user_id, role)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (org_id, user_id) DO NOTHING
-       RETURNING role`,
-      [invitation.org_id, user.id, invitation.role],
-    );
-    yield* client.query(
-      `UPDATE workspace_invitations
-       SET accepted_at = now(), updated_at = now()
-       WHERE id = $1 AND accepted_at IS NULL`,
-      [invitation.id],
-    );
-    yield* recordWorkspaceAuditEffect(client, {
-      action: "invitation.accepted",
-      actor: auditActorFrom(user),
-      after: {
-        email: invitation.email,
-        role: membership.rows[0]?.role ?? invitation.role,
-      },
-      orgId: invitation.org_id,
-      requestId,
-      targetId: invitation.id,
-      targetType: "invitation",
-    });
-    return true;
-  });
-}
-
 function resolveWorkspace(
   client: EffectTransactionClient,
   userId: string,
   requestedWorkspaceId: string | undefined,
+  cloud: boolean,
 ): Effect.Effect<WorkspaceRow | null, DatabaseError> {
   return client
     .query<WorkspaceRow>(
@@ -276,18 +184,30 @@ function resolveWorkspace(
        FROM org_members om
        JOIN organizations o ON o.id = om.org_id
        WHERE om.user_id = $1
-         AND o.is_shared
+         AND (o.is_shared OR $3::boolean)
          AND ($2::uuid IS NULL OR o.id = $2)
+       ORDER BY (CASE WHEN $3::boolean THEN o.slug = $4::text ELSE FALSE END) DESC,
+                 om.created_at ASC, o.id ASC
        LIMIT 1`,
-      [userId, requestedWorkspaceId ?? null],
+      [
+        userId,
+        requestedWorkspaceId ?? null,
+        cloud,
+        cloud ? `workspace-${userId.replaceAll("-", "")}` : null,
+      ],
     )
     .pipe(Effect.map((result) => result.rows[0] ?? null));
 }
 
-function resolvedActor(user: InternalUserRow, workspace: WorkspaceRow): ResolvedActor {
+function resolvedActor(
+  user: InternalUserRow,
+  workspace: WorkspaceRow,
+  cloud: boolean,
+): ResolvedActor {
   const role = user.installation_owner ? "admin" : normalizeWorkspaceRole(workspace.role);
   return {
     authUserId: user.auth_user_id,
+    ...(cloud ? { deploymentMode: "cloud" as const } : {}),
     claims: {
       organizationId: workspace.id,
       organizationRole: role,
@@ -308,8 +228,15 @@ export async function resolveActor(
   identity: JwtIdentity,
   request: Request,
   requestId: string,
+  env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">,
 ): Promise<ResolvedActor> {
+  const cloud = deploymentMode(env) === "cloud";
   const verified = verifiedIdentity(identity);
+  // Cloud requires an explicit verified flag on the caller-supplied identity;
+  // the lenient normalization above only drives selfhost invitation acceptance.
+  if (cloud && identity.emailVerified !== true) {
+    throw new CoreApiError(403, "email_verification_required", "Verify your email to continue.");
+  }
 
   const requested = request.headers.get("x-workspace-id")?.trim();
   if (requested && !RFC4122_UUID_PATTERN.test(requested)) {
@@ -321,82 +248,149 @@ export async function resolveActor(
   }
 
   return Effect.runPromise(
-    lazyWithSystemTransactionEffect((client) =>
-      Effect.gen(function* () {
-        const existing = yield* client.query<
-          InternalUserRow & {
-            workspace_id: string;
-            workspace_name: string;
-            workspace_slug: string;
-            workspace_role: string;
-          }
-        >(
-          `SELECT u.id, u.auth_user_id, u.email, u.display_name,
-                  u.installation_owner, u.suspended_at,
-                  o.id AS workspace_id, o.name AS workspace_name,
-                  o.slug AS workspace_slug, membership.role AS workspace_role
-           FROM users u
-           JOIN org_members membership ON membership.user_id = u.id
-           JOIN organizations o ON o.id = membership.org_id AND o.is_shared
-           WHERE u.auth_user_id = $1 AND u.email = $2
-             AND u.display_name IS NOT DISTINCT FROM $3::text
-             AND ($4::uuid IS NULL OR o.id = $4)
-             AND (NOT u.installation_owner OR membership.role = 'admin')
-           LIMIT 1`,
-          [verified.authUserId, verified.email, verified.name?.trim() || null, requested || null],
+    resolveActorInTransaction(verified, requested || undefined, requestId, cloud).pipe(
+      Effect.provideService(Database, database),
+    ),
+  );
+}
+
+function existingMembershipActor(
+  client: EffectTransactionClient,
+  verified: ReturnType<typeof verifiedIdentity>,
+  requested: string | undefined,
+  cloud: boolean,
+): Effect.Effect<ResolvedActor | null, CoreApiError | DatabaseError> {
+  return Effect.gen(function* () {
+    const existing = yield* client.query<
+      InternalUserRow & {
+        workspace_id: string;
+        workspace_name: string;
+        workspace_slug: string;
+        workspace_role: string;
+      }
+    >(
+      `SELECT u.id, u.auth_user_id, u.email, u.display_name,
+                u.installation_owner, u.suspended_at,
+                o.id AS workspace_id, o.name AS workspace_name,
+                o.slug AS workspace_slug, membership.role AS workspace_role
+         FROM users u
+         JOIN org_members membership ON membership.user_id = u.id
+         JOIN organizations o ON o.id = membership.org_id AND (o.is_shared OR $5::boolean)
+         WHERE u.auth_user_id = $1 AND u.email = $2
+           AND u.display_name IS NOT DISTINCT FROM $3::text
+           AND ($4::uuid IS NULL OR o.id = $4)
+           AND (NOT u.installation_owner OR membership.role = 'admin')
+         ORDER BY (CASE WHEN $5::boolean THEN o.slug = 'workspace-' || replace(u.id::text, '-', '') ELSE FALSE END) DESC,
+                 membership.created_at ASC, o.id ASC
+         LIMIT 1`,
+      [
+        verified.authUserId,
+        verified.email,
+        verified.name?.trim() || null,
+        requested ?? null,
+        cloud,
+      ],
+    );
+    const current = existing.rows[0];
+    if (current) {
+      if (current.suspended_at !== null) {
+        return yield* Effect.fail(
+          new CoreApiError(403, "account_suspended", "This account is suspended."),
         );
-        const current = existing.rows[0];
-        if (current) {
-          if (current.suspended_at !== null) {
-            return yield* Effect.fail(
-              new CoreApiError(403, "account_suspended", "This account is suspended."),
-            );
-          }
-          return resolvedActor(current, {
-            id: current.workspace_id,
-            name: current.workspace_name,
-            slug: current.workspace_slug,
-            role: current.workspace_role,
-          });
+      }
+      return resolvedActor(
+        current,
+        {
+          id: current.workspace_id,
+          name: current.workspace_name,
+          slug: current.workspace_slug,
+          role: current.workspace_role,
+        },
+        cloud,
+      );
+    }
+    return null;
+  });
+}
+
+// Auto-accepting an invitation during provisioning must never roll back the
+// personal workspace it rides along with: a seat-capacity or invalid-state
+// refusal leaves the invitation pending for the explicit accept endpoint,
+// which surfaces the same error on its own. Database failures still fail.
+function acceptPendingInvitationBestEffort(
+  client: EffectTransactionClient,
+  user: InternalUserRow,
+  requestId: string,
+): Effect.Effect<void, CoreApiError | DatabaseError> {
+  return acceptPendingInvitationEffect(client, user, requestId).pipe(
+    Effect.catch((error: CoreApiError | DatabaseError) =>
+      error instanceof CoreApiError &&
+      (error.code === "seat_limit_reached" || error.code === "invalid_state")
+        ? Effect.void
+        : Effect.fail(error),
+    ),
+    Effect.asVoid,
+  );
+}
+
+function resolveActorInTransaction(
+  verified: ReturnType<typeof verifiedIdentity>,
+  requested: string | undefined,
+  requestId: string,
+  cloud: boolean,
+) {
+  return lazyWithSystemTransactionEffect((client) =>
+    Effect.gen(function* () {
+      const current = yield* existingMembershipActor(client, verified, requested, cloud);
+      if (current) return current;
+      const user = yield* ensureInternalUser(client, verified);
+      if (user.suspended_at !== null) {
+        return yield* Effect.fail(
+          new CoreApiError(403, "account_suspended", "This account is suspended."),
+        );
+      }
+      if (cloud) {
+        yield* ensureCloudWorkspace(client, user);
+        if (verified.emailVerified) {
+          yield* acceptPendingInvitationBestEffort(client, user, requestId);
         }
-        const user = yield* ensureInternalUser(client, verified);
-        if (user.suspended_at !== null) {
-          return yield* Effect.fail(
-            new CoreApiError(403, "account_suspended", "This account is suspended."),
-          );
-        }
+      } else {
         yield* ensureInstallation(client, user);
-        let workspace = yield* resolveWorkspace(client, user.id, requested || undefined);
-        if (!workspace && verified.emailVerified) {
+      }
+      let workspace = yield* resolveWorkspace(client, user.id, requested || undefined, cloud);
+      if (!workspace && verified.emailVerified) {
+        if (cloud) {
+          yield* acceptPendingInvitationBestEffort(client, user, requestId);
+        } else {
           yield* acceptPendingInvitationEffect(client, user, requestId);
-          workspace = yield* resolveWorkspace(client, user.id, requested || undefined);
         }
-        const owner = yield* client.query<{ installation_owner: boolean }>(
-          "SELECT installation_owner FROM users WHERE id = $1",
-          [user.id],
+        workspace = yield* resolveWorkspace(client, user.id, requested || undefined, cloud);
+      }
+      const owner = yield* client.query<{ installation_owner: boolean }>(
+        "SELECT installation_owner FROM users WHERE id = $1",
+        [user.id],
+      );
+      const isInstallationOwner = owner.rows[0]?.installation_owner === true;
+      if (!workspace) {
+        return yield* Effect.fail(
+          new CoreApiError(
+            403,
+            requested ? "workspace_forbidden" : "workspace_membership_required",
+            requested
+              ? "The selected workspace is not accessible to this account."
+              : "A Workspace membership is required.",
+          ),
         );
-        const isInstallationOwner = owner.rows[0]?.installation_owner === true;
-        if (!workspace) {
-          return yield* Effect.fail(
-            new CoreApiError(
-              403,
-              requested ? "workspace_forbidden" : "workspace_membership_required",
-              requested
-                ? "The selected workspace is not accessible to this account."
-                : "A Workspace membership is required.",
-            ),
-          );
-        }
-        const resolvedRole = normalizeWorkspaceRole(workspace.role);
-        if (isInstallationOwner && resolvedRole !== "admin") {
-          yield* client.query(
-            `UPDATE org_members SET role = 'admin', updated_at = now()
-             WHERE org_id = $1 AND user_id = $2`,
-            [workspace.id, user.id],
-          );
-        }
-        return resolvedActor({ ...user, installation_owner: isInstallationOwner }, workspace);
-      }),
-    ).pipe(Effect.provideService(Database, database)),
+      }
+      const resolvedRole = normalizeWorkspaceRole(workspace.role);
+      if (isInstallationOwner && resolvedRole !== "admin") {
+        yield* client.query(
+          `UPDATE org_members SET role = 'admin', updated_at = now()
+           WHERE org_id = $1 AND user_id = $2`,
+          [workspace.id, user.id],
+        );
+      }
+      return resolvedActor({ ...user, installation_owner: isInstallationOwner }, workspace, cloud);
+    }),
   );
 }

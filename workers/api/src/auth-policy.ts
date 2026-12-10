@@ -4,13 +4,18 @@ import { CoreApiError } from "./api-errors";
 import { sha256Hex } from "./crypto";
 import { lazySystemPoolFor, lazyWithSystemTransactionEffect } from "./database-module";
 import {
+  existingAuthUserByEmail,
+  freshSignUpUser,
+  isDuplicateSignUpResponse,
+} from "./auth-signup-duplicate";
+import {
   deviceCodeRequest,
   deviceDecisionRequest,
   deviceTokenRequest,
   deviceVerificationRequest,
   noStore,
 } from "./device-authorization";
-import { requiresEmailVerification, type ApiWorkerEnv } from "./env";
+import { deploymentMode, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { Database, type DatabaseBinding } from "./bindings";
 import { clonedJsonRecord, clonedStringField } from "./request-json";
 import { workspaceName } from "./contract/fields";
@@ -62,6 +67,34 @@ async function withBootstrapLock<T>(
         .pipe(Effect.flatMap(() => Effect.promise(operation))),
     ).pipe(Effect.provideService(Database, database)),
   );
+}
+
+async function invitationTokenGateResponse(
+  database: DatabaseBinding,
+  request: Request,
+  token: string,
+): Promise<Response | null> {
+  const invitation = await pendingInvitationEmail(database, token);
+  if (!invitation) {
+    return Response.json(
+      {
+        code: "INVITATION_INVALID",
+        message: "The invitation is invalid, expired, or already used.",
+      },
+      { status: 403 },
+    );
+  }
+  const email = await requestEmail(request);
+  if (!email || email !== invitation.email.toLowerCase()) {
+    return Response.json(
+      {
+        code: "INVITATION_EMAIL_MISMATCH",
+        message: "This invitation was issued to a different email address.",
+      },
+      { status: 403 },
+    );
+  }
+  return null;
 }
 
 function invitationRequiredResponse(): Response {
@@ -214,8 +247,9 @@ export function authPolicyHandler(
     handler: async (request) => {
       const path = new URL(request.url).pathname;
       if (path === "/api/auth/setup-status" && request.method === "GET") {
+        const mode = deploymentMode(env);
         const initialized = await installationInitialized(database);
-        if (!initialized && (env.AUTH_SETUP_SECRET?.length ?? 0) < 32) {
+        if (mode === "selfhost" && !initialized && (env.AUTH_SETUP_SECRET?.length ?? 0) < 32) {
           return Response.json(
             {
               message:
@@ -224,32 +258,48 @@ export function authPolicyHandler(
             { status: 503, headers: { "Cache-Control": "no-store" } },
           );
         }
-        return Response.json({ initialized }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json(
+          { deploymentMode: mode, initialized },
+          { headers: { "Cache-Control": "no-store" } },
+        );
       }
       if (path === "/api/auth/sign-up/email" && request.method === "POST") {
+        if (deploymentMode(env) === "cloud") {
+          const token = request.headers.get("X-Invitation-Token")?.trim() ?? "";
+          if (token) {
+            const gate = await invitationTokenGateResponse(database, request, token);
+            if (gate) return gate;
+          }
+          const workspaceName = await signUpWorkspaceName(request);
+          if (workspaceName instanceof Response) return workspaceName;
+          const invalidProfile = await profileValidationResponse(request);
+          if (invalidProfile) return invalidProfile;
+          const email = await requestEmail(request);
+          const existing = email ? await existingAuthUserByEmail(database, email) : null;
+          const response = await auth.handler(await withoutWorkspaceName(request));
+          if (response.ok) {
+            // An unverified duplicate is replaced by a fresh account (new
+            // subject); only a genuinely new subject earns the bootstrap name.
+            const subject = await signedUpSubject(response);
+            if (subject && subject !== existing?.id) {
+              await recordBootstrap(database, subject, workspaceName);
+            }
+            return response;
+          }
+          if (await isDuplicateSignUpResponse(response)) {
+            const name = (await clonedStringField(request, "name")) ?? "User";
+            return Response.json(
+              { token: null, user: freshSignUpUser(email ?? "", name) },
+              { status: 200 },
+            );
+          }
+          return response;
+        }
         if (await installationInitialized(database)) {
           const token = request.headers.get("X-Invitation-Token")?.trim() ?? "";
           if (!token) return invitationRequiredResponse();
-          const invitation = await pendingInvitationEmail(database, token);
-          if (!invitation) {
-            return Response.json(
-              {
-                code: "INVITATION_INVALID",
-                message: "The invitation is invalid, expired, or already used.",
-              },
-              { status: 403 },
-            );
-          }
-          const email = await requestEmail(request);
-          if (!email || email !== invitation.email.toLowerCase()) {
-            return Response.json(
-              {
-                code: "INVITATION_EMAIL_MISMATCH",
-                message: "This invitation was issued to a different email address.",
-              },
-              { status: 403 },
-            );
-          }
+          const gate = await invitationTokenGateResponse(database, request, token);
+          if (gate) return gate;
         } else {
           return withBootstrapLock(database, async () => {
             if (await installationInitialized(database)) return invitationRequiredResponse();

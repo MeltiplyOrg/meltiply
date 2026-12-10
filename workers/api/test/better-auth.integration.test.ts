@@ -659,7 +659,7 @@ describe("bootstrap and invite-only sign-up", () => {
     );
 
     const status = await auth.handler(new Request(`${baseURL}/api/auth/setup-status`));
-    expect(await status.json()).toEqual({ initialized: true });
+    expect(await status.json()).toEqual({ deploymentMode: "selfhost", initialized: true });
 
     const closed = await authPost(auth, "/api/auth/sign-up/email", {
       ...body,

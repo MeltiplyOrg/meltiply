@@ -61,6 +61,16 @@ test("release environment rejects malformed install values", () => {
   ).toThrow("MELTIPLY_RATE_LIMIT_REQUESTS_PER_MINUTE");
 });
 
+test("release environment carries the deployment mode and rejects malformed values", () => {
+  expect(meltiplyStackConfigFromEnv({}).api.deploymentMode).toBe("selfhost");
+  expect(
+    meltiplyStackConfigFromEnv({ MELTIPLY_DEPLOYMENT_MODE: "cloud" }).api.deploymentMode,
+  ).toBe("cloud");
+  expect(() => meltiplyStackConfigFromEnv({ MELTIPLY_DEPLOYMENT_MODE: "saas" })).toThrow(
+    "MELTIPLY_DEPLOYMENT_MODE must be selfhost or cloud",
+  );
+});
+
 test("release environment defaults inherit the stack and rejects malformed values", () => {
   const defaults = meltiplyStackConfigFromEnv({});
   expect(defaults.api.rolloutTraffic).toBeUndefined();

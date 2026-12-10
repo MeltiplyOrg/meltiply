@@ -47,6 +47,7 @@ services:
     stop_grace_period: 11m
     env_file: ${SELFHOST_ENV_FILE:-.env.selfhost}
     environment:
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-selfhost}
       SELFHOST_DATA: /data
       APP_URL: ${APP_URL:?Configure APP_URL in .env.selfhost}
     depends_on:

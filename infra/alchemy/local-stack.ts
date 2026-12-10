@@ -13,6 +13,7 @@ const forwardedNames = [
   "BETTER_AUTH_JWKS_URL",
   "DATABASE_POOL_MODE",
   "DEPLOYMENT_CATEGORY",
+  "DEPLOYMENT_MODE",
   "FACEBOOK_CLIENT_ID",
   "FACEBOOK_CLIENT_SECRET",
   "FACEBOOK_LIVE_ACCEPTED",
@@ -154,9 +155,14 @@ export function localStackConfig(
     throw new TypeError("acceptance runs require MELTIPLY_DEV_CONTAINERS=true");
   }
 
+  const declaredMode = value(env, "DEPLOYMENT_MODE");
+  if (declaredMode !== undefined && declaredMode !== "selfhost" && declaredMode !== "cloud") {
+    throw new TypeError('DEPLOYMENT_MODE must be "selfhost" or "cloud"');
+  }
   const runtime = {
     ...defaultMeltiplyStackConfig.api,
     ...storage.runtime,
+    ...(declaredMode === undefined ? {} : { deploymentMode: declaredMode }),
     appUrl,
     version,
     mailFromAddress: value(env, "MAIL_FROM_ADDRESS") ?? "no-reply@meltiply.local",

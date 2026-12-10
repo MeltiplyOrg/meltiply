@@ -40,6 +40,7 @@ const config = z
     TOKEN_ENCRYPTION_KEY: z.string().min(32),
     SELFHOST_OPERATOR_SECRET: z.string().min(32),
     PROCESSOR_JOB_TOKEN: z.string().min(32),
+    DEPLOYMENT_MODE: z.enum(["selfhost"]).optional(),
     MAIL_FROM_ADDRESS: optionalEmail,
     SELFHOST_SMTP_URL: optionalUrl,
     SELFHOST_REQUIRE_EMAIL_VERIFICATION: z.enum(["true", "false"]).optional(),
@@ -144,6 +145,7 @@ async function host(request) {
 }
 
 const bindings = {
+  DEPLOYMENT_MODE: config.DEPLOYMENT_MODE ?? "selfhost",
   ENVIRONMENT: "selfhost",
   DATABASE_POOL_MODE: "request",
   VERSION: process.env.VERSION || "selfhost",

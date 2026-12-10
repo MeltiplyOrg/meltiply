@@ -44,6 +44,7 @@ export function localDevServer(local: LocalWorkerRuntime | undefined) {
 
 export type ManagedWorkerRuntimeConfig = {
   readonly local?: LocalWorkerRuntime;
+  readonly deploymentMode?: "cloud" | "selfhost";
   readonly appUrl: string;
   readonly version: string;
   readonly mailFromAddress: string;
@@ -90,6 +91,13 @@ const providerClientIdRequirements = [
 ] as const;
 
 function assertManagedWorkerRuntimeConfig(config: ManagedWorkerRuntimeConfig, workerLabel: string) {
+  if (
+    config.deploymentMode !== undefined &&
+    config.deploymentMode !== "selfhost" &&
+    config.deploymentMode !== "cloud"
+  ) {
+    throw new TypeError('DEPLOYMENT_MODE must be "selfhost" or "cloud"');
+  }
   if (config.providerAcceptance.instagramEngagement && !config.providerAcceptance.instagram) {
     throw new TypeError("INSTAGRAM_ENGAGEMENT_LIVE_ACCEPTED requires INSTAGRAM_LIVE_ACCEPTED");
   }
@@ -308,6 +316,7 @@ export const managedRuntimePlainVars = (
   VERSION: config.version,
   APP_URL: config.appUrl,
   DEPLOYMENT_CATEGORY: "managed",
+  DEPLOYMENT_MODE: config.deploymentMode ?? "selfhost",
   LOG_SAMPLE_RATE: "0.1",
   MAIL_FROM_ADDRESS: config.mailFromAddress,
   MAIL_FROM_NAME: config.mailFromName,

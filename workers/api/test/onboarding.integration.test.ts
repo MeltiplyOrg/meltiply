@@ -340,7 +340,7 @@ describe("first-run bootstrap through the auth surface", () => {
   it("keeps public registration closed while optional onboarding is unfinished", async () => {
     const { app, token } = await bootstrapOwner();
     const status = await app.request("/api/auth/setup-status", { method: "GET" }, env());
-    expect(await status.json()).toEqual({ initialized: true });
+    expect(await status.json()).toEqual({ deploymentMode: "selfhost", initialized: true });
 
     const closed = await signUp(app, {
       email: "stranger@onboarding.test",

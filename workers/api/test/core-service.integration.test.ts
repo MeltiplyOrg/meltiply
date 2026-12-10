@@ -123,6 +123,7 @@ function errorCodeFrom(value: unknown): string | undefined {
 function jwtIdentity(user: { email: string; id: string; name?: string | null }): JwtIdentity {
   return {
     email: user.email,
+    emailVerified: true,
     name: user.name ?? undefined,
     subject: user.id,
   };
@@ -139,7 +140,13 @@ function resolveActor(
   identity: JwtIdentity,
   request: Request,
 ): Promise<ResolvedActor> {
-  return resolveActorWithRequestId(databaseOf(env), identity, request, "core-service-test-request");
+  return resolveActorWithRequestId(
+    databaseOf(env),
+    identity,
+    request,
+    "core-service-test-request",
+    env,
+  );
 }
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;

@@ -141,7 +141,7 @@ const approvalEvidenceSchema = z
     protection: z
       .object({
         deployment_branch_restriction: z.literal("master"),
-        prevent_self_review: z.literal(true),
+        prevent_self_review: z.boolean(),
         required_reviewers: z.literal(true),
         reviewer_count: z.number().int().min(1),
       })

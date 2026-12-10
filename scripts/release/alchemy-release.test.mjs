@@ -322,7 +322,7 @@ test("GitHub approval evidence fails closed without protection, approval, or the
   }
 });
 
-test("GitHub environment protection requires self-review prevention and branch restriction", () => {
+test("GitHub environment protection requires reviewers and branch restriction, recording the actual self-review setting", () => {
   assert.deepEqual(
     assertRequiredReviewerProtection(protectedEnvironment, "staging", masterBranchPolicies),
     {
@@ -333,22 +333,33 @@ test("GitHub environment protection requires self-review prevention and branch r
     },
   );
 
+  // A solo maintainer's environment does not prevent self-review. That is
+  // accepted, and the recorded value is the environment's actual setting.
+  for (const rule of [
+    { type: "required_reviewers", prevent_self_review: false, reviewers: [{ type: "User" }] },
+    { type: "required_reviewers", reviewers: [{ type: "User" }] },
+  ]) {
+    assert.deepEqual(
+      assertRequiredReviewerProtection(
+        { ...protectedEnvironment, protection_rules: [rule] },
+        "staging",
+        masterBranchPolicies,
+      ),
+      {
+        deployment_branch_restriction: "master",
+        prevent_self_review: false,
+        reviewer_count: 1,
+        required_reviewers: true,
+      },
+    );
+  }
+
   const protectedBranchesOnly = {
     ...protectedEnvironment,
     deployment_branch_policy: { protected_branches: true, custom_branch_policies: false },
   };
 
   for (const [payload, branchPolicies, pattern] of [
-    [
-      {
-        ...protectedEnvironment,
-        protection_rules: [
-          { type: "required_reviewers", prevent_self_review: false, reviewers: [{ type: "User" }] },
-        ],
-      },
-      undefined,
-      /self-review/,
-    ],
     [protectedBranchesOnly, undefined, /protected-branches mode is not sufficient/],
     [
       { ...protectedEnvironment, deployment_branch_policy: null },
@@ -610,7 +621,7 @@ if [[ "$args" == *"/environments/pull-request"* ]]; then
     unprotected)
       printf '%s\\n' '{"name":"pull-request","protection_rules":[],"deployment_branch_policy":null}'
       ;;
-    missingprevent)
+    selfreviewallowed)
       printf '%s\\n' '{"name":"pull-request","deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},"protection_rules":[{"type":"required_reviewers","prevent_self_review":false,"reviewers":[{"type":"User"}]}]}'
       ;;
     emptyreviewer)
@@ -712,9 +723,12 @@ test("pull request stage cleanup control skips only missing protection and fails
     const wrongBranch = await run({ ...cleanup, mode: "branchwrong" });
     assert.notEqual(wrongBranch.result.status, 0);
     assert.match(wrongBranch.result.stderr, /exactly "master"/);
-    const selfReview = await run({ ...cleanup, mode: "missingprevent" });
-    assert.notEqual(selfReview.result.status, 0);
-    assert.match(selfReview.result.stderr, /self-review/);
+    // Self-review prevention is not required: a solo maintainer's
+    // environment (prevent_self_review: false) is complete protection.
+    const selfReview = await run({ ...cleanup, mode: "selfreviewallowed" });
+    assert.equal(selfReview.result.status, 0, selfReview.result.stderr);
+    assert.match(selfReview.output, /action=destroy/);
+    assert.match(selfReview.output, /enabled=1/);
     const emptyReviewer = await run({ ...cleanup, mode: "emptyreviewer" });
     assert.notEqual(emptyReviewer.result.status, 0);
     assert.match(emptyReviewer.result.stderr, /required-reviewer rule is empty/);
@@ -754,7 +768,7 @@ test("manual pull request stage control validates reviewed same-repository deplo
       [{ pullRequestMode: "closed" }, /open pull request/],
       [{ pullRequestMode: "mismatch" }, /does not match the current pull request head/],
       [{ inputHeadSha: "ABC" }, /40-character lowercase commit SHA/],
-      [{ mode: "missing" }, /lacks complete reviewer, self-review, and branch protection/],
+      [{ mode: "missing" }, /lacks complete reviewer and branch protection/],
       [{ mode: "wrongdefault" }, /trusted default branch/],
     ]) {
       const failure = await run({ ...deploy, ...overrides });
@@ -815,7 +829,7 @@ test("pull request stage workflows separate deploy control from trusted cleanup"
   assert.match(cleanup, /format\('-ignored-\{0\}', github\.run_id\)/);
   assert.match(cleanup, /scripts\/release\/pr-stage-control\.sh/);
 
-  assert.match(control, /prevent_self_review/);
+  assert.doesNotMatch(control, /prevent_self_review/);
   assert.match(control, /deployment-branch-policies/);
   assert.match(control, /protected_branches == true/);
   assert.match(control, /custom_branch_policies == true/);

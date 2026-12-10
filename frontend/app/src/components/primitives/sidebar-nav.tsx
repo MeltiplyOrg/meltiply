@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@meltiply/ui/dropdown-menu";
 import { workspaceNavItems, type WorkspaceView } from "@/lib/navigation";
+import { WorkspaceSwitcher } from "@/components/layout/workspace-switcher";
 
 const PRIMARY_NAV_ITEMS = workspaceNavItems("primary");
 const UTILITY_NAV_ITEMS = workspaceNavItems("utility");
@@ -102,7 +103,7 @@ export function SidebarNav({
   className,
   collapsible = true,
 }: SidebarNavProps) {
-  const { user, workspaceName } = useWorkspace();
+  const { user, workspaceName, workspaces, selectedWorkspaceId, selectWorkspace } = useWorkspace();
   const { t } = useI18n();
   const { requestedTheme, setTheme } = useTheme();
   const [collapsed, setCollapsed] = useState(false);
@@ -154,6 +155,16 @@ export function SidebarNav({
             </>
           )}
         </div>
+        {workspaces.length > 1 && (
+          <div className="shrink-0 px-2 pb-1">
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              selectedWorkspaceId={selectedWorkspaceId}
+              onSelect={selectWorkspace}
+              collapsed={collapsed}
+            />
+          </div>
+        )}
         <nav className="hide-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {collapsed && (
             <SidebarNavRow

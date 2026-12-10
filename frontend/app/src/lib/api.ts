@@ -910,6 +910,16 @@ export function getCalendar(
   );
 }
 
+export function listMyWorkspaces(options?: ApiRequestOptions) {
+  return unwrapOp<"listMyWorkspaces">(
+    (signal) =>
+      client().GET("/workspaces", {
+        signal,
+      }),
+    options?.signal,
+  );
+}
+
 export function listWorkspaceMembers(workspaceId: string, options?: ApiRequestOptions) {
   return unwrapOp<"listWorkspaceMembers">(
     (signal) =>

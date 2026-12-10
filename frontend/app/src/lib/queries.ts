@@ -77,6 +77,7 @@ function withBrandProfile<T extends object>(
 
 export const queryKeys = {
   currentUser: () => ["current-user"] as const,
+  myWorkspaces: () => ["my-workspaces"] as const,
   publishingPreferences: () => ["publishing-preferences"] as const,
   analytics: () => ["analytics"] as const,
   installation: () => ["installation"] as const,
@@ -268,6 +269,25 @@ export function brandProfilesQueryOptions(scope: SessionScope) {
 
 export function useBrandProfiles(scope: SessionScope) {
   return useQuery(brandProfilesQueryOptions(scope));
+}
+
+function myWorkspacesQueryOptions(scope: SessionScope) {
+  return queryOptions({
+    queryKey: queryKeys.myWorkspaces(),
+    queryFn: ({ signal }) =>
+      runApiQuery(
+        scope,
+        (api) => Effect.map(api.listMyWorkspaces(), (res) => res.workspaces),
+        signal,
+      ),
+    enabled: scope.isSignedIn,
+    staleTime: referenceFreshnessMs,
+    gcTime: privateCacheRetentionMs,
+  });
+}
+
+export function useMyWorkspaces(scope: SessionScope) {
+  return useQuery(myWorkspacesQueryOptions(scope));
 }
 
 export function useCreateBrandProfile(scope: SessionScope) {

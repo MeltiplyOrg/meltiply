@@ -61,6 +61,7 @@ type DirectOperationName =
   | "getOnboarding"
   | "getReportingFeedback"
   | "getReportingPolicy"
+  | "listMyWorkspaces"
   | "listWorkspaceAudit"
   | "listWorkspaceInvitations"
   | "listWorkspaceMembers"
@@ -161,6 +162,7 @@ function directOperations(): DirectOperations {
     getOnboarding: (...args) => api.getOnboarding(...args),
     getReportingFeedback: (...args) => api.getReportingFeedback(...args),
     getReportingPolicy: (...args) => api.getReportingPolicy(...args),
+    listMyWorkspaces: (...args) => api.listMyWorkspaces(...args),
     listWorkspaceAudit: (...args) => api.listWorkspaceAudit(...args),
     listWorkspaceInvitations: (...args) => api.listWorkspaceInvitations(...args),
     listWorkspaceMembers: (...args) => api.listWorkspaceMembers(...args),

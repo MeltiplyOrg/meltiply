@@ -12,8 +12,13 @@ import React, {
 import type { UserProfile } from "@/api/types";
 import { useMeltiplyAuth } from "@/components/auth/auth-provider";
 import { useSessionScope } from "@/hooks/use-session-scope";
-import { useBrandProfiles, useCurrentUser, usePlatforms } from "@/lib/queries";
-import type { BrandProfile, PlatformAccount, UserProfile as ContractUserProfile } from "@/types";
+import { useBrandProfiles, useCurrentUser, useMyWorkspaces, usePlatforms } from "@/lib/queries";
+import type {
+  BrandProfile,
+  MyWorkspace,
+  PlatformAccount,
+  UserProfile as ContractUserProfile,
+} from "@/types";
 
 export interface WorkspaceContextValue {
   user: UserProfile | null;
@@ -30,6 +35,9 @@ export interface WorkspaceContextValue {
   selectedChannelIds: string[];
   isLoading: boolean;
   error: string | null;
+  workspaces: MyWorkspace[];
+  selectedWorkspaceId: string | null;
+  selectWorkspace: (workspaceId: string | null) => void;
   setSelectedBrandProfileId: (id: string | null) => void;
   toggleChannelSelection: (channelId: string) => void;
   setSelectedChannelIds: (ids: string[] | null) => void;
@@ -64,6 +72,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     user: authUser,
     brandProfileId: selectedBrandProfileId,
     setBrandProfileId,
+    setWorkspaceId,
     signOut,
   } = useMeltiplyAuth();
   const scope = useSessionScope();
@@ -73,6 +82,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const userQuery = useCurrentUser(scope);
   const brandProfilesQuery = useBrandProfiles(scope);
   const platformsQuery = usePlatforms(scope, { brandProfileId: null });
+  const myWorkspacesQuery = useMyWorkspaces(scope);
+
+  useEffect(() => {
+    if (workspaceId === null || myWorkspacesQuery.data === undefined) return;
+    if (!myWorkspacesQuery.data.some((workspace) => workspace.id === workspaceId)) {
+      setWorkspaceId(null);
+    }
+  }, [myWorkspacesQuery.data, setWorkspaceId, workspaceId]);
 
   const [selectedChannelIds, setSelectedChannelIds] = useState<string[] | null>(null);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
@@ -164,6 +181,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       selectedChannelIds: effectiveSelectedChannelIds,
       isLoading,
       error,
+      workspaces: myWorkspacesQuery.data ?? [],
+      selectedWorkspaceId: workspaceId,
+      selectWorkspace: setWorkspaceId,
       setSelectedBrandProfileId: setBrandProfileId,
       toggleChannelSelection,
       setSelectedChannelIds,
@@ -187,6 +207,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       effectiveSelectedChannelIds,
       isLoading,
       error,
+      myWorkspacesQuery.data,
+      setWorkspaceId,
+      workspaceId,
       setBrandProfileId,
       toggleChannelSelection,
       refreshWorkspace,

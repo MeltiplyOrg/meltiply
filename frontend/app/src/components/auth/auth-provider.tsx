@@ -38,6 +38,30 @@ export interface MeltiplyAuthContextValue {
 
 const MeltiplyAuthContext = createContext<MeltiplyAuthContextValue | null>(null);
 
+function selectedWorkspaceStorageKey(userId: string): string {
+  return `meltiply.selected-workspace.${userId}`;
+}
+
+function readSelectedWorkspaceId(userId: string): string | null {
+  try {
+    return localStorage.getItem(selectedWorkspaceStorageKey(userId));
+  } catch {
+    return null;
+  }
+}
+
+function persistSelectedWorkspaceId(userId: string, workspaceId: string | null): void {
+  try {
+    if (workspaceId === null) {
+      localStorage.removeItem(selectedWorkspaceStorageKey(userId));
+    } else {
+      localStorage.setItem(selectedWorkspaceStorageKey(userId), workspaceId);
+    }
+  } catch {
+    return;
+  }
+}
+
 export function AppAuthProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [workspaceId, setWorkspaceIdState] = useState<string | null>(null);
@@ -83,8 +107,10 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
         if (nextUserId !== userIdRef.current) {
           if (!principalChanged && userIdRef.current !== null) resetPrivateCache(result);
           userIdRef.current = nextUserId;
-          workspaceIdRef.current = null;
-          setWorkspaceIdState(null);
+          const restoredWorkspaceId =
+            nextUserId === null ? null : readSelectedWorkspaceId(nextUserId);
+          workspaceIdRef.current = restoredWorkspaceId;
+          setWorkspaceIdState(restoredWorkspaceId);
           setBrandProfileId(null);
         }
         setUser(nextUser);
@@ -118,6 +144,9 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       workspaceIdRef.current = nextWorkspaceId;
       setWorkspaceIdState(nextWorkspaceId);
       setBrandProfileId(null);
+      if (userIdRef.current !== null) {
+        persistSelectedWorkspaceId(userIdRef.current, nextWorkspaceId);
+      }
     },
     [queryClient, resetPrivateCache],
   );

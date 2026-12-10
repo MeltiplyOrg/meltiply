@@ -4,8 +4,10 @@ import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw/http";
+import { setupServer } from "msw/node";
 import { TestMemoryRouter } from "@/test/router";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
 import { authSessionQueryKey } from "@/lib/auth-session";
@@ -62,6 +64,29 @@ function renderConsumers() {
 
 const futureSessionExpiry = new Date("2099-07-18T16:00:00Z");
 
+const sessionUserState = { email: "user@example.com", id: "user-1" };
+
+const sessionServer = setupServer(
+  http.get("http://localhost:8787/api/auth/get-session", () =>
+    HttpResponse.json({
+      session: {
+        expiresAt: futureSessionExpiry.toISOString(),
+        id: "session-1",
+        userId: sessionUserState.id,
+      },
+      user: { email: sessionUserState.email, id: sessionUserState.id },
+    }),
+  ),
+);
+
+beforeAll(() => {
+  sessionServer.listen({ onUnhandledFrame: "error" });
+});
+
+afterAll(() => {
+  sessionServer.close();
+});
+
 function mockGetSession(email = "user@example.com", userId = "user-1") {
   return vi.spyOn(authClient, "getSession").mockResolvedValue({
     session: { expiresAt: futureSessionExpiry, id: "session-1", userId },
@@ -82,6 +107,9 @@ function mockGetSessionSequence(entries: Array<{ email: string; userId: string }
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  sessionUserState.email = "user@example.com";
+  sessionUserState.id = "user-1";
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -175,6 +203,66 @@ describe("Better Auth JWT session lifecycle", () => {
       expect(screen.getByLabelText("primary")).toHaveTextContent("other@example.com:personal"),
     );
     expect(getSessionMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("restores the selected workspace for the same user after a reload", async () => {
+    const first = render(
+      <AppAuthProvider>
+        <SessionConsumer name="primary" />
+        <WorkspaceSelector />
+      </AppAuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:personal"),
+    );
+    act(() => {
+      screen.getByText("select-workspace").click();
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:ws-1"),
+    );
+    first.unmount();
+
+    render(
+      <AppAuthProvider>
+        <SessionConsumer name="primary" />
+      </AppAuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("user@example.com:ws-1"),
+    );
+  });
+
+  it("does not restore another user's selected workspace", async () => {
+    sessionUserState.email = "first@example.com";
+
+    const first = render(
+      <AppAuthProvider>
+        <SessionConsumer name="primary" />
+        <WorkspaceSelector />
+      </AppAuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("first@example.com:personal"),
+    );
+    act(() => {
+      screen.getByText("select-workspace").click();
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("first@example.com:ws-1"),
+    );
+    first.unmount();
+
+    sessionUserState.email = "other@example.com";
+    sessionUserState.id = "user-2";
+    render(
+      <AppAuthProvider>
+        <SessionConsumer name="primary" />
+      </AppAuthProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("primary")).toHaveTextContent("other@example.com:personal"),
+    );
   });
 
   it("clears cached private queries when the workspace scope changes", async () => {

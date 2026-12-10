@@ -93,9 +93,7 @@ describe("SignInForm development prefill", () => {
     expect(screen.getByLabelText("Setup secret")).toBeInTheDocument();
     expect(screen.getByLabelText("Workspace name")).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "Self-hosted. Single owner. Your account is the only way into this installation.",
-      ),
+      screen.getByText("Self-hosted. Your workspace for you and the people you invite."),
     ).toBeInTheDocument();
   });
 });
@@ -172,7 +170,7 @@ describe("SignInForm cloud mode", () => {
       screen.getByText("Your own workspace, ready after you verify your email."),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Setup secret")).toBeNull();
-    expect(screen.queryByText(/Self-hosted\. Single owner\./)).toBeNull();
+    expect(screen.queryByText(/Self-hosted\./)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 

@@ -184,13 +184,7 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
       } else if (mode === "recovery") {
         await authClient.requestPasswordReset({ email: email.trim() });
         setNotice(
-          deploymentMode === "cloud"
-            ? t(
-                "If this address belongs to your account, a password reset link will arrive by email.",
-              )
-            : t(
-                "If this address belongs to the owner, a password reset link will arrive by email.",
-              ),
+          t("If this address belongs to your account, a password reset link will arrive by email."),
         );
       } else if (mode === "reset" && resetToken) {
         await authClient.resetPassword({ token: resetToken, newPassword: password });
@@ -363,9 +357,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
           <p>
             {isCloud
               ? t("Your own workspace, ready after you verify your email.")
-              : t(
-                  "Self-hosted. Single owner. Your account is the only way into this installation.",
-                )}
+              : t("Self-hosted. Your workspace for you and the people you invite.")}
           </p>
         </div>
       </aside>
@@ -381,7 +373,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
           <p className="text-sm leading-relaxed text-ink-2">
             {mode === "setup"
               ? t(
-                  "Create the only account for this installation. You’ll need the setup secret from your deployment configuration.",
+                  "Create the first account for this installation. You’ll need the setup secret from your deployment configuration.",
                 )
               : mode === "signup"
                 ? t(
@@ -395,16 +387,12 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                   : mode === "factor"
                     ? t("Enter a code from your authenticator, or use a saved backup code.")
                     : mode === "recovery"
-                      ? isCloud
-                        ? t("We’ll send a reset link to your email address.")
-                        : t("We’ll send a reset link to the owner’s email address.")
+                      ? t("We’ll send a reset link to your email address.")
                       : mode === "reset"
                         ? t(
                             "Use a unique password or a long passphrase. All previous sessions will be signed out.",
                           )
-                        : isCloud
-                          ? t("Sign in to continue to your workspace.")
-                          : t("Sign in with the owner account to continue to your workspace.")}
+                        : t("Sign in to continue to your workspace.")}
           </p>
         </div>
         {error && (

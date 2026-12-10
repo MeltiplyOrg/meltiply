@@ -95,6 +95,6 @@ Bun monorepo. Cloudflare Workers provide the API and asynchronous publishing pip
 
 ## License
 
-Meltiply is source-available under the [Elastic License 2.0](LICENSE.md). You may run, modify, and share it, including inside a business. You may not offer it to others as a hosted or managed service. This is not OSI-approved open source. Versions published before this license change remain under [AGPL-3.0-or-later](LICENSES/AGPL-3.0-or-later.txt).
+Meltiply is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Personal and noncommercial use is free, including by charities, schools, and government bodies. Businesses and any other commercial use need a paid license: [ask in Discussions](https://github.com/MeltiplyOrg/meltiply/discussions). This is not OSI-approved open source. Versions published before this license change remain under the license that shipped with them.
 
 Third-party material keeps its own terms; see [third-party notices](THIRD_PARTY_NOTICES.md) and the [licensing and publication guide](docs/licensing.md). The dependency license gate does not establish contributor ownership or certify binary redistribution.

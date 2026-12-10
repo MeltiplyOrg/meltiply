@@ -6,11 +6,11 @@ for release acceptance.
 
 ## Licensing
 
-Original contributions are submitted under the [Elastic License 2.0](LICENSE.md)
+Original contributions are submitted under the [PolyForm Noncommercial License 1.0.0](LICENSE.md)
 unless a separate agreement applies. By submitting a contribution you also grant the
 maintainers a perpetual, worldwide, royalty-free, irrevocable right to use, modify,
-distribute, relicense, and offer it as part of a hosted or paid service. You keep the
-copyright. Identify third-party sources and licenses, preserve required notices, and
+distribute, relicense, sell commercial licenses for it, and offer it as part of a
+hosted or paid service. You keep the copyright. Identify third-party sources and licenses, preserve required notices, and
 update [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Submit only code and assets
 you have the right to license this way.
 

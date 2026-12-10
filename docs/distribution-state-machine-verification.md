@@ -11,9 +11,10 @@ the contract enum gains a status.
 
 1. **Finished rows cannot move again, with two scoped exceptions.**
    Published rows have no outgoing transitions except a broadcast-read
-   self-rewrite; delivered rows can only advance to published (a
-   broadcast read/end confirming a post id); failed rows can only retry
-   back to queued. Cancelled rows have no automation exit: the only way
+   self-rewrite (the modeled graph does not cover broadcast end on an
+   already published row; see Not covered); delivered rows can only
+   advance to published (a broadcast read/end confirming a post id);
+   failed rows can only retry back to queued. Cancelled rows have no automation exit: the only way
    out is a user reschedule of a never-attempted cancelled row (no
    provider operation, hence no publish intent can exist), which arms a
    fresh outbox event through the same guards. Harm prevented: a

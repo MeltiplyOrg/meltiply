@@ -42,12 +42,8 @@ The release input contains no credentials or database URLs. All secrets stay
 in GitHub environment secrets. Evidence files are uploaded as artifacts.
 
 A first install needs no adoption step: there is no pre-existing
-Terraform/Wrangler-owned installation to take over. Dispatch with
-`deployment_mode: bootstrap` and leave the workflow's `adopt_existing`
-input at its default `false`; the plan creates every resource fresh and
-the zero-replacement adoption gate in `executeAlchemyPlan` only runs when
-the adopt flag is set. (The `--adopt` code path stays in the workflow and
-scripts for a separate follow-up; do not set it for a fresh install.)
+installation to take over. Dispatch with `deployment_mode: bootstrap`;
+the plan creates every resource fresh.
 
 ## Gradual rollout
 

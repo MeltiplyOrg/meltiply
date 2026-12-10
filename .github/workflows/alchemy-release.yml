@@ -19,12 +19,6 @@ on:
         required: true
         type: choice
         options: ["5", "25", "50", "100"]
-      adopt_existing:
-        description: Adopt pre-existing Terraform/Wrangler-owned resources instead of failing (one-time cutover only)
-        required: false
-        default: false
-        type: boolean
-
 permissions:
   actions: read
   contents: read
@@ -127,7 +121,6 @@ jobs:
         run: |
           mkdir -p .release
           node scripts/release/release.mjs input \
-            ${{ inputs.adopt_existing && '--adopt-existing' || '' }} \
             --environment "${{ inputs.environment }}" \
             --deployment-mode "${{ inputs.deployment_mode }}" \
             --git-sha "${{ github.sha }}" \

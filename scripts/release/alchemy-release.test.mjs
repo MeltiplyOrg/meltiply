@@ -13,6 +13,7 @@ import {
   pullRequestStageCommands,
   revalidateAlchemyPlan,
   rolloutPercentages,
+  runAlchemyPlan,
   smokeAlchemyRelease,
   validateAlchemyReleaseSpec,
   validatePullRequestStage,
@@ -117,6 +118,60 @@ test("release input rejects the removed adopt_existing field and plans without -
     assert.deepEqual(seenArgs, [
       ["x", "alchemy", "plan", "--stage", "staging", "--detailed", "--no-input"],
     ]);
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
+
+test("bootstrap mode fails closed unless the reviewed plan contains only creates", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-bootstrap-plan-"));
+  const createsPlan = "Plan: 47 to create\n";
+  const mixedPlan = "Plan: 40 to create, 7 to update\n";
+  let planOutput = createsPlan;
+  const runCommand = async (command, args) => {
+    if (command === "git" && args[0] === "rev-parse") return { stdout: `${sha}\n`, stderr: "" };
+    if (command === "git" && args[0] === "status") return { stdout: "", stderr: "" };
+    assert.deepEqual(args.slice(0, 3), ["x", "alchemy", "plan"]);
+    return { stdout: planOutput, stderr: "" };
+  };
+  const bootstrapSpec = () => spec({ deployment_mode: "bootstrap" });
+  try {
+    const createsDigest = createHash("sha256").update(createsPlan).digest("hex");
+    const matched = await revalidateAlchemyPlan({
+      outDir,
+      planDigest: createsDigest,
+      repoRoot: process.cwd(),
+      runCommand,
+      spec: bootstrapSpec(),
+    });
+    assert.equal(matched.status, "matched");
+
+    planOutput = mixedPlan;
+    const mixedDigest = createHash("sha256").update(mixedPlan).digest("hex");
+    await assert.rejects(
+      runAlchemyPlan({ outDir, repoRoot: process.cwd(), runCommand, spec: bootstrapSpec() }),
+      /not creates-only: 7 to update/,
+    );
+    await assert.rejects(
+      revalidateAlchemyPlan({
+        outDir,
+        planDigest: mixedDigest,
+        repoRoot: process.cwd(),
+        runCommand,
+        spec: bootstrapSpec(),
+      }),
+      /not creates-only: 7 to update/,
+    );
+    // Ordinary update-mode releases keep the previous behavior: the same
+    // mixed plan plans and revalidates by digest alone.
+    const planned = await runAlchemyPlan({
+      outDir,
+      repoRoot: process.cwd(),
+      runCommand,
+      spec: spec(),
+    });
+    assert.equal(planned.status, "planned");
+    assert.equal(planned.plan_digest, mixedDigest);
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }
@@ -393,6 +448,56 @@ test("smoke accepts the health contract and requires the release commit at 100 p
       }),
       /100% rollout/,
     );
+  } finally {
+    await rm(outDir, { recursive: true, force: true });
+  }
+});
+
+test("smoke retries fetch TypeErrors (fresh DNS/TLS) but fast-fails on environment mismatch", async () => {
+  const outDir = await mkdtemp(path.join(tmpdir(), "alchemy-smoke-retry-"));
+  try {
+    let fetchCalls = 0;
+    const dnsError = new TypeError("fetch failed", {
+      cause: Object.assign(new Error("getaddrinfo ENOTFOUND staging.meltiply.com"), {
+        code: "ENOTFOUND",
+      }),
+    });
+    await assert.rejects(
+      smokeAlchemyRelease({
+        fetchImpl: async () => {
+          fetchCalls += 1;
+          throw dnsError;
+        },
+        outDir,
+        pause: async () => {},
+        percentage: 100,
+        spec: spec(),
+      }),
+      /fetch failed/,
+    );
+    assert.equal(fetchCalls, 30);
+
+    let mismatchCalls = 0;
+    const wrongEnvironment = {
+      contract_version: "v1",
+      environment: "production",
+      status: "ok",
+      version: sha,
+    };
+    await assert.rejects(
+      smokeAlchemyRelease({
+        fetchImpl: async () => {
+          mismatchCalls += 1;
+          return new Response(JSON.stringify(wrongEnvironment), { status: 200 });
+        },
+        outDir,
+        pause: async () => {},
+        percentage: 100,
+        spec: spec(),
+      }),
+      /not the expected release environment/,
+    );
+    assert.equal(mismatchCalls, 1);
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }

@@ -42,8 +42,62 @@ The release input contains no credentials or database URLs. All secrets stay
 in GitHub environment secrets. Evidence files are uploaded as artifacts.
 
 A first install needs no adoption step: there is no pre-existing
-installation to take over. Dispatch with `deployment_mode: bootstrap`;
-the plan creates every resource fresh.
+installation to take over. Dispatch with `deployment_mode: bootstrap` at
+100 percent (no existing traffic to protect, and the 100 percent smoke
+verifies the release commit); the plan creates every resource fresh, and
+bootstrap mode fails closed unless the reviewed plan contains only
+creates (binding changes attached to those creates are allowed; any
+update, replace, delete, orphan, adoption, task, or unrecognized plan
+segment fails the gate).
+
+### Staging variables and secrets (first install)
+
+Create the two database roles on the fresh Neon database **before** the
+first migration run, as the database owner (for example in the Neon SQL
+editor), with operator-chosen passwords. If the roles do not exist when
+the baseline migration runs, it silently skips RLS setup and the release
+then fails migration verification:
+
+```sql
+CREATE ROLE meltiply_system LOGIN PASSWORD '<system-password>' BYPASSRLS;
+CREATE ROLE meltiply_rls LOGIN PASSWORD '<authenticated-password>' NOBYPASSRLS;
+GRANT CONNECT ON DATABASE <database> TO meltiply_system, meltiply_rls;
+```
+
+Collect every value below into one local file (mode `0600`, never
+committed), validate it without printing values, then load it into the
+GitHub environment in one step:
+
+```sh
+node scripts/release/load-environment.mjs --env staging --dry-run
+node scripts/release/load-environment.mjs --env staging
+```
+
+Loading into `production` additionally requires `--confirm-production`
+alongside `--env production`; the loader refuses a production load
+without it.
+
+`CLOUDFLARE_API_TOKEN` is deliberately not loaded by hand: the credentials
+stack mints it into the environment. The loader refuses a file that
+contains it.
+
+| Name | Kind | Required first install | How to get it |
+| --- | --- | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` | variable | yes | Cloudflare dashboard account/zone ids |
+| `MELTIPLY_APP_URL` | variable | yes | `https://staging.meltiply.com` |
+| `MELTIPLY_NEON_PROJECT_ID`, `MELTIPLY_NEON_BRANCH_ID` | variable | yes | Neon console project/branch ids |
+| `MELTIPLY_AUTHENTICATED_DATABASE_URL`, `MELTIPLY_SYSTEM_DATABASE_URL` | secret | yes | Neon connection strings rebuilt with the `meltiply_rls` / `meltiply_system` role passwords above |
+| `NEON_API_KEY` | secret | yes | Neon console, user API key |
+| `BETTER_AUTH_SECRET`, `AUTH_SETUP_SECRET` | secret | yes | `openssl rand -base64 48` each (at least 32 chars enforced) |
+| `TOKEN_ENCRYPTION_KEY` | secret | yes | `openssl rand -base64 32` |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | secret | yes | Cloudflare dashboard, R2 API token (S3 credentials) |
+| `MELTIPLY_MANAGE_ZONE_SECURITY=false` | variable | recommended first install | On the Free zone plan the managed-WAF ruleset may be unavailable; leave `MELTIPLY_MANAGED_WAF_RULESET_ID` unset until the plan is confirmed, then revisit |
+| All other `MELTIPLY_*`, provider `*_LIVE_ACCEPTED`/`*_CLIENT_ID`, `S3_*`, PostHog names | variable/secret | optional | See `optionalVariables`/`optionalSecrets` in `scripts/release/load-environment.mjs`; provider client secrets are required only when the matching `*_LIVE_ACCEPTED` flag is `true` |
+
+The person who dispatches the workflow cannot approve its environment
+jobs (self-review prevention). Arrange a second reviewer identity before
+the window; with a single collaborator the dispatch deadlocks at the
+first approval.
 
 ## Gradual rollout
 

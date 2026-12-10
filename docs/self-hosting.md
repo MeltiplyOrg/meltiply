@@ -179,7 +179,9 @@ installed. PostgreSQL and the runtime expose no host ports by default.
 Set optional Provider/billing variables in `.env.selfhost` using the names in
 [`.env.example`](../.env.example). Self-hosting does not bypass Provider live-mode
 checks or account permissions. Do not change `ENVIRONMENT` to control verification;
-use `SELFHOST_REQUIRE_EMAIL_VERIFICATION` instead.
+use `SELFHOST_REQUIRE_EMAIL_VERIFICATION` instead. Self-hosting always runs in
+`selfhost` deployment mode (`DEPLOYMENT_MODE=selfhost`); the public-signup
+`cloud` mode is for the managed deployment only.
 
 ## Improvement reporting
 

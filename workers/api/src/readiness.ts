@@ -12,7 +12,7 @@ import {
   OutboundMail,
   type ApiBindings,
 } from "./bindings";
-import { requiresEmailVerification, type ApiWorkerEnv } from "./env";
+import { isCloudDeployment, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 
 export interface ReadinessComponent {
   name: string;
@@ -46,10 +46,10 @@ export function readinessComponents(
     ["TOKEN_ENCRYPTION_KEY", Boolean(env.TOKEN_ENCRYPTION_KEY)],
   ];
   if (deployed) {
-    checks.push(
-      ["BETTER_AUTH_SECRET", hasAuthSecret(env.BETTER_AUTH_SECRET)],
-      ["AUTH_SETUP_SECRET", (env.AUTH_SETUP_SECRET?.length ?? 0) >= 32],
-    );
+    checks.push(["BETTER_AUTH_SECRET", hasAuthSecret(env.BETTER_AUTH_SECRET)]);
+    if (!isCloudDeployment(env)) {
+      checks.push(["AUTH_SETUP_SECRET", (env.AUTH_SETUP_SECRET?.length ?? 0) >= 32]);
+    }
     if (requiresMail) {
       checks.push(
         ["MAIL", Context.get(bindings, OutboundMail).bound],

@@ -28,6 +28,7 @@ const teamWorkspaceId = "00000000-0000-4000-8000-000000000002";
 
 const identity: JwtIdentity = {
   email: "alpha@example.com",
+  emailVerified: true,
   name: "Alpha User",
   subject: "user_better_alpha",
 };
@@ -46,6 +47,7 @@ function resolveActor(
     identity,
     request,
     "actor-resolution-test-request",
+    env,
   );
 }
 

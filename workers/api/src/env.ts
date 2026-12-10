@@ -15,6 +15,7 @@ export interface ApiWorkerEnv extends Partial<Record<ProviderOriginSetting, stri
   BETTER_AUTH_JWKS_URL?: string;
   DATABASE_POOL_MODE?: "request";
   DEPLOYMENT_CATEGORY?: string;
+  DEPLOYMENT_MODE?: string;
   ENVIRONMENT: WorkerEnvironment;
   FACEBOOK_CLIENT_ID?: string;
   FACEBOOK_CLIENT_SECRET?: string;
@@ -59,7 +60,21 @@ export interface ApiWorkerEnv extends Partial<Record<ProviderOriginSetting, stri
   YOUTUBE_SHORTS_CLIENT_SECRET?: string;
 }
 
+export type DeploymentMode = "cloud" | "selfhost";
+
+export function deploymentMode(env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">): DeploymentMode {
+  const raw = env.DEPLOYMENT_MODE?.trim().toLowerCase();
+  if (!raw || raw === "selfhost") return "selfhost";
+  if (raw === "cloud") return "cloud";
+  throw new Error('DEPLOYMENT_MODE must be "selfhost" or "cloud"');
+}
+
+export function isCloudDeployment(env: Pick<ApiWorkerEnv, "DEPLOYMENT_MODE">): boolean {
+  return deploymentMode(env) === "cloud";
+}
+
 export function requiresEmailVerification(env: ApiWorkerEnv): boolean {
+  if (isCloudDeployment(env)) return true;
   if (env.ENVIRONMENT === "selfhost" && env.REQUIRE_EMAIL_VERIFICATION?.trim() === "false")
     return false;
   return !isDevelopmentEnvironment(env.ENVIRONMENT);

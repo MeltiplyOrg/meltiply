@@ -57,6 +57,10 @@ function rateLimitFromEnv(value: string | undefined) {
 }
 
 function runtimeConfigFromEnv(env: NodeJS.ProcessEnv) {
+  const deploymentMode = optional(env.MELTIPLY_DEPLOYMENT_MODE) ?? "selfhost";
+  if (deploymentMode !== "selfhost" && deploymentMode !== "cloud") {
+    throw new TypeError("MELTIPLY_DEPLOYMENT_MODE must be selfhost or cloud");
+  }
   const objectStorageProvider = optional(env.MELTIPLY_OBJECT_STORAGE_PROVIDER) ?? "r2";
   if (objectStorageProvider !== "r2" && objectStorageProvider !== "s3") {
     throw new TypeError("MELTIPLY_OBJECT_STORAGE_PROVIDER must be r2 or s3");
@@ -75,6 +79,7 @@ function runtimeConfigFromEnv(env: NodeJS.ProcessEnv) {
     throw new TypeError("S3 object storage requires MELTIPLY_S3_BUCKET and MELTIPLY_S3_ENDPOINT");
   }
   return {
+    deploymentMode,
     appUrl: optional(env.MELTIPLY_APP_URL) ?? defaultMeltiplyStackConfig.api.appUrl,
     version: optional(env.MELTIPLY_VERSION) ?? defaultMeltiplyStackConfig.api.version,
     mailFromAddress:

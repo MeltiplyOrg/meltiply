@@ -155,6 +155,7 @@ harness.test.provider(
       expect(env.OPERATOR_HOSTNAME).toBe("ops.staging.meltiply.com");
       expect(env.ENVIRONMENT).toBe("dev_openbot");
       expect(env.DEPLOYMENT_CATEGORY).toBe("managed");
+      expect(env.DEPLOYMENT_MODE).toBe("selfhost");
       expect(env.LOG_SAMPLE_RATE).toBe("0.1");
       for (const key of [
         "AUTH_SETUP_SECRET",

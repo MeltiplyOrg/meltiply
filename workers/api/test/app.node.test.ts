@@ -9,7 +9,7 @@ import { createApiApp, responseErrorCode } from "../src/app";
 import { CoreApiError } from "../src/api-errors";
 import { apiBindings, type ApiRuntimeEnv, type AutomationRelayStub } from "../src/bindings";
 import type { OAuthStatePromiseStub } from "../src/oauth-state-client";
-import { requiresEmailVerification } from "../src/env";
+import { deploymentMode, requiresEmailVerification } from "../src/env";
 import { readinessComponents } from "../src/readiness";
 import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 import { logRecords } from "./log-records";
@@ -252,6 +252,35 @@ describe("API Worker foundation", () => {
     expect(unavailable(env)).toEqual([]);
     expect(unavailable({ ...env, AUTOMATION: undefined })).toEqual(["AUTOMATION"]);
     expect(requiresEmailVerification({ ...env, REQUIRE_EMAIL_VERIFICATION: undefined })).toBe(true);
+  });
+
+  it("defaults the deployment mode to selfhost and accepts cloud", () => {
+    expect(deploymentMode({})).toBe("selfhost");
+    expect(deploymentMode({ DEPLOYMENT_MODE: "  " })).toBe("selfhost");
+    expect(deploymentMode({ DEPLOYMENT_MODE: "selfhost" })).toBe("selfhost");
+    expect(deploymentMode({ DEPLOYMENT_MODE: "cloud" })).toBe("cloud");
+  });
+
+  it("rejects an unknown deployment mode at the environment boundary", () => {
+    expect(() => deploymentMode({ DEPLOYMENT_MODE: "saas" })).toThrow(
+      'DEPLOYMENT_MODE must be "selfhost" or "cloud"',
+    );
+  });
+
+  it("always requires verified email in cloud mode and needs no setup secret", () => {
+    const env = {
+      ...stagingEnv,
+      AUTH_SETUP_SECRET: undefined,
+      DEPLOYMENT_MODE: "cloud",
+      ENVIRONMENT: "test" as const,
+      REQUIRE_EMAIL_VERIFICATION: "false",
+    };
+    expect(requiresEmailVerification(env)).toBe(true);
+    const deployed = { ...env, ENVIRONMENT: "staging" as const };
+    expect(unavailable(deployed)).toEqual([]);
+    expect(components(deployed).map((component) => component.name)).not.toContain(
+      "AUTH_SETUP_SECRET",
+    );
   });
 
   it("logs a safe diagnostic for unhandled API errors without exposing the cause", async () => {

@@ -192,8 +192,8 @@ function requireMembership(
       `SELECT o.id, o.name, o.slug, o.created_at, o.updated_at, om.role AS member_role
        FROM organizations o
        JOIN org_members om ON om.org_id = o.id AND om.user_id = $2
-       WHERE o.id = $1 AND o.is_shared`,
-      [workspaceId, actor.userId],
+       WHERE o.id = $1 AND (o.is_shared OR $3::boolean)`,
+      [workspaceId, actor.userId, actor.deploymentMode === "cloud"],
     )
     .pipe(
       Effect.flatMap((result) => {

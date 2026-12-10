@@ -47,7 +47,7 @@ export interface paths {
         };
         /**
          * Read whether this installation has an owner
-         * @description Returns only the initialized bit with Cache-Control no-store. Missing bootstrap configuration fails closed.
+         * @description Returns the initialized bit and the deployment mode with Cache-Control no-store. Missing bootstrap configuration fails closed in selfhost mode.
          */
         get: operations["getSetupStatus"];
         put?: never;
@@ -4269,6 +4269,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         initialized: boolean;
+                        /** @enum {string} */
+                        deploymentMode: "selfhost" | "cloud";
                     };
                 };
             };

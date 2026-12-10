@@ -335,6 +335,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
           identity,
           c.req.raw,
           c.get("requestId"),
+          c.env,
         );
   const authRateLimiter = (c: Context<ApiWorkerEnvironment>, action: AuthRateLimitAction) =>
     dependencies.authRateLimiter

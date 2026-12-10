@@ -129,7 +129,7 @@ paths:
       operationId: getSetupStatus
       security: []
       summary: Read whether this installation has an owner
-      description: Returns only the initialized bit with Cache-Control no-store. Missing bootstrap configuration fails closed.
+      description: Returns the initialized bit and the deployment mode with Cache-Control no-store. Missing bootstrap configuration fails closed in selfhost mode.
       responses:
         "200":
           description: Installation status.
@@ -138,10 +138,13 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [initialized]
+                required: [initialized, deploymentMode]
                 properties:
                   initialized:
                     type: boolean
+                  deploymentMode:
+                    type: string
+                    enum: [selfhost, cloud]
         "503":
           $ref: "#/components/responses/AuthError"
         "429":

@@ -194,7 +194,14 @@ async function changePassword(params: {
   await requireOk(await postAuthJson("change-password", { ...params, revokeOtherSessions: true }));
 }
 
-async function setupStatus(): Promise<{ initialized: boolean }> {
+export type DeploymentMode = "selfhost" | "cloud";
+
+export interface SetupStatus {
+  initialized: boolean;
+  deploymentMode: DeploymentMode;
+}
+
+async function setupStatus(): Promise<SetupStatus> {
   const response = await requireOk(await authFetch("setup-status", { cache: "no-store" }));
   const data: unknown = await response.json();
   if (
@@ -205,7 +212,11 @@ async function setupStatus(): Promise<{ initialized: boolean }> {
   ) {
     throw new Error("Invalid installation status. Try again.");
   }
-  return { initialized: data.initialized };
+  const deploymentMode = "deploymentMode" in data ? data.deploymentMode : "selfhost";
+  if (deploymentMode !== "selfhost" && deploymentMode !== "cloud") {
+    throw new Error("Invalid installation status. Try again.");
+  }
+  return { initialized: data.initialized, deploymentMode };
 }
 
 async function resendVerification(email: string): Promise<void> {

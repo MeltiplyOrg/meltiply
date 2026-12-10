@@ -11,7 +11,7 @@ import { Input } from "@meltiply/ui/input";
 import { MeasuredSkeleton } from "@meltiply/ui/measured-skeleton";
 import { SignInSample } from "./sign-in-sample";
 import { Alert } from "@meltiply/ui/alert";
-import { authClient } from "@/lib/auth-client";
+import { authClient, type DeploymentMode } from "@/lib/auth-client";
 import { clearQueryCacheForCredentialTransition } from "@/lib/auth-session";
 import { localDevOwnerSignIn } from "@/lib/dev-sign-in";
 import { isDevMode } from "@/lib/env";
@@ -28,7 +28,16 @@ export interface SignInFormProps {
   search?: SignInSearch;
 }
 
-type Mode = "loading" | "unavailable" | "setup" | "signin" | "recovery" | "reset" | "factor";
+type Mode =
+  | "loading"
+  | "unavailable"
+  | "setup"
+  | "signup"
+  | "verify"
+  | "signin"
+  | "recovery"
+  | "reset"
+  | "factor";
 
 function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignInFormProps) {
   const { t } = useI18n();
@@ -38,6 +47,7 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
   const [resetToken] = useState(() => search.token ?? null);
   const [linkError] = useState(() => search.error === true);
   const [mode, setMode] = useState<Mode>("loading");
+  const [deploymentMode, setDeploymentMode] = useState<DeploymentMode>("selfhost");
   const [draft] = useState(readSetupDraft);
   const [email, setEmail] = useState(() => draft?.email ?? "");
   const [name, setName] = useState(() => draft?.name ?? "");
@@ -55,6 +65,8 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
   );
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [resendCooldown, setResendCooldown] = useState({ email: "", readyAt: 0 });
+  const [resendNow, setResendNow] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +74,14 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
       .setupStatus()
       .then((status) => {
         if (!cancelled) {
-          const initialMode: Mode = !status.initialized ? "setup" : resetToken ? "reset" : "signin";
+          setDeploymentMode(status.deploymentMode);
+          const initialMode: Mode = resetToken
+            ? "reset"
+            : status.deploymentMode === "cloud"
+              ? "signin"
+              : !status.initialized
+                ? "setup"
+                : "signin";
           setMode(initialMode);
           if (initialMode === "signin" && isDevMode()) {
             setEmail((current) => current || localDevOwnerSignIn.email);
@@ -91,7 +110,7 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
   }, [search.token, setParams]);
 
   useEffect(() => {
-    if (mode !== "setup") return;
+    if (mode !== "setup" && mode !== "signup") return;
     writeSetupDraft({
       email,
       name,
@@ -99,10 +118,31 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
     });
   }, [email, mode, name, workspaceNameDraft]);
 
+  useEffect(() => {
+    if (resendCooldown.readyAt <= Date.now()) return;
+    const id = setInterval(() => {
+      const current = Date.now();
+      setResendNow(current);
+      if (current >= resendCooldown.readyAt) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [resendCooldown]);
+
   const complete = () => {
     if (queryClient) clearQueryCacheForCredentialTransition(queryClient);
     if (onSuccess) onSuccess();
     else void navigate({ href: redirectTo, replace: true });
+  };
+
+  const switchTo = (next: Mode) => {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  };
+
+  const backToSignIn = () => {
+    setCode("");
+    switchTo("signin");
   };
 
   const derivedLabel = (name.trim() || email.trim().split("@")[0] || "Meltiply").slice(0, 180);
@@ -118,18 +158,23 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
     setError(null);
     setNotice(null);
     try {
-      if (mode === "setup") {
+      if (mode === "setup" || mode === "signup") {
         const result = await authClient.signUpEmail({
           name: name.trim(),
           email: email.trim(),
           password,
-          setupSecret,
-          ...(chosenWorkspaceName ? { workspaceName: chosenWorkspaceName } : {}),
+          ...(mode === "setup"
+            ? {
+                setupSecret,
+                ...(chosenWorkspaceName ? { workspaceName: chosenWorkspaceName } : {}),
+              }
+            : {}),
         });
         setSetupSecret("");
         setPassword("");
         clearSetupDraft();
         if (result.token) complete();
+        else if (mode === "signup") setMode("verify");
         else {
           setMode("signin");
           setNotice(
@@ -139,7 +184,13 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
       } else if (mode === "recovery") {
         await authClient.requestPasswordReset({ email: email.trim() });
         setNotice(
-          t("If this address belongs to the owner, a password reset link will arrive by email."),
+          deploymentMode === "cloud"
+            ? t(
+                "If this address belongs to your account, a password reset link will arrive by email.",
+              )
+            : t(
+                "If this address belongs to the owner, a password reset link will arrive by email.",
+              ),
         );
       } else if (mode === "reset" && resetToken) {
         await authClient.resetPassword({ token: resetToken, newPassword: password });
@@ -184,10 +235,13 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
       setError(t("Enter your email address first."));
       return;
     }
+    if (resendCooldown.email === email.trim() && Date.now() < resendCooldown.readyAt) return;
     setBusy(true);
     setError(null);
     try {
       await authClient.resendVerification(email.trim());
+      setResendCooldown({ email: email.trim(), readyAt: Date.now() + 30_000 });
+      setResendNow(Date.now());
       setNotice(t("If verification is needed, a new link will arrive by email."));
     } catch (cause) {
       setError(errorMessage(cause, t("Could not send a verification link.")));
@@ -199,15 +253,20 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
   const heading =
     mode === "setup"
       ? t("Make this workspace yours.")
-      : mode === "recovery"
-        ? t("Recover your access.")
-        : mode === "reset"
-          ? t("Choose a new password.")
-          : mode === "factor"
-            ? t("One more security check.")
-            : t("Welcome back.");
+      : mode === "signup"
+        ? t("Create your account.")
+        : mode === "verify"
+          ? t("Check your email.")
+          : mode === "recovery"
+            ? t("Recover your access.")
+            : mode === "reset"
+              ? t("Choose a new password.")
+              : mode === "factor"
+                ? t("One more security check.")
+                : t("Welcome back.");
   return {
     mode,
+    deploymentMode,
     setMode,
     email,
     setEmail,
@@ -229,12 +288,14 @@ function useOwnerEntry({ onSuccess, redirectTo = "/posts", search = {} }: SignIn
     error,
     setError,
     notice,
-    setNotice,
     busy,
     setAttempt,
     heading,
     submit,
     resend,
+    resendCoolingDown: resendCooldown.email === email.trim() && resendNow < resendCooldown.readyAt,
+    switchTo,
+    backToSignIn,
   };
 }
 
@@ -242,6 +303,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
   const { t } = useI18n();
   const {
     mode,
+    deploymentMode,
     setMode,
     email,
     setEmail,
@@ -260,17 +322,26 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
     error,
     setError,
     notice,
-    setNotice,
     busy,
     setAttempt,
     heading,
     submit,
     resend,
+    resendCoolingDown,
+    switchTo,
+    backToSignIn,
   } = useOwnerEntry(props);
+  const isCloud = deploymentMode === "cloud";
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (mode !== "loading") headingRef.current?.focus({ preventScroll: true });
   }, [mode]);
+
+  const backToSignInButton = (
+    <Button type="button" variant="ghost" className="w-full" disabled={busy} onClick={backToSignIn}>
+      {t("Back to sign in")}
+    </Button>
+  );
 
   return (
     <section className="grid w-full max-w-3xl overflow-hidden rounded-window border border-line bg-surface shadow-card lg:grid-cols-[0.8fr_1fr]">
@@ -290,7 +361,11 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
         <div className="hidden items-start gap-3 border-t border-line pt-6 text-xs leading-relaxed text-ink-2 lg:flex">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>
-            {t("Self-hosted. Single owner. Your account is the only way into this installation.")}
+            {isCloud
+              ? t("Your own workspace, ready after you verify your email.")
+              : t(
+                  "Self-hosted. Single owner. Your account is the only way into this installation.",
+                )}
           </p>
         </div>
       </aside>
@@ -308,15 +383,28 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
               ? t(
                   "Create the only account for this installation. You’ll need the setup secret from your deployment configuration.",
                 )
-              : mode === "factor"
-                ? t("Enter a code from your authenticator, or use a saved backup code.")
-                : mode === "recovery"
-                  ? t("We’ll send a reset link to the owner’s email address.")
-                  : mode === "reset"
-                    ? t(
-                        "Use a unique password or a long passphrase. All previous sessions will be signed out.",
-                      )
-                    : t("Sign in with the owner account to continue to your workspace.")}
+              : mode === "signup"
+                ? t(
+                    "Create your personal workspace. We’ll send a verification link to your email address.",
+                  )
+                : mode === "verify"
+                  ? t(
+                      "We sent a verification link to {email}. Open it to activate your account, then sign in.",
+                      { email: email.trim() },
+                    )
+                  : mode === "factor"
+                    ? t("Enter a code from your authenticator, or use a saved backup code.")
+                    : mode === "recovery"
+                      ? isCloud
+                        ? t("We’ll send a reset link to your email address.")
+                        : t("We’ll send a reset link to the owner’s email address.")
+                      : mode === "reset"
+                        ? t(
+                            "Use a unique password or a long passphrase. All previous sessions will be signed out.",
+                          )
+                        : isCloud
+                          ? t("Sign in to continue to your workspace.")
+                          : t("Sign in with the owner account to continue to your workspace.")}
           </p>
         </div>
         {error && (
@@ -340,6 +428,20 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
           >
             {t("Try again")}
           </Button>
+        ) : mode === "verify" ? (
+          <div className="space-y-5">
+            <Button
+              type="button"
+              size="lg"
+              className="w-full"
+              disabled={busy || resendCoolingDown}
+              onClick={() => void resend()}
+            >
+              {busy ? t("Please wait…") : t("Resend verification")}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Button>
+            {backToSignInButton}
+          </div>
         ) : (
           <form
             onSubmit={(event) => void submit(event)}
@@ -347,7 +449,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
             aria-busy={busy}
             aria-describedby={error ? "auth-error" : undefined}
           >
-            {mode === "setup" && (
+            {(mode === "setup" || mode === "signup") && (
               <div className="space-y-2">
                 <label htmlFor="auth-name" className="text-sm font-medium text-ink">
                   {t("Your name")}
@@ -363,7 +465,10 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                 />
               </div>
             )}
-            {(mode === "setup" || mode === "signin" || mode === "recovery") && (
+            {(mode === "setup" ||
+              mode === "signup" ||
+              mode === "signin" ||
+              mode === "recovery") && (
               <div className="space-y-2">
                 <label htmlFor="auth-email" className="text-sm font-medium text-ink">
                   {t("Email address")}
@@ -379,7 +484,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                 />
               </div>
             )}
-            {(mode === "setup" || mode === "signin" || mode === "reset") && (
+            {(mode === "setup" || mode === "signup" || mode === "signin" || mode === "reset") && (
               <div className="space-y-2">
                 <label htmlFor="auth-password" className="text-sm font-medium text-ink">
                   {t("Password")}
@@ -468,13 +573,15 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                 ? t("Please wait…")
                 : mode === "setup"
                   ? t("Create owner account")
-                  : mode === "recovery"
-                    ? t("Send reset link")
-                    : mode === "reset"
-                      ? t("Update password")
-                      : mode === "factor"
-                        ? t("Verify and sign in")
-                        : t("Sign in")}
+                  : mode === "signup"
+                    ? t("Create account")
+                    : mode === "recovery"
+                      ? t("Send reset link")
+                      : mode === "reset"
+                        ? t("Update password")
+                        : mode === "factor"
+                          ? t("Verify and sign in")
+                          : t("Sign in")}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>
             {mode === "signin" && (
@@ -484,11 +591,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                   variant="link"
                   className="h-auto p-0 text-xs"
                   disabled={busy}
-                  onClick={() => {
-                    setMode("recovery");
-                    setError(null);
-                    setNotice(null);
-                  }}
+                  onClick={() => switchTo("recovery")}
                 >
                   {t("Forgot password?")}
                 </Button>
@@ -496,12 +599,34 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                   type="button"
                   variant="link"
                   className="h-auto p-0 text-xs"
-                  disabled={busy}
+                  disabled={busy || resendCoolingDown}
                   onClick={() => void resend()}
                 >
                   {t("Resend verification")}
                 </Button>
+                {isCloud && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0 text-xs"
+                    disabled={busy}
+                    onClick={() => switchTo("signup")}
+                  >
+                    {t("Create account")}
+                  </Button>
+                )}
               </div>
+            )}
+            {mode === "signup" && (
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 text-xs"
+                disabled={busy}
+                onClick={backToSignIn}
+              >
+                {t("I already have an account")}
+              </Button>
             )}
             {mode === "factor" && (
               <Button
@@ -518,22 +643,7 @@ export function SignInForm(props: SignInFormProps): React.ReactElement {
                 {backup ? t("Use authenticator instead") : t("Use a backup code")}
               </Button>
             )}
-            {(mode === "recovery" || mode === "factor" || mode === "reset") && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="w-full"
-                disabled={busy}
-                onClick={() => {
-                  setMode("signin");
-                  setCode("");
-                  setError(null);
-                  setNotice(null);
-                }}
-              >
-                {t("Back to sign in")}
-              </Button>
-            )}
+            {(mode === "recovery" || mode === "factor" || mode === "reset") && backToSignInButton}
           </form>
         )}
       </div>

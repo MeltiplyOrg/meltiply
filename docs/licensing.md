@@ -2,7 +2,7 @@
 
 ## What the repository license means
 
-Original Meltiply material is licensed under the [GNU Affero General Public License version 3 or later](../LICENSE.md). It is OSI-approved open source: anyone may run, modify, and redistribute the software, including commercially, with no separate permission. Section 13 requires that users interacting with a modified version over a network be offered its Corresponding Source.
+Original Meltiply material is licensed under the [Elastic License 2.0](../LICENSE.md). It is source-available, not OSI-approved open source: anyone may use, modify, and share the software, including inside a business, but may not provide it to third parties as a hosted or managed service. The license also requires keeping licensing notices, passing the terms on with copies, and marking modified copies. Versions published before the change remain available under [AGPL-3.0-or-later](../LICENSES/AGPL-3.0-or-later.txt).
 
 Third-party material is excluded from that grant and keeps its own terms. Ship [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and the applicable [`LICENSES`](../LICENSES) files with source distributions. Do not describe the whole checkout or its dependencies as AGPL-only, MIT-only, or cleared for unrestricted commercial redistribution.
 
@@ -11,7 +11,7 @@ Third-party material is excluded from that grant and keeps its own terms. Ship [
 Before a public release:
 
 1. Identify the actual copyright owner/licensor. Confirm permission to redistribute employee, contractor, external, and AI-assisted contributions under the repository's license. Git author names and organization membership are not assignments or signed contributor agreements.
-2. Keep third-party licenses, attribution, modification notices, and any applicable upstream NOTICE files with copied material. Do not relicense those files under the AGPL merely by placing them in this repository.
+2. Keep third-party licenses, attribution, modification notices, and any applicable upstream NOTICE files with copied material. Do not relicense those files under the project license merely by placing them in this repository.
 3. Install the locked dependencies and run:
 
    ```bash
@@ -62,11 +62,11 @@ publish such artifacts until their exact-version notices and source obligations 
 
 ## Rights confirmation and future contributions
 
-The repository owner confirmed control of the rights to original Meltiply code and branding, including necessary employer/contractor permissions, and permission to publish under the AGPL. This is an owner attestation, not an independently verified legal opinion. Third-party material remains under its original terms.
+The repository owner confirmed control of the rights to original Meltiply code and branding, including necessary employer/contractor permissions, and permission to publish under the project license. This is an owner attestation, not an independently verified legal opinion. Third-party material remains under its original terms.
 
-The Gr8r Studio adaptation recorded in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) is used under written permission that includes sublicensing the adapted material under the GNU Affero General Public License, so AGPL section 5(c) whole-work licensing is satisfied for it. Sublicensing permission is documented in the notice index and reproduced in every distributed notice bundle.
+The Gr8r Studio adaptation recorded in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) is used under written permission that includes sublicensing the adapted material under the GNU Affero General Public License. That permission does not name the Elastic License 2.0. Get it extended in writing before releasing under ELv2, or replace the adapted material.
 
-Continue retaining third-party notices and obtaining the required rights for new contributions. An incoming AGPL contribution is already licensed to downstream recipients under the AGPL; it does not by itself grant the maintainers the right to relicense it under different terms, so obtain any necessary separate written rights. See [contribution licensing](../CONTRIBUTING.md#licensing).
+Continue retaining third-party notices and obtaining the required rights for new contributions. Contributions need the maintainer grant in [contribution licensing](../CONTRIBUTING.md#licensing): without it, ELv2 would not let the maintainers offer a contributor's code in their own hosted service. Contributions received earlier under the AGPL alone do not carry that grant.
 
 Source publication does not certify binary/image releases or codec patents; apply the
 artifact-specific requirements above when distributing them.

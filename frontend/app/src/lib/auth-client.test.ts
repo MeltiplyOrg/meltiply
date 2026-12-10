@@ -149,13 +149,24 @@ describe("authClient.setupStatus", () => {
   it("an initialized installation", async () => {
     answers = [reply({ initialized: true, extra: 1 })];
 
-    expect(await authClient.setupStatus()).toEqual({ initialized: true });
+    expect(await authClient.setupStatus()).toEqual({
+      initialized: true,
+      deploymentMode: "selfhost",
+    });
+  });
+
+  it("a cloud installation", async () => {
+    answers = [reply({ initialized: false, deploymentMode: "cloud" })];
+
+    expect(await authClient.setupStatus()).toEqual({ initialized: false, deploymentMode: "cloud" });
   });
 
   it.each([
     ["a null body", null],
     ["no flag", {}],
     ["a flag that is text", { initialized: "yes" }],
+    ["an unknown mode", { initialized: true, deploymentMode: "staging" }],
+    ["a mode that is not text", { initialized: true, deploymentMode: true }],
   ])("%s", async (_example, body) => {
     answers = [reply(body)];
 

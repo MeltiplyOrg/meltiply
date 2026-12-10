@@ -4,14 +4,14 @@
   "type": "module",
   "dependencies": {
     "miniflare": "5.20261129.0-beta",
-    "nodemailer": "10.6.1",
+    "nodemailer": "10.6.4",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.10.4",
     "@types/pg": "8.23.1",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "overrides": {
     "sharp": "0.35.5",

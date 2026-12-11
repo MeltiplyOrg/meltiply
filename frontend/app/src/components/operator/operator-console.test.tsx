@@ -24,10 +24,12 @@ import type { OperatorUserDetail, OperatorWorkspaceDetail } from "@/lib/operator
 import {
   OperatorHostGate,
   OperatorSearchPage,
+  OperatorUserDetailPage,
   OperatorWorkspaceDetailPage,
 } from "./operator-console";
 
 const captured = vi.hoisted(() => ({
+  auditSearchParams: null as URLSearchParams | null,
   body: null as { reason?: string } | null,
   idempotencyKey: null as string | null,
 }));
@@ -142,6 +144,30 @@ const server = setupServer(
       ],
     }),
   ),
+  http.get("http://localhost:8787/operator/v1/audit", ({ request }) => {
+    captured.auditSearchParams = new URL(request.url).searchParams;
+    return HttpResponse.json({
+      entries: [
+        {
+          actor: { email: "ops@meltiply.com", subject: "operator-1" },
+          action: "operator.workspace.suspend",
+          after_state: { status: "suspended" },
+          before_state: null,
+          created_at: "2026-01-04T00:00:00.000Z",
+          id: "22222222-2222-4222-8222-222222222222",
+          reason: "Spam reports confirmed",
+          request_id: "req-1",
+          target_id: "ws-1",
+          target_type: "workspace",
+          target_user_id: null,
+          target_workspace_id: "ws-1",
+        },
+      ],
+      has_more: false,
+      limit: 20,
+      offset: 0,
+    });
+  }),
   http.get("http://localhost:8787/operator/v1/users/:userId", () => HttpResponse.json(userDetail)),
   http.get("http://localhost:8787/operator/v1/workspaces/:workspaceId", () =>
     HttpResponse.json(workspaceDetail),
@@ -173,6 +199,7 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+  captured.auditSearchParams = null;
   captured.body = null;
   captured.idempotencyKey = null;
   vi.stubEnv("VITE_OPERATOR_HOSTNAME", "desk.meltiply.com");
@@ -285,5 +312,39 @@ describe("OperatorWorkspaceDetailPage", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Done"));
     expect(captured.body).toEqual({ reason: "Abuse of the publishing API" });
     expect(captured.idempotencyKey).toBeTruthy();
+  });
+
+  it("shows recent audit entries filtered by workspace", async () => {
+    await renderTestRoutes(
+      [
+        {
+          component: () => wrap(<OperatorWorkspaceDetailPage workspaceId="ws-1" />),
+          path: "/operator/workspaces/$workspaceId",
+        },
+      ],
+      ["/operator/workspaces/ws-1"],
+    );
+
+    expect(await screen.findByText(/Spam reports confirmed/)).toBeInTheDocument();
+    expect(screen.getByText(/operator\.workspace\.suspend/)).toBeInTheDocument();
+    expect(screen.getByText(/ops@meltiply\.com/)).toBeInTheDocument();
+    expect(captured.auditSearchParams?.get("workspaceId")).toBe("ws-1");
+  });
+});
+
+describe("OperatorUserDetailPage", () => {
+  it("shows recent audit entries filtered by user", async () => {
+    await renderTestRoutes(
+      [
+        {
+          component: () => wrap(<OperatorUserDetailPage userId="user-1" />),
+          path: "/operator/users/$userId",
+        },
+      ],
+      ["/operator/users/user-1"],
+    );
+
+    expect(await screen.findByText(/Spam reports confirmed/)).toBeInTheDocument();
+    expect(captured.auditSearchParams?.get("userId")).toBe("user-1");
   });
 });

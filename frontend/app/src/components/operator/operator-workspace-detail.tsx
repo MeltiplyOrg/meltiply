@@ -1,5 +1,5 @@
 import { errorMessage } from "@meltiply/domain";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button } from "@meltiply/ui/button";
@@ -18,6 +18,7 @@ import {
   type OperatorSetOverridesRequest,
 } from "@/lib/operator-api";
 
+import { OperatorAuditSection } from "./operator-audit-section";
 import { ReasonAction } from "./operator-shared";
 import { ListsSection, UsageSection } from "./operator-workspace-sections";
 
@@ -281,6 +282,18 @@ function OverridesPanel({
   );
 }
 
+async function invalidateWorkspaceQueries(
+  queryClient: QueryClient,
+  workspaceId: string,
+  onDone: () => void,
+) {
+  onDone();
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["operator", "workspace", workspaceId] }),
+    queryClient.invalidateQueries({ queryKey: ["operator", "audit"] }),
+  ]);
+}
+
 export function OperatorWorkspaceDetailPage({ workspaceId }: { workspaceId: string }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -289,10 +302,8 @@ export function OperatorWorkspaceDetailPage({ workspaceId }: { workspaceId: stri
     queryFn: ({ signal }) => inspectOperatorWorkspace(workspaceId, signal),
     queryKey: ["operator", "workspace", workspaceId],
   });
-  const invalidate = async () => {
-    setFeedback(t("Done"));
-    await queryClient.invalidateQueries({ queryKey: ["operator", "workspace", workspaceId] });
-  };
+  const invalidate = () =>
+    invalidateWorkspaceQueries(queryClient, workspaceId, () => setFeedback(t("Done")));
   const suspendMutation = useMutation({
     mutationFn: (reason: string) => suspendOperatorWorkspace(workspaceId, reason),
     onSuccess: invalidate,
@@ -358,6 +369,7 @@ export function OperatorWorkspaceDetailPage({ workspaceId }: { workspaceId: stri
         <OverridesPanel onDone={invalidate} workspaceId={workspaceId} />
       </section>
       <ListsSection workspace={workspace} />
+      <OperatorAuditSection workspaceId={workspaceId} />
     </main>
   );
 }

@@ -19,6 +19,7 @@ import {
   type OperatorWorkspaceSearchResponse,
 } from "@/lib/operator-api";
 
+import { OperatorAuditSection } from "./operator-audit-section";
 import { ReasonAction } from "./operator-shared";
 
 export function OperatorHostGate({
@@ -166,19 +167,20 @@ export function OperatorUserDetailPage({ userId }: { userId: string }) {
     queryFn: ({ signal }) => inspectOperatorUser(userId, signal),
     queryKey: ["operator", "user", userId],
   });
+  const invalidateUser = async () => {
+    setFeedback(t("Done"));
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["operator", "user", userId] }),
+      queryClient.invalidateQueries({ queryKey: ["operator", "audit"] }),
+    ]);
+  };
   const banMutation = useMutation({
     mutationFn: (reason: string) => banOperatorUser(userId, reason),
-    onSuccess: async () => {
-      setFeedback(t("Done"));
-      await queryClient.invalidateQueries({ queryKey: ["operator", "user", userId] });
-    },
+    onSuccess: invalidateUser,
   });
   const unbanMutation = useMutation({
     mutationFn: (reason: string) => unbanOperatorUser(userId, reason),
-    onSuccess: async () => {
-      setFeedback(t("Done"));
-      await queryClient.invalidateQueries({ queryKey: ["operator", "user", userId] });
-    },
+    onSuccess: invalidateUser,
   });
 
   if (detailQuery.isPending) return <p>{t("Loading…")}</p>;
@@ -228,6 +230,7 @@ export function OperatorUserDetailPage({ userId }: { userId: string }) {
         )}
       </section>
       <UserWorkspacesSection user={user} />
+      <OperatorAuditSection userId={userId} />
     </main>
   );
 }

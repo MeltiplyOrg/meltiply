@@ -906,9 +906,7 @@ function authContractResponse(operationId: string): Response {
 }
 
 const betterAuthStub = {
-  api: {
-    getSession: async () => null,
-  },
+  getSession: async () => null,
   handler: async (request: Request) => authContractResponse(authOperationId(request)),
 };
 

@@ -120,7 +120,7 @@ describe("first-account bootstrap", () => {
         }),
     );
     const handler = vi.fn(async () => Response.json({ user: { id: "auth-owner" } }));
-    const auth: BetterAuthInstance = { handler };
+    const auth: BetterAuthInstance = { handler, getSession: async () => null };
 
     const response = await authPolicyHandler(env, databaseOf(env), auth).handler(
       new Request("https://app.example.test/api/auth/sign-up/email", {

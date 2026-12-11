@@ -3605,7 +3605,7 @@ paths:
         - Operator
       operationId: impersonateOperatorUser
       summary: Start audited impersonation of a user
-      description: Creates a 30-minute impersonation session for the target user and writes an audit entry with the reason. Cloud deployments only. The returned session token establishes the impersonated session; it is never stored in the audit log.
+      description: Creates a 30-minute impersonation session for the target user and writes an audit entry with the reason. Cloud deployments only. Opening the returned single-use link on the application host starts the impersonated browser session; the link is never stored in the audit log and is null on replay.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -3641,7 +3641,7 @@ paths:
         - Impersonation
       operationId: getImpersonationStatus
       summary: Read the current impersonation state
-      description: Reports whether the caller's session is an operator impersonation session, for the persistent viewing banner. Inactive sessions report active=false.
+      description: Reports whether the caller's session is an operator impersonation session, for the persistent viewing banner. Inactive sessions report active=false. return_url is the operator console to go back to after exiting.
       responses:
         "200":
           description: Impersonation status.
@@ -8937,17 +8937,18 @@ components:
         expires_at:
           type: string
           format: date-time
-        session_token:
+        handoff_url:
           type:
             - string
             - "null"
+          format: uri
       required:
         - user_id
         - auth_user_id
         - email
         - impersonated_by
         - expires_at
-        - session_token
+        - handoff_url
       additionalProperties: false
     OperatorImpersonateRequest:
       type: object
@@ -8971,10 +8972,16 @@ components:
             - string
             - "null"
           format: date-time
+        return_url:
+          type:
+            - string
+            - "null"
+          format: uri
       required:
         - active
         - impersonated_by
         - expires_at
+        - return_url
       additionalProperties: false
     EndImpersonationReceipt:
       type: object

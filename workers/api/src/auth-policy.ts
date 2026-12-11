@@ -25,7 +25,12 @@ import {
 } from "./device-authorization";
 import { deploymentSettings, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { Database, type DatabaseBinding } from "./bindings";
-import { isSensitiveCredentialPath, sessionImpersonatedBy } from "./auth-impersonation-guard";
+import {
+  allowedWhileImpersonating,
+  impersonating,
+  impersonationRestrictedResponse,
+  withoutSessionRefresh,
+} from "./auth-impersonation-guard";
 import { clonedJsonRecord, clonedStringField } from "./request-json";
 import { workspaceName } from "./contract/fields";
 
@@ -193,17 +198,11 @@ export function authPolicyHandler(
           { status: 404 },
         );
       }
-      if (request.method === "POST" && isSensitiveCredentialPath(path)) {
-        const impersonatedBy = await sessionImpersonatedBy(database, request);
-        if (impersonatedBy) {
-          return Response.json(
-            {
-              code: "impersonation_restricted",
-              message: "Sensitive account changes are not available while viewing as a user.",
-            },
-            { status: 403 },
-          );
+      if (await impersonating(auth, request)) {
+        if (!allowedWhileImpersonating(request.method, path)) {
+          return impersonationRestrictedResponse();
         }
+        if (path === "/api/auth/get-session") request = withoutSessionRefresh(request);
       }
       const settings = deploymentSettings(env);
       if (path === "/api/auth/setup-status" && request.method === "GET") {

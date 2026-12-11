@@ -23,7 +23,6 @@ const betaIdentity: JwtIdentity = {
 
 interface ImpersonationSessionHolder {
   sessionId?: string;
-  token?: string;
 }
 
 const sessionHolder: ImpersonationSessionHolder = {};
@@ -99,8 +98,8 @@ const receiptSchema = z.object({
   auth_user_id: z.string(),
   email: z.string(),
   expires_at: z.string(),
+  handoff_url: z.string().nullable(),
   impersonated_by: z.string(),
-  session_token: z.string().nullable(),
   user_id: z.string(),
 });
 
@@ -111,6 +110,13 @@ async function startImpersonation(key = `op-impersonate-${crypto.randomUUID()}`)
     method: "POST",
   });
   return response;
+}
+
+const handoffPrefix = "http://localhost:3000/impersonate#token=";
+
+function handoffToken(receipt: z.output<typeof receiptSchema>): string {
+  expect(receipt.handoff_url).toContain(handoffPrefix);
+  return receipt.handoff_url?.slice(handoffPrefix.length) ?? "";
 }
 
 async function impersonatedSessionId(): Promise<string> {
@@ -130,12 +136,12 @@ describe("operator impersonation", () => {
     const receipt = receiptSchema.parse(await started.json());
     expect(receipt.user_id).toBe(betaUserId);
     expect(receipt.impersonated_by).toBe("operator-subject-1");
-    expect(receipt.session_token).toBeTypeOf("string");
+    const token = handoffToken(receipt);
     const sessionRow = (
       await systemQuery<{ created_at: string; expires_at: string }>(
         `SELECT "createdAt" AS created_at, "expiresAt" AS expires_at
          FROM "session" WHERE token = $1`,
-        [receipt.session_token],
+        [token],
       )
     )[0];
     expect(sessionRow).toBeDefined();
@@ -145,11 +151,9 @@ describe("operator impersonation", () => {
     expect(ttlMs).toBeGreaterThan(29 * 60 * 1000);
     expect(ttlMs).toBeLessThanOrEqual(30 * 60 * 1000 + 5000);
     expect(new Date(receipt.expires_at).getTime()).toBe(new Date(sessionRow.expires_at).getTime());
-    sessionHolder.token = receipt.session_token ?? undefined;
-
     const sessions = await systemQuery<{ impersonated_by: string | null }>(
       `SELECT "impersonatedBy" AS impersonated_by FROM "session" WHERE token = $1`,
-      [receipt.session_token],
+      [token],
     );
     expect(sessions).toHaveLength(1);
     expect(sessions[0]?.impersonated_by).toBe("operator-subject-1");
@@ -164,15 +168,14 @@ describe("operator impersonation", () => {
       const replay = await startImpersonation(key);
       expect(replay.status).toBe(200);
       const replayBody = receiptSchema.parse(await replay.json());
-      expect(replayBody.session_token).toBeNull();
+      expect(replayBody.handoff_url).toBeNull();
       const auditCount = await systemQuery<{ count: string }>(
         "SELECT count(*)::text AS count FROM operator_actions WHERE idempotency_key = $1",
         [key],
       );
       expect(auditCount[0]?.count).toBe("1");
     } finally {
-      await systemQuery(`DELETE FROM "session" WHERE token = $1`, [receipt.session_token]);
-      sessionHolder.token = undefined;
+      await systemQuery(`DELETE FROM "session" WHERE token = $1`, [token]);
     }
   });
 
@@ -180,8 +183,8 @@ describe("operator impersonation", () => {
     const started = await startImpersonation();
     expect(started.status).toBe(200);
     const receipt = receiptSchema.parse(await started.json());
+    const token = handoffToken(receipt);
     sessionHolder.sessionId = await impersonatedSessionId();
-    sessionHolder.token = receipt.session_token ?? undefined;
     const originalName = (
       await systemQuery<{ name: string }>("SELECT name FROM organizations WHERE id = $1", [
         betaOrgId,
@@ -197,6 +200,7 @@ describe("operator impersonation", () => {
       await expect(status.json()).resolves.toMatchObject({
         active: true,
         impersonated_by: "operator-subject-1",
+        return_url: "http://localhost:3000/operator",
       });
 
       const changePassword = await app.request(
@@ -207,7 +211,7 @@ describe("operator impersonation", () => {
             newPassword: "ReplacementPassword123!",
           }),
           headers: {
-            Authorization: `Bearer ${receipt.session_token}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
           method: "POST",
@@ -268,7 +272,7 @@ describe("operator impersonation", () => {
       expect(afterEnd.status).toBe(200);
       await expect(afterEnd.json()).resolves.toMatchObject({ active: false });
     } finally {
-      await systemQuery(`DELETE FROM "session" WHERE token = $1`, [receipt.session_token]);
+      await systemQuery(`DELETE FROM "session" WHERE token = $1`, [token]);
       if (originalName) {
         await systemQuery("UPDATE organizations SET name = $1 WHERE id = $2", [
           originalName,
@@ -276,7 +280,6 @@ describe("operator impersonation", () => {
         ]);
       }
       sessionHolder.sessionId = undefined;
-      sessionHolder.token = undefined;
     }
   });
 

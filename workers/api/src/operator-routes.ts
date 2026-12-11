@@ -159,7 +159,9 @@ function registerOperatorManagementRoutes(
       c.get("requestId"),
     ),
   );
-  registerQuery(app, getImpersonationStatus, (c) => impersonation.current(c.get("identity")));
+  registerQuery(app, getImpersonationStatus, (c) =>
+    impersonation.current(c.env, c.get("identity")),
+  );
   registerMutation(app, endImpersonation, (c) =>
     Effect.map(impersonation.end(c.get("identity"), c.get("requestId")), (result) => ({
       replayed: false,

@@ -204,7 +204,7 @@ fixtures:
     email: alpha-admin@example.test
     impersonated_by: operator-subject-1
     expires_at: 2026-01-01T00:30:00Z
-    session_token: test-impersonation-token
+    handoff_url: https://app.example.test/impersonate#token=test-impersonation-token
   my_workspace: &my_workspace
     <<: *workspace
     is_personal: true
@@ -2234,6 +2234,7 @@ operations:
         active: true
         impersonated_by: operator-subject-1
         expires_at: 2026-01-01T00:30:00Z
+        return_url: https://operator.example.test/operator
     errors:
       - status: 401
         body: *authentication_error

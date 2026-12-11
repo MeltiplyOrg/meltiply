@@ -8,6 +8,7 @@ import {
   deviceAuthorizationSettings,
   type BetterAuthDeviceAuthorizationConfig,
 } from "./device-authorization";
+import { impersonationHandoff } from "./impersonation-handoff";
 import { clientChannelFor, type ClientChannel, type SessionProvenance } from "./session-channel";
 
 export {
@@ -127,9 +128,11 @@ export interface BetterAuthEmailConfig {
 /** Better Auth surface the API depends on. Session lookups expose identifiers only, never secrets. */
 export interface BetterAuthInstance {
   handler: (request: Request) => Promise<Response>;
-  getSession?: (
-    headers: Headers,
-  ) => Promise<{ session: { id: string }; user: { id: string } } | null>;
+  /** Resolves the request's session without extending it. */
+  getSession: (headers: Headers) => Promise<{
+    session: { id: string; impersonatedBy?: string | null };
+    user: { id: string };
+  } | null>;
 }
 
 const sessionProvenanceByContext = new WeakMap<object, SessionProvenance>();
@@ -252,6 +255,7 @@ export async function createBetterAuth(config: BetterAuthConfig): Promise<Better
         defaultRole: "user",
         impersonationSessionDuration: 1800,
       }),
+      await impersonationHandoff(),
       bearer(),
       jwt({
         jwt: {
@@ -303,9 +307,12 @@ export async function createBetterAuth(config: BetterAuthConfig): Promise<Better
   return {
     handler: (request) => instance.handler(request),
     getSession: async (headers) => {
-      const resolved = await instance.api.getSession({ headers });
+      const resolved = await instance.api.getSession({ headers, query: { disableRefresh: true } });
       if (!resolved?.session?.id || !resolved.user?.id) return null;
-      return { session: { id: resolved.session.id }, user: { id: resolved.user.id } };
+      return {
+        session: { id: resolved.session.id, impersonatedBy: resolved.session.impersonatedBy },
+        user: { id: resolved.user.id },
+      };
     },
   };
 }

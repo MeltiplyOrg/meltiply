@@ -3,7 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   accountStatus,
   analyticsTerminalAgeSeconds,
+  CLOUD_FREE_ENTITLEMENT_LIMITS,
   codePointLength,
+  defaultWorkspaceEntitlementRecord,
+  entitlementLimitsForPlanTier,
   errorMessage,
   isAcceptedMediaType,
   isAccountUsable,
@@ -226,5 +229,41 @@ describe("domain primitives and guards", () => {
       ),
     ).toBe(false);
     expect(isAccountUsable({ connection_status: "reconnect_required" }, now)).toBe(false);
+  });
+});
+
+describe("entitlementLimitsForPlanTier", () => {
+  it("keeps free and trial on the tight cloud defaults", () => {
+    expect(entitlementLimitsForPlanTier("free")).toEqual(CLOUD_FREE_ENTITLEMENT_LIMITS);
+    expect(entitlementLimitsForPlanTier("trial")).toEqual(CLOUD_FREE_ENTITLEMENT_LIMITS);
+  });
+
+  it("maps pro and team to the hosted billing placeholders", () => {
+    expect(entitlementLimitsForPlanTier("pro")).toEqual({
+      maxConnectedAccounts: 10,
+      maxDailyPublishes: 100,
+      maxStorageBytes: 5_368_709_120,
+    });
+    expect(entitlementLimitsForPlanTier("team")).toEqual({
+      maxConnectedAccounts: 30,
+      maxDailyPublishes: 500,
+      maxStorageBytes: 26_843_545_600,
+    });
+    expect(entitlementLimitsForPlanTier("enterprise")).toEqual(
+      entitlementLimitsForPlanTier("team"),
+    );
+  });
+
+  it("defaults a new entitlement record to free limits with empty billing state", () => {
+    const record = defaultWorkspaceEntitlementRecord();
+    expect(record.limits).toEqual(CLOUD_FREE_ENTITLEMENT_LIMITS);
+    expect(record.billing).toEqual({
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: null,
+      currentPeriodStart: null,
+      customerId: null,
+      lastEventAt: null,
+      subscriptionId: null,
+    });
   });
 });

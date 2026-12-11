@@ -294,14 +294,19 @@ function requireActiveDistributionProfileEffect(
   client: EffectTransactionClient,
   organizationId: string,
   distributionId: string,
-): Effect.Effect<{ postActive: boolean; postId: string }, CoreApiError | DatabaseError> {
+): Effect.Effect<
+  { failureRetryable: boolean | null; postActive: boolean; postId: string; status: string },
+  CoreApiError | DatabaseError
+> {
   return Effect.gen(function* () {
     const current = yield* client.query<{
       brand_profile_id: string;
+      failure_retryable: boolean | null;
       post_active: boolean;
       post_id: string;
+      status: string;
     }>(
-      `SELECT brand_profile_id, post_id,
+      `SELECT brand_profile_id, post_id, status, failure_retryable,
               EXISTS (
                 SELECT 1 FROM posts
                  WHERE posts.id = distributions.post_id AND posts.deleted_at IS NULL
@@ -317,8 +322,28 @@ function requireActiveDistributionProfileEffect(
       );
     }
     yield* requireActiveBrandProfileEffect(client, organizationId, existing.brand_profile_id);
-    return { postActive: existing.post_active, postId: existing.post_id };
+    return {
+      failureRetryable: existing.failure_retryable,
+      postActive: existing.post_active,
+      postId: existing.post_id,
+      status: existing.status,
+    };
   });
+}
+
+function distributionRetryError(owner: {
+  failureRetryable: boolean | null;
+  postActive: boolean;
+  status: string;
+}): CoreApiError | null {
+  if (!owner.postActive || owner.status !== "failed" || owner.failureRetryable !== true) {
+    return new CoreApiError(
+      409,
+      "distribution_not_retryable",
+      "The distribution is not safely retryable.",
+    );
+  }
+  return null;
 }
 
 export function usageGuardEffect(
@@ -744,15 +769,8 @@ export function createDistributionMethods(
               );
               yield* lockOrganizationEffect(client, organizationId);
               yield* requireEntitlementAccessEffect(client, env, organizationId, "publishing");
-              if (!owner.postActive) {
-                return yield* Effect.fail(
-                  new CoreApiError(
-                    409,
-                    "distribution_not_retryable",
-                    "The distribution is not safely retryable.",
-                  ),
-                );
-              }
+              const retryError = distributionRetryError(owner);
+              if (retryError) return yield* Effect.fail(retryError);
               // A retry publishes today, so it consumes today's daily budget:
               // without this check, re-queueing failures created on earlier
               // days would bypass the cap entirely. The row itself is

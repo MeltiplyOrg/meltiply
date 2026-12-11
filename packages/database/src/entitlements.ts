@@ -25,6 +25,7 @@ const subscriptionStatusSet: ReadonlySet<string> = new Set([
   "canceled",
   "none",
   "past_due",
+  "paused",
   "trialing",
 ] satisfies readonly WorkspaceSubscriptionStatus[]);
 const entitlementStatusSet: ReadonlySet<string> = new Set([
@@ -52,6 +53,14 @@ function schemaDrift(column: string, value: string): never {
 
 export function mapWorkspaceEntitlementRow(row: EntitlementRow): WorkspaceEntitlementRecord {
   return {
+    billing: {
+      cancelAtPeriodEnd: row.polar_cancel_at_period_end,
+      currentPeriodEnd: row.polar_current_period_end,
+      currentPeriodStart: row.polar_current_period_start,
+      customerId: row.polar_customer_id,
+      lastEventAt: row.polar_last_event_at,
+      subscriptionId: row.polar_subscription_id,
+    },
     limits: {
       maxConnectedAccounts: row.max_connected_accounts,
       maxDailyPublishes: row.max_daily_publishes,

@@ -615,7 +615,15 @@ describe("Distribution lifecycle", () => {
     const statements = scriptDatabase((sql) => {
       if (sql.includes('from "brand_profiles"')) return [{ deleted_at: null }];
       if (sql.includes("post_active"))
-        return [{ brand_profile_id: brandProfileId, post_id: postId, post_active: true }];
+        return [
+          {
+            brand_profile_id: brandProfileId,
+            failure_retryable: true,
+            post_active: true,
+            post_id: postId,
+            status: "failed",
+          },
+        ];
       if (sql.includes("UPDATE distributions")) return [distributionRow({ status: "queued" })];
       return [];
     });

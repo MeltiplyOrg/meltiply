@@ -38,6 +38,12 @@ function row(overrides: Partial<EntitlementRow> = {}): EntitlementRow {
     override_daily_publishes: null,
     override_storage_bytes: null,
     plan_tier: "free",
+    polar_cancel_at_period_end: false,
+    polar_current_period_end: null,
+    polar_current_period_start: null,
+    polar_customer_id: null,
+    polar_last_event_at: null,
+    polar_subscription_id: null,
     publishing_frozen: false,
     status: "active",
     subscription_status: "none",
@@ -186,6 +192,20 @@ describe("entitlement effects", () => {
     const cause = Cause.squash(exit.cause);
     expect(cause).toBeInstanceOf(CoreApiError);
     expect(cause).toMatchObject({ code: "daily_publish_limit_reached", status: 429 });
+  });
+
+  it("today's count only treats touched rows as publishes in publish-attempted states", async () => {
+    const { client, queries } = fakeClient({ publishedToday: 0 });
+    await Effect.runPromise(
+      requireDailyPublishCapacityEffect(client, { DEPLOYMENT_MODE: "cloud" }, "org", 1, instant),
+    );
+    const countQuery = queries.find((sql) => sql.includes("FROM distributions"));
+    expect(countQuery).toContain("status IN");
+    expect(countQuery).toContain("'queued'");
+    expect(countQuery).toContain("'failed'");
+    expect(countQuery).not.toContain("'cancelled'");
+    expect(countQuery).not.toContain("'scheduled'");
+    expect(countQuery).not.toContain("'cancel_requested'");
   });
 
   it("a missing entitlement row falls back to the tight cloud defaults", async () => {

@@ -44,6 +44,7 @@ import {
   type AuthRateLimitAction,
   type AuthRateLimitResult,
 } from "./better-auth";
+import { registerBillingRoutes } from "./billing-routes";
 import { registerCoreRoutes, type CoreRouteDependencies } from "./core-routes";
 import { lazyAuthenticatedPoolFor, lazySystemPoolFor } from "./database-module";
 import type { ApiWorkerEnv } from "./env";
@@ -78,6 +79,7 @@ export interface ApiDependencies extends CoreRouteDependencies, OperatorRouteDep
   currentUserServiceLayer?: Layer.Layer<CurrentUserService, never, never>;
   reportingServiceLayer?: ReportingDependencies["reportingServiceLayer"];
   loadCurrentUser?: (env: ApiWorkerEnv, claims: SessionClaims) => Promise<UserProfile | null>;
+  polarFetch?: typeof fetch;
   resolveActor?: (
     env: ApiWorkerEnv,
     identity: JwtIdentity,
@@ -488,6 +490,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
       c.req.path === "/api/v1/health" ||
       c.req.path === "/api/v1/ready" ||
       (c.req.method === "GET" && invitationPathPattern.test(c.req.path)) ||
+      (c.req.method === "POST" && c.req.path === "/api/v1/webhooks/polar") ||
       c.req.path.startsWith(PROVIDER_MEDIA_ROUTE_PREFIX) ||
       oauthCallbackPathPattern.test(c.req.path);
     if (publicPath || c.req.method === "OPTIONS") {
@@ -726,6 +729,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
     reportingServiceLayer: dependencies.reportingServiceLayer,
   });
   registerOperatorRoutes(app, dependencies);
+  registerBillingRoutes(app, dependencies);
   registerFlowRoutes(app);
 
   app.notFound((c) =>

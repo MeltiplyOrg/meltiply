@@ -854,6 +854,12 @@ export interface WorkspaceEntitlements {
   override_daily_publishes: number | null;
   override_storage_bytes: Int8 | null;
   plan_tier: Generated<string>;
+  polar_cancel_at_period_end: Generated<boolean>;
+  polar_current_period_end: Timestamp | null;
+  polar_current_period_start: Timestamp | null;
+  polar_customer_id: string | null;
+  polar_last_event_at: Timestamp | null;
+  polar_subscription_id: string | null;
   publishing_frozen: Generated<boolean>;
   status: Generated<string>;
   subscription_status: Generated<string>;

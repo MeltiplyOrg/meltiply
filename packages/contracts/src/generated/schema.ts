@@ -2474,6 +2474,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/billing/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Polar Checkout for a plan upgrade
+         * @description Creates a Polar Checkout session for the addressed workspace and the
+         *     requested plan, linked to the workspace as the Polar customer. The
+         *     caller is redirected to checkout_url to pay. Requires the Workspace
+         *     Admin role. Cloud mode only: in selfhost mode, and when hosted billing
+         *     is not configured, this operation is unavailable. Access changes only
+         *     after Polar confirms payment through its webhook, never on return from
+         *     the checkout page.
+         */
+        post: operations["createBillingCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/billing/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the Polar customer portal for the workspace
+         * @description Creates a Polar customer session for the addressed workspace and
+         *     returns customer_portal_url, where the workspace manages invoices,
+         *     payment methods, and cancellation. Requires the Workspace Admin role.
+         *     Cloud mode only. Returns 409 until the workspace has a Polar customer
+         *     (created by its first checkout).
+         */
+        post: operations["createBillingCustomerPortal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4303,7 +4367,8 @@ export interface components {
             /** @enum {string} */
             plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
             /** @enum {string} */
-            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled";
+            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled" | "paused";
+            billing: components["schemas"]["WorkspaceBilling"];
             /** @enum {string} */
             status: "active" | "suspended";
             publishing_frozen: boolean;
@@ -4458,7 +4523,7 @@ export interface components {
             /** @enum {string} */
             plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
             /** @enum {string} */
-            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled";
+            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled" | "paused";
             /** @enum {string} */
             status: "active" | "suspended";
             publishing_frozen: boolean;
@@ -4507,7 +4572,7 @@ export interface components {
             /** @enum {string} */
             plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
             /** @enum {string} */
-            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled";
+            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled" | "paused";
             /** @enum {string} */
             status: "active" | "suspended";
             publishing_frozen: boolean;
@@ -4570,6 +4635,36 @@ export interface components {
             request_id: string;
             /** Format: date-time */
             created_at: string;
+        };
+        WorkspaceBilling: {
+            /**
+             * @description True only in cloud mode when hosted billing is configured on the
+             *     server. False in selfhost mode and whenever Polar is not set up.
+             */
+            configured: boolean;
+            polar_customer_id: string | null;
+            polar_subscription_id: string | null;
+            /** Format: date-time */
+            current_period_start: string | null;
+            /** Format: date-time */
+            current_period_end: string | null;
+            cancel_at_period_end: boolean;
+        };
+        BillingCheckout: {
+            /** Format: date-time */
+            expires_at: string | null;
+            /** Format: uri */
+            checkout_url: string;
+        };
+        CreateBillingCheckoutRequest: {
+            /** @enum {string} */
+            plan_tier: "pro" | "team";
+        };
+        BillingCustomerPortal: {
+            /** Format: date-time */
+            expires_at: string | null;
+            /** Format: uri */
+            customer_portal_url: string;
         };
     };
     responses: {
@@ -8593,6 +8688,85 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    createBillingCheckout: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBillingCheckoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Polar Checkout session. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingCheckout"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            502: components["responses"]["UpstreamError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createBillingCustomerPortal: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Polar customer portal session. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingCustomerPortal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            502: components["responses"]["UpstreamError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
 }

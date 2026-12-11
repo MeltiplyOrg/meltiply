@@ -3,7 +3,11 @@ import { z } from "zod";
 
 import { defineMutation, defineQuery, noInput, type RouteFamily } from "./operation";
 import { workspaceName } from "./fields";
-import { getWorkspaceEntitlements } from "./entitlements";
+import {
+  createBillingCheckout,
+  createBillingCustomerPortal,
+  getWorkspaceEntitlements,
+} from "./entitlements";
 import { listWorkspaceAudit } from "./workspace-audit";
 import {
   nullableTimestamp,
@@ -365,5 +369,7 @@ export const workspaceRoutes: RouteFamily = {
     removeWorkspaceMember,
     listWorkspaceAudit,
     getWorkspaceEntitlements,
+    createBillingCheckout,
+    createBillingCustomerPortal,
   ],
 };

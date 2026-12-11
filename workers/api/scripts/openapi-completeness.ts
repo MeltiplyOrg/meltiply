@@ -20,6 +20,8 @@ const documentedMiddlewareRoutes = new Set([
 ]);
 
 const documentedExceptionRoutes = new Set([
+  "ALL /api/v1/webhooks/polar",
+  "POST /api/v1/webhooks/polar",
   "GET /api/v1/provider-media/*",
   "POST /operator/v1/distributions/:id/reconciliation",
   "GET /api/v1/flows/graph",

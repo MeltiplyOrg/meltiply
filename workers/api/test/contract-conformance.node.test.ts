@@ -295,6 +295,16 @@ const cases: ConformanceCase[] = [
     path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001/entitlements",
   },
   {
+    method: "POST",
+    operationId: "createBillingCheckout",
+    path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001/billing/checkout",
+  },
+  {
+    method: "POST",
+    operationId: "createBillingCustomerPortal",
+    path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001/billing/portal",
+  },
+  {
     method: "GET",
     operationId: "listBrandProfiles",
     path: "/api/v1/brand-profiles",
@@ -983,6 +993,12 @@ function registerWorkspaceContractRoutes(lifecycleApp: Hono<ApiWorkerEnvironment
   );
   lifecycleApp.get("/api/v1/workspaces/:workspaceId/entitlements", () =>
     workspaceContractResponse("getWorkspaceEntitlements"),
+  );
+  lifecycleApp.post("/api/v1/workspaces/:workspaceId/billing/checkout", () =>
+    workspaceContractResponse("createBillingCheckout"),
+  );
+  lifecycleApp.post("/api/v1/workspaces/:workspaceId/billing/portal", () =>
+    workspaceContractResponse("createBillingCustomerPortal"),
   );
 }
 

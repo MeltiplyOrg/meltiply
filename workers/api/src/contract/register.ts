@@ -1,5 +1,6 @@
 import type { DatabaseError, RequestContext } from "@meltiply/domain";
 import { Effect, Predicate, type Layer } from "effect";
+import { bodyLimit } from "hono/body-limit";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 
@@ -269,6 +270,17 @@ export function registerQuery<Params, Success, Query, Failure, R = never>(
     }
     return response;
   });
+}
+
+// Signed provider webhooks verify over the raw bytes, so this seam reads the
+// body as text instead of parsed JSON and caps its size.
+export function registerRawWebhookPost(
+  app: Hono<ApiWorkerEnvironment>,
+  path: string,
+  handle: (c: Context<ApiWorkerEnvironment>, rawBody: string) => Promise<Response>,
+): void {
+  app.use(path, bodyLimit({ maxSize: 1024 * 1024 }));
+  app.post(path, async (c) => handle(c, await c.req.text()));
 }
 
 export function registerMutation<Params, Body, Success, Failure, R = never>(

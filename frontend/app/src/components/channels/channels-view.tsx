@@ -14,6 +14,12 @@ import { CONNECTION_STATUSES, oauthOutcomeMessage, platformDisplayName } from "@
 import { platformAccountName, platformAccountUnavailableReason } from "@/lib/platform-accounts";
 import { Trans, useI18n } from "@/lib/i18n";
 import { userFacingErrorMessage } from "@/lib/frontend-errors";
+import {
+  channelsBulkDisconnectConfirmMessage,
+  channelsBulkDisconnectRemainingMessage,
+  channelsBulkDisconnectResultMessage,
+  usePilotT,
+} from "@/lib/lingui-pilot";
 import { useSmoothScrollContainer } from "@/components/layout/smooth-scroll";
 import {
   type BrandProfile,
@@ -134,6 +140,7 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
   } = useWorkspace();
   const scope = useSessionScope();
   const { t, tStatus, language } = useI18n();
+  const pt = usePilotT();
   const accountsScrollRef = useSmoothScrollContainer();
   const profilesScrollRef = useSmoothScrollContainer();
 
@@ -435,9 +442,12 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
     }
     if (failed === 0) {
       toast(
-        succeeded === 1
-          ? t("Channel disconnected")
-          : t("{count} channels disconnected", { count: succeeded }),
+        pt("channels.bulkDisconnect.result", channelsBulkDisconnectResultMessage, {
+          outcome: succeeded === 1 ? "single" : "other",
+          succeeded,
+          total: targets.length,
+          count: succeeded,
+        }),
         {
           description: targets
             .map((target) => target.display_name?.trim() || platformDisplayName(target.platform))
@@ -452,14 +462,20 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
       });
     } else {
       toast(
-        t("{succeeded} of {total} channels disconnected", {
+        pt("channels.bulkDisconnect.result", channelsBulkDisconnectResultMessage, {
+          outcome: "partial",
           succeeded,
           total: targets.length,
+          count: succeeded,
         }),
         {
-          description: t("{failed} could not be disconnected and remain selected.", {
-            failed,
-          }),
+          description: pt(
+            "channels.bulkDisconnect.remaining",
+            channelsBulkDisconnectRemainingMessage,
+            {
+              failed,
+            },
+          ),
           variant: "error",
         },
       );
@@ -911,7 +927,9 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
         <CenterAlertDialogContent>
           <CenterAlertDialogHeader>
             <CenterAlertDialogTitle>
-              {t("Disconnect {count} channels?", { count: shownBulkTargets?.length ?? 0 })}
+              {pt("channels.bulkDisconnect.confirm", channelsBulkDisconnectConfirmMessage, {
+                count: shownBulkTargets?.length ?? 0,
+              })}
             </CenterAlertDialogTitle>
             <CenterAlertDialogDescription>
               {t(

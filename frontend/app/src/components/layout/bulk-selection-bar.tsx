@@ -3,7 +3,8 @@ import { LoaderCircle, X, type LucideIcon } from "lucide-react";
 import { Button } from "@meltiply/ui/button";
 import { RollingCount } from "@meltiply/ui/rolling-count";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@meltiply/ui/tooltip";
-import { Trans, useI18n } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import { bulkSelectedMessage, PilotTrans } from "@/lib/lingui-pilot";
 
 export interface BulkSelectionBarProps {
   count: number;
@@ -39,7 +40,12 @@ export function BulkSelectionBar({
           role="status"
           aria-live="polite"
         >
-          <Trans message="{count} selected" values={{ count: <RollingCount value={count} /> }} />
+          <PilotTrans
+            id="bulk.selected"
+            message={bulkSelectedMessage}
+            values={{ count }}
+            components={{ count: <RollingCount value={count} /> }}
+          />
         </span>
         <span aria-hidden="true" className="mx-1 h-4.5 w-px shrink-0 bg-ink-inverse/20" />
         <Button

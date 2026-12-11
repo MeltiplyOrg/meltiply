@@ -1,0 +1,9 @@
+{
+  "bulk.selected": "{count, plural, one {<count>#</count> sélectionné} many {<count>#</count> sélectionnés} other {<count>#</count> sélectionnés}}",
+  "posts.bulkDelete.confirm": "{count, plural, one {Supprimer # publication ?} many {Supprimer # publications ?} other {Supprimer # publications ?}}",
+  "posts.bulkDelete.result": "{outcome, select, single {Publication supprimée} partial {{succeeded} sur {total, plural, one {# publication} many {# publications} other {# publications}} supprimées} other {{count, plural, one {# publication supprimée} many {# publications supprimées} other {# publications supprimées}}}}",
+  "posts.bulkDelete.remaining": "{failed, plural, one {# publication n'a pas pu être supprimée et reste sélectionnée.} many {# publications n'ont pas pu être supprimées et restent sélectionnées.} other {# publications n'ont pas pu être supprimées et restent sélectionnées.}}",
+  "channels.bulkDisconnect.confirm": "{count, plural, one {Déconnecter # canal ?} many {Déconnecter # canaux ?} other {Déconnecter # canaux ?}}",
+  "channels.bulkDisconnect.result": "{outcome, select, single {Canal déconnecté} partial {{succeeded} sur {total, plural, one {# canal} many {# canaux} other {# canaux}} déconnectés} other {{count, plural, one {# canal déconnecté} many {# canaux déconnectés} other {# canaux déconnectés}}}}",
+  "channels.bulkDisconnect.remaining": "{failed, plural, one {# canal n'a pas pu être déconnecté et reste sélectionné.} many {# canaux n'ont pas pu être déconnectés et restent sélectionnés.} other {# canaux n'ont pas pu être déconnectés et restent sélectionnés.}}"
+}

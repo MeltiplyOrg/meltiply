@@ -1,0 +1,9 @@
+{
+  "bulk.selected": "{count, plural, one {<count>#</count> selected} other {<count>#</count> selected}}",
+  "posts.bulkDelete.confirm": "{count, plural, one {Delete # post?} other {Delete # posts?}}",
+  "posts.bulkDelete.result": "{outcome, select, single {Post deleted} partial {Deleted {succeeded} of {total, plural, one {# post} other {# posts}}} other {Deleted {count, plural, one {# post} other {# posts}}}}",
+  "posts.bulkDelete.remaining": "{failed, plural, one {# post could not be deleted and remains selected.} other {# posts could not be deleted and remain selected.}}",
+  "channels.bulkDisconnect.confirm": "{count, plural, one {Disconnect # channel?} other {Disconnect # channels?}}",
+  "channels.bulkDisconnect.result": "{outcome, select, single {Channel disconnected} partial {{succeeded} of {total, plural, one {# channel} other {# channels}} disconnected} other {{count, plural, one {# channel} other {# channels}} disconnected}}",
+  "channels.bulkDisconnect.remaining": "{failed, plural, one {# channel could not be disconnected and remains selected.} other {# channels could not be disconnected and remain selected.}}"
+}

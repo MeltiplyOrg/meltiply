@@ -1,0 +1,9 @@
+{
+  "bulk.selected": "{count, plural, other {已选择 <count>#</count>}}",
+  "posts.bulkDelete.confirm": "{count, plural, other {删除 # 个帖子？}}",
+  "posts.bulkDelete.result": "{outcome, select, single {帖子已删除} partial {已删除 {succeeded} / {total, plural, other {#}} 个帖子} other {已删除 {count, plural, other {#}} 个帖子}}",
+  "posts.bulkDelete.remaining": "{failed, plural, other {# 个帖子无法删除，仍处于选中状态。}}",
+  "channels.bulkDisconnect.confirm": "{count, plural, other {断开 # 个频道？}}",
+  "channels.bulkDisconnect.result": "{outcome, select, single {频道已断开连接} partial {{succeeded} / {total, plural, other {#}} 个频道已断开连接} other {{count, plural, other {#}} 个频道已断开连接}}",
+  "channels.bulkDisconnect.remaining": "{failed, plural, other {# 个频道无法断开连接，仍处于选中状态。}}"
+}

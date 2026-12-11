@@ -1,0 +1,9 @@
+{
+  "bulk.selected": "{count, plural, one {<count>#</count> selezionato} many {<count>#</count> selezionati} other {<count>#</count> selezionati}}",
+  "posts.bulkDelete.confirm": "{count, plural, one {Eliminare # pubblicazione?} many {Eliminare # pubblicazioni?} other {Eliminare # pubblicazioni?}}",
+  "posts.bulkDelete.result": "{outcome, select, single {Pubblicazione eliminata} partial {Eliminate {succeeded} di {total, plural, one {# pubblicazione} many {# pubblicazioni} other {# pubblicazioni}}} other {Eliminate {count, plural, one {# pubblicazione} many {# pubblicazioni} other {# pubblicazioni}}}}",
+  "posts.bulkDelete.remaining": "{failed, plural, one {# pubblicazione non può essere eliminata e rimane selezionata.} many {# pubblicazioni non possono essere eliminate e rimangono selezionate.} other {# pubblicazioni non possono essere eliminate e rimangono selezionate.}}",
+  "channels.bulkDisconnect.confirm": "{count, plural, one {Scollegare # canale?} many {Scollegare # canali?} other {Scollegare # canali?}}",
+  "channels.bulkDisconnect.result": "{outcome, select, single {Canale scollegato} partial {{succeeded} di {total, plural, one {# canale} many {# canali} other {# canali}} scollegati} other {{count, plural, one {# canale scollegato} many {# canali scollegati} other {# canali scollegati}}}}",
+  "channels.bulkDisconnect.remaining": "{failed, plural, one {# canale non può essere scollegato e rimane selezionato.} many {# canali non possono essere scollegati e rimangono selezionati.} other {# canali non possono essere scollegati e rimangono selezionati.}}"
+}

@@ -247,7 +247,11 @@ export async function createBetterAuth(config: BetterAuthConfig): Promise<Better
       // Platform-wide admin surface. Reachability is host-gated by the API
       // worker's auth handler (operator hostname + Cloudflare Access only);
       // workspace roles never confer the "admin" user role this plugin checks.
-      admin({ adminRoles: ["admin"], defaultRole: "user" }),
+      admin({
+        adminRoles: ["admin"],
+        defaultRole: "user",
+        impersonationSessionDuration: 1800,
+      }),
       bearer(),
       jwt({
         jwt: {

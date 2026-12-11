@@ -25,6 +25,7 @@ import {
 } from "./device-authorization";
 import { deploymentSettings, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { Database, type DatabaseBinding } from "./bindings";
+import { isSensitiveCredentialPath, sessionImpersonatedBy } from "./auth-impersonation-guard";
 import { clonedJsonRecord, clonedStringField } from "./request-json";
 import { workspaceName } from "./contract/fields";
 
@@ -192,6 +193,18 @@ export function authPolicyHandler(
           { status: 404 },
         );
       }
+      if (request.method === "POST" && isSensitiveCredentialPath(path)) {
+        const impersonatedBy = await sessionImpersonatedBy(database, request);
+        if (impersonatedBy) {
+          return Response.json(
+            {
+              code: "impersonation_restricted",
+              message: "Sensitive account changes are not available while viewing as a user.",
+            },
+            { status: 403 },
+          );
+        }
+      }
       const settings = deploymentSettings(env);
       if (path === "/api/auth/setup-status" && request.method === "GET") {
         const initialized = await installationInitialized(database);
@@ -337,11 +350,12 @@ export async function activeIdentity(
     client_channel: "web" | "cli" | "unknown";
     email: string;
     email_verified: boolean;
+    impersonated_by: string | null;
     name: string;
     suspended_at: Date | string | null;
   }>(
     `SELECT u.email, u.name, u."emailVerified" AS email_verified, iu.suspended_at,
-            s."clientChannel" AS client_channel
+            s."clientChannel" AS client_channel, s."impersonatedBy" AS impersonated_by
      FROM "session" s
      JOIN "user" u ON u.id = s."userId"
      LEFT JOIN users iu ON iu.auth_user_id = u.id
@@ -363,6 +377,7 @@ export async function activeIdentity(
     clientChannel: account.client_channel,
     email: account.email,
     emailVerified: account.email_verified || verificationBypassed,
+    ...(account.impersonated_by ? { impersonatedBy: account.impersonated_by } : {}),
     name: account.name,
   };
 }

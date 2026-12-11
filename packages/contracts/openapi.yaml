@@ -3597,6 +3597,80 @@ paths:
           $ref: "#/components/responses/UpstreamError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /operator/v1/users/{userId}/impersonate:
+    parameters:
+      - $ref: "#/components/parameters/OperatorUserId"
+    post:
+      tags:
+        - Operator
+      operationId: impersonateOperatorUser
+      summary: Start audited impersonation of a user
+      description: Creates a 30-minute impersonation session for the target user and writes an audit entry with the reason. Cloud deployments only. The returned session token establishes the impersonated session; it is never stored in the audit log.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorImpersonateRequest"
+      responses:
+        "200":
+          description: Impersonation session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorImpersonationReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /impersonation:
+    get:
+      tags:
+        - Impersonation
+      operationId: getImpersonationStatus
+      summary: Read the current impersonation state
+      description: Reports whether the caller's session is an operator impersonation session, for the persistent viewing banner. Inactive sessions report active=false.
+      responses:
+        "200":
+          description: Impersonation status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImpersonationStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /impersonation/end:
+    post:
+      tags:
+        - Impersonation
+      operationId: endImpersonation
+      summary: End the current impersonation session
+      description: "Deletes the impersonation session and writes an audit entry. Idempotent: a non-impersonated session reports ended=false."
+      responses:
+        "200":
+          description: Impersonation ended state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EndImpersonationReceipt"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -8846,4 +8920,67 @@ components:
       required:
         - expires_at
         - customer_portal_url
+      additionalProperties: false
+    OperatorImpersonationReceipt:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        auth_user_id:
+          type: string
+        email:
+          type: string
+          format: email
+        impersonated_by:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        session_token:
+          type:
+            - string
+            - "null"
+      required:
+        - user_id
+        - auth_user_id
+        - email
+        - impersonated_by
+        - expires_at
+        - session_token
+      additionalProperties: false
+    OperatorImpersonateRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+        - reason
+      additionalProperties: false
+    ImpersonationStatus:
+      type: object
+      properties:
+        active:
+          type: boolean
+        impersonated_by:
+          type:
+            - string
+            - "null"
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - active
+        - impersonated_by
+        - expires_at
+      additionalProperties: false
+    EndImpersonationReceipt:
+      type: object
+      properties:
+        ended:
+          type: boolean
+      required:
+        - ended
       additionalProperties: false

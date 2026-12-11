@@ -838,6 +838,7 @@ export interface WorkspaceAuditEntries {
   before_state: Json | null;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
+  impersonated_by: string | null;
   org_id: string;
   request_id: string;
   target_id: string;

@@ -10,6 +10,7 @@ export interface JwtIdentity {
   clientChannel?: "web" | "cli" | "unknown";
   email: string;
   emailVerified?: boolean;
+  impersonatedBy?: string;
   name?: string;
   subject: string;
   sessionId?: string;

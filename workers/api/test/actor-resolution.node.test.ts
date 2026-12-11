@@ -306,7 +306,7 @@ describe("resolveActor", () => {
     const audit = client.query.mock.calls.find(([sql]) =>
       String(sql).includes("INSERT INTO workspace_audit_entries"),
     );
-    expect(audit?.[1]?.[9]).toBe("actor-resolution-test-request");
+    expect(audit?.[1]?.[10]).toBe("actor-resolution-test-request");
   });
 
   it("reads the user row back when the profile upsert changes nothing", async () => {

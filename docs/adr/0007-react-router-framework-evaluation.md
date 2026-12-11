@@ -19,7 +19,7 @@ Local workerd (Miniflare via `vp preview`) on this machine, mock API on loopback
 | Document TTFB (warm median)   | ~7 ms                                     | ~10 ms (first request 71 ms)                       |
 | Document bytes                | 11,088 (static HTML, boot-frame skeleton) | 25,656 (SSR HTML)                                  |
 | First-paint content           | Hand-built boot-frame skeleton            | Loading skeleton only — no form fields in the HTML |
-| Initial JS for sign-in (gzip) | 173,186 B (22 files)                      | 189,550 B (9 files, +9.5%)                         |
+| Initial JS for sign-in (gzip) | 173,186 B (22 files)                      | 189,550 B (9 files, +9.4%)                         |
 | Worker time per document      | None (static assets)                      | 5–9 ms warm (median ~6 ms)                         |
 | Server bundle                 | —                                         | 1,014,945 B gzip, 23 files                         |
 | Setup-status data             | Fetched client-side after hydration       | In the HTML from a 6 ms server loader              |
@@ -47,7 +47,7 @@ Revisit only if the provider architecture becomes server-data-driven for other r
 - One route server-rendered on Workers with a server-side loader: **met by the prototype** (sign-in route, setup-status loader; removed with this decision).
 - Performance harness measurements vs SPA baseline: **partially met** — TTFB, document bytes, initial JS, Worker duration, and loader time recorded above from local workerd; the seeded-stack Playwright budgets were not run and are not claimed.
 - Auth cookies, API proxying, telemetry relay, public-path cookie stripping verified: **met through the wrapper** (cookie forwarding, stripping, and relay observed at the mock API); authenticated-route SSR session handling assessed by inspection only.
-- Self-host feasibility assessed: **met by inspection** (same workerd/Miniflare runtime; build and serving pipeline changes enumerated above); no container was run.
+- Self-host feasibility assessed: **partially met**: assessed by inspection only (same workerd/Miniflare runtime; build and serving pipeline changes enumerated above); the issue asked for a container assessment and no container was run.
 - ADR records go/no-go; no prototype code remains: **met** — this ADR, prototype deleted.
 
 ## Verification

@@ -17,7 +17,7 @@ import {
   type OperatorUserDetail,
   type OperatorUserSearchResponse,
   type OperatorWorkspaceSearchResponse,
-} from "@/lib/api";
+} from "@/lib/operator-api";
 
 import { ReasonAction } from "./operator-shared";
 
@@ -33,7 +33,6 @@ export function OperatorHostGate({
   return <>{children}</>;
 }
 
-export { formatStorage, ReasonAction } from "./operator-shared";
 export { OperatorWorkspaceDetailPage } from "./operator-workspace-detail";
 
 function UserResultsSection({ query }: { query: UseQueryResult<OperatorUserSearchResponse> }) {

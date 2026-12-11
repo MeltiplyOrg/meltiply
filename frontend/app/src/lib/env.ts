@@ -35,19 +35,19 @@ export type PublicEnv = {
 };
 export type PublicEnvSource = Partial<Record<keyof PublicEnv, string | undefined>>;
 
-function normalizeOperatorHostname(value: string | undefined): string | null {
-  const normalized = value?.trim().toLowerCase().replace(/\.$/, "") ?? "";
+function normalizeOperatorHostname(value: string): string | null {
+  const normalized = value.trim().toLowerCase().replace(/\.$/, "");
   return normalized.length > 0 ? normalized : null;
 }
 
 export function getPublicEnv(source?: PublicEnvSource): PublicEnv {
+  const operatorHostname: unknown =
+    source === undefined ? import.meta.env.VITE_OPERATOR_HOSTNAME : source.OPERATOR_HOSTNAME;
   return {
     APP_URL: validateAndNormalizeApiBaseUrl(
       source === undefined ? import.meta.env.APP_URL : source.APP_URL,
     ),
-    OPERATOR_HOSTNAME: normalizeOperatorHostname(
-      source === undefined ? import.meta.env.VITE_OPERATOR_HOSTNAME : source.OPERATOR_HOSTNAME,
-    ),
+    OPERATOR_HOSTNAME: normalizeOperatorHostname(String(operatorHostname ?? "")),
   };
 }
 

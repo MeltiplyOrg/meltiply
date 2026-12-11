@@ -55,3 +55,12 @@ DROP TRIGGER IF EXISTS operator_actions_append_only ON operator_actions;
 CREATE TRIGGER operator_actions_append_only
     BEFORE UPDATE OR DELETE ON operator_actions
     FOR EACH ROW EXECUTE FUNCTION public.operator_actions_append_only();
+
+ALTER TABLE operator_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE operator_actions FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY operator_actions_system_all ON operator_actions FOR ALL TO meltiply_system
+    USING (true) WITH CHECK (true);
+GRANT ALL ON operator_actions TO meltiply_system;
+REVOKE ALL ON operator_actions FROM PUBLIC;
+REVOKE ALL ON operator_actions FROM meltiply_rls;

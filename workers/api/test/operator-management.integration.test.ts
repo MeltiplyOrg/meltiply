@@ -507,9 +507,25 @@ describe("operator management API", () => {
       { headers: pluginHeaders, method: "GET" },
       baseEnv,
     );
-    // A plain platform user (the dedicated probe above) must still be
-    // refused by the Better Auth admin plugin.
-    expect(pluginCall.status).toBe(403);
+    // The admin plugin surface is not shipped at all: every route answers
+    // 404 even on the operator host behind a verified Access identity.
+    expect(pluginCall.status).toBe(404);
+
+    const pluginBan = await app.request(
+      "/api/auth/admin/ban-user",
+      {
+        body: JSON.stringify({ userId: gateUserId, banReason: "probe" }),
+        headers: { ...pluginHeaders, "Content-Type": "application/json" },
+        method: "POST",
+      },
+      baseEnv,
+    );
+    expect(pluginBan.status).toBe(404);
+    const gateRows = await systemQuery<{ banned: boolean }>(
+      `SELECT banned FROM "user" WHERE id = $1`,
+      [gateUserId],
+    );
+    expect(gateRows[0]?.banned).toBe(false);
     await systemQuery(`DELETE FROM "session" WHERE "userId" = $1`, [gateUserId]);
     await systemQuery(`DELETE FROM "account" WHERE "userId" = $1`, [gateUserId]);
     await systemQuery(`DELETE FROM "user" WHERE id = $1`, [gateUserId]);
@@ -568,6 +584,70 @@ describe("operator management API", () => {
          SET status = 'active', suspended_at = NULL, suspension_reason = NULL
          WHERE org_id = $1`,
         [betaOrgId],
+      );
+    }
+  });
+
+  it("stores only a query hash for operator searches, never the raw query", async () => {
+    const probe = `probe-${crypto.randomUUID()}@example.local`;
+    const searched = await operatorRequest(
+      `/operator/v1/users/search?q=${encodeURIComponent(probe)}`,
+    );
+    expect(searched.status).toBe(200);
+    await searched.json();
+
+    const rows = await systemQuery<{ after_state: Record<string, unknown> }>(
+      `SELECT after_state FROM operator_actions
+       WHERE action = 'search_users' ORDER BY created_at DESC, id DESC LIMIT 1`,
+    );
+    const afterState = rows[0]?.after_state;
+    expect(JSON.stringify(afterState)).not.toContain(probe);
+    expect(afterState).not.toHaveProperty("q");
+    expect(afterState?.q_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("keeps a workspace-owner suspension through operator ban and unban", async () => {
+    await systemQuery(
+      "UPDATE users SET suspended_at = now(), suspension_reason = 'Owner suspension' WHERE id = $1",
+      [betaUserId],
+    );
+    try {
+      const banned = await operatorRequest(`/operator/v1/users/${betaUserId}/ban`, {
+        body: { reason: "Operator ban" },
+        key: `operator-ban-keep-${crypto.randomUUID()}`,
+        method: "POST",
+      });
+      expect(banned.status).toBe(200);
+      const duringBan = await systemQuery<{
+        suspension_reason: string | null;
+        suspended_at: string | null;
+      }>("SELECT suspended_at, suspension_reason FROM users WHERE id = $1", [betaUserId]);
+      expect(duringBan[0]?.suspended_at).not.toBeNull();
+      expect(duringBan[0]?.suspension_reason).toBe("Owner suspension");
+
+      const unbanned = await operatorRequest(`/operator/v1/users/${betaUserId}/unban`, {
+        body: { reason: "Appeal accepted" },
+        key: `operator-unban-keep-${crypto.randomUUID()}`,
+        method: "POST",
+      });
+      expect(unbanned.status).toBe(200);
+      const afterUnban = await systemQuery<{
+        suspension_reason: string | null;
+        suspended_at: string | null;
+      }>("SELECT suspended_at, suspension_reason FROM users WHERE id = $1", [betaUserId]);
+      expect(afterUnban[0]?.suspended_at).not.toBeNull();
+      expect(afterUnban[0]?.suspension_reason).toBe("Owner suspension");
+      const authRows = await systemQuery<{ banned: boolean }>(
+        `SELECT banned FROM "user" WHERE id = 'auth_user_local_beta'`,
+      );
+      expect(authRows[0]?.banned).toBe(false);
+    } finally {
+      await systemQuery(
+        `UPDATE "user" SET banned = FALSE, "banReason" = NULL, "banExpires" = NULL WHERE id = 'auth_user_local_beta'`,
+      );
+      await systemQuery(
+        "UPDATE users SET suspended_at = NULL, suspension_reason = NULL WHERE id = $1",
+        [betaUserId],
       );
     }
   });

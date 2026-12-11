@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { z } from "zod";
 
 import { CoreApiError } from "./api-errors";
+import { sha256Hex } from "./crypto";
 import type { OperatorJsonValue } from "./operator-audit";
 import { normalizeWorkspaceRole } from "./authorization";
 import type { Database } from "./bindings";
@@ -98,8 +99,9 @@ function searchUsers(
             slug: m.org_slug,
           })),
         }));
+        const qHash = yield* Effect.promise(() => sha256Hex(query.q ?? ""));
         return {
-          after: { count: users.length, q: query.q ?? "" },
+          after: { count: users.length, q_hash: qHash },
           result: { has_more: hasMore, limit: query.limit, offset: query.offset, users },
         };
       }),
@@ -201,8 +203,9 @@ function searchWorkspaces(
             status: record.status,
           });
         }
+        const qHash = yield* Effect.promise(() => sha256Hex(query.q ?? ""));
         return {
-          after: { count: workspaces.length, q: query.q ?? "" },
+          after: { count: workspaces.length, q_hash: qHash },
           result: { has_more: hasMore, limit: query.limit, offset: query.offset, workspaces },
         };
       }),

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
+  CreditCard,
   Eye,
   LogOut,
   Languages,
@@ -24,6 +25,8 @@ import { supportedLanguages, useI18n } from "@/lib/i18n";
 import { AccountSecurity } from "@/components/auth/account-security";
 import { ReportingSettings } from "@/components/settings/reporting-settings";
 import { PublishingPreferencesSection } from "@/components/settings/publishing-preferences-section";
+import { BillingSettingsSection } from "@/components/settings/billing-settings-section";
+import { useWorkspaceEntitlements } from "@/lib/queries";
 import SettingsPage from "@/app/(dashboard)/settings/page";
 
 const SECTION_IDS = [
@@ -33,6 +36,7 @@ const SECTION_IDS = [
   "account",
   "privacy",
   "security",
+  "billing",
 ] as const;
 type SettingsSection = (typeof SECTION_IDS)[number] | "administration";
 const LANGUAGE_CODES = supportedLanguages.map(({ code }) => code);
@@ -40,7 +44,7 @@ const LANGUAGE_CODES = supportedLanguages.map(({ code }) => code);
 const SECTION_GROUPS = [
   { id: "general", label: "General", sections: ["appearance", "language", "publishing"] },
   { id: "account", label: "Account", sections: ["account", "privacy", "security"] },
-  { id: "workspace", label: "Workspace", sections: ["administration"] },
+  { id: "workspace", label: "Workspace", sections: ["administration", "billing"] },
 ] as const satisfies readonly {
   id: string;
   label: string;
@@ -59,7 +63,7 @@ function PreviewLines() {
 
 export default function WorkspaceSettings() {
   const { requestedTheme, setTheme } = useTheme();
-  const { user, workspaceName, canManageSettings } = useWorkspace();
+  const { user, workspaceName, canManageSettings, sessionScope, workspaces } = useWorkspace();
   const { t, language, setLanguage } = useI18n();
   const sections = useMemo<
     Record<
@@ -68,6 +72,12 @@ export default function WorkspaceSettings() {
     >
   >(
     () => ({
+      billing: {
+        label: t("Billing"),
+        navLabel: t("Billing"),
+        description: t("Manage your workspace plan and subscription."),
+        icon: CreditCard,
+      },
       administration: {
         label: t("Administration"),
         navLabel: t("Administration"),
@@ -122,11 +132,16 @@ export default function WorkspaceSettings() {
     [t],
   );
   const [searchParams, setSearchParams] = useSearchParamsState();
+  const billingScope = sessionScope.workspaceId
+    ? sessionScope
+    : { ...sessionScope, workspaceId: workspaces[0]?.id ?? null };
+  const billingQuery = useWorkspaceEntitlements(billingScope);
   const requestedSection = searchParams.get("section");
   const visibleGroups = SECTION_GROUPS.flatMap((group) => {
-    const visibleSections = group.sections.filter(
-      (id) => canManageSettings || (id !== "publishing" && id !== "administration"),
-    );
+    const visibleSections = group.sections.filter((id) => {
+      if (id === "billing") return billingQuery.data?.billing.configured === true;
+      return canManageSettings || (id !== "publishing" && id !== "administration");
+    });
     return visibleSections.length > 0 ? [{ ...group, sections: visibleSections }] : [];
   });
   const sectionIds: readonly SettingsSection[] = visibleGroups.flatMap((group) => group.sections);
@@ -356,6 +371,7 @@ export default function WorkspaceSettings() {
           {section === "security" && <AccountSecurity />}
           {section === "privacy" && <ReportingSettings />}
           {section === "publishing" && <PublishingPreferencesSection />}
+          {section === "billing" && <BillingSettingsSection embedded />}
           {section === "administration" && <SettingsPage embedded />}
         </div>
       </div>

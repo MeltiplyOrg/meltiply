@@ -83,6 +83,7 @@ export const queryKeys = {
   installation: () => ["installation"] as const,
   workspaceMembers: () => ["workspace-members"] as const,
   workspaceInvitations: () => ["workspace-invitations"] as const,
+  workspaceEntitlements: () => ["workspace-entitlements"] as const,
   onboarding: () => ["onboarding"] as const,
   reportingPolicy: () => ["reporting-policy"] as const,
   reportingFeedback: () => ["reporting-feedback"] as const,
@@ -200,6 +201,7 @@ export const mutationInvalidations = {
     queryKeys.currentUser(),
     queryKeys.workspaceAudit(),
   ],
+  billing: () => [queryKeys.workspaceEntitlements(), queryKeys.workspaceAudit()],
   reportingPreferences: () => [queryKeys.reportingPolicy(), queryKeys.workspaceAudit()],
   reportingFeedback: () => [queryKeys.reportingFeedback(), queryKeys.workspaceAudit()],
 } satisfies Record<string, (...args: string[]) => QueryKey[]>;
@@ -832,6 +834,33 @@ export function useUpdatePublishingPreferences(scope: SessionScope) {
     (api, input: PublishingPreferencesUpdate, idempotencyKey) =>
       api.updatePublishingPreferences(input, { idempotencyKey }),
     mutationInvalidations.publishingPreferences,
+  );
+}
+
+export function useWorkspaceEntitlements(scope: SessionScope, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.workspaceEntitlements(),
+    queryFn: ({ signal }) => runApiQuery(scope, (api) => api.getWorkspaceEntitlements(), signal),
+    enabled: scope.isSignedIn && enabled && scope.workspaceId !== null,
+    staleTime: referenceFreshnessMs,
+  });
+}
+
+export function useCreateBillingCheckout(scope: SessionScope) {
+  return useIdempotentMutation(
+    scope,
+    (api, variables: { planTier: "pro" | "team"; workspaceId: string }, idempotencyKey) =>
+      api.createBillingCheckout(variables.workspaceId, variables.planTier, { idempotencyKey }),
+    mutationInvalidations.billing,
+  );
+}
+
+export function useCreateBillingCustomerPortal(scope: SessionScope) {
+  return useIdempotentMutation(
+    scope,
+    (api, workspaceId: string, idempotencyKey) =>
+      api.createBillingCustomerPortal(workspaceId, { idempotencyKey }),
+    mutationInvalidations.billing,
   );
 }
 

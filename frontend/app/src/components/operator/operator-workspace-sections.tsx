@@ -1,7 +1,7 @@
 import { useI18n } from "@/lib/i18n";
 import type { OperatorWorkspaceDetail } from "@/lib/operator-api";
 
-import { formatStorage } from "./operator-shared";
+import { formatStorage } from "@/lib/format-storage";
 
 export function UsageSection({ workspace }: { workspace: OperatorWorkspaceDetail }) {
   const { t } = useI18n();

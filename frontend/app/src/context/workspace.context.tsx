@@ -13,6 +13,7 @@ import type { UserProfile } from "@/api/types";
 import { useMeltiplyAuth } from "@/components/auth/auth-provider";
 import { useSessionScope } from "@/hooks/use-session-scope";
 import { useBrandProfiles, useCurrentUser, useMyWorkspaces, usePlatforms } from "@/lib/queries";
+import type { SessionScope } from "@/lib/effect";
 import type {
   BrandProfile,
   MyWorkspace,
@@ -37,6 +38,7 @@ export interface WorkspaceContextValue {
   error: string | null;
   workspaces: MyWorkspace[];
   selectedWorkspaceId: string | null;
+  sessionScope: SessionScope;
   selectWorkspace: (workspaceId: string | null) => void;
   setSelectedBrandProfileId: (id: string | null) => void;
   toggleChannelSelection: (channelId: string) => void;
@@ -183,6 +185,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       error,
       workspaces: myWorkspacesQuery.data ?? [],
       selectedWorkspaceId: workspaceId,
+      sessionScope: scope,
       selectWorkspace: setWorkspaceId,
       setSelectedBrandProfileId: setBrandProfileId,
       toggleChannelSelection,
@@ -208,6 +211,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       isLoading,
       error,
       myWorkspacesQuery.data,
+      scope,
       setWorkspaceId,
       workspaceId,
       setBrandProfileId,

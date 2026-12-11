@@ -36,6 +36,7 @@ type WorkspaceScopedOperationName =
   | "getPlatformPublishingRequirements"
   | "getPost"
   | "getPublishingPreferences"
+  | "getWorkspaceEntitlements"
   | "getUploadSession"
   | "listBrandProfiles"
   | "listPlatformCapabilities"
@@ -55,6 +56,8 @@ type WorkspaceScopedOperationName =
 type DirectOperationName =
   | "acceptWorkspaceInvitation"
   | "completeOnboarding"
+  | "createBillingCheckout"
+  | "createBillingCustomerPortal"
   | "createWorkspaceInvitation"
   | "deleteInstallationMember"
   | "getInstallation"
@@ -134,6 +137,7 @@ function scopedOperations(workspaceId: string | null): WorkspaceScopedOperations
       api.getPlatformPublishingRequirements(workspaceId, ...args),
     getPost: (...args) => api.getPost(workspaceId, ...args),
     getPublishingPreferences: (...args) => api.getPublishingPreferences(workspaceId, ...args),
+    getWorkspaceEntitlements: (...args) => api.getWorkspaceEntitlements(workspaceId, ...args),
     getUploadSession: (...args) => api.getUploadSession(workspaceId, ...args),
     listBrandProfiles: (...args) => api.listBrandProfiles(workspaceId, ...args),
     listPlatformCapabilities: (...args) => api.listPlatformCapabilities(workspaceId, ...args),
@@ -156,6 +160,8 @@ function directOperations(): DirectOperations {
   return {
     acceptWorkspaceInvitation: (...args) => api.acceptWorkspaceInvitation(...args),
     completeOnboarding: (...args) => api.completeOnboarding(...args),
+    createBillingCheckout: (...args) => api.createBillingCheckout(...args),
+    createBillingCustomerPortal: (...args) => api.createBillingCustomerPortal(...args),
     createWorkspaceInvitation: (...args) => api.createWorkspaceInvitation(...args),
     deleteInstallationMember: (...args) => api.deleteInstallationMember(...args),
     getInstallation: (...args) => api.getInstallation(...args),

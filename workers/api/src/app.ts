@@ -45,6 +45,7 @@ import {
   type AuthRateLimitResult,
 } from "./better-auth";
 import { registerBillingRoutes } from "./billing-routes";
+import { registerPrivateDataRoutes } from "./private-data";
 import { registerCoreRoutes, type CoreRouteDependencies } from "./core-routes";
 import { lazyAuthenticatedPoolFor, lazySystemPoolFor } from "./database-module";
 import type { ApiWorkerEnv } from "./env";
@@ -730,6 +731,7 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
   });
   registerOperatorRoutes(app, dependencies);
   registerBillingRoutes(app, dependencies);
+  registerPrivateDataRoutes(app, dependencies);
   registerFlowRoutes(app);
 
   app.notFound((c) =>

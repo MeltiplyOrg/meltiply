@@ -313,6 +313,31 @@ const cases: ConformanceCase[] = [
   },
   {
     method: "GET",
+    operationId: "exportWorkspaceData",
+    path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001/export",
+  },
+  {
+    method: "POST",
+    operationId: "deleteWorkspace",
+    path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001/deletion",
+  },
+  {
+    method: "GET",
+    operationId: "getWorkspaceDeletion",
+    path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001/deletion",
+  },
+  {
+    method: "POST",
+    operationId: "deleteCurrentAccount",
+    path: "/api/v1/users/me/deletion",
+  },
+  {
+    method: "GET",
+    operationId: "getCurrentAccountDeletion",
+    path: "/api/v1/users/me/deletion",
+  },
+  {
+    method: "GET",
     operationId: "listBrandProfiles",
     path: "/api/v1/brand-profiles",
   },
@@ -1013,6 +1038,21 @@ function registerWorkspaceContractRoutes(lifecycleApp: Hono<ApiWorkerEnvironment
   );
   lifecycleApp.post("/api/v1/workspaces/:workspaceId/billing/portal", () =>
     workspaceContractResponse("createBillingCustomerPortal"),
+  );
+  lifecycleApp.get("/api/v1/workspaces/:workspaceId/export", () =>
+    workspaceContractResponse("exportWorkspaceData"),
+  );
+  lifecycleApp.post("/api/v1/workspaces/:workspaceId/deletion", () =>
+    workspaceContractResponse("deleteWorkspace"),
+  );
+  lifecycleApp.get("/api/v1/workspaces/:workspaceId/deletion", () =>
+    workspaceContractResponse("getWorkspaceDeletion"),
+  );
+  lifecycleApp.post("/api/v1/users/me/deletion", () =>
+    workspaceContractResponse("deleteCurrentAccount"),
+  );
+  lifecycleApp.get("/api/v1/users/me/deletion", () =>
+    workspaceContractResponse("getCurrentAccountDeletion"),
   );
 }
 

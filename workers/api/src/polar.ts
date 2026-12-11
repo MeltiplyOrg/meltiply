@@ -59,6 +59,32 @@ export class PolarUpstreamError extends Error {
 const polarTimeoutMilliseconds = 8_000;
 const polarApiVersion = "2026-10";
 
+async function polarFetchRaw(
+  settings: PolarSettings,
+  method: "DELETE" | "POST",
+  path: string,
+  bodyJson: string | null,
+  fetchFn: typeof fetch,
+): Promise<Response> {
+  if (!settings.accessToken) {
+    throw new PolarUpstreamError(null, "Polar access token is not configured.");
+  }
+  try {
+    return await fetchFn(`${settings.apiBaseUrl}${path}`, {
+      ...(bodyJson === null ? {} : { body: bodyJson }),
+      headers: {
+        Authorization: `Bearer ${settings.accessToken}`,
+        "Content-Type": "application/json",
+        "Polar-Version": polarApiVersion,
+      },
+      method,
+      signal: AbortSignal.timeout(polarTimeoutMilliseconds),
+    });
+  } catch (cause) {
+    throw new PolarUpstreamError(null, errorMessage(cause, "Polar request failed."));
+  }
+}
+
 async function polarPost<Output>(
   settings: PolarSettings,
   path: string,
@@ -66,24 +92,7 @@ async function polarPost<Output>(
   schema: z.ZodType<Output>,
   fetchFn: typeof fetch,
 ): Promise<Output> {
-  if (!settings.accessToken) {
-    throw new PolarUpstreamError(null, "Polar access token is not configured.");
-  }
-  let response: Response;
-  try {
-    response = await fetchFn(`${settings.apiBaseUrl}${path}`, {
-      body: bodyJson,
-      headers: {
-        Authorization: `Bearer ${settings.accessToken}`,
-        "Content-Type": "application/json",
-        "Polar-Version": polarApiVersion,
-      },
-      method: "POST",
-      signal: AbortSignal.timeout(polarTimeoutMilliseconds),
-    });
-  } catch (cause) {
-    throw new PolarUpstreamError(null, errorMessage(cause, "Polar request failed."));
-  }
+  const response = await polarFetchRaw(settings, "POST", path, bodyJson, fetchFn);
   if (!response.ok) {
     throw new PolarUpstreamError(response.status, `Polar API responded ${response.status}.`);
   }
@@ -108,6 +117,23 @@ const checkoutResponseSchema = z.object({
 export interface PolarCheckout {
   readonly checkoutUrl: string;
   readonly expiresAt: string | null;
+}
+
+export async function revokePolarSubscription(
+  settings: PolarSettings,
+  subscriptionId: string,
+  fetchFn: typeof fetch,
+): Promise<void> {
+  const response = await polarFetchRaw(
+    settings,
+    "DELETE",
+    `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    null,
+    fetchFn,
+  );
+  if (!response.ok) {
+    throw new PolarUpstreamError(response.status, `Polar API responded ${response.status}.`);
+  }
 }
 
 export async function createPolarCheckout(

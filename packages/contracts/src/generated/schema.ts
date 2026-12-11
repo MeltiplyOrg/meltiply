@@ -2601,6 +2601,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a structured export of the workspace
+         * @description Returns one JSON document with the workspace configuration, members,
+         *     plan and limits, Brand Profiles, connected Platform accounts (metadata
+         *     only), Posts, Distributions, Assets, publishing queues, and audit
+         *     history. Raw OAuth access and refresh tokens and other provider
+         *     credential material are never included. Requires the Workspace admin
+         *     role. Each collection is capped; truncated is true when a cap was hit.
+         */
+        get: operations["exportWorkspaceData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read workspace deletion progress
+         * @description Returns the latest deletion job for the workspace, including per-step
+         *     progress and counters. After the workspace rows are gone only the user
+         *     who requested the deletion can read it.
+         */
+        get: operations["getWorkspaceDeletion"];
+        put?: never;
+        /**
+         * Permanently delete a workspace
+         * @description Starts permanent deletion of the addressed workspace. confirmation
+         *     must equal the workspace slug. Teardown runs in order and is safe to
+         *     retry: the active Polar subscription is revoked in cloud mode,
+         *     connected Platform OAuth tokens are revoked upstream, stored media
+         *     objects are purged, and then the tenant rows are deleted. One active
+         *     deletion job exists per workspace; retrying this operation while a job
+         *     is failed resumes it. Requires the Workspace admin role. When the
+         *     deleted workspace was the caller's personal workspace and no other
+         *     membership remains, the caller's account is deleted as well. Poll
+         *     getWorkspaceDeletion for progress.
+         */
+        post: operations["deleteWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read current account deletion progress
+         * @description Returns the latest account deletion job for the signed-in user.
+         *     Once deletion completes the account no longer exists and this
+         *     operation cannot be called again.
+         */
+        get: operations["getCurrentAccountDeletion"];
+        put?: never;
+        /**
+         * Permanently delete the current account
+         * @description Starts permanent deletion of the caller's own account. confirmation
+         *     must be the literal DELETE. The caller's personal workspace (and any
+         *     workspace left with no members) is torn down like a workspace deletion
+         *     and removed; memberships in shared workspaces that keep other members
+         *     are simply removed. Sessions are revoked and the user record is
+         *     deleted last, so signing in again with the old credentials fails. One
+         *     active deletion job exists per account; retrying resumes a failed job.
+         *     The installation owner cannot delete the account before transferring
+         *     ownership.
+         */
+        post: operations["deleteCurrentAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4754,6 +4862,221 @@ export interface components {
         };
         EndImpersonationReceipt: {
             ended: boolean;
+        };
+        WorkspaceDataExport: {
+            /** Format: date-time */
+            exported_at: string;
+            truncated: boolean;
+            workspace: components["schemas"]["ExportedWorkspace"];
+            entitlements: components["schemas"]["ExportedEntitlements"];
+            members: components["schemas"]["ExportedMember"][];
+            brand_profiles: components["schemas"]["ExportedBrandProfile"][];
+            platform_accounts: components["schemas"]["ExportedPlatformAccount"][];
+            posts: components["schemas"]["ExportedPost"][];
+            distributions: components["schemas"]["ExportedDistribution"][];
+            assets: components["schemas"]["ExportedAsset"][];
+            publishing_queues: components["schemas"]["ExportedPublishingQueue"][];
+            audit_entries: components["schemas"]["ExportedAuditEntry"][];
+        };
+        ExportedWorkspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExportedEntitlements: {
+            /** @enum {string} */
+            plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
+            /** @enum {string} */
+            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled" | "paused";
+            /** @enum {string} */
+            status: "active" | "suspended";
+            publishing_frozen: boolean;
+            /** Format: date-time */
+            suspended_at: string | null;
+            suspension_reason: string | null;
+            limits: {
+                connected_accounts: number;
+                daily_publishes: number;
+                storage_bytes: number;
+            };
+            overrides: {
+                connected_accounts: number | null;
+                daily_publishes: number | null;
+                storage_bytes: number | null;
+            };
+            polar_customer_id: string | null;
+            polar_subscription_id: string | null;
+            /** Format: date-time */
+            current_period_start: string | null;
+            /** Format: date-time */
+            current_period_end: string | null;
+            cancel_at_period_end: boolean;
+        } | null;
+        ExportedMember: {
+            /** Format: uuid */
+            user_id: string;
+            email: string;
+            display_name: string | null;
+            avatar_url: string | null;
+            role: components["schemas"]["WorkspaceRole"];
+            /** Format: date-time */
+            suspended_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExportedBrandProfile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            color: string;
+            /** Format: date-time */
+            deleted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExportedPlatformAccount: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_profile_id: string;
+            platform: string;
+            platform_user_id: string;
+            display_name: string | null;
+            connection_status: string;
+            /** Format: date-time */
+            token_expires_at: string | null;
+            scopes: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExportedPost: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_profile_id: string;
+            title: string;
+            default_text: string;
+            status: string;
+            /** Format: date-time */
+            deleted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExportedDistribution: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_profile_id: string;
+            /** Format: uuid */
+            post_id: string;
+            /** Format: uuid */
+            platform_account_id: string | null;
+            platform: string;
+            status: string;
+            /** Format: date-time */
+            scheduled_at: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+            platform_post_id: string | null;
+            platform_url: string | null;
+            title_override: string | null;
+            description_override: string | null;
+            hashtags: string[];
+            error_message: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExportedAsset: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_profile_id: string;
+            title: string;
+            mime_type: string | null;
+            file_size: number | null;
+            width: number | null;
+            height: number | null;
+            duration_sec: number | null;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExportedPublishingQueue: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            brand_profile_id: string;
+            name: string;
+            timezone: string;
+            slots?: unknown;
+            /** Format: date-time */
+            deleted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExportedAuditEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            actor_user_id: string | null;
+            action: string;
+            target_type: string;
+            target_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkspaceDeletionJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            scope: "workspace" | "account";
+            /** Format: uuid */
+            workspace_id: string | null;
+            /** @enum {string} */
+            status: "pending" | "running" | "failed" | "completed";
+            attempt_count: number;
+            steps: components["schemas"]["DeletionSteps"];
+            oauth_accounts_total: number;
+            oauth_revoked_count: number;
+            oauth_failed_count: number;
+            media_objects_total: number;
+            media_deleted_count: number;
+            last_error_code: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DeletionSteps: {
+            polar_revoked: boolean;
+            oauth_revoked: boolean;
+            media_purged: boolean;
+            database_deleted: boolean;
+        };
+        WorkspaceDeletionRequest: {
+            confirmation: string;
+        };
+        AccountDeletionRequest: {
+            /** @enum {string} */
+            confirmation: "DELETE";
         };
     };
     responses: {
@@ -8935,6 +9258,153 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    exportWorkspaceData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace data export document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDataExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getWorkspaceDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace deletion job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDeletionJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceDeletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Deletion job accepted or already in progress. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDeletionJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getCurrentAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account deletion job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDeletionJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteCurrentAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Deletion job accepted or already in progress. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDeletionJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

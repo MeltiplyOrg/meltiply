@@ -3671,6 +3671,157 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /workspaces/{workspaceId}/export:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    get:
+      tags:
+        - Workspaces
+      operationId: exportWorkspaceData
+      summary: Download a structured export of the workspace
+      description: |
+        Returns one JSON document with the workspace configuration, members,
+        plan and limits, Brand Profiles, connected Platform accounts (metadata
+        only), Posts, Distributions, Assets, publishing queues, and audit
+        history. Raw OAuth access and refresh tokens and other provider
+        credential material are never included. Requires the Workspace admin
+        role. Each collection is capped; truncated is true when a cap was hit.
+      responses:
+        "200":
+          description: Workspace data export document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceDataExport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /workspaces/{workspaceId}/deletion:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    get:
+      tags:
+        - Workspaces
+      operationId: getWorkspaceDeletion
+      summary: Read workspace deletion progress
+      description: |
+        Returns the latest deletion job for the workspace, including per-step
+        progress and counters. After the workspace rows are gone only the user
+        who requested the deletion can read it.
+      responses:
+        "200":
+          description: Workspace deletion job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceDeletionJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Workspaces
+      operationId: deleteWorkspace
+      summary: Permanently delete a workspace
+      description: |
+        Starts permanent deletion of the addressed workspace. confirmation
+        must equal the workspace slug. Teardown runs in order and is safe to
+        retry: the active Polar subscription is revoked in cloud mode,
+        connected Platform OAuth tokens are revoked upstream, stored media
+        objects are purged, and then the tenant rows are deleted. One active
+        deletion job exists per workspace; retrying this operation while a job
+        is failed resumes it. Requires the Workspace admin role. When the
+        deleted workspace was the caller's personal workspace and no other
+        membership remains, the caller's account is deleted as well. Poll
+        getWorkspaceDeletion for progress.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceDeletionRequest"
+      responses:
+        "202":
+          description: Deletion job accepted or already in progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceDeletionJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /users/me/deletion:
+    get:
+      tags:
+        - Workspaces
+      operationId: getCurrentAccountDeletion
+      summary: Read current account deletion progress
+      description: |
+        Returns the latest account deletion job for the signed-in user.
+        Once deletion completes the account no longer exists and this
+        operation cannot be called again.
+      responses:
+        "200":
+          description: Account deletion job.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceDeletionJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags:
+        - Workspaces
+      operationId: deleteCurrentAccount
+      summary: Permanently delete the current account
+      description: |
+        Starts permanent deletion of the caller's own account. confirmation
+        must be the literal DELETE. The caller's personal workspace (and any
+        workspace left with no members) is torn down like a workspace deletion
+        and removed; memberships in shared workspaces that keep other members
+        are simply removed. Sessions are revoked and the user record is
+        deleted last, so signing in again with the old credentials fails. One
+        active deletion job exists per account; retrying resumes a failed job.
+        The installation owner cannot delete the account before transferring
+        ownership.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletionRequest"
+      responses:
+        "202":
+          description: Deletion job accepted or already in progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceDeletionJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   securitySchemes:
     bearerAuth:
@@ -8990,4 +9141,647 @@ components:
           type: boolean
       required:
         - ended
+      additionalProperties: false
+    WorkspaceDataExport:
+      type: object
+      properties:
+        exported_at:
+          type: string
+          format: date-time
+        truncated:
+          type: boolean
+        workspace:
+          $ref: "#/components/schemas/ExportedWorkspace"
+        entitlements:
+          $ref: "#/components/schemas/ExportedEntitlements"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedMember"
+        brand_profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedBrandProfile"
+        platform_accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedPlatformAccount"
+        posts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedPost"
+        distributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedDistribution"
+        assets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedAsset"
+        publishing_queues:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedPublishingQueue"
+        audit_entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportedAuditEntry"
+      required:
+        - exported_at
+        - truncated
+        - workspace
+        - entitlements
+        - members
+        - brand_profiles
+        - platform_accounts
+        - posts
+        - distributions
+        - assets
+        - publishing_queues
+        - audit_entries
+      additionalProperties: false
+    ExportedWorkspace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - slug
+        - created_at
+        - updated_at
+      additionalProperties: false
+    ExportedEntitlements:
+      type:
+        - object
+        - "null"
+      properties:
+        plan_tier:
+          type: string
+          enum:
+            - free
+            - trial
+            - pro
+            - team
+            - enterprise
+        subscription_status:
+          type: string
+          enum:
+            - none
+            - trialing
+            - active
+            - past_due
+            - canceled
+            - paused
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        publishing_frozen:
+          type: boolean
+        suspended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        suspension_reason:
+          type:
+            - string
+            - "null"
+        limits:
+          type: object
+          properties:
+            connected_accounts:
+              type: integer
+              minimum: 0
+            daily_publishes:
+              type: integer
+              minimum: 0
+            storage_bytes:
+              type: integer
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+        overrides:
+          type: object
+          properties:
+            connected_accounts:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            daily_publishes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            storage_bytes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+        polar_customer_id:
+          type:
+            - string
+            - "null"
+        polar_subscription_id:
+          type:
+            - string
+            - "null"
+        current_period_start:
+          type:
+            - string
+            - "null"
+          format: date-time
+        current_period_end:
+          type:
+            - string
+            - "null"
+          format: date-time
+        cancel_at_period_end:
+          type: boolean
+      required:
+        - plan_tier
+        - subscription_status
+        - status
+        - publishing_frozen
+        - suspended_at
+        - suspension_reason
+        - limits
+        - overrides
+        - polar_customer_id
+        - polar_subscription_id
+        - current_period_start
+        - current_period_end
+        - cancel_at_period_end
+      additionalProperties: false
+    ExportedMember:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        display_name:
+          type:
+            - string
+            - "null"
+        avatar_url:
+          type:
+            - string
+            - "null"
+        role:
+          $ref: "#/components/schemas/WorkspaceRole"
+        suspended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - user_id
+        - email
+        - display_name
+        - avatar_url
+        - role
+        - suspended_at
+        - created_at
+      additionalProperties: false
+    ExportedBrandProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - "null"
+        color:
+          type: string
+        deleted_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - description
+        - color
+        - deleted_at
+        - created_at
+        - updated_at
+      additionalProperties: false
+    ExportedPlatformAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        brand_profile_id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+        platform_user_id:
+          type: string
+        display_name:
+          type:
+            - string
+            - "null"
+        connection_status:
+          type: string
+        token_expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        scopes:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - brand_profile_id
+        - platform
+        - platform_user_id
+        - display_name
+        - connection_status
+        - token_expires_at
+        - scopes
+        - created_at
+        - updated_at
+      additionalProperties: false
+    ExportedPost:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        brand_profile_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        default_text:
+          type: string
+        status:
+          type: string
+        deleted_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - brand_profile_id
+        - title
+        - default_text
+        - status
+        - deleted_at
+        - created_at
+        - updated_at
+      additionalProperties: false
+    ExportedDistribution:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        brand_profile_id:
+          type: string
+          format: uuid
+        post_id:
+          type: string
+          format: uuid
+        platform_account_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        platform:
+          type: string
+        status:
+          type: string
+        scheduled_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        published_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        platform_post_id:
+          type:
+            - string
+            - "null"
+        platform_url:
+          type:
+            - string
+            - "null"
+        title_override:
+          type:
+            - string
+            - "null"
+        description_override:
+          type:
+            - string
+            - "null"
+        hashtags:
+          type: array
+          items:
+            type: string
+        error_message:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - brand_profile_id
+        - post_id
+        - platform_account_id
+        - platform
+        - status
+        - scheduled_at
+        - published_at
+        - platform_post_id
+        - platform_url
+        - title_override
+        - description_override
+        - hashtags
+        - error_message
+        - created_at
+        - updated_at
+      additionalProperties: false
+    ExportedAsset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        brand_profile_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        mime_type:
+          type:
+            - string
+            - "null"
+        file_size:
+          type:
+            - integer
+            - "null"
+        width:
+          type:
+            - integer
+            - "null"
+        height:
+          type:
+            - integer
+            - "null"
+        duration_sec:
+          type:
+            - integer
+            - "null"
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - brand_profile_id
+        - title
+        - mime_type
+        - file_size
+        - width
+        - height
+        - duration_sec
+        - status
+        - created_at
+        - updated_at
+      additionalProperties: false
+    ExportedPublishingQueue:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        brand_profile_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        timezone:
+          type: string
+        slots: {}
+        deleted_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - brand_profile_id
+        - name
+        - timezone
+        - deleted_at
+        - created_at
+        - updated_at
+      additionalProperties: false
+    ExportedAuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        action:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - actor_user_id
+        - action
+        - target_type
+        - target_id
+        - created_at
+      additionalProperties: false
+    WorkspaceDeletionJob:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          type: string
+          enum:
+            - workspace
+            - account
+        workspace_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - running
+            - failed
+            - completed
+        attempt_count:
+          type: integer
+          minimum: 0
+        steps:
+          $ref: "#/components/schemas/DeletionSteps"
+        oauth_accounts_total:
+          type: integer
+          minimum: 0
+        oauth_revoked_count:
+          type: integer
+          minimum: 0
+        oauth_failed_count:
+          type: integer
+          minimum: 0
+        media_objects_total:
+          type: integer
+          minimum: 0
+        media_deleted_count:
+          type: integer
+          minimum: 0
+        last_error_code:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - scope
+        - workspace_id
+        - status
+        - attempt_count
+        - steps
+        - oauth_accounts_total
+        - oauth_revoked_count
+        - oauth_failed_count
+        - media_objects_total
+        - media_deleted_count
+        - last_error_code
+        - created_at
+        - updated_at
+      additionalProperties: false
+    DeletionSteps:
+      type: object
+      properties:
+        polar_revoked:
+          type: boolean
+        oauth_revoked:
+          type: boolean
+        media_purged:
+          type: boolean
+        database_deleted:
+          type: boolean
+      required:
+        - polar_revoked
+        - oauth_revoked
+        - media_purged
+        - database_deleted
+      additionalProperties: false
+    WorkspaceDeletionRequest:
+      type: object
+      properties:
+        confirmation:
+          type: string
+          minLength: 1
+      required:
+        - confirmation
+      additionalProperties: false
+    AccountDeletionRequest:
+      type: object
+      properties:
+        confirmation:
+          type: string
+          enum:
+            - DELETE
+      required:
+        - confirmation
       additionalProperties: false

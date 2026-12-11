@@ -34,7 +34,8 @@ ALTER TABLE operator_actions ADD CONSTRAINT operator_actions_action_check CHECK 
         'search_users',
         'search_workspaces',
         'inspect_user',
-        'inspect_workspace'
+        'inspect_workspace',
+        'list_audit'
     )
 );
 

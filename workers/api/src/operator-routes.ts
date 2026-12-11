@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import type { Context, Hono } from "hono";
 
 import { CoreApiError } from "./api-errors";
+import { listOperatorAuditEntries } from "./contract/operator-audit";
 import { resolveOperatorDistribution } from "./contract/operator";
 import {
   banOperatorUser,
@@ -66,6 +67,7 @@ function lazyOperatorManagementService(): OperatorManagementService {
   return {
     banUser: (...args) => Effect.flatMap(load(), (s) => s.banUser(...args)),
     inspectUser: (...args) => Effect.flatMap(load(), (s) => s.inspectUser(...args)),
+    listAudit: (...args) => Effect.flatMap(load(), (s) => s.listAudit(...args)),
     inspectWorkspace: (...args) => Effect.flatMap(load(), (s) => s.inspectWorkspace(...args)),
     searchUsers: (...args) => Effect.flatMap(load(), (s) => s.searchUsers(...args)),
     searchWorkspaces: (...args) => Effect.flatMap(load(), (s) => s.searchWorkspaces(...args)),
@@ -114,6 +116,9 @@ function registerOperatorManagementRoutes(
 ): void {
   registerQuery(app, searchOperatorUsers, (c, _params, query) =>
     management.searchUsers(c.get("operator"), query, c.get("requestId")),
+  );
+  registerQuery(app, listOperatorAuditEntries, (c, _params, query) =>
+    management.listAudit(c.get("operator"), query, c.get("requestId")),
   );
   registerQuery(app, inspectOperatorUser, (c, { userId }) =>
     management.inspectUser(c.get("operator"), userId, c.get("requestId")),

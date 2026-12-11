@@ -3455,6 +3455,59 @@ paths:
           $ref: "#/components/responses/Unprocessable"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /operator/v1/audit:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorAuditEntries
+      summary: Read the operator audit log
+      description: Returns operator audit entries newest first, optionally filtered by target user, target workspace, or action. Entry summaries never contain secrets or user content. Requires a verified operator identity on the operator hostname.
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: integer
+            minimum: 0
+            default: 0
+          required: false
+          name: offset
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: userId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: workspaceId
+          in: query
+        - schema:
+            type: string
+            maxLength: 100
+          required: false
+          description: Exact audit action identifier.
+          name: action
+          in: query
+      responses:
+        "200":
+          description: Audit entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorAuditListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
     bearerAuth:
@@ -8536,4 +8589,89 @@ components:
           type: string
       required:
         - reason
+      additionalProperties: false
+    OperatorAuditListResponse:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorAuditEntry"
+        has_more:
+          type: boolean
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required:
+        - entries
+        - has_more
+        - limit
+        - offset
+      additionalProperties: false
+    OperatorAuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor:
+          type: object
+          properties:
+            subject:
+              type: string
+            email:
+              type: string
+              format: email
+          required:
+            - subject
+            - email
+          additionalProperties: false
+        action:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: string
+          format: uuid
+        target_user_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        target_workspace_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        reason:
+          type: string
+        before_state:
+          type:
+            - object
+            - "null"
+          properties: {}
+          additionalProperties: {}
+        after_state:
+          type: object
+          properties: {}
+          additionalProperties: {}
+        request_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - actor
+        - action
+        - target_type
+        - target_id
+        - target_user_id
+        - target_workspace_id
+        - reason
+        - before_state
+        - after_state
+        - request_id
+        - created_at
       additionalProperties: false

@@ -25,6 +25,7 @@ import { toast } from "@meltiply/ui/toast";
 import { useLatchedValue } from "@meltiply/ui/use-latched-value";
 import { useSessionScope } from "@/hooks/use-session-scope";
 import { useRetryDistribution, useUpdateScheduledDistribution } from "@/lib/queries";
+import { userFacingErrorMessage } from "@/lib/frontend-errors";
 import { useI18n } from "@/lib/i18n";
 import { usePublishingTimeZone } from "@/context/publishing-timezone.context";
 import { useWorkspace } from "@/context/workspace.context";
@@ -119,9 +120,9 @@ function ChannelOutcomeRow({
           variant: "success",
         });
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         toast(t("Could not reschedule this post"), {
-          description: t("We could not complete that request. Try again in a moment."),
+          description: userFacingErrorMessage(cause, language),
           variant: "error",
         });
       });
@@ -137,9 +138,9 @@ function ChannelOutcomeRow({
           variant: "success",
         }),
       )
-      .catch(() =>
+      .catch((cause: unknown) =>
         toast(t("Could not retry this post"), {
-          description: t("We could not complete that request. Try again in a moment."),
+          description: userFacingErrorMessage(cause, language),
           variant: "error",
         }),
       );

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TestMemoryRouter } from "@/test/router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -10,6 +10,7 @@ import type {
   PlatformAccount,
 } from "@/types";
 import type * as I18nModule from "@/lib/i18n";
+import { ApiError } from "@/lib/api";
 
 const alphaProfile: BrandProfile = {
   color: "#b91c1c",
@@ -192,6 +193,44 @@ describe("Channel assignment", () => {
 
     actions.confirmMutate.mock.calls[0]?.[1]?.onSuccess?.();
     expect(actions.onSuccess).toHaveBeenCalledWith();
+  });
+
+  it("shows the connected account limit when confirming fails", () => {
+    queryState.selection = selection;
+    workspace.brandProfiles = [alphaProfile, betaProfile];
+    workspace.integrations = [alphaFacebookChannel];
+    renderAssignment();
+
+    fireEvent.click(screen.getByText("Page Two"));
+    fireEvent.click(screen.getByText("Beta Brand"));
+    fireEvent.click(screen.getByRole("button", { name: "Connect Channel" }));
+
+    const error = new ApiError(new Response(null, { status: 403 }), {
+      error: {
+        code: "connected_account_limit_reached",
+        message: "Connected account limit reached (3/3). Disconnect an account first.",
+        request_id: "req_test",
+        retryable: false,
+        details: [
+          {
+            code: "connected_account_limit_reached",
+            actual: 3,
+            limit: 3,
+            message: "This workspace can connect at most 3 accounts on its current plan.",
+          },
+        ],
+      },
+    });
+    act(() => actions.confirmMutate.mock.calls[0]?.[1]?.onError?.(error));
+
+    expect(
+      screen.getByText(
+        "Connected account limit reached (3/3). Disconnect an account before connecting another.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("This workspace can connect at most 3 accounts on its current plan."),
+    ).not.toBeInTheDocument();
   });
 
   it("allows the existing owner to refresh a reconnected Channel", () => {

@@ -1236,5 +1236,13 @@
   "Remove blank recipients before enabling email.": "Xóa người nhận trống trước khi bật email.",
   "Email delivery is not configured for this installation.": "Gửi email chưa được cấu hình cho cài đặt này.",
   "Email notifications": "Thông báo qua email",
-  "Save preferences": "Lưu tùy chọn"
+  "Save preferences": "Lưu tùy chọn",
+  "This workspace is suspended.": "Không gian làm việc này đã bị tạm ngừng.",
+  "Publishing is frozen for this workspace.": "Việc xuất bản đã bị đóng băng cho không gian làm việc này.",
+  "Connected account limit reached ({actual}/{limit}). Disconnect an account before connecting another.": "Đã đạt giới hạn tài khoản đã kết nối ({actual}/{limit}). Hãy ngắt kết nối một tài khoản trước khi kết nối tài khoản khác.",
+  "This workspace has reached its connected account limit. Disconnect an account before connecting another.": "Không gian làm việc này đã đạt giới hạn tài khoản đã kết nối. Hãy ngắt kết nối một tài khoản trước khi kết nối tài khoản khác.",
+  "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.": "Đã đạt giới hạn dung lượng ({actual}/{limit} byte). Hãy xóa phương tiện hoặc nâng cấp gói của bạn.",
+  "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.": "Tệp tải lên này sẽ vượt quá giới hạn dung lượng của không gian làm việc. Hãy xóa phương tiện hoặc nâng cấp gói của bạn.",
+  "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.": "Đã đạt giới hạn xuất bản hằng ngày. Với gói hiện tại, không gian làm việc này có thể xuất bản tối đa {limit} lần mỗi ngày. Hãy thử lại vào ngày mai.",
+  "Daily publish limit reached. Try again tomorrow.": "Đã đạt giới hạn xuất bản hằng ngày. Hãy thử lại vào ngày mai."
 }

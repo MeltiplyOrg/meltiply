@@ -1236,5 +1236,13 @@
   "This Facebook connection publishes Reels only. Text backgrounds and text-only Page posts are not supported.": "This Facebook connection publishes Reels only. Text backgrounds and text-only Page posts are not supported.",
   "Trial Reel": "Trial Reel",
   "Trial Reels are shown to non-followers first; you can graduate them later.": "Trial Reels are shown to non-followers first; you can graduate them later.",
-  "Use this device's timezone": "Use this device's timezone"
+  "Use this device's timezone": "Use this device's timezone",
+  "This workspace is suspended.": "This workspace is suspended.",
+  "Publishing is frozen for this workspace.": "Publishing is frozen for this workspace.",
+  "Connected account limit reached ({actual}/{limit}). Disconnect an account before connecting another.": "Connected account limit reached ({actual}/{limit}). Disconnect an account before connecting another.",
+  "This workspace has reached its connected account limit. Disconnect an account before connecting another.": "This workspace has reached its connected account limit. Disconnect an account before connecting another.",
+  "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.": "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.",
+  "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.": "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.",
+  "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.": "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.",
+  "Daily publish limit reached. Try again tomorrow.": "Daily publish limit reached. Try again tomorrow."
 }

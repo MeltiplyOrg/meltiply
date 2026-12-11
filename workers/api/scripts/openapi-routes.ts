@@ -100,7 +100,7 @@ function route(tag: string, operation: QueryOperation | MutationOperation) {
     ...(operation.description !== undefined ? { description: operation.description } : {}),
     ...(operation.public ? { security: [] } : {}),
     method: operation.method,
-    path: operation.path,
+    path: `${operation.base ?? ""}${operation.path}`,
     parameters: idempotencyParameters(operation),
     request: {
       ...(params ? { params } : {}),

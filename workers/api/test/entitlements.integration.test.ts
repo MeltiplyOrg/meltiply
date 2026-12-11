@@ -10,6 +10,7 @@ import type { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { withSystemTransactionEffect as automationTransaction } from "../../automation/src/database";
 import { processDistributionMessage } from "../../automation/src/distribution";
 import type { AutomationEnv } from "../../automation/src/env";
 import type { OutboxMessage } from "../../automation/src/messages";
@@ -599,5 +600,88 @@ describeIntegration("workspace entitlements with PostgreSQL", () => {
     await setEntitlements({ max_daily_publishes: 1 });
     const today = await seedFailedDistribution(0);
     expect((await retry(today)).status).toBe(202);
+  });
+
+  it("rechecks suspension after prepare so a mid-flight suspend still stops the publish", async () => {
+    await resetStudio();
+    await seedAccount();
+    await setEntitlements({ status: "active" });
+
+    let publishCalls = 0;
+    const registry = fakeProviderRegistry({
+      threads: fakeProviderAdapter("threads", {
+        capability: fakePlatformCapability("threads", { publish: true }),
+        lookupPublication: async () => ({ state: "not_found" as const }),
+        publish: async () => {
+          publishCalls += 1;
+          return { outcome: "confirmed_success" as const };
+        },
+        retryPolicy: { baseDelaySeconds: 15, maxAttempts: 5, maxDelaySeconds: 300 },
+      }),
+    });
+    const cloudAutomationEnv = {
+      DB_SYSTEM: baseEnv.DB_SYSTEM,
+      DEPLOYMENT_MODE: "cloud",
+      ENVIRONMENT: "test",
+      TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
+      VERSION: "entitlements-test",
+    } satisfies AutomationEnv;
+
+    const postId = "fb000000-0000-4000-8000-000000000901";
+    const distributionId = "fc000000-0000-4000-8000-000000000901";
+    await systemTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO posts (id, org_id, brand_profile_id, title, default_text, status)
+         VALUES ($1, $2, $3, 'Mid-flight probe', 'Mid-flight text', 'active')`,
+        [postId, organizationId, profileId],
+      );
+      await client.query(
+        `INSERT INTO distributions
+           (id, org_id, brand_profile_id, post_id, platform_account_id, platform, status, attachment_ids)
+         VALUES ($1, $2, $3, $4, $5, 'threads', 'queued', NULL)`,
+        [distributionId, organizationId, profileId, postId, accountId],
+      );
+    });
+
+    // Commit the suspension exactly between prepare() and the provider call:
+    // the wrapping transaction lets the first (prepare) transaction through,
+    // then suspends before the recheck transaction reads entitlements.
+    let transactionCalls = 0;
+    const suspendingTransaction: typeof automationTransaction = (envArg, operation) =>
+      Effect.promise(async () => {
+        transactionCalls += 1;
+        if (transactionCalls === 2) {
+          await setEntitlements({ status: "suspended" });
+        }
+      }).pipe(Effect.flatMap(() => automationTransaction(envArg, operation)));
+
+    const message: OutboxMessage = {
+      aggregate_id: distributionId,
+      event_id: `entitlements-midflight-${distributionId}`,
+      organization_id: organizationId,
+      payload: { distribution_id: distributionId, version: 1 },
+      topic: "distribution.publish.requested",
+      type: "outbox.event",
+      version: 1,
+    };
+    const outcome = await Effect.runPromise(
+      processDistributionMessage(cloudAutomationEnv, message, {
+        decryptToken: async (stored) => stored,
+        providerRegistry: registry,
+        transaction: suspendingTransaction,
+      }).pipe(Effect.provide(integrationJobLayer(cloudAutomationEnv, registry))),
+    );
+    expect(outcome).toBe("skipped");
+    expect(transactionCalls).toBeGreaterThanOrEqual(3);
+    expect(publishCalls).toBe(0);
+
+    const state = await systemTransaction(async (client) => {
+      const result = await client.query<{ failure_code: string | null; status: string }>(
+        "SELECT status, failure_code FROM distributions WHERE id = $1",
+        [distributionId],
+      );
+      return result.rows[0];
+    });
+    expect(state).toMatchObject({ failure_code: "workspace_suspended", status: "failed" });
   });
 });

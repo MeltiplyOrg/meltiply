@@ -314,7 +314,14 @@ export function createApiApp(dependencies: ApiDependencies = {}) {
     bindings: ApiBindings,
   ): Promise<BetterAuthInstance> => {
     const configured = dependencies.betterAuth;
-    if (!configured) return betterAuthFor(env, bindings);
+    if (!configured) {
+      const verifyAccess = dependencies.verifyAccessToken;
+      return betterAuthFor(
+        env,
+        bindings,
+        verifyAccess ? (token) => verifyAccess(env, token) : undefined,
+      );
+    }
     return typeof configured === "function" ? configured(env) : configured;
   };
   const verifyJwtToken = async (c: Context<ApiWorkerEnvironment>, token: string) => {

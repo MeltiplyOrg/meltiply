@@ -1,4 +1,4 @@
-import type { BetterAuthInstance, JwtIdentity } from "@meltiply/auth";
+import type { AccessClaims, BetterAuthInstance, JwtIdentity } from "@meltiply/auth";
 import { Effect } from "effect";
 import { CoreApiError } from "./api-errors";
 import { sha256Hex } from "./crypto";
@@ -178,10 +178,35 @@ export function authPolicyHandler(
   env: ApiWorkerEnv,
   database: DatabaseBinding,
   auth: BetterAuthInstance,
+  verifyOperatorAccess?: (token: string) => Promise<AccessClaims>,
 ): BetterAuthInstance {
   return {
     handler: async (request) => {
       const path = new URL(request.url).pathname;
+      // The Better Auth admin plugin surface is operator-only: it answers
+      // solely on the operator hostname behind a verified Cloudflare Access
+      // identity, and is a plain 404 everywhere else. Workspace roles never
+      // reach it; the plugin additionally requires a platform-admin session.
+      if (path.startsWith("/api/auth/admin/")) {
+        const operatorHost = env.OPERATOR_HOSTNAME?.trim().toLowerCase();
+        const host = new URL(request.url).hostname.toLowerCase();
+        const token = request.headers.get("cf-access-jwt-assertion");
+        let allowed = false;
+        if (operatorHost && host === operatorHost && token && verifyOperatorAccess) {
+          try {
+            await verifyOperatorAccess(token);
+            allowed = true;
+          } catch {
+            allowed = false;
+          }
+        }
+        if (!allowed) {
+          return Response.json(
+            { code: "NOT_FOUND", message: "The requested route was not found." },
+            { status: 404 },
+          );
+        }
+      }
       const settings = deploymentSettings(env);
       if (path === "/api/auth/setup-status" && request.method === "GET") {
         const initialized = await installationInitialized(database);

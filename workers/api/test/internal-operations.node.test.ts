@@ -30,7 +30,7 @@ describe("internal operations", () => {
       expect(specification).not.toContain(operationId);
       expect(specification).not.toMatch(new RegExp(`^ {2}${path.replace(/[{}]/g, "\\$&")}:`, "m"));
     }
-    expect(specification).not.toContain("/operator/v1");
+    expect(specification).not.toContain("/operator/v1/distributions/");
     expect(specification).not.toContain("/flows/");
   });
 

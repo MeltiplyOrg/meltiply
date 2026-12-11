@@ -184,7 +184,8 @@ function authMail(email: BetterAuthEmailConfig) {
  */
 export async function createBetterAuth(config: BetterAuthConfig): Promise<BetterAuthInstance> {
   const { betterAuth } = await import("better-auth");
-  const { bearer, deviceAuthorization, jwt, twoFactor } = await import("better-auth/plugins");
+  const { admin, bearer, deviceAuthorization, jwt, twoFactor } =
+    await import("better-auth/plugins");
   const device = deviceAuthorizationSettings(config.deviceAuthorization, config.baseURL);
   const mail = config.email ? authMail(config.email) : undefined;
   const instance = betterAuth({
@@ -243,6 +244,10 @@ export async function createBetterAuth(config: BetterAuthConfig): Promise<Better
         }
       : {}),
     plugins: [
+      // Platform-wide admin surface. Reachability is host-gated by the API
+      // worker's auth handler (operator hostname + Cloudflare Access only);
+      // workspace roles never confer the "admin" user role this plugin checks.
+      admin({ adminRoles: ["admin"], defaultRole: "user" }),
       bearer(),
       jwt({
         jwt: {

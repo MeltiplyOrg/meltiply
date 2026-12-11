@@ -3101,6 +3101,360 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /operator/v1/users/search:
+    get:
+      tags:
+        - Operator
+      operationId: searchOperatorUsers
+      summary: Search users by email, ID, or social handle
+      description: Returns matching users with their workspace memberships. The caller's search is recorded in the operator audit log. Requires a verified operator identity on the operator hostname.
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: integer
+            minimum: 0
+            default: 0
+          required: false
+          name: offset
+          in: query
+        - schema:
+            type: string
+            maxLength: 320
+          required: false
+          description: Case-insensitive substring matched against email and display name, or an exact user/workspace ID or connected social handle.
+          name: q
+          in: query
+      responses:
+        "200":
+          description: Matching users.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorUserSearchResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /operator/v1/users/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/OperatorUserId"
+    get:
+      tags:
+        - Operator
+      operationId: inspectOperatorUser
+      summary: Inspect a user across workspaces
+      description: Returns the user, every workspace they belong to with plan tier, usage, connected channels, and recent failed publishes. The inspection is recorded in the operator audit log.
+      responses:
+        "200":
+          description: User detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorUserDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /operator/v1/workspaces/search:
+    get:
+      tags:
+        - Operator
+      operationId: searchOperatorWorkspaces
+      summary: Search workspaces by name, ID, owner email, or social handle
+      description: Returns matching workspaces with plan tier and moderation status. The caller's search is recorded in the operator audit log.
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: integer
+            minimum: 0
+            default: 0
+          required: false
+          name: offset
+          in: query
+        - schema:
+            type: string
+            maxLength: 320
+          required: false
+          description: Case-insensitive substring matched against email and display name, or an exact user/workspace ID or connected social handle.
+          name: q
+          in: query
+      responses:
+        "200":
+          description: Matching workspaces.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorWorkspaceSearchResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /operator/v1/workspaces/{workspaceId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    get:
+      tags:
+        - Operator
+      operationId: inspectOperatorWorkspace
+      summary: Inspect a workspace
+      description: Returns entitlements, live usage, members, connected channels, and recent failed publishes. The inspection is recorded in the operator audit log.
+      responses:
+        "200":
+          description: Workspace detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorWorkspaceDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /operator/v1/users/{userId}/ban:
+    parameters:
+      - $ref: "#/components/parameters/OperatorUserId"
+    post:
+      tags:
+        - Operator
+      operationId: banOperatorUser
+      summary: Ban a user and revoke their sessions
+      description: Sets the platform ban, records the internal suspension, revokes every active session immediately, and writes an audit entry with the reason.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorReasonRequest"
+      responses:
+        "200":
+          description: Banned user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorBanReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /operator/v1/users/{userId}/unban:
+    parameters:
+      - $ref: "#/components/parameters/OperatorUserId"
+    post:
+      tags:
+        - Operator
+      operationId: unbanOperatorUser
+      summary: Lift a platform ban
+      description: Clears the platform ban and the internal suspension recorded for it, and writes an audit entry with the reason.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorReasonRequest"
+      responses:
+        "200":
+          description: Unbanned user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorBanReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /operator/v1/workspaces/{workspaceId}/suspend:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    post:
+      tags:
+        - Operator
+      operationId: suspendOperatorWorkspace
+      summary: Suspend a workspace
+      description: Marks the workspace suspended with the reason; mutations and publishes stop immediately in the API and the automation consumer.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorReasonRequest"
+      responses:
+        "200":
+          description: Suspended workspace.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorWorkspaceMutationReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /operator/v1/workspaces/{workspaceId}/unsuspend:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    post:
+      tags:
+        - Operator
+      operationId: unsuspendOperatorWorkspace
+      summary: Lift a workspace suspension
+      description: Returns a suspended workspace to active and writes an audit entry.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorReasonRequest"
+      responses:
+        "200":
+          description: Active workspace.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorWorkspaceMutationReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /operator/v1/workspaces/{workspaceId}/publishing-freeze:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    post:
+      tags:
+        - Operator
+      operationId: setOperatorPublishingFrozen
+      summary: Freeze or unfreeze publishing for a workspace
+      description: Sets publishing_frozen; publishing stops or resumes immediately in the API and the automation consumer.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorPublishingFreezeRequest"
+      responses:
+        "200":
+          description: Workspace publishing state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorWorkspaceMutationReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /operator/v1/workspaces/{workspaceId}/overrides:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    post:
+      tags:
+        - Operator
+      operationId: setOperatorWorkspaceOverrides
+      summary: Apply or clear manual quota and plan overrides
+      description: Sets the plan tier and/or override limits; a null override clears it back to the base limit. Writes an audit entry with before/after state.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSetOverridesRequest"
+      responses:
+        "200":
+          description: Updated entitlements.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOverridesReceipt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
 components:
   securitySchemes:
     bearerAuth:
@@ -3380,6 +3734,13 @@ components:
       schema:
         type: string
         format: uuid
+    OperatorUserId:
+      schema:
+        type: string
+        format: uuid
+      required: true
+      name: userId
+      in: path
   responses:
     BadRequest:
       description: Malformed request.
@@ -7555,4 +7916,624 @@ components:
         - is_personal
         - created_at
         - updated_at
+      additionalProperties: false
+    OperatorUserSearchResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorUserSummary"
+        has_more:
+          type: boolean
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required:
+        - users
+        - has_more
+        - limit
+        - offset
+      additionalProperties: false
+    OperatorUserSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        auth_user_id:
+          type: string
+        email:
+          type: string
+          format: email
+        display_name:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+          enum:
+            - active
+            - banned
+            - suspended
+        is_installation_owner:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorUserWorkspace"
+      required:
+        - id
+        - auth_user_id
+        - email
+        - display_name
+        - status
+        - is_installation_owner
+        - created_at
+        - workspaces
+      additionalProperties: false
+    OperatorUserWorkspace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          $ref: "#/components/schemas/WorkspaceRole"
+      required:
+        - id
+        - name
+        - slug
+        - role
+      additionalProperties: false
+    OperatorUserDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        auth_user_id:
+          type: string
+        email:
+          type: string
+          format: email
+        display_name:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+          enum:
+            - active
+            - banned
+            - suspended
+        banned_reason:
+          type:
+            - string
+            - "null"
+        ban_expires:
+          type:
+            - string
+            - "null"
+          format: date-time
+        suspension_reason:
+          type:
+            - string
+            - "null"
+        is_installation_owner:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorUserDetailWorkspace"
+      required:
+        - id
+        - auth_user_id
+        - email
+        - display_name
+        - status
+        - banned_reason
+        - ban_expires
+        - suspension_reason
+        - is_installation_owner
+        - created_at
+        - workspaces
+      additionalProperties: false
+    OperatorUserDetailWorkspace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          $ref: "#/components/schemas/WorkspaceRole"
+        plan_tier:
+          type: string
+          enum:
+            - free
+            - trial
+            - pro
+            - team
+            - enterprise
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        publishing_frozen:
+          type: boolean
+        usage:
+          $ref: "#/components/schemas/OperatorWorkspaceUsage"
+        connected_channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorConnectedChannel"
+        recent_failed_distributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorFailedDistribution"
+      required:
+        - id
+        - name
+        - slug
+        - role
+        - plan_tier
+        - status
+        - publishing_frozen
+        - usage
+        - connected_channels
+        - recent_failed_distributions
+      additionalProperties: false
+    OperatorWorkspaceUsage:
+      type: object
+      properties:
+        connected_accounts:
+          type: integer
+        daily_publishes_today:
+          type: integer
+        storage_bytes:
+          type: integer
+      required:
+        - connected_accounts
+        - daily_publishes_today
+        - storage_bytes
+      additionalProperties: false
+    OperatorConnectedChannel:
+      type: object
+      properties:
+        platform:
+          type: string
+        handle:
+          type:
+            - string
+            - "null"
+        platform_user_id:
+          type: string
+        connection_status:
+          type: string
+      required:
+        - platform
+        - handle
+        - platform_user_id
+        - connection_status
+      additionalProperties: false
+    OperatorFailedDistribution:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+        failure_code:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - platform
+        - failure_code
+        - created_at
+      additionalProperties: false
+    OperatorWorkspaceSearchResponse:
+      type: object
+      properties:
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorWorkspaceSummary"
+        has_more:
+          type: boolean
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required:
+        - workspaces
+        - has_more
+        - limit
+        - offset
+      additionalProperties: false
+    OperatorWorkspaceSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        member_count:
+          type: integer
+        plan_tier:
+          type: string
+          enum:
+            - free
+            - trial
+            - pro
+            - team
+            - enterprise
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+      required:
+        - id
+        - name
+        - slug
+        - created_at
+        - member_count
+        - plan_tier
+        - status
+      additionalProperties: false
+    OperatorWorkspaceDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        entitlements:
+          $ref: "#/components/schemas/OperatorEntitlementState"
+        usage:
+          $ref: "#/components/schemas/OperatorWorkspaceUsage"
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorWorkspaceMember"
+        connected_channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorConnectedChannel"
+        recent_failed_distributions:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorFailedDistribution"
+      required:
+        - id
+        - name
+        - slug
+        - created_at
+        - updated_at
+        - entitlements
+        - usage
+        - members
+        - connected_channels
+        - recent_failed_distributions
+      additionalProperties: false
+    OperatorEntitlementState:
+      type: object
+      properties:
+        plan_tier:
+          type: string
+          enum:
+            - free
+            - trial
+            - pro
+            - team
+            - enterprise
+        subscription_status:
+          type: string
+          enum:
+            - none
+            - trialing
+            - active
+            - past_due
+            - canceled
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        publishing_frozen:
+          type: boolean
+        suspended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        suspension_reason:
+          type:
+            - string
+            - "null"
+        limits:
+          type: object
+          properties:
+            connected_accounts:
+              type: integer
+              minimum: 0
+            daily_publishes:
+              type: integer
+              minimum: 0
+            storage_bytes:
+              type: integer
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+        overrides:
+          type: object
+          properties:
+            connected_accounts:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            daily_publishes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            storage_bytes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+      required:
+        - plan_tier
+        - subscription_status
+        - status
+        - publishing_frozen
+        - suspended_at
+        - suspension_reason
+        - limits
+        - overrides
+      additionalProperties: false
+    OperatorWorkspaceMember:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        display_name:
+          type:
+            - string
+            - "null"
+        role:
+          $ref: "#/components/schemas/WorkspaceRole"
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        is_installation_owner:
+          type: boolean
+      required:
+        - user_id
+        - email
+        - display_name
+        - role
+        - status
+        - is_installation_owner
+      additionalProperties: false
+    OperatorBanReceipt:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        banned:
+          type: boolean
+      required:
+        - user_id
+        - banned
+      additionalProperties: false
+    OperatorWorkspaceMutationReceipt:
+      type: object
+      properties:
+        workspace_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        publishing_frozen:
+          type: boolean
+      required:
+        - workspace_id
+        - status
+        - publishing_frozen
+      additionalProperties: false
+    OperatorPublishingFreezeRequest:
+      type: object
+      properties:
+        frozen:
+          type: boolean
+        reason:
+          type: string
+      required:
+        - frozen
+        - reason
+      additionalProperties: false
+    OperatorOverridesReceipt:
+      type: object
+      properties:
+        plan_tier:
+          type: string
+          enum:
+            - free
+            - trial
+            - pro
+            - team
+            - enterprise
+        subscription_status:
+          type: string
+          enum:
+            - none
+            - trialing
+            - active
+            - past_due
+            - canceled
+        status:
+          type: string
+          enum:
+            - active
+            - suspended
+        publishing_frozen:
+          type: boolean
+        suspended_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        suspension_reason:
+          type:
+            - string
+            - "null"
+        limits:
+          type: object
+          properties:
+            connected_accounts:
+              type: integer
+              minimum: 0
+            daily_publishes:
+              type: integer
+              minimum: 0
+            storage_bytes:
+              type: integer
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+        overrides:
+          type: object
+          properties:
+            connected_accounts:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            daily_publishes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+            storage_bytes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+          required:
+            - connected_accounts
+            - daily_publishes
+            - storage_bytes
+          additionalProperties: false
+        workspace_id:
+          type: string
+          format: uuid
+      required:
+        - plan_tier
+        - subscription_status
+        - status
+        - publishing_frozen
+        - suspended_at
+        - suspension_reason
+        - limits
+        - overrides
+        - workspace_id
+      additionalProperties: false
+    OperatorSetOverridesRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+        plan_tier:
+          type: string
+          enum:
+            - free
+            - trial
+            - pro
+            - team
+            - enterprise
+        max_connected_accounts:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        max_daily_publishes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        max_storage_bytes:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+      required:
+        - reason
+      additionalProperties: false
+    OperatorReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+        - reason
       additionalProperties: false

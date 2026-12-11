@@ -89,6 +89,96 @@ fixtures:
     role: admin
     created_at: 2026-01-01T00:00:00Z
     updated_at: 2026-01-01T00:00:00Z
+  operator_user_workspace: &operator_user_workspace
+    id: 00000000-0000-4000-8000-000000000001
+    name: Alpha
+    slug: org-alpha
+    role: admin
+  operator_channel: &operator_channel
+    platform: threads
+    handle: alpha.creator
+    platform_user_id: threads-alpha-01
+    connection_status: connected
+  operator_failed_distribution: &operator_failed_distribution
+    id: 00000000-0000-4000-8000-000000000701
+    platform: threads
+    failure_code: provider_error
+    created_at: 2026-01-02T00:00:00Z
+  operator_usage: &operator_usage
+    connected_accounts: 2
+    daily_publishes_today: 3
+    storage_bytes: 1048576
+  operator_entitlement_state: &operator_entitlement_state
+    plan_tier: pro
+    subscription_status: active
+    status: active
+    publishing_frozen: false
+    suspended_at: null
+    suspension_reason: null
+    limits:
+      connected_accounts: 10
+      daily_publishes: 100
+      storage_bytes: 10737418240
+    overrides:
+      connected_accounts: null
+      daily_publishes: 25
+      storage_bytes: null
+  operator_user_summary: &operator_user_summary
+    id: 00000000-0000-4000-8000-000000000101
+    auth_user_id: ba_user_alpha_01
+    email: alpha-admin@example.test
+    display_name: Alpha Admin
+    status: active
+    is_installation_owner: true
+    created_at: 2026-01-01T00:00:00Z
+    workspaces:
+      - *operator_user_workspace
+  operator_user_detail_workspace: &operator_user_detail_workspace
+    <<: *operator_user_workspace
+    plan_tier: pro
+    status: active
+    publishing_frozen: false
+    usage: *operator_usage
+    connected_channels:
+      - *operator_channel
+    recent_failed_distributions:
+      - *operator_failed_distribution
+  operator_user_detail: &operator_user_detail
+    <<: *operator_user_summary
+    banned_reason: null
+    ban_expires: null
+    suspension_reason: null
+    workspaces:
+      - *operator_user_detail_workspace
+  operator_workspace_summary: &operator_workspace_summary
+    id: 00000000-0000-4000-8000-000000000001
+    name: Alpha
+    slug: org-alpha
+    created_at: 2026-01-01T00:00:00Z
+    member_count: 4
+    plan_tier: pro
+    status: active
+  operator_workspace_member: &operator_workspace_member
+    user_id: 00000000-0000-4000-8000-000000000101
+    email: alpha-admin@example.test
+    display_name: Alpha Admin
+    role: admin
+    status: active
+    is_installation_owner: true
+  operator_workspace_detail: &operator_workspace_detail
+    id: 00000000-0000-4000-8000-000000000001
+    name: Alpha
+    slug: org-alpha
+    created_at: 2026-01-01T00:00:00Z
+    updated_at: 2026-01-01T00:00:00Z
+    entitlements: *operator_entitlement_state
+    usage: *operator_usage
+    members:
+      - *operator_workspace_member
+    connected_channels:
+      - *operator_channel
+    recent_failed_distributions:
+      - *operator_failed_distribution
   my_workspace: &my_workspace
     <<: *workspace
     is_personal: true
@@ -1837,3 +1927,207 @@ operations:
         body: *forbidden_error
       - status: 409
         body: *invalid_state_error
+
+  searchOperatorUsers:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body:
+        users:
+          - *operator_user_summary
+        has_more: false
+        limit: 50
+        offset: 0
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+  inspectOperatorUser:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body: *operator_user_detail
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+  searchOperatorWorkspaces:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body:
+        workspaces:
+          - *operator_workspace_summary
+        has_more: false
+        limit: 50
+        offset: 0
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+  inspectOperatorWorkspace:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body: *operator_workspace_detail
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+  banOperatorUser:
+    headers: *bearer_authorization
+    request:
+      reason: Repeated abuse
+    success:
+      status: 200
+      body:
+        user_id: 00000000-0000-4000-8000-000000000101
+        banned: true
+    errors:
+      - status: 400
+        body: *invalid_request_error
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+      - status: 409
+        body: *invalid_state_error
+      - status: 422
+        body: *validation_error
+      - status: 429
+        body: *rate_limited_error
+  unbanOperatorUser:
+    headers: *bearer_authorization
+    request:
+      reason: Appeal accepted
+    success:
+      status: 200
+      body:
+        user_id: 00000000-0000-4000-8000-000000000101
+        banned: false
+    errors:
+      - status: 400
+        body: *invalid_request_error
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+      - status: 409
+        body: *invalid_state_error
+      - status: 422
+        body: *validation_error
+      - status: 429
+        body: *rate_limited_error
+  suspendOperatorWorkspace:
+    headers: *bearer_authorization
+    request:
+      reason: Policy review
+    success:
+      status: 200
+      body:
+        workspace_id: 00000000-0000-4000-8000-000000000001
+        status: suspended
+        publishing_frozen: false
+    errors:
+      - status: 400
+        body: *invalid_request_error
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+      - status: 409
+        body: *invalid_state_error
+      - status: 422
+        body: *validation_error
+      - status: 429
+        body: *rate_limited_error
+  unsuspendOperatorWorkspace:
+    headers: *bearer_authorization
+    request:
+      reason: Review cleared
+    success:
+      status: 200
+      body:
+        workspace_id: 00000000-0000-4000-8000-000000000001
+        status: active
+        publishing_frozen: false
+    errors:
+      - status: 400
+        body: *invalid_request_error
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+      - status: 409
+        body: *invalid_state_error
+      - status: 422
+        body: *validation_error
+      - status: 429
+        body: *rate_limited_error
+  setOperatorPublishingFrozen:
+    headers: *bearer_authorization
+    request:
+      frozen: true
+      reason: Incident freeze
+    success:
+      status: 200
+      body:
+        workspace_id: 00000000-0000-4000-8000-000000000001
+        status: active
+        publishing_frozen: true
+    errors:
+      - status: 400
+        body: *invalid_request_error
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+      - status: 409
+        body: *invalid_state_error
+      - status: 422
+        body: *validation_error
+      - status: 429
+        body: *rate_limited_error
+  setOperatorWorkspaceOverrides:
+    headers: *bearer_authorization
+    request:
+      reason: Beta tester comp
+      max_daily_publishes: 25
+    success:
+      status: 200
+      body:
+        workspace_id: 00000000-0000-4000-8000-000000000001
+        <<: *operator_entitlement_state
+    errors:
+      - status: 400
+        body: *invalid_request_error
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+      - status: 409
+        body: *invalid_state_error
+      - status: 422
+        body: *validation_error
+      - status: 429
+        body: *rate_limited_error

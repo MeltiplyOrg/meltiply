@@ -46,7 +46,7 @@ async function seedDomain(): Promise<void> {
   await database.query("DELETE FROM reporting_distribution_marks WHERE TRUE");
   await database.query("DELETE FROM reporting_post_marks WHERE TRUE");
   await database.query("DELETE FROM reporting_preferences WHERE TRUE");
-  await database.query("DELETE FROM operator_actions WHERE target_id = $1", [distributionId]);
+  await database.query("TRUNCATE operator_actions");
   await database.query("DELETE FROM distributions WHERE id = $1", [distributionId]);
   await database.query("DELETE FROM posts WHERE id = $1", [postId]);
   await database.query("DELETE FROM platform_accounts WHERE id = $1", [channelId]);

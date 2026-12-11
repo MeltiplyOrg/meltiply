@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { getPublicEnv, isDevMode } from "./env";
+import { getPublicEnv, isDevMode, isOperatorHostName } from "./env";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -12,20 +12,36 @@ describe("getPublicEnv", () => {
     ["an empty value", { APP_URL: "" }],
     ["a blank value", { APP_URL: "   " }],
   ])("%s outside a browser", (_example, source) => {
-    expect(getPublicEnv(source)).toEqual({ APP_URL: "http://localhost:8787" });
+    expect(getPublicEnv(source)).toEqual({
+      APP_URL: "http://localhost:8787",
+      OPERATOR_HOSTNAME: null,
+    });
   });
 
   it("no configured value on a page", () => {
     vi.stubGlobal("location", { origin: "https://app.example.com" });
 
-    expect(getPublicEnv({})).toEqual({ APP_URL: "https://app.example.com" });
+    expect(getPublicEnv({})).toEqual({
+      APP_URL: "https://app.example.com",
+      OPERATOR_HOSTNAME: null,
+    });
   });
 
   it.each([
     ["a padded origin with a slash", " https://api.example.com/ ", "https://api.example.com"],
     ["a plain http origin", "http://api.example.com", "http://api.example.com"],
   ])("%s", (_example, APP_URL, origin) => {
-    expect(getPublicEnv({ APP_URL })).toEqual({ APP_URL: origin });
+    expect(getPublicEnv({ APP_URL })).toEqual({ APP_URL: origin, OPERATOR_HOSTNAME: null });
+  });
+
+  it("normalizes the operator hostname and matches hosts", () => {
+    expect(getPublicEnv({ OPERATOR_HOSTNAME: " Desk.Meltiply.com. " }).OPERATOR_HOSTNAME).toBe(
+      "desk.meltiply.com",
+    );
+    expect(getPublicEnv({ OPERATOR_HOSTNAME: "  " }).OPERATOR_HOSTNAME).toBeNull();
+    expect(isOperatorHostName("desk.meltiply.com", "desk.meltiply.com")).toBe(true);
+    expect(isOperatorHostName("app.meltiply.com", "desk.meltiply.com")).toBe(false);
+    expect(isOperatorHostName("desk.meltiply.com", null)).toBe(false);
   });
 
   it.each([

@@ -309,6 +309,32 @@ describe("frontend Worker", () => {
       });
     });
 
+    it("200: forwards operator requests preserving the Access assertion and cookies", async () => {
+      const api = new FakeBinding(async () => new Response("{}", { status: 200 }));
+      const { env } = setup({ api });
+
+      const response = await worker.fetch(
+        new Request("https://desk.meltiply.com/operator/v1/users/search?q=ada", {
+          headers: {
+            "Cf-Access-Jwt-Assertion": "access.jwt.token",
+            Cookie: "CF_Access=access; better-auth.session_token=secret",
+          },
+        }),
+        env,
+      );
+
+      expect(response.status).toEqual(200);
+      expect({
+        assertion: api.requests[0].headers.get("Cf-Access-Jwt-Assertion"),
+        cookie: api.requests[0].headers.get("Cookie"),
+        url: api.requests[0].url,
+      }).toEqual({
+        assertion: "access.jwt.token",
+        cookie: "CF_Access=access; better-auth.session_token=secret",
+        url: "https://desk.meltiply.com/operator/v1/users/search?q=ada",
+      });
+    });
+
     it("200: strips Better Auth session cookies from /api/v1 requests while keeping other cookies", async () => {
       const api = new FakeBinding(async () => new Response("{}", { status: 200 }));
       const { env } = setup({ api });

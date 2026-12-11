@@ -25,6 +25,7 @@ import { Route as InvitationsAcceptRouteImport } from "./routes/invitations/acce
 import { Route as OperatorIndexRouteImport } from "./routes/operator.index";
 import { Route as SignInIndexRouteImport } from "./routes/sign-in.index";
 import { Route as SignInSplatRouteImport } from "./routes/sign-in.$";
+import { Route as AuthenticatedSettingsBillingRouteImport } from "./routes/_authenticated/settings/billing";
 import { Route as OperatorUsersUserIdRouteImport } from "./routes/operator.users.$userId";
 import { Route as OperatorWorkspacesWorkspaceIdRouteImport } from "./routes/operator.workspaces.$workspaceId";
 
@@ -107,6 +108,12 @@ const SignInSplatRoute = SignInSplatRouteImport.update({
   path: "/$",
   getParentRoute: () => SignInRoute,
 } as any);
+const AuthenticatedSettingsBillingRoute =
+  AuthenticatedSettingsBillingRouteImport.update({
+    id: "/billing",
+    path: "/billing",
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any);
 const OperatorUsersUserIdRoute = OperatorUsersUserIdRouteImport.update({
   id: "/users/$userId",
   path: "/users/$userId",
@@ -129,12 +136,13 @@ export interface FileRoutesByFullPath {
   "/channels": typeof AuthenticatedChannelsRoute;
   "/posts": typeof AuthenticatedPostsRoute;
   "/queues": typeof AuthenticatedQueuesRoute;
-  "/settings": typeof AuthenticatedSettingsRoute;
+  "/settings": typeof AuthenticatedSettingsRouteWithChildren;
   "/channels/connect": typeof ChannelsConnectRoute;
   "/invitations/accept": typeof InvitationsAcceptRoute;
   "/sign-in/$": typeof SignInSplatRoute;
   "/operator/": typeof OperatorIndexRoute;
   "/sign-in/": typeof SignInIndexRoute;
+  "/settings/billing": typeof AuthenticatedSettingsBillingRoute;
   "/operator/users/$userId": typeof OperatorUsersUserIdRoute;
   "/operator/workspaces/$workspaceId": typeof OperatorWorkspacesWorkspaceIdRoute;
 }
@@ -146,12 +154,13 @@ export interface FileRoutesByTo {
   "/channels": typeof AuthenticatedChannelsRoute;
   "/posts": typeof AuthenticatedPostsRoute;
   "/queues": typeof AuthenticatedQueuesRoute;
-  "/settings": typeof AuthenticatedSettingsRoute;
+  "/settings": typeof AuthenticatedSettingsRouteWithChildren;
   "/channels/connect": typeof ChannelsConnectRoute;
   "/invitations/accept": typeof InvitationsAcceptRoute;
   "/sign-in/$": typeof SignInSplatRoute;
   "/operator": typeof OperatorIndexRoute;
   "/sign-in": typeof SignInIndexRoute;
+  "/settings/billing": typeof AuthenticatedSettingsBillingRoute;
   "/operator/users/$userId": typeof OperatorUsersUserIdRoute;
   "/operator/workspaces/$workspaceId": typeof OperatorWorkspacesWorkspaceIdRoute;
 }
@@ -167,12 +176,13 @@ export interface FileRoutesById {
   "/_authenticated/channels": typeof AuthenticatedChannelsRoute;
   "/_authenticated/posts": typeof AuthenticatedPostsRoute;
   "/_authenticated/queues": typeof AuthenticatedQueuesRoute;
-  "/_authenticated/settings": typeof AuthenticatedSettingsRoute;
+  "/_authenticated/settings": typeof AuthenticatedSettingsRouteWithChildren;
   "/channels/connect": typeof ChannelsConnectRoute;
   "/invitations/accept": typeof InvitationsAcceptRoute;
   "/sign-in/$": typeof SignInSplatRoute;
   "/operator/": typeof OperatorIndexRoute;
   "/sign-in/": typeof SignInIndexRoute;
+  "/_authenticated/settings/billing": typeof AuthenticatedSettingsBillingRoute;
   "/operator/users/$userId": typeof OperatorUsersUserIdRoute;
   "/operator/workspaces/$workspaceId": typeof OperatorWorkspacesWorkspaceIdRoute;
 }
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | "/sign-in/$"
     | "/operator/"
     | "/sign-in/"
+    | "/settings/billing"
     | "/operator/users/$userId"
     | "/operator/workspaces/$workspaceId";
   fileRoutesByTo: FileRoutesByTo;
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | "/sign-in/$"
     | "/operator"
     | "/sign-in"
+    | "/settings/billing"
     | "/operator/users/$userId"
     | "/operator/workspaces/$workspaceId";
   id:
@@ -231,6 +243,7 @@ export interface FileRouteTypes {
     | "/sign-in/$"
     | "/operator/"
     | "/sign-in/"
+    | "/_authenticated/settings/billing"
     | "/operator/users/$userId"
     | "/operator/workspaces/$workspaceId";
   fileRoutesById: FileRoutesById;
@@ -360,6 +373,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SignInSplatRouteImport;
       parentRoute: typeof SignInRoute;
     };
+    "/_authenticated/settings/billing": {
+      id: "/_authenticated/settings/billing";
+      path: "/billing";
+      fullPath: "/settings/billing";
+      preLoaderRoute: typeof AuthenticatedSettingsBillingRouteImport;
+      parentRoute: typeof AuthenticatedSettingsRoute;
+    };
     "/operator/users/$userId": {
       id: "/operator/users/$userId";
       path: "/users/$userId";
@@ -377,12 +397,25 @@ declare module "@tanstack/react-router" {
   }
 }
 
+interface AuthenticatedSettingsRouteChildren {
+  AuthenticatedSettingsBillingRoute: typeof AuthenticatedSettingsBillingRoute;
+}
+
+const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
+  AuthenticatedSettingsBillingRoute: AuthenticatedSettingsBillingRoute,
+};
+
+const AuthenticatedSettingsRouteWithChildren =
+  AuthenticatedSettingsRoute._addFileChildren(
+    AuthenticatedSettingsRouteChildren,
+  );
+
 interface AuthenticatedRouteChildren {
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute;
   AuthenticatedChannelsRoute: typeof AuthenticatedChannelsRoute;
   AuthenticatedPostsRoute: typeof AuthenticatedPostsRoute;
   AuthenticatedQueuesRoute: typeof AuthenticatedQueuesRoute;
-  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute;
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRouteWithChildren;
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -390,7 +423,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedChannelsRoute: AuthenticatedChannelsRoute,
   AuthenticatedPostsRoute: AuthenticatedPostsRoute,
   AuthenticatedQueuesRoute: AuthenticatedQueuesRoute,
-  AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRouteWithChildren,
 };
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

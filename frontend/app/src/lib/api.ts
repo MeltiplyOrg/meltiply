@@ -1110,6 +1110,88 @@ export function updateWorkspaceName(
   );
 }
 
+export function getWorkspaceEntitlements(workspaceId: string | null, options?: ApiRequestOptions) {
+  return unwrapOp<"getWorkspaceEntitlements">(
+    (signal) =>
+      client().GET("/workspaces/{workspaceId}/entitlements", {
+        headers: workspaceHeaders(workspaceId),
+        params: { path: { workspaceId: workspaceId ?? "" } },
+        signal,
+      }),
+    options?.signal,
+  );
+}
+
+interface BillingPostRequestBase {
+  options?: ApiRequestOptions;
+  workspaceId: string;
+}
+
+type BillingPostRequest =
+  | (BillingPostRequestBase & {
+      body: { plan_tier: "pro" | "team" };
+      operation: "createBillingCheckout";
+    })
+  | (BillingPostRequestBase & {
+      body?: undefined;
+      operation: "createBillingCustomerPortal";
+    });
+
+function billingPost(
+  request: BillingPostRequestBase & {
+    body: { plan_tier: "pro" | "team" };
+    operation: "createBillingCheckout";
+  },
+): Effect.Effect<OperationSuccess<"createBillingCheckout">, ApiError>;
+function billingPost(
+  request: BillingPostRequestBase & {
+    body?: undefined;
+    operation: "createBillingCustomerPortal";
+  },
+): Effect.Effect<OperationSuccess<"createBillingCustomerPortal">, ApiError>;
+function billingPost(request: BillingPostRequest): Effect.Effect<unknown, ApiError> {
+  const { options, workspaceId } = request;
+  const headers = workspaceHeaders(workspaceId);
+  const params = {
+    header: { "Idempotency-Key": mutationKey(options?.idempotencyKey) },
+    path: { workspaceId },
+  };
+  if (request.operation === "createBillingCheckout") {
+    return unwrapOp<"createBillingCheckout">(
+      (signal) =>
+        client().POST("/workspaces/{workspaceId}/billing/checkout", {
+          body: request.body,
+          headers,
+          params,
+          signal,
+        }),
+      options?.signal,
+    );
+  }
+  return unwrapOp<"createBillingCustomerPortal">(
+    (signal) =>
+      client().POST("/workspaces/{workspaceId}/billing/portal", { headers, params, signal }),
+    options?.signal,
+  );
+}
+
+export function createBillingCheckout(
+  workspaceId: string,
+  planTier: "pro" | "team",
+  options?: ApiRequestOptions,
+) {
+  return billingPost({
+    body: { plan_tier: planTier },
+    operation: "createBillingCheckout",
+    options,
+    workspaceId,
+  });
+}
+
+export function createBillingCustomerPortal(workspaceId: string, options?: ApiRequestOptions) {
+  return billingPost({ operation: "createBillingCustomerPortal", options, workspaceId });
+}
+
 export function getInstallation(workspaceId: string, options?: ApiRequestOptions) {
   return unwrapOp<"getInstallation">(
     (signal) =>

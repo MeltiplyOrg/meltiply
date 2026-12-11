@@ -2,6 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { TestMemoryRouter } from "@/test/router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -18,6 +19,8 @@ vi.mock("@/context/workspace.context", () => ({
     user: { id: "u1", name: "Owner", email: "owner@example.test" },
     workspaceName: "Meltiply Workspace",
     canManageSettings: workspace.canManageSettings,
+    sessionScope: { brandProfileId: null, isSignedIn: true, workspaceId: null },
+    workspaces: [],
   }),
 }));
 
@@ -126,11 +129,15 @@ function restoreLayoutMetrics(): void {
 
 function SettingsRouteFixture() {
   return (
-    <I18nProvider>
-      <TestMemoryRouter initialEntries={["/settings?section=security"]}>
-        <WorkspaceSettings />
-      </TestMemoryRouter>
-    </I18nProvider>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <I18nProvider>
+        <TestMemoryRouter initialEntries={["/settings?section=security"]}>
+          <WorkspaceSettings />
+        </TestMemoryRouter>
+      </I18nProvider>
+    </QueryClientProvider>
   );
 }
 

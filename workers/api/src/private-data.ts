@@ -33,8 +33,10 @@ import { createStorageServiceLiveFromEnv } from "./effect/services/storage";
 import { type ApiWorkerEnv } from "./env";
 import { buildWorkspaceExport } from "./private-data-export";
 import {
+  accountDeletionBlocker,
   deletionJobColumns,
   executeDeletionJob,
+  listAccountWorkspaces,
   type DeletionJobRow,
 } from "./private-data-deletion";
 
@@ -112,7 +114,7 @@ function requireAdminMembership(
     );
 }
 
-function existingActiveJob(
+function latestJob(
   client: EffectTransactionClient,
   whereClause: string,
   values: readonly unknown[],
@@ -162,7 +164,7 @@ function loadOrCreateWorkspaceJob(
     );
     const existing =
       inserted.rows[0] ??
-      (yield* existingActiveJob(
+      (yield* latestJob(
         client,
         "org_id = $1 AND scope = 'workspace' AND status IN ('pending', 'running', 'failed')",
         [workspaceId],
@@ -190,6 +192,11 @@ function loadOrCreateAccountJob(
         ),
       );
     }
+    const workspaces = yield* listAccountWorkspaces(client, actor.userId);
+    const blocker = accountDeletionBlocker(workspaces, actor.userId);
+    if (blocker) {
+      return yield* Effect.fail(new CoreApiError(409, blocker.code, blocker.message));
+    }
     const inserted = yield* client.query<DeletionJobRow>(
       `INSERT INTO workspace_deletion_jobs (scope, org_id, requested_by_user_id)
        VALUES ('account', $1, $2)
@@ -200,7 +207,7 @@ function loadOrCreateAccountJob(
     );
     const existing =
       inserted.rows[0] ??
-      (yield* existingActiveJob(
+      (yield* latestJob(
         client,
         "requested_by_user_id = $1 AND scope = 'account' AND status IN ('pending', 'running', 'failed')",
         [actor.userId],
@@ -264,7 +271,7 @@ function registerWorkspaceDeletionRoutes(
   registerQuery(app, getWorkspaceDeletion, (c, { workspaceId }) =>
     Effect.gen(function* () {
       const actor = requireActor(c);
-      return yield* withSystemTransactionEffect((client) =>
+      const job = yield* withSystemTransactionEffect((client) =>
         Effect.gen(function* () {
           const result = yield* client.query<DeletionJobRow>(
             `SELECT ${deletionJobColumns} FROM workspace_deletion_jobs
@@ -272,19 +279,21 @@ function registerWorkspaceDeletionRoutes(
              ORDER BY created_at DESC LIMIT 1`,
             [workspaceId],
           );
-          const job = result.rows[0];
-          if (!job) {
+          const latest = result.rows[0];
+          if (!latest) {
             return yield* Effect.fail(
               new CoreApiError(404, "deletion_not_found", "No deletion job exists."),
             );
           }
-          if (job.requested_by_user_id === actor.userId) {
-            return deletionJobBody(job);
+          if (latest.requested_by_user_id !== actor.userId) {
+            yield* requireAdminMembership(client, actor, workspaceId);
           }
-          yield* requireAdminMembership(client, actor, workspaceId);
-          return deletionJobBody(job);
+          return latest;
         }),
       );
+      // The worker that ran this job was cut off, so pick it up again.
+      if (job.stalled) context.scheduleDeletion(c, job.id);
+      return deletionJobBody(job);
     }),
   );
 }
@@ -310,23 +319,18 @@ function registerAccountDeletionRoutes(
   registerQuery(app, getCurrentAccountDeletion, (c) =>
     Effect.gen(function* () {
       const actor = requireActor(c);
-      return yield* withSystemTransactionEffect((client) =>
-        Effect.gen(function* () {
-          const result = yield* client.query<DeletionJobRow>(
-            `SELECT ${deletionJobColumns} FROM workspace_deletion_jobs
-             WHERE requested_by_user_id = $1 AND scope = 'account'
-             ORDER BY created_at DESC LIMIT 1`,
-            [actor.userId],
-          );
-          const job = result.rows[0];
-          if (!job) {
-            return yield* Effect.fail(
-              new CoreApiError(404, "deletion_not_found", "No deletion job exists."),
-            );
-          }
-          return deletionJobBody(job);
-        }),
+      const job = yield* withSystemTransactionEffect((client) =>
+        latestJob(client, "requested_by_user_id = $1 AND scope = 'account'", [
+          actor.userId,
+        ]),
       );
+      if (!job) {
+        return yield* Effect.fail(
+          new CoreApiError(404, "deletion_not_found", "No deletion job exists."),
+        );
+      }
+      if (job.stalled) context.scheduleDeletion(c, job.id);
+      return deletionJobBody(job);
     }),
   );
 }

@@ -273,6 +273,38 @@ async function seedWorkspace(
   return { assetId, brandProfileId, id, objectKey, platformAccountId, postId, slug, thumbKey };
 }
 
+async function addMember(orgId: string, userId: string, role: string): Promise<void> {
+  await systemTransaction(async (client) => {
+    await client.query("INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)", [
+      orgId,
+      userId,
+      role,
+    ]);
+  });
+}
+
+async function withInstallationOwner(run: (owner: SeededUser) => Promise<void>): Promise<void> {
+  const previousOwnerId = await systemTransaction(async (client) => {
+    const existing = await client.query<{ id: string }>(
+      "SELECT id FROM users WHERE installation_owner = TRUE LIMIT 1",
+    );
+    await client.query("UPDATE users SET installation_owner = FALSE WHERE installation_owner = TRUE");
+    return existing.rows[0]?.id ?? null;
+  });
+  try {
+    await run(await seedUser(true));
+  } finally {
+    await systemTransaction(async (client) => {
+      await client.query("UPDATE users SET installation_owner = FALSE WHERE installation_owner = TRUE");
+      if (previousOwnerId !== null) {
+        await client.query("UPDATE users SET installation_owner = TRUE WHERE id = $1", [
+          previousOwnerId,
+        ]);
+      }
+    });
+  }
+}
+
 function actorFor(
   user: SeededUser,
   workspace: SeededWorkspace,
@@ -612,17 +644,82 @@ describe("workspace data export and deletion with PostgreSQL", () => {
     ).toBe(0);
   });
 
+  it("refuses account deletion while it would leave other members without an admin", async () => {
+    await resetFakes();
+    const owner = await seedUser();
+    const teammate = await seedUser();
+    const shared = await seedWorkspace(owner, {});
+    await addMember(shared.id, teammate.id, "editor");
+    currentActor = actorFor(owner, shared);
+
+    const result = await api("/api/v1/users/me/deletion", cloudEnv, {
+      body: { confirmation: "DELETE" },
+      method: "POST",
+    });
+
+    expect(result.status).toBe(409);
+    expect(deletionJobBodySchema.parse(result.body).error?.code).toBe("sole_workspace_admin");
+    expect(await rowCount("SELECT COUNT(*)::int AS count FROM org_members WHERE org_id = $1", [shared.id])).toBe(2);
+  });
+
+  it("refuses account deletion while other people are in the personal workspace", async () => {
+    await resetFakes();
+    const owner = await seedUser();
+    const teammate = await seedUser();
+    const personal = await seedWorkspace(owner, { personal: true, withContent: true });
+    await addMember(personal.id, teammate.id, "admin");
+    currentActor = actorFor(owner, personal);
+
+    const result = await api("/api/v1/users/me/deletion", cloudEnv, {
+      body: { confirmation: "DELETE" },
+      method: "POST",
+    });
+
+    expect(result.status).toBe(409);
+    expect(deletionJobBodySchema.parse(result.body).error?.code).toBe("personal_workspace_shared");
+    expect(await rowCount("SELECT COUNT(*)::int AS count FROM organizations WHERE id = $1", [personal.id])).toBe(1);
+    expect(deletedKeys).toHaveLength(0);
+  });
+
+  it("keeps the installation owner's account when their only workspace is deleted", async () => {
+    await resetFakes();
+    await withInstallationOwner(async (owner) => {
+      const workspace = await seedWorkspace(owner, { personal: true });
+      currentActor = actorFor(owner, workspace, { installationOwner: true });
+
+      await api(`/api/v1/workspaces/${workspace.id}/deletion`, selfhostEnv, {
+        body: { confirmation: workspace.slug },
+        method: "POST",
+      });
+      const finished = await pollJob(`/api/v1/workspaces/${workspace.id}/deletion`, selfhostEnv);
+
+      expect(deletionJobBodySchema.parse(finished.body).status).toBe("completed");
+      expect(await rowCount("SELECT COUNT(*)::int AS count FROM users WHERE id = $1 AND installation_owner", [owner.id])).toBe(1);
+    });
+  });
+
+  it("resumes an interrupted deletion when its progress is read", async () => {
+    await resetFakes();
+    const owner = await seedUser();
+    const workspace = await seedWorkspace(owner, { withContent: true });
+    currentActor = actorFor(owner, workspace);
+    await systemTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO workspace_deletion_jobs (scope, org_id, requested_by_user_id, status, attempt_count, lease_expires_at)
+         VALUES ('workspace', $1, $2, 'running', 1, now() - interval '1 minute')`,
+        [workspace.id, owner.id],
+      );
+    });
+
+    const finished = await pollJob(`/api/v1/workspaces/${workspace.id}/deletion`, cloudEnv);
+
+    expect(deletionJobBodySchema.parse(finished.body).status).toBe("completed");
+    expect(deletedKeys).toContain(workspace.objectKey);
+  });
+
   it("blocks installation owners from account deletion", async () => {
     await resetFakes();
-    const previousOwnerId = await systemTransaction(async (client) => {
-      const existing = await client.query<{ id: string }>(
-        "SELECT id FROM users WHERE installation_owner = TRUE LIMIT 1",
-      );
-      await client.query("UPDATE users SET installation_owner = FALSE WHERE installation_owner = TRUE");
-      return existing.rows[0]?.id ?? null;
-    });
-    try {
-      const owner = await seedUser(true);
+    await withInstallationOwner(async (owner) => {
       const workspace = await seedWorkspace(owner, { personal: true });
       currentActor = actorFor(owner, workspace, { installationOwner: true });
 
@@ -632,15 +729,6 @@ describe("workspace data export and deletion with PostgreSQL", () => {
       });
       expect(result.status).toBe(409);
       expect(deletionJobBodySchema.parse(result.body).error?.code).toBe("installation_owner_account");
-    } finally {
-      await systemTransaction(async (client) => {
-        await client.query("UPDATE users SET installation_owner = FALSE WHERE installation_owner = TRUE");
-        if (previousOwnerId !== null) {
-          await client.query("UPDATE users SET installation_owner = TRUE WHERE id = $1", [
-            previousOwnerId,
-          ]);
-        }
-      });
-    }
+    });
   });
 });

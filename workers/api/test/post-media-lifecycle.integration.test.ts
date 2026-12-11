@@ -23,7 +23,12 @@ import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import type { ApiRuntimeEnv } from "../src/bindings";
 import { createPostApiService } from "../src/post-service";
-import { createAssetJobProcessor, type AssetMaintenanceResult } from "../../automation/src/assets";
+import { processAssetMediaMessage } from "../../automation/src/asset-workflow-runtime";
+import {
+  createAssetJobProcessor,
+  type AssetJobProcessor,
+  type AssetMaintenanceResult,
+} from "../../automation/src/assets";
 import { systemPoolFor as automationSystemPoolFor } from "../../automation/src/database";
 import type { AutomationEnv, MediaProcessorStub } from "../../automation/src/env";
 import type { OutboxMessage } from "../../automation/src/messages";
@@ -373,7 +378,13 @@ const automationEnv = {
   VERSION: "post-media-lifecycle-test",
 } satisfies AutomationEnv;
 
-const processor = createAssetJobProcessor(automationEnv, harness.store);
+const processor: AssetJobProcessor = {
+  process: (message) =>
+    message.topic === "asset.deletion.requested"
+      ? createAssetJobProcessor(automationEnv, harness.store).process(message)
+      : processAssetMediaMessage(automationEnv, harness.store, message),
+  runMaintenance: createAssetJobProcessor(automationEnv, harness.store).runMaintenance,
+};
 
 const alphaIdentity: JwtIdentity = {
   email: "alpha@meltiply.local",

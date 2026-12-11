@@ -9,6 +9,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
   configureJobLogging,
   QueuePublisher,
+  type AssetWorkflowDispatcher,
   type PublishQueueResolver,
   type ReplyWorkflowDispatcher,
 } from "./effect/index";
@@ -16,6 +17,7 @@ import type { AutomationEnv } from "./env";
 import { automationError } from "./errors";
 import { createMediaProcessorRuntime } from "./native-processor-runtime";
 import { PROCESSOR_INACTIVITY_TIMEOUT_MS, type NativeProcessorJob } from "./native-processor";
+import { assetWorkflowEffect } from "./asset-workflow";
 import { replyWorkflowEffect } from "./reply-workflow";
 import { createAutomationHandler, runDirectProgram, type AutomationDependencies } from "./handler";
 import type { OutboxRelayResult } from "./outbox";
@@ -172,6 +174,19 @@ const registerReplyWorkflow = Effect.gen(function* () {
   });
 });
 
+const registerAssetWorkflow = Effect.gen(function* () {
+  const host = yield* HostWorker;
+  yield* host.export("AssetWorkflow", {
+    kind: "workflow",
+    make: (env: object) =>
+      Effect.succeed((() => assetWorkflowEffect(automationEnv(env))) as Cloudflare.WorkflowImpl<
+        unknown,
+        unknown,
+        unknown
+      >),
+  });
+});
+
 const registerMediaProcessorContainer = Effect.gen(function* () {
   const host = yield* HostWorker;
   yield* host.export("MediaProcessorContainer", {
@@ -212,6 +227,7 @@ export const automationWorkerImplementation = (dependencies: AutomationDependenc
     });
 
     yield* registerReplyWorkflow;
+    yield* registerAssetWorkflow;
     yield* registerMediaProcessorContainer;
 
     const runScheduledFire = (controller: ScheduledController) =>
@@ -232,7 +248,11 @@ export const automationWorkerImplementation = (dependencies: AutomationDependenc
     const runDirectMethod = <A, E>(
       run: (
         env: AutomationEnv,
-      ) => Effect.Effect<A, E, QueuePublisher | PublishQueueResolver | ReplyWorkflowDispatcher>,
+      ) => Effect.Effect<
+        A,
+        E,
+        QueuePublisher | PublishQueueResolver | ReplyWorkflowDispatcher | AssetWorkflowDispatcher
+      >,
     ) =>
       Effect.gen(function* () {
         const { env } = yield* eventAutomationEnv();

@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 
 import { apiWorkerName } from "./api-worker";
-import { automationWorkerName, mediaProcessorName, replyWorkflowName } from "./automation-worker";
+import {
+  assetWorkflowName,
+  automationWorkerName,
+  mediaProcessorName,
+  replyWorkflowName,
+} from "./automation-worker";
 import { frontendAppProps, publicSiteProps } from "./frontends";
 import { hyperdriveName } from "./hyperdrive";
 import { dlqName, queueName, workloadNames, workloadSettings } from "./queues";
@@ -32,6 +37,7 @@ test("staging physical names match the fresh-install identities", () => {
   expect(stateWorkerName(staging)).toBe("meltiply-state");
   expect(mediaProcessorName(staging)).toBe("meltiply-media-processor");
   expect(replyWorkflowName(staging)).toBe("meltiply-reply-staging");
+  expect(assetWorkflowName(staging)).toBe("meltiply-asset-staging");
   expect(frontendAppProps(staging, {}, { version: "test" }).name).toBe("meltiply-frontend-staging");
   // The public site is created fresh by the same first install.
   expect(publicSiteProps(staging, {}).name).toBe("meltiply-public-staging");
@@ -46,6 +52,7 @@ test("production physical names match the fresh-install identities", () => {
   expect(stateWorkerName(production)).toBe("meltiply-state-production");
   expect(mediaProcessorName(production)).toBe("meltiply-media-processor-production");
   expect(replyWorkflowName(production)).toBe("meltiply-reply-production");
+  expect(assetWorkflowName(production)).toBe("meltiply-asset-production");
   expect(frontendAppProps(production, {}, { version: "test" }).name).toBe(
     "meltiply-frontend-production",
   );
@@ -115,4 +122,5 @@ test("Durable Object classes match the live migration history", () => {
   const automationWorker = readFileSync(new URL("./automation-worker.ts", import.meta.url), "utf8");
   expect(automationWorker).toContain('className: "MediaProcessorContainer"');
   expect(automationWorker).toContain('className: "ReplyWorkflow"');
+  expect(automationWorker).toContain('className: "AssetWorkflow"');
 });

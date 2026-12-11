@@ -3,6 +3,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 
 const oauthState = { className: "OAuthStateCoordinator", useSQLite: true };
 const replyWorkflow = { name: "meltiply-reply-selfhost", className: "ReplyWorkflow" };
+const assetWorkflow = { name: "meltiply-asset-selfhost", className: "AssetWorkflow" };
 
 export function alchemyModuleFiles(dist, name, built) {
   const directory = resolve(dist, name);
@@ -75,7 +76,7 @@ function automationWorker(options) {
     durableObjects: {
       MEDIA_PROCESSOR: { className: "MediaProcessorContainer", useSQLite: true },
     },
-    workflows: { REPLY_WORKFLOW: replyWorkflow },
+    workflows: { REPLY_WORKFLOW: replyWorkflow, ASSET_WORKFLOW: assetWorkflow },
     serviceBindings: Object.fromEntries(
       Object.entries(options.queuePolicies).map(([queue, policy]) => [
         policy.binding,
@@ -90,7 +91,10 @@ function diagnosticsWorker(options) {
     ...worker(options, "diagnostics"),
     ...objectStorage(options),
     durableObjects: { OAUTH_STATE: { ...oauthState, scriptName: "state" } },
-    workflows: { REPLY_WORKFLOW: { ...replyWorkflow, scriptName: "automation" } },
+    workflows: {
+      REPLY_WORKFLOW: { ...replyWorkflow, scriptName: "automation" },
+      ASSET_WORKFLOW: { ...assetWorkflow, scriptName: "automation" },
+    },
   };
 }
 

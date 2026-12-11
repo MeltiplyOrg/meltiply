@@ -1,9 +1,16 @@
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import type { ObjectStore } from "@meltiply/storage";
-import { Effect, Layer } from "effect";
+import { Effect, Exit, Layer } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { createAssetJobProcessor, rearmStuckAssetJobs } from "../src/assets";
+import {
+  claimAssetProcessingJob,
+  produceRendition,
+  profileForAsset,
+  reserveOutputs,
+} from "../src/asset-processing";
+import { processAssetMediaMessage } from "../src/asset-workflow-runtime";
+import { rearmStuckAssetJobs } from "../src/assets";
 import { withSystemTransactionEffect } from "../src/database";
 import { enqueueDueDistributions } from "../src/distribution";
 import { PublishQueueResolverLive, createQueuePublisherLive } from "../src/effect/index";
@@ -231,13 +238,68 @@ describe("queue recovery with PostgreSQL", () => {
     expect(rearmed.state).toBe("pending");
   });
 
+  it("does not re-arm an asset whose produce attempt restarted the grace clock", async () => {
+    const activeAssetId = "9c000000-0000-4000-8000-000000000060";
+    const controlAssetId = "9c000000-0000-4000-8000-000000000061";
+    await insertAsset(activeAssetId, "processing", "image/png");
+    await insertAsset(controlAssetId, "processing", "image/png");
+
+    const claimed = await Effect.runPromise(
+      claimAssetProcessingJob(
+        env,
+        "outbox:9c000000-0000-4000-8000-000000000062",
+        activeAssetId,
+        organizationId,
+      ),
+    );
+    expect(claimed.state).toBe("claimed");
+    if (claimed.state !== "claimed") return;
+    const profile = await Effect.runPromise(profileForAsset(claimed.asset));
+    const reservation = await Effect.runPromise(reserveOutputs(env, claimed.asset, profile));
+    await runSystemTransaction(env, (client) =>
+      client.query(`UPDATE assets SET updated_at = now() - INTERVAL '1000 seconds' WHERE id = $1`, [
+        activeAssetId,
+      ]),
+    );
+
+    const produced = await Effect.runPromiseExit(
+      produceRendition(
+        env,
+        {} as ObjectStore,
+        claimed.asset,
+        {
+          bytes: 1,
+          contentType: "image/png",
+          key: "staging/source",
+          objectId: reservation.objectId,
+        },
+        reservation,
+        profile,
+      ),
+    );
+    expect(Exit.isFailure(produced)).toBe(true);
+
+    await Effect.runPromise(rearmStuckAssetJobs(env));
+
+    const activeEvents = await runSystemTransaction(env, (client) =>
+      client.query<{ count: number }>(
+        `SELECT count(*)::integer AS count FROM outbox_events
+         WHERE org_id = $1 AND dedupe_key = $2`,
+        [organizationId, `asset:${activeAssetId}:lifecycle-recovery:processing`],
+      ),
+    );
+    expect(activeEvents.rows[0]?.count).toBe(0);
+    const control = await eventByKey(`asset:${controlAssetId}:lifecycle-recovery:processing`);
+    expect(control.state).toBe("pending");
+  });
+
   it("starts the orphan clock when a terminal failure bypasses media processing", async () => {
     const assetId = "9c000000-0000-4000-8000-000000000050";
     await insertAsset(assetId, "processing", null);
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(env, {} as ObjectStore).process({
+        processAssetMediaMessage(env, {} as ObjectStore, {
           aggregate_id: assetId,
           event_id: "9c000000-0000-4000-8000-000000000051",
           organization_id: organizationId,

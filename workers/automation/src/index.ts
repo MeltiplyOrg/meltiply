@@ -6,10 +6,20 @@ import {
   type WorkflowStep,
 } from "cloudflare:workers";
 import { registerNativeTracing } from "@meltiply/observability";
+import { createObjectStoreFromEnv } from "@meltiply/storage";
 
-import { configureJobLogging } from "./effect/index";
+import { Cause, Effect, Exit, Layer } from "effect";
+
+import { runAssetProcessingSteps, type AssetWorkflowStepRunner } from "./asset-workflow-runtime";
+import { configureJobLogging, runJobProgram } from "./effect/index";
+import { toAutomationError } from "./errors";
 import type { AutomationEnv } from "./env";
-import { isReplyWorkflowPayload, type ReplyWorkflowPayload } from "./messages";
+import {
+  isAssetWorkflowPayload,
+  isReplyWorkflowPayload,
+  type AssetWorkflowPayload,
+  type ReplyWorkflowPayload,
+} from "./messages";
 import { relayOutboxDirect, requestCommentsSyncDirect } from "./direct-methods";
 import { createAutomationHandler } from "./handler";
 import type { OutboxRelayResult } from "./outbox";
@@ -30,6 +40,39 @@ export class ReplyWorkflow extends WorkflowEntrypoint<AutomationEnv, ReplyWorkfl
     return step.do(replyWorkflowStepName, replyWorkflowStepConfig, async () =>
       runReplyWorkflowStep(event, { ...this.env }, this.ctx),
     );
+  }
+}
+
+export class AssetWorkflow extends WorkflowEntrypoint<AutomationEnv, AssetWorkflowPayload> {
+  async run(event: Readonly<WorkflowEvent<AssetWorkflowPayload>>, step: WorkflowStep) {
+    configureJobLogging(this.env);
+    if (!isAssetWorkflowPayload(event.payload)) {
+      throw new TypeError("AssetWorkflow accepts only asset.workflow payloads");
+    }
+    const runner: AssetWorkflowStepRunner = {
+      run: (name, config, runStep) =>
+        Effect.tryPromise({
+          catch: toAutomationError,
+          try: () =>
+            step.do(name, config, async () => {
+              const exit = await runJobProgram(runStep(), Layer.empty);
+              if (Exit.isSuccess(exit)) return exit.value;
+              throw toAutomationError(Cause.squash(exit.cause));
+            }),
+        }),
+    };
+    const exit = await runJobProgram(
+      runAssetProcessingSteps(
+        runner,
+        { ...this.env },
+        createObjectStoreFromEnv(this.env),
+        event.payload,
+        event.instanceId,
+      ),
+      Layer.empty,
+    );
+    if (Exit.isSuccess(exit)) return exit.value;
+    throw toAutomationError(Cause.squash(exit.cause));
   }
 }
 

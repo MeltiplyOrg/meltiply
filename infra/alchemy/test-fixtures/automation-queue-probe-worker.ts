@@ -72,6 +72,8 @@ const probeAssetProcessor = {
 
 const implementation = automationWorkerImplementation({
   assetProcessorFor: () => probeAssetProcessor,
+  assetWorkflowEnqueue: (_env, message) =>
+    Effect.map(probeAssetProcessor.process(message), () => "enqueued" as const),
 });
 
 const runtimeLayers = Layer.mergeAll(

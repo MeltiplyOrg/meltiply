@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect";
+import { Effect } from "effect";
 import type { EffectTransactionClient } from "@meltiply/database";
 import { loadWorkspaceEntitlementOrDefault } from "@meltiply/database/entitlements";
 import {
@@ -22,12 +22,8 @@ import {
 import { deleteObjectsAndSettleEffect, deleteStorageObjectEffect } from "./object-cleanup";
 
 import { withSystemTransactionEffect } from "./database";
-import {
-  classifyJobError,
-  RetryableJobError,
-  TerminalJobError,
-  type AutomationJobError,
-} from "./effect/index";
+import { assetLeaseSeconds, claimJobLease, finishJobLease } from "./job-lease";
+import { RetryableJobError, TerminalJobError } from "./effect/index";
 import { entitlementsEnforced, type AutomationEnv } from "./env";
 import { AutomationError, automationError, toError as asError } from "./errors";
 
@@ -57,7 +53,7 @@ const orphanGraceDays = assetOrphanGraceSeconds / (24 * 60 * 60);
 
 const processorJobDeadlineSeconds = PROCESSOR_CONTAINER_TIMEOUT_MS / 1_000 - 60;
 
-interface AssetProcessingRow extends Record<string, unknown> {
+export interface AssetProcessingRow extends Record<string, unknown> {
   asset_type: string;
   brand_profile_id: string;
   file_size: number | string | null;
@@ -83,14 +79,14 @@ interface ObjectRow extends Record<string, unknown> {
   width: number | null;
 }
 
-interface ProcessingSource {
+export interface ProcessingSource {
   bytes: number;
   contentType: string;
   key: string;
   objectId: string;
 }
 
-interface ProfileReservation {
+export interface ProfileReservation {
   readonly charged: number;
   readonly objectId: string;
   readonly profile: string;
@@ -128,7 +124,7 @@ function bytesOf(value: unknown): number {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
 }
 
-function profileForAsset(
+export function profileForAsset(
   asset: AssetProcessingRow,
 ): Effect.Effect<NativeProcessorProfile, TerminalJobError> {
   if (asset.asset_type === "video") return Effect.succeed(videoProfile);
@@ -468,7 +464,7 @@ function settleProtectedCopy(
   ).pipe(Effect.mapError(asError));
 }
 
-function resolveSource(
+export function resolveSource(
   env: AutomationEnv,
   objectStore: ObjectStore,
   asset: AssetProcessingRow,
@@ -678,7 +674,7 @@ function resolveSource(
   });
 }
 
-function reserveOutputs(
+export function reserveOutputs(
   env: AutomationEnv,
   asset: AssetProcessingRow,
   profile: NativeProcessorProfile,
@@ -1001,7 +997,22 @@ function clearStagingForRetry(
   });
 }
 
-function produceRendition(
+function touchAssetUpdatedAt(
+  client: EffectTransactionClient,
+  assetId: string,
+  organizationId: string,
+): Effect.Effect<void, DatabaseError> {
+  return client
+    .query(
+      `UPDATE assets
+       SET updated_at = now()
+       WHERE id = $1 AND org_id = $2 AND status = 'processing'`,
+      [assetId, organizationId],
+    )
+    .pipe(Effect.asVoid);
+}
+
+export function produceRendition(
   env: AutomationEnv,
   objectStore: ObjectStore,
   asset: AssetProcessingRow,
@@ -1010,6 +1021,9 @@ function produceRendition(
   profile: NativeProcessorProfile,
 ): Effect.Effect<void, Error> {
   return Effect.gen(function* () {
+    yield* withSystemTransactionEffect(env, (client) =>
+      touchAssetUpdatedAt(client, asset.id, asset.org_id),
+    ).pipe(Effect.mapError(asError));
     let reservation = initialReservation;
     const adopted = yield* adoptInterruptedOutput(env, objectStore, asset, reservation);
     reservation = adopted.reservation;
@@ -1398,7 +1412,7 @@ function commitOriginalAccepted(
   ).pipe(Effect.mapError(asError));
 }
 
-function retireStaging(env: AutomationEnv, assetId: string): Effect.Effect<void, Error> {
+export function retireStaging(env: AutomationEnv, assetId: string): Effect.Effect<void, Error> {
   return withSystemTransactionEffect(env, (client) =>
     client.query(
       `UPDATE asset_objects
@@ -1489,70 +1503,104 @@ export function failAssetInTransaction(
   });
 }
 
-function markAssetFailed(
+export type ProcessingAsset = {
+  readonly asset_type: string;
+  readonly brand_profile_id: string;
+  readonly file_size: number | string | null;
+  readonly id: string;
+  readonly mime_type: string | null;
+  readonly org_id: string;
+  readonly source_etag: string | null;
+  readonly source_sha256: string | null;
+  readonly status: string;
+};
+
+export type AssetProcessingClaim =
+  | { readonly state: "claimed"; readonly asset: ProcessingAsset }
+  | { readonly state: "missing" | "processing" | "settled" };
+
+export function claimAssetProcessingJob(
   env: AutomationEnv,
-  asset: AssetProcessingRow,
-  reservation: ProfileReservation | undefined,
-  cause: TerminalJobError,
-): Effect.Effect<void, Error> {
+  eventKey: string,
+  assetId: string,
+  organizationId: string,
+): Effect.Effect<AssetProcessingClaim, Error> {
   return withSystemTransactionEffect(env, (client) =>
-    failAssetInTransaction(client, asset.id, reservation, {
-      code: cause.code,
-      message: cause.message,
+    Effect.gen(function* () {
+      const lease = yield* claimJobLease(client, {
+        aggregateId: assetId,
+        aggregateType: "asset",
+        eventKey,
+        jobType: "asset.processing.requested",
+        leaseSeconds: assetLeaseSeconds("asset.processing.requested"),
+        orgId: organizationId,
+      });
+      if (lease !== "claimed") return { state: lease } satisfies AssetProcessingClaim;
+      const loaded = yield* client.query<AssetProcessingRow>(
+        `SELECT id, org_id, brand_profile_id, asset_type, status,
+                file_size, mime_type, source_etag, source_sha256
+         FROM assets
+         WHERE id = $1 AND org_id = $2`,
+        [assetId, organizationId],
+      );
+      const row = loaded.rows[0];
+      if (!row) {
+        yield* finishJobLease(client, eventKey, "skipped");
+        return { state: "missing" } satisfies AssetProcessingClaim;
+      }
+      if (row.status === "processing") {
+        yield* touchAssetUpdatedAt(client, row.id, row.org_id);
+      }
+      const asset: ProcessingAsset = {
+        asset_type: row.asset_type,
+        brand_profile_id: row.brand_profile_id,
+        file_size: row.file_size,
+        id: row.id,
+        mime_type: row.mime_type,
+        org_id: row.org_id,
+        source_etag: row.source_etag,
+        source_sha256: row.source_sha256,
+        status: row.status,
+      };
+      return { state: "claimed", asset } satisfies AssetProcessingClaim;
     }),
   ).pipe(Effect.mapError(asError));
 }
 
-export function processAssetMedia(
+export function finishAssetProcessingJob(
+  env: AutomationEnv,
+  eventKey: string,
+  outcome: "failed" | "skipped" | "succeeded",
+  assetId?: string,
+  options: { readonly error?: string } = {},
+): Effect.Effect<void, Error> {
+  return withSystemTransactionEffect(env, (client) =>
+    finishJobLease(client, eventKey, outcome, { aggregateId: assetId, error: options.error }),
+  ).pipe(Effect.mapError(asError));
+}
+
+export function markAssetProcessingFailed(
+  env: AutomationEnv,
+  eventKey: string,
+  asset: AssetProcessingRow,
+  reservation: ProfileReservation | undefined,
+  failure: { readonly code: string; readonly message: string },
+): Effect.Effect<void, Error> {
+  return withSystemTransactionEffect(env, (client) =>
+    Effect.gen(function* () {
+      yield* failAssetInTransaction(client, asset.id, reservation, failure);
+      yield* finishJobLease(client, eventKey, "succeeded", { aggregateId: asset.id });
+    }),
+  ).pipe(Effect.mapError(asError));
+}
+
+export function adoptCommittedRendition(
   env: AutomationEnv,
   objectStore: ObjectStore,
-  assetId: string,
-  organizationId: string,
-): Effect.Effect<"processed" | "skipped", AutomationJobError> {
+  asset: AssetProcessingRow,
+  profile: NativeProcessorProfile,
+): Effect.Effect<boolean, Error> {
   return Effect.gen(function* () {
-    const asset = yield* withSystemTransactionEffect(env, (client) =>
-      client
-        .query<AssetProcessingRow>(
-          `SELECT id, org_id, brand_profile_id, asset_type, status,
-                  file_size, mime_type, source_etag, source_sha256
-           FROM assets
-           WHERE id = $1 AND org_id = $2`,
-          [assetId, organizationId],
-        )
-        .pipe(
-          Effect.flatMap((result) => {
-            const row = result.rows[0];
-            if (!row) {
-              return Effect.fail(
-                new TerminalJobError({
-                  code: "asset_missing",
-                  message: "The media is no longer available.",
-                }),
-              );
-            }
-            return Effect.succeed(row);
-          }),
-        ),
-    );
-    if (asset.status !== "processing") return "skipped" as const;
-    if (!asset.mime_type) {
-      return yield* Effect.fail(
-        new TerminalJobError({
-          code: "declared_media_type_missing",
-          message: "The uploaded file has no recorded media type.",
-        }),
-      );
-    }
-    const profile = yield* profileForAsset(asset);
-    const resolved = yield* Effect.result(resolveSource(env, objectStore, asset));
-    if (Result.isFailure(resolved)) {
-      if (resolved.failure instanceof TerminalJobError) {
-        yield* markAssetFailed(env, asset, undefined, resolved.failure);
-      }
-      return yield* Effect.fail(resolved.failure);
-    }
-    const source = resolved.success;
-
     const committed = yield* withSystemTransactionEffect(env, (client) =>
       client
         .query<ObjectRow>(
@@ -1567,46 +1615,26 @@ export function processAssetMedia(
         )
         .pipe(Effect.map((result) => result.rows[0])),
     ).pipe(Effect.mapError(asError));
-    if (committed) {
-      yield* verifyObject(objectStore, committed.r2_key, {
-        bytes: bytesOf(committed.bytes),
-        contentType: committed.content_type ?? asset.mime_type,
-      });
-      yield* withSystemTransactionEffect(env, (client) =>
-        Effect.gen(function* () {
-          yield* client.query(`SELECT id FROM assets WHERE id = $1 FOR UPDATE`, [asset.id]);
-          yield* settleDemotedOriginalRendition(client, asset.id, demotedOriginalSuperseded);
-          yield* markAssetReady(client, asset, {
-            durationSeconds:
-              committed.duration_sec === null ? null : Number(committed.duration_sec),
-            height: committed.height,
-            width: committed.width,
-          });
-        }),
-      ).pipe(Effect.mapError(asError));
-      yield* retireStaging(env, asset.id);
-      return "processed" as const;
-    }
-
-    const reserved = yield* Effect.result(reserveOutputs(env, asset, profile));
-    if (Result.isFailure(reserved)) {
-      if (reserved.failure instanceof TerminalJobError) {
-        yield* markAssetFailed(env, asset, undefined, reserved.failure);
-      }
-      return yield* Effect.fail(reserved.failure);
-    }
-    const produced = yield* Effect.result(
-      produceRendition(env, objectStore, asset, source, reserved.success, profile),
-    );
-    if (Result.isFailure(produced)) {
-      if (produced.failure instanceof TerminalJobError) {
-        yield* markAssetFailed(env, asset, reserved.success, produced.failure);
-      }
-      return yield* Effect.fail(produced.failure);
-    }
-    yield* retireStaging(env, asset.id);
-    return "processed" as const;
-  }).pipe(Effect.mapError((cause) => classifyJobError(cause)));
+    if (!committed) return false;
+    const contentType = committed.content_type ?? asset.mime_type;
+    if (!contentType) return false;
+    yield* verifyObject(objectStore, committed.r2_key, {
+      bytes: bytesOf(committed.bytes),
+      contentType,
+    });
+    yield* withSystemTransactionEffect(env, (client) =>
+      Effect.gen(function* () {
+        yield* client.query(`SELECT id FROM assets WHERE id = $1 FOR UPDATE`, [asset.id]);
+        yield* settleDemotedOriginalRendition(client, asset.id, demotedOriginalSuperseded);
+        yield* markAssetReady(client, asset, {
+          durationSeconds: committed.duration_sec === null ? null : Number(committed.duration_sec),
+          height: committed.height,
+          width: committed.width,
+        });
+      }),
+    ).pipe(Effect.mapError(asError));
+    return true;
+  });
 }
 
 export function releaseStaleProcessingStaging(

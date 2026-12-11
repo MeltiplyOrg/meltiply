@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
 import {
+  assetWorkflowName,
   automationWorkerName,
   automationWorkerResource,
   defaultAutomationWorkerConfig,
@@ -103,32 +104,40 @@ test("automation worker, media processor, and workflow names are DNS-safe and co
   expect(replyWorkflowName(parseStageName("staging"))).toBe("meltiply-reply-staging");
   expect(replyWorkflowName(parseStageName("production"))).toBe("meltiply-reply-production");
   expect(replyWorkflowName(parseStageName("pr-123"))).toBe("meltiply-reply-pr-123");
+  expect(assetWorkflowName(parseStageName("staging"))).toBe("meltiply-asset-staging");
+  expect(assetWorkflowName(parseStageName("production"))).toBe("meltiply-asset-production");
+  expect(assetWorkflowName(parseStageName("pr-123"))).toBe("meltiply-asset-pr-123");
 
   const devOpenbot = parseStageName("dev_openbot");
   const devWorker = automationWorkerName(devOpenbot);
   const devContainer = mediaProcessorName(devOpenbot);
   const devWorkflow = replyWorkflowName(devOpenbot);
+  const devAssetWorkflow = assetWorkflowName(devOpenbot);
   expect(devWorker).toMatch(/^meltiply-automation-dev-openbot-[0-9a-f]{8}$/);
   expect(devContainer).toMatch(/^meltiply-media-processor-dev-openbot-[0-9a-f]{8}$/);
   expect(devWorkflow).toMatch(/^meltiply-reply-dev-openbot-[0-9a-f]{8}$/);
+  expect(devAssetWorkflow).toMatch(/^meltiply-asset-dev-openbot-[0-9a-f]{8}$/);
 
   const devUnderscore = parseStageName("dev_a_b");
   const devHyphen = parseStageName("dev_a-b");
   expect(automationWorkerName(devUnderscore)).not.toBe(automationWorkerName(devHyphen));
   expect(mediaProcessorName(devUnderscore)).not.toBe(mediaProcessorName(devHyphen));
   expect(replyWorkflowName(devUnderscore)).not.toBe(replyWorkflowName(devHyphen));
+  expect(assetWorkflowName(devUnderscore)).not.toBe(assetWorkflowName(devHyphen));
 
   const devLongOne = parseStageName("dev_aaaaaaaaaaaaaaaaaaaa_1");
   const devLongTwo = parseStageName("dev_aaaaaaaaaaaaaaaaaaaa_2");
   expect(automationWorkerName(devLongOne)).not.toBe(automationWorkerName(devLongTwo));
   expect(mediaProcessorName(devLongOne)).not.toBe(mediaProcessorName(devLongTwo));
   expect(replyWorkflowName(devLongOne)).not.toBe(replyWorkflowName(devLongTwo));
+  expect(assetWorkflowName(devLongOne)).not.toBe(assetWorkflowName(devLongTwo));
 
   for (const stage of [devOpenbot, devUnderscore, devHyphen, devLongOne, devLongTwo]) {
     for (const candidate of [
       automationWorkerName(stage),
       mediaProcessorName(stage),
       replyWorkflowName(stage),
+      assetWorkflowName(stage),
     ]) {
       expect(candidate).toMatch(cloudflareDnsNamePattern);
       expect(candidate).not.toContain("_");
@@ -166,6 +175,11 @@ harness.test.provider(
         kind: "Cloudflare.Workflow",
         className: "ReplyWorkflow",
         workflowName: replyWorkflowName(expectedStage),
+      });
+      expect(env.ASSET_WORKFLOW).toMatchObject({
+        kind: "Cloudflare.Workflow",
+        className: "AssetWorkflow",
+        workflowName: assetWorkflowName(expectedStage),
       });
       expect(env.MEDIA_PROCESSOR).toMatchObject({
         "~alchemy/Container/ClassName": "MediaProcessorContainer",
@@ -226,6 +240,7 @@ harness.test.provider(
       expect(wireBindingType(automationNode, "DB_SYSTEM")).toBe("hyperdrive");
       expect(wireBindingType(automationNode, "MAIL")).toBe("send_email");
       expect(wireBindingType(automationNode, "REPLY_WORKFLOW")).toBe("workflow");
+      expect(wireBindingType(automationNode, "ASSET_WORKFLOW")).toBe("workflow");
       expect(wireBindingType(automationNode, "MEDIA_PROCESSOR")).toBe("durable_object_namespace");
       expect(wireBindingType(automationNode, "ANALYTICS_QUEUE")).toBe("queue");
 

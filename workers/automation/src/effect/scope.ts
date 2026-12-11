@@ -20,10 +20,16 @@ import type { AutomationEnv } from "../env";
 import type { JobContextData } from "./job-context";
 import {
   PublishQueueResolverLive,
+  createAssetWorkflowDispatcherLive,
   createQueuePublisherLive,
   createReplyWorkflowDispatcherLive,
 } from "./services";
-import type { PublishQueueResolver, QueuePublisher, ReplyWorkflowDispatcher } from "./services";
+import type {
+  AssetWorkflowDispatcher,
+  PublishQueueResolver,
+  QueuePublisher,
+  ReplyWorkflowDispatcher,
+} from "./services";
 
 export interface JobScope {
   readonly env: AutomationEnv;
@@ -33,6 +39,7 @@ export interface JobScope {
     | QueuePublisher
     | PublishQueueResolver
     | ReplyWorkflowDispatcher
+    | AssetWorkflowDispatcher
     | ProviderService
     | ReportingService
   >;
@@ -89,6 +96,7 @@ export function jobScope(
     options.queuePublisherLayer ?? createQueuePublisherLive(env),
     PublishQueueResolverLive,
     createReplyWorkflowDispatcherLive(env),
+    createAssetWorkflowDispatcherLive(env),
     createProviderServiceLive({
       get: (platform) =>
         (options.providerRegistry ?? cachedProviderRegistryFromEnvironment(env)).get(platform),

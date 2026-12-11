@@ -1,6 +1,6 @@
 import type { ProviderOriginSetting } from "@meltiply/providers";
 import type { MediaProcessorRpcOutcome, NativeProcessorJob } from "./native-processor-types";
-import type { ReplyWorkflowPayload } from "./messages";
+import type { AssetWorkflowPayload, ReplyWorkflowPayload } from "./messages";
 
 export function recurringCommentsEnabled(env: Pick<AutomationEnv, "RECURRING_COMMENTS_ENABLED">) {
   return env.RECURRING_COMMENTS_ENABLED === "true";
@@ -19,6 +19,7 @@ export interface MediaProcessorStub extends Rpc.DurableObjectBranded {
 
 export interface AutomationEnv extends Partial<Record<ProviderOriginSetting, string>> {
   ANALYTICS_QUEUE?: Queue<unknown>;
+  ASSET_WORKFLOW?: Workflow<AssetWorkflowPayload>;
   ASSETS?: R2Bucket;
   ASSET_PROCESSING_QUEUE?: Queue<unknown>;
   CHANNEL_REVOCATION_QUEUE?: Queue<unknown>;

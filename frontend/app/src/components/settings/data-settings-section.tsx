@@ -129,7 +129,7 @@ function DeletionForm({
 
 function WorkspaceDeletionBlock({ workspace }: { workspace: MyWorkspace }) {
   const { t } = useI18n();
-  const { selectWorkspace, sessionScope, workspaces } = useWorkspace();
+  const { isInstallationOwner, selectWorkspace, sessionScope, workspaces } = useWorkspace();
   const deletion = useDeletion(sessionScope, { kind: "workspace", workspaceId: workspace.id });
   useEffect(() => {
     if (!deletion.done) return;
@@ -145,7 +145,7 @@ function WorkspaceDeletionBlock({ workspace }: { workspace: MyWorkspace }) {
           { name: workspace.name },
         )}
       </p>
-      {workspace.is_personal && workspaces.length === 1 ? (
+      {workspace.is_personal && workspaces.length === 1 && !isInstallationOwner ? (
         <p className="text-sm text-ink-2">
           {t("This is your only workspace, so your account is deleted too.")}
         </p>

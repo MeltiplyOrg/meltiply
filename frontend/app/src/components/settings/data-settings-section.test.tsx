@@ -57,6 +57,7 @@ const state = {
   impersonatedBy: null as string | null,
   isInstallationOwner: false,
   outcome: "completed" as JobStatus,
+  personal: false,
   role: "admin" as "admin" | "editor",
 };
 
@@ -115,7 +116,7 @@ const server = setupServer(
           {
             created_at: "2026-01-01T00:00:00.000Z",
             id: "ws-1",
-            is_personal: false,
+            is_personal: state.personal,
             name: "Shared Studio",
             role: state.role,
             slug: "shared",
@@ -145,6 +146,7 @@ beforeEach(() => {
   state.impersonatedBy = null;
   state.isInstallationOwner = false;
   state.outcome = "completed";
+  state.personal = false;
   state.role = "admin";
   assign.mockReset();
   Object.defineProperty(window, "location", {
@@ -250,6 +252,26 @@ describe("DataSettingsSection", () => {
       await screen.findByText("Transfer installation ownership before deleting your account."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete account" })).toBeNull();
+  });
+
+  it("warns that deleting the only personal workspace deletes the account", async () => {
+    state.personal = true;
+    renderData();
+
+    expect(
+      await screen.findByText("This is your only workspace, so your account is deleted too."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not warn the installation owner, whose account is kept", async () => {
+    state.personal = true;
+    state.isInstallationOwner = true;
+    renderData();
+
+    expect(await screen.findByRole("button", { name: "Delete workspace" })).toBeInTheDocument();
+    expect(
+      screen.queryByText("This is your only workspace, so your account is deleted too."),
+    ).toBeNull();
   });
 
   it("offers nothing while viewing as another user", async () => {

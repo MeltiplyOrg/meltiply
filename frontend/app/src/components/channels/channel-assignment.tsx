@@ -16,6 +16,7 @@ import { useWorkspace } from "@/context/workspace.context";
 import { useSessionScope } from "@/hooks/use-session-scope";
 import { useI18n } from "@/lib/i18n";
 import { ApiError } from "@/lib/api";
+import { userFacingErrorMessage } from "@/lib/frontend-errors";
 import { platformDisplayName } from "@/lib/platforms";
 import {
   useCancelOAuthSelection,
@@ -32,7 +33,7 @@ export interface ChannelAssignmentProps {
 }
 
 function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAssignmentProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const scope = useSessionScope();
   const { brandProfiles, integrations, isLoading: workspaceLoading } = useWorkspace();
 
@@ -90,7 +91,7 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
           onSuccess();
         },
         onError: (err) => {
-          setActionError(errorMessage(err, t("The selected Channel could not be connected.")));
+          setActionError(userFacingErrorMessage(err, language));
         },
       },
     );
@@ -102,7 +103,7 @@ function ChannelAssignmentContent({ selectionId, onClose, onSuccess }: ChannelAs
     confirmMutation,
     selectionId,
     onSuccess,
-    t,
+    language,
   ]);
 
   const handleCancel = useCallback(() => {

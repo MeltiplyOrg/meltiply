@@ -48,7 +48,7 @@ const queryResults = vi.hoisted(() => ({
     data: [] as PlatformAccount[],
     error: null,
     isLoading: false,
-    refetch: vi.fn(),
+    refetch: async () => ({ data: [], error: null }),
   },
 }));
 
@@ -117,10 +117,7 @@ vi.mock("@/lib/queries", () => ({
 vi.mock("@meltiply/ui/toast", () => ({
   toast: toastMock,
 }));
-vi.mock("@meltiply/ui/sidebar-glide-highlight", () => ({
-  SidebarGlideHighlight: () => null,
-}));
-
+import { ApiError } from "@/lib/api";
 import { ChannelsView } from "./channels-view";
 
 const alphaProfile: BrandProfile = {
@@ -244,7 +241,7 @@ async function expectSelection(text: string) {
 }
 
 beforeAll(() => {
-  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = () => undefined;
 });
 
 afterEach(() => {
@@ -270,6 +267,29 @@ describe("Channels OAuth outcome", () => {
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent("/channels?review=keep"),
     );
+  });
+
+  it("shows the suspended message when starting OAuth fails", async () => {
+    queryMutations.oauth.mutateAsync.mockRejectedValueOnce(
+      new ApiError(new Response(null, { status: 403 }), {
+        error: {
+          code: "workspace_suspended",
+          message: "This workspace is suspended.",
+          request_id: "req_test",
+          retryable: false,
+          details: [{ code: "workspace_suspended", message: "internal operator note" }],
+        },
+      }),
+    );
+    renderChannels();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+    const connectButtons = await screen.findAllByRole("button", { name: "Connect" });
+    fireEvent.click(connectButtons[0]);
+
+    expect(await screen.findByText("This workspace is suspended.")).toBeInTheDocument();
+    expect(screen.queryByText("An error has occurred.")).not.toBeInTheDocument();
+    expect(screen.queryByText("internal operator note")).not.toBeInTheDocument();
   });
 });
 

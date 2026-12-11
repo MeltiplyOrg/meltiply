@@ -12,8 +12,19 @@ describe("userFacingErrorMessage", () => {
     ["active_organization_required", "Choose an active workspace to continue."],
     ["asset_in_use", "This asset cannot be deleted while it is in use."],
     ["conflict", "This changed while you were working. Refresh and try again."],
+    [
+      "connected_account_limit_reached",
+      "This workspace has reached its connected account limit. Disconnect an account before connecting another.",
+    ],
+    ["daily_publish_limit_reached", "Daily publish limit reached. Try again tomorrow."],
+    ["publishing_frozen", "Publishing is frozen for this workspace."],
     ["quota_exceeded", "Your storage or upload quota has been reached."],
     ["rate_limited", "Too many requests. Wait a moment and try again."],
+    [
+      "storage_limit_reached",
+      "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.",
+    ],
+    ["workspace_suspended", "This workspace is suspended."],
   ])("the %s code", (code, message) => {
     const error = { code, message: "database detail", status: 409 };
 
@@ -51,6 +62,81 @@ describe("userFacingErrorMessage", () => {
     ["a thrown null", null, GENERIC],
   ])("%s", (_example, error, message) => {
     expect(userFacingErrorMessage(error)).toEqual(message);
+  });
+
+  it("shows connected account counts from error details", () => {
+    const error = {
+      code: "connected_account_limit_reached",
+      status: 403,
+      details: [
+        {
+          code: "connected_account_limit_reached",
+          actual: 3,
+          limit: 3,
+          message: "database detail",
+        },
+      ],
+    };
+
+    expect(userFacingErrorMessage(error)).toEqual(
+      "Connected account limit reached (3/3). Disconnect an account before connecting another.",
+    );
+  });
+
+  it("shows the daily publish limit from error details", () => {
+    const error = {
+      code: "daily_publish_limit_reached",
+      status: 429,
+      details: [
+        {
+          code: "daily_publish_limit_reached",
+          actual: 10,
+          limit: 10,
+          message: "database detail",
+        },
+      ],
+    };
+
+    expect(userFacingErrorMessage(error)).toEqual(
+      "Daily publish limit reached. This workspace can publish at most 10 times per day on the current plan. Try again tomorrow.",
+    );
+  });
+
+  it("shows storage counts from error details", () => {
+    const error = {
+      code: "storage_limit_reached",
+      status: 403,
+      details: [
+        { code: "storage_limit_reached", actual: 2048, limit: 1024, message: "database detail" },
+      ],
+    };
+
+    expect(userFacingErrorMessage(error)).toEqual(
+      "Storage limit reached (2,048/1,024 bytes). Remove media or upgrade your plan.",
+    );
+  });
+
+  it("does not show a suspension reason from error details", () => {
+    const error = {
+      code: "workspace_suspended",
+      status: 403,
+      details: [{ code: "workspace_suspended", message: "internal operator note" }],
+    };
+
+    expect(userFacingErrorMessage(error)).toEqual("This workspace is suspended.");
+  });
+
+  it("shows a connected account limit in Spanish", async () => {
+    await loadLanguage("es");
+    const error = {
+      code: "connected_account_limit_reached",
+      status: 403,
+      details: [{ code: "connected_account_limit_reached", actual: 1, limit: 1 }],
+    };
+
+    expect(userFacingErrorMessage(error, "es")).toEqual(
+      "Límite de cuentas conectadas alcanzado (1/1). Desconecta una cuenta antes de conectar otra.",
+    );
   });
 
   it("a missing item in Spanish", async () => {

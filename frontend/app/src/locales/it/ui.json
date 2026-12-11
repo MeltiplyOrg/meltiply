@@ -1236,5 +1236,13 @@
   "Remove blank recipients before enabling email.": "Rimuovi i destinatari vuoti prima di attivare l'e-mail.",
   "Email delivery is not configured for this installation.": "La consegna via e-mail non è configurata per questa installazione.",
   "Email notifications": "Notifiche e-mail",
-  "Save preferences": "Salva preferenze"
+  "Save preferences": "Salva preferenze",
+  "This workspace is suspended.": "Questo spazio di lavoro è sospeso.",
+  "Publishing is frozen for this workspace.": "La pubblicazione è bloccata per questo spazio di lavoro.",
+  "Connected account limit reached ({actual}/{limit}). Disconnect an account before connecting another.": "Limite di account collegati raggiunto ({actual}/{limit}). Disconnetti un account prima di collegarne un altro.",
+  "This workspace has reached its connected account limit. Disconnect an account before connecting another.": "Questo spazio di lavoro ha raggiunto il limite di account collegati. Disconnetti un account prima di collegarne un altro.",
+  "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.": "Limite di archiviazione raggiunto ({actual}/{limit} byte). Rimuovi media o aggiorna il tuo piano.",
+  "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.": "Questo caricamento supererebbe il limite di archiviazione dello spazio di lavoro. Rimuovi media o aggiorna il tuo piano.",
+  "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.": "Limite di pubblicazioni giornaliere raggiunto. Con il piano attuale questo spazio di lavoro può pubblicare al massimo {limit} volte al giorno. Riprova domani.",
+  "Daily publish limit reached. Try again tomorrow.": "Limite di pubblicazioni giornaliere raggiunto. Riprova domani."
 }

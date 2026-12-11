@@ -13,6 +13,7 @@ import { usePathname, useSearchParams } from "@/lib/navigation";
 import { CONNECTION_STATUSES, oauthOutcomeMessage, platformDisplayName } from "@/lib/platforms";
 import { platformAccountName, platformAccountUnavailableReason } from "@/lib/platform-accounts";
 import { Trans, useI18n } from "@/lib/i18n";
+import { userFacingErrorMessage } from "@/lib/frontend-errors";
 import { useSmoothScrollContainer } from "@/components/layout/smooth-scroll";
 import {
   type BrandProfile,
@@ -515,7 +516,11 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
       {(queryError || connectError) && (
         <Alert variant="destructive" className="items-center">
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-          <p className="flex-1">{t("An error has occurred.")}</p>
+          <p className="flex-1">
+            {connectError
+              ? userFacingErrorMessage(connectError, language)
+              : t("An error has occurred.")}
+          </p>
           {queryError && (
             <Button
               size="sm"

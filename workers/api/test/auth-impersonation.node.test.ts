@@ -1,9 +1,12 @@
 import { createBetterAuth } from "@meltiply/auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
+import { Hono } from "hono";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { ResolvedActor } from "../src/actor-types";
 import { authPolicyHandler } from "../src/auth-policy";
-import type { DatabaseBinding } from "../src/bindings";
+import { enforceWorkspaceCapabilities } from "../src/authorization";
+import type { ApiWorkerEnvironment, DatabaseBinding } from "../src/bindings";
 
 const origin = "https://app.meltiply.test";
 const thirtyMinutes = 30 * 60 * 1000;
@@ -126,5 +129,60 @@ describe("impersonation on the application host", () => {
       headers: { Authorization: "Bearer handoff-token" },
     });
     expect(response.status).toBe(200);
+  });
+});
+
+function workspaceApi(impersonatedBy: string | null) {
+  const actor: ResolvedActor = {
+    authUserId: "user-1",
+    claims: { organizationId: "ws-1", organizationRole: "admin", subject: "user-1", userId: "u-1" },
+    displayName: "Viewed User",
+    email: "viewed@meltiply.test",
+    ...(impersonatedBy ? { impersonatedBy } : {}),
+    isInstallationOwner: false,
+    role: "admin",
+    userId: "u-1",
+    workspace: { id: "ws-1", name: "Workspace", slug: "workspace" },
+  };
+  const app = new Hono<ApiWorkerEnvironment>();
+  app.use("*", async (c, next) => {
+    c.set("actor", actor);
+    c.set("requestId", "request-1");
+    await next();
+  });
+  app.use("*", enforceWorkspaceCapabilities);
+  app.all("*", (c) => c.text("reached"));
+  return async (method: string, path: string) =>
+    (await app.request(`/api/v1/${path}`, { method })).status;
+}
+
+const sensitive = [
+  ["POST", "users/me/deletion"],
+  ["POST", "workspaces/ws-1/deletion"],
+  ["POST", "workspaces/ws-1/billing/checkout"],
+  ["POST", "workspaces/ws-1/billing/portal"],
+  ["POST", "workspaces/ws-1/invitations"],
+  ["PATCH", "workspaces/ws-1/members/u-2"],
+  ["DELETE", "workspaces/ws-1/members/u-2"],
+  ["POST", "workspace-invitations/token/accept"],
+  ["POST", "installation/ownership-transfer"],
+] as const;
+
+describe("workspace API while impersonating", () => {
+  it("rejects account, access and billing changes but keeps reads and content work", async () => {
+    const viewing = workspaceApi("operator-subject-1");
+    for (const [method, path] of sensitive) {
+      expect(await viewing(method, path), `${method} ${path}`).toBe(403);
+    }
+    expect(await viewing("GET", "workspaces/ws-1/members")).toBe(200);
+    expect(await viewing("POST", "posts")).toBe(200);
+    expect(await viewing("POST", "impersonation/end")).toBe(200);
+  });
+
+  it("lets the real user make the same changes", async () => {
+    const direct = workspaceApi(null);
+    for (const [method, path] of sensitive) {
+      expect(await direct(method, path), `${method} ${path}`).toBe(200);
+    }
   });
 });

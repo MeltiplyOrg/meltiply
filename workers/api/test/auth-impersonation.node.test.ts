@@ -166,10 +166,11 @@ const sensitive = [
   ["DELETE", "workspaces/ws-1/members/u-2"],
   ["POST", "workspace-invitations/token/accept"],
   ["POST", "installation/ownership-transfer"],
+  ["GET", "workspaces/ws-1/export"],
 ] as const;
 
 describe("workspace API while impersonating", () => {
-  it("rejects account, access and billing changes but keeps reads and content work", async () => {
+  it("rejects account, access, billing and export requests but keeps reads and content work", async () => {
     const viewing = workspaceApi("operator-subject-1");
     for (const [method, path] of sensitive) {
       expect(await viewing(method, path), `${method} ${path}`).toBe(403);
@@ -179,7 +180,7 @@ describe("workspace API while impersonating", () => {
     expect(await viewing("POST", "impersonation/end")).toBe(200);
   });
 
-  it("lets the real user make the same changes", async () => {
+  it("lets the real user make the same requests", async () => {
     const direct = workspaceApi(null);
     for (const [method, path] of sensitive) {
       expect(await direct(method, path), `${method} ${path}`).toBe(200);

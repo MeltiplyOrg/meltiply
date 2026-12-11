@@ -51,11 +51,20 @@ const IMPERSONATION_BLOCKED_PATTERNS = [
   /^\/api\/v1\/workspace-invitations\//,
   /^\/api\/v1\/installation\//,
 ] as const;
+// A bulk copy of a user's data is not something to hand out while viewing as them.
+const IMPERSONATION_BLOCKED_READ_PATTERNS = [/^\/api\/v1\/workspaces\/[^/]+\/export$/] as const;
 
-function blockedWhileImpersonating(actor: ResolvedActor, path: string): boolean {
-  return (
-    Boolean(actor.impersonatedBy) &&
-    IMPERSONATION_BLOCKED_PATTERNS.some((pattern) => pattern.test(path))
+function blockedWhileImpersonating(actor: ResolvedActor, path: string, read: boolean): boolean {
+  const patterns = read ? IMPERSONATION_BLOCKED_READ_PATTERNS : IMPERSONATION_BLOCKED_PATTERNS;
+  return Boolean(actor.impersonatedBy) && patterns.some((pattern) => pattern.test(path));
+}
+
+function impersonationRestricted(c: Context<ApiWorkerEnvironment>): Response {
+  return errorResponse(
+    c.get("requestId"),
+    403,
+    "impersonation_restricted",
+    "This action is not available while viewing as another user.",
   );
 }
 
@@ -82,7 +91,10 @@ export async function enforceWorkspaceCapabilities(
   const path = c.req.path;
   const method = c.req.method;
 
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+  const read = method === "GET" || method === "HEAD" || method === "OPTIONS";
+  if (blockedWhileImpersonating(actor, path, read)) return impersonationRestricted(c);
+
+  if (read) {
     if (
       CHANNEL_CONNECT_PATTERN.test(path) &&
       !can(actor.role, actor.isInstallationOwner, "channel:manage")
@@ -95,15 +107,6 @@ export async function enforceWorkspaceCapabilities(
       );
     }
     return next();
-  }
-
-  if (blockedWhileImpersonating(actor, path)) {
-    return errorResponse(
-      c.get("requestId"),
-      403,
-      "impersonation_restricted",
-      "This action is not available while viewing as another user.",
-    );
   }
 
   if (path.startsWith("/api/v1/queues")) {

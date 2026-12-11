@@ -201,6 +201,14 @@ function executeAccountDeletion(
            FROM workspace_deletion_jobs WHERE id = $1`,
           [job.id, job.org_id],
         );
+        // A request that arrives after the last Workspace is gone provisions a new
+        // personal one, which would otherwise outlive the account without members.
+        yield* client.query(
+          `DELETE FROM organizations o
+           WHERE EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = o.id AND m.user_id = $1)
+             AND NOT EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = o.id AND m.user_id <> $1)`,
+          [userId],
+        );
         yield* deleteUserRows(client, userId);
         yield* client.query(
           `UPDATE workspace_deletion_jobs

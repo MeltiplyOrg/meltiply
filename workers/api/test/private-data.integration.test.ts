@@ -47,6 +47,7 @@ const runBound = runnerFor(baseEnv);
 
 const revokedTokens: string[] = [];
 let revokeShouldFail = false;
+let duringRevoke: (() => Promise<void>) | undefined;
 const fakeRegistry = new ProviderRegistry();
 fakeRegistry.register("threads", {
   capability: {
@@ -80,6 +81,7 @@ fakeRegistry.register("threads", {
   revoke: async (accessToken) => {
     if (revokeShouldFail) throw new Error("provider revoke unavailable");
     revokedTokens.push(accessToken);
+    await duringRevoke?.();
   },
 });
 
@@ -378,6 +380,7 @@ async function resetFakes(): Promise<void> {
   deletedKeys.length = 0;
   polarCalls.length = 0;
   revokeShouldFail = false;
+  duringRevoke = undefined;
   storageShouldFail = false;
   polarShouldFail = false;
 }
@@ -583,6 +586,30 @@ describe("workspace data export and deletion with PostgreSQL", () => {
     ).toBe(0);
     expect(polarCalls.filter((call) => call.method === "DELETE")).toHaveLength(1);
     expect(deletedKeys).toContain(personal.objectKey);
+  });
+
+  it("removes a workspace provisioned while the account was being deleted", async () => {
+    await resetFakes();
+    const owner = await seedUser();
+    const personal = await seedWorkspace(owner, { personal: true, withContent: true });
+    currentActor = actorFor(owner, personal);
+    let provisioned: SeededWorkspace | undefined;
+    duringRevoke = async () => {
+      provisioned = await seedWorkspace(owner, {});
+    };
+
+    await api("/api/v1/users/me/deletion", cloudEnv, {
+      body: { confirmation: "DELETE" },
+      method: "POST",
+    });
+    const finished = await pollJob("/api/v1/users/me/deletion", cloudEnv);
+    expect(deletionJobBodySchema.parse(finished.body).status).toBe("completed");
+
+    expect(
+      await rowCount("SELECT COUNT(*)::int AS count FROM organizations WHERE id = $1", [
+        provisioned?.id,
+      ]),
+    ).toBe(0);
   });
 
   it("blocks installation owners from account deletion", async () => {

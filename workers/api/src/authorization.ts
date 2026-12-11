@@ -44,6 +44,21 @@ export function installationOwnerGuard(
   return requireInstallationOwnerEffect(requireActor(c));
 }
 
+// Account, access and billing changes stay with the real user, not an operator viewing as them.
+const IMPERSONATION_BLOCKED_PATTERNS = [
+  /^\/api\/v1\/users\/me\/deletion$/,
+  /^\/api\/v1\/workspaces\/[^/]+\/(billing|deletion|invitations|members)(\/|$)/,
+  /^\/api\/v1\/workspace-invitations\//,
+  /^\/api\/v1\/installation\//,
+] as const;
+
+function blockedWhileImpersonating(actor: ResolvedActor, path: string): boolean {
+  return (
+    Boolean(actor.impersonatedBy) &&
+    IMPERSONATION_BLOCKED_PATTERNS.some((pattern) => pattern.test(path))
+  );
+}
+
 const queueMembershipPathPattern = /^\/api\/v1\/queues\/[^/]+\/posts\/[^/]+$/;
 
 const CONTENT_WRITE_PREFIXES = [
@@ -80,6 +95,15 @@ export async function enforceWorkspaceCapabilities(
       );
     }
     return next();
+  }
+
+  if (blockedWhileImpersonating(actor, path)) {
+    return errorResponse(
+      c.get("requestId"),
+      403,
+      "impersonation_restricted",
+      "This action is not available while viewing as another user.",
+    );
   }
 
   if (path.startsWith("/api/v1/queues")) {

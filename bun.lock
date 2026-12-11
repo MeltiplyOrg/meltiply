@@ -162,6 +162,7 @@
         "better-auth": "catalog:",
         "jose": "catalog:",
         "pg": "catalog:",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@types/pg": "catalog:",
@@ -333,6 +334,7 @@
         "@hono/zod-openapi": "1.6.4",
         "@types/node": "catalog:",
         "@vitest/coverage-istanbul": "catalog:",
+        "better-auth": "catalog:",
         "typescript": "catalog:",
         "vite-plus": "catalog:",
         "vitest": "catalog:",

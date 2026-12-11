@@ -26,7 +26,7 @@ export const OperatorImpersonationReceipt = z
     email: z.string().meta({ format: "email" }),
     impersonated_by: z.string(),
     expires_at: timestamp,
-    session_token: z.string().nullable(),
+    handoff_url: z.string().meta({ format: "uri" }).nullable(),
   })
   .meta({ id: "OperatorImpersonationReceipt" });
 
@@ -39,7 +39,7 @@ export const impersonateOperatorUser = defineMutation({
   operationId: "impersonateOperatorUser",
   summary: "Start audited impersonation of a user",
   description:
-    "Creates a 30-minute impersonation session for the target user and writes an audit entry with the reason. Cloud deployments only. The returned session token establishes the impersonated session; it is never stored in the audit log.",
+    "Creates a 30-minute impersonation session for the target user and writes an audit entry with the reason. Cloud deployments only. Opening the returned single-use link on the application host starts the impersonated browser session; the link is never stored in the audit log and is null on replay.",
   params: z.object({
     userId: z.string().refine(isUuid, "user_id must be a valid UUID.").meta({ format: "uuid" }),
   }),
@@ -54,6 +54,7 @@ const ImpersonationStatus = z
     active: z.boolean(),
     impersonated_by: z.string().nullable(),
     expires_at: nullableTimestamp,
+    return_url: z.string().meta({ format: "uri" }).nullable(),
   })
   .meta({ id: "ImpersonationStatus" });
 
@@ -63,13 +64,15 @@ export const getImpersonationStatus = defineQuery({
   operationId: "getImpersonationStatus",
   summary: "Read the current impersonation state",
   description:
-    "Reports whether the caller's session is an operator impersonation session, for the persistent viewing banner. Inactive sessions report active=false.",
+    "Reports whether the caller's session is an operator impersonation session, for the persistent viewing banner. Inactive sessions report active=false. return_url is the operator console to go back to after exiting.",
   params: noInput,
   query: noInput,
   status: 200,
   success: { description: "Impersonation status.", schema: ImpersonationStatus },
   errors: [401, 403],
 });
+
+export type ImpersonationStatusBody = z.output<typeof ImpersonationStatus>;
 
 const EndImpersonationReceipt = z
   .strictObject({ ended: z.boolean() })

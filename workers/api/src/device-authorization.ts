@@ -104,7 +104,7 @@ export async function deviceVerificationRequest(
   auth: BetterAuthInstance,
   request: Request,
 ): Promise<Response> {
-  const session = auth.getSession ? await auth.getSession(request.headers) : null;
+  const session = await auth.getSession(request.headers);
   const response = await auth.handler(request);
   if (!session || response.status !== 200) return noStore(response);
 
@@ -138,7 +138,7 @@ export async function deviceDecisionRequest(
       "Device consent requests must use a JSON body.",
     );
   }
-  const session = auth.getSession ? await auth.getSession(request.headers) : null;
+  const session = await auth.getSession(request.headers);
   if (session) {
     const body = await clonedJsonRecord(request);
     const userCode = body?.userCode;

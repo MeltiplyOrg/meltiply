@@ -2552,7 +2552,7 @@ export interface paths {
         put?: never;
         /**
          * Start audited impersonation of a user
-         * @description Creates a 30-minute impersonation session for the target user and writes an audit entry with the reason. Cloud deployments only. The returned session token establishes the impersonated session; it is never stored in the audit log.
+         * @description Creates a 30-minute impersonation session for the target user and writes an audit entry with the reason. Cloud deployments only. Opening the returned single-use link on the application host starts the impersonated browser session; the link is never stored in the audit log and is null on replay.
          */
         post: operations["impersonateOperatorUser"];
         delete?: never;
@@ -2570,7 +2570,7 @@ export interface paths {
         };
         /**
          * Read the current impersonation state
-         * @description Reports whether the caller's session is an operator impersonation session, for the persistent viewing banner. Inactive sessions report active=false.
+         * @description Reports whether the caller's session is an operator impersonation session, for the persistent viewing banner. Inactive sessions report active=false. return_url is the operator console to go back to after exiting.
          */
         get: operations["getImpersonationStatus"];
         put?: never;
@@ -4738,7 +4738,8 @@ export interface components {
             impersonated_by: string;
             /** Format: date-time */
             expires_at: string;
-            session_token: string | null;
+            /** Format: uri */
+            handoff_url: string | null;
         };
         OperatorImpersonateRequest: {
             reason: string;
@@ -4748,6 +4749,8 @@ export interface components {
             impersonated_by: string | null;
             /** Format: date-time */
             expires_at: string | null;
+            /** Format: uri */
+            return_url: string | null;
         };
         EndImpersonationReceipt: {
             ended: boolean;

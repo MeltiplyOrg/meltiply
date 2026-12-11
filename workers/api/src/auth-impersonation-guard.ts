@@ -1,56 +1,37 @@
-import { lazySystemPoolFor } from "./database-module";
-import type { DatabaseBinding } from "./bindings";
+import type { BetterAuthInstance } from "@meltiply/auth";
 
-const SENSITIVE_CREDENTIAL_PATHS = new Set([
-  "/api/auth/change-email",
-  "/api/auth/change-password",
-  "/api/auth/delete-user",
-  "/api/auth/set-password",
+// Default deny: a session an operator is viewing as must not list or mint other
+// credentials, or change the account. Only these Better Auth calls stay open.
+const OPEN_WHILE_IMPERSONATING = new Set([
+  "GET /api/auth/get-session",
+  "GET /api/auth/setup-status",
+  "POST /api/auth/impersonation/accept",
 ]);
 
-export function isSensitiveCredentialPath(path: string): boolean {
-  return (
-    SENSITIVE_CREDENTIAL_PATHS.has(path) ||
-    path.startsWith("/api/auth/passkey/") ||
-    path.startsWith("/api/auth/two-factor/")
+export function allowedWhileImpersonating(method: string, path: string): boolean {
+  return OPEN_WHILE_IMPERSONATING.has(`${method} ${path}`);
+}
+
+// Resolved by Better Auth itself, so every cookie name and bearer form it accepts is covered.
+export async function impersonating(auth: BetterAuthInstance, request: Request): Promise<boolean> {
+  if (!request.headers.has("cookie") && !request.headers.has("authorization")) return false;
+  const resolved = await auth.getSession(request.headers);
+  return Boolean(resolved?.session.impersonatedBy);
+}
+
+export function impersonationRestrictedResponse(): Response {
+  return Response.json(
+    {
+      code: "impersonation_restricted",
+      message: "Account and credential changes are not available while viewing as a user.",
+    },
+    { status: 403 },
   );
 }
 
-export async function sessionImpersonatedBy(
-  database: DatabaseBinding,
-  request: Request,
-): Promise<string | null> {
-  const token = sessionTokenFromRequest(request);
-  if (!token) return null;
-  try {
-    const pool = await lazySystemPoolFor(database);
-    const result = await pool.query<{ impersonated_by: string | null }>(
-      `SELECT "impersonatedBy" AS impersonated_by FROM "session"
-       WHERE token = $1 AND "expiresAt" > now()
-       LIMIT 1`,
-      [token],
-    );
-    return result.rows[0]?.impersonated_by ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function sessionTokenFromRequest(request: Request): string | undefined {
-  const authorization = request.headers.get("authorization");
-  const bearer = authorization?.match(/^Bearer ([^\s]+)$/i)?.[1];
-  if (bearer) return bearer.split(".")[0];
-  const cookie = request.headers.get("cookie") ?? "";
-  for (const part of cookie.split(";")) {
-    const [name, ...rest] = part.trim().split("=");
-    if (name === "better-auth.session_token") {
-      const raw = rest.join("=");
-      try {
-        return decodeURIComponent(raw).split(".")[0];
-      } catch {
-        return raw.split(".")[0];
-      }
-    }
-  }
-  return undefined;
+// A bearer token carries no "don't remember me" cookie, so the 30-minute expiry is pinned here.
+export function withoutSessionRefresh(request: Request): Request {
+  const url = new URL(request.url);
+  url.searchParams.set("disableRefresh", "true");
+  return new Request(url, request);
 }

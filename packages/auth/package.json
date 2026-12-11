@@ -14,7 +14,8 @@
     "@meltiply/domain": "workspace:*",
     "better-auth": "catalog:",
     "jose": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/pg": "catalog:",

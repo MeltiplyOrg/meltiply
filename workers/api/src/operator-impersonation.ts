@@ -7,11 +7,12 @@ import { CoreApiError } from "./api-errors";
 import type { Database } from "./bindings";
 import {
   OperatorImpersonationReceipt,
+  type ImpersonationStatusBody,
   type OperatorImpersonationReceiptBody,
 } from "./contract/impersonation";
 import { withSystemTransactionEffect } from "./database";
 import type { ApiWorkerEnv } from "./env";
-import { deploymentSettings } from "./env";
+import { applicationOrigin, deploymentSettings } from "./env";
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { appendOperatorAudit, lockOperatorActionReplay } from "./operator-audit";
 
@@ -19,12 +20,9 @@ const IMPERSONATION_TTL_MS = 30 * 60 * 1000;
 
 export interface OperatorImpersonationService {
   current(
+    env: ApiWorkerEnv,
     identity: JwtIdentity,
-  ): Effect.Effect<
-    { active: boolean; expires_at: string | null; impersonated_by: string | null },
-    CoreApiError | DatabaseError,
-    Database
-  >;
+  ): Effect.Effect<ImpersonationStatusBody, CoreApiError | DatabaseError, Database>;
   end(
     identity: JwtIdentity,
     requestId: string,
@@ -41,6 +39,21 @@ export interface OperatorImpersonationService {
     CoreApiError | DatabaseError,
     Database
   >;
+}
+
+const INACTIVE: ImpersonationStatusBody = {
+  active: false,
+  expires_at: null,
+  impersonated_by: null,
+  return_url: null,
+};
+
+function operatorConsoleUrl(env: ApiWorkerEnv): string | null {
+  const hostname = env.OPERATOR_HOSTNAME?.trim();
+  if (!hostname) return null;
+  const url = new URL("/operator", applicationOrigin(env));
+  url.hostname = hostname;
+  return url.href;
 }
 
 interface ImpersonationSessionRow extends Record<string, unknown> {
@@ -106,6 +119,7 @@ function startImpersonation(
     const requestHash = yield* hashIdempotencyRequestEffect(
       JSON.stringify({ action, reason, userId }),
     );
+    const appOrigin = applicationOrigin(env);
     return yield* withSystemTransactionEffect((client) =>
       Effect.gen(function* () {
         const prior = yield* lockOperatorActionReplay(
@@ -138,7 +152,7 @@ function startImpersonation(
           email: target.email,
           expires_at: isoDateTime(expiresAt),
           impersonated_by: actor.subject,
-          session_token: null,
+          handoff_url: null,
           user_id: target.id,
         };
         const stored = OperatorImpersonationReceipt.parse(receiptCore);
@@ -154,7 +168,9 @@ function startImpersonation(
           targetType: "user",
           targetUserId: target.id,
         });
-        return { replayed: false, value: { ...stored, session_token: token } };
+        // The fragment keeps the token out of server and proxy logs.
+        const handoffUrl = `${appOrigin}/impersonate#token=${token}`;
+        return { replayed: false, value: { ...stored, handoff_url: handoffUrl } };
       }),
     );
   });
@@ -162,23 +178,20 @@ function startImpersonation(
 
 export function createOperatorImpersonationService(): OperatorImpersonationService {
   return {
-    current: (identity) =>
+    current: (env, identity) =>
       Effect.gen(function* () {
-        if (!identity.sessionId) {
-          return { active: false, expires_at: null, impersonated_by: null };
-        }
+        if (!identity.sessionId) return INACTIVE;
         const sessionId = identity.sessionId;
         return yield* withSystemTransactionEffect((client) =>
           Effect.gen(function* () {
             const found = yield* loadSessionEffect(client, sessionId);
             const row = found.rows[0];
-            if (!row?.impersonated_by) {
-              return { active: false, expires_at: null, impersonated_by: null };
-            }
+            if (!row?.impersonated_by) return INACTIVE;
             return {
               active: true,
               expires_at: isoDateTime(row.expires_at),
               impersonated_by: row.impersonated_by,
+              return_url: operatorConsoleUrl(env),
             };
           }),
         );

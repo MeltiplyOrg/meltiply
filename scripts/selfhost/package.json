@@ -3,19 +3,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "miniflare": "5.20261129.0-beta",
-    "nodemailer": "10.6.1",
-    "pg": "8.23.1",
-    "zod": "4.6.7"
+    "miniflare": "catalog:",
+    "nodemailer": "catalog:",
+    "pg": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "24.10.4",
-    "@types/pg": "8.23.1",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "effect": "4.2.0"
-  },
-  "overrides": {
-    "sharp": "0.35.5",
-    "undici": "7.30.2",
-    "ws": "8.23.1"
   }
 }

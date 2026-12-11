@@ -84,7 +84,7 @@ git init --quiet "$fixture"
   "$repo_root/scripts/cloudflare-local/setup.sh"
 )
 assert_logged "bun install --frozen-lockfile"
-assert_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
+assert_not_logged "npm ci --prefix scripts/selfhost --ignore-scripts"
 [[ "$(git -C "$fixture" config core.hooksPath)" == "scripts/githooks" ]]
 grep -Fq 'pull postgres' "$COMMAND_LOG" ||
   { echo "expected a postgres image pull" >&2; cat "$COMMAND_LOG" >&2; exit 1; }

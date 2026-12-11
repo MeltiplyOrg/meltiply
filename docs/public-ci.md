@@ -108,8 +108,7 @@ ordinary CI; high or critical findings block publication. See [self-hosting](sel
 
 Cache only what restores faster than it rebuilds. Bun downloads, installed
 `node_modules`, browser binaries, and the runtime and database image layers are not
-cached. Installation always uses `--frozen-lockfile`; frontend-only installation
-passes `selfhost: "false"` to skip the self-hosted runtime's npm install.
+cached. Installation always uses `--frozen-lockfile`.
 
 The processor image keeps a layer cache per architecture. The backend lane persists
 Vite's content-addressed task store for type-check and build only — tests, integration

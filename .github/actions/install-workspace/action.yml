@@ -1,10 +1,5 @@
 name: Install workspace
 description: Install pinned runtimes and locked dependencies.
-inputs:
-  selfhost:
-    description: Install dependencies for self-hosted runtime tooling.
-    required: false
-    default: "true"
 runs:
   using: composite
   steps:
@@ -17,7 +12,3 @@ runs:
     - name: Install locked workspace
       shell: bash
       run: bun install --frozen-lockfile
-    - name: Install locked self-hosted runtime dependencies
-      if: inputs.selfhost == 'true'
-      shell: bash
-      run: npm ci --prefix scripts/selfhost --ignore-scripts

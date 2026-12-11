@@ -70,7 +70,6 @@ if [[ "$skip_dependencies" == false ]]; then
   fi
 
   bun install --frozen-lockfile
-  npm ci --prefix scripts/selfhost --ignore-scripts
   enable_git_hooks
 else
   echo "skipped dependency installation"

@@ -62,6 +62,15 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: ${{ matrix.image.component == 'processor' && format('type=gha,scope=selfhost-processor-{0}', matrix.platform.arch) || '' }}
           cache-to: ${{ matrix.image.component == 'processor' && format('type=gha,mode=max,scope=selfhost-processor-{0}', matrix.platform.arch) || '' }}
+      - name: Record built image size
+        env:
+          IMAGE_ARCHIVE: ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.tar
+          IMAGE_COMPONENT: ${{ matrix.image.component }}
+          IMAGE_ARCH: ${{ matrix.platform.arch }}
+        run: |
+          bytes=$(stat -c%s "$IMAGE_ARCHIVE")
+          printf '## Self-host image size\n\n| Component | Arch | Tar bytes |\n| --- | --- | --- |\n| %s | %s | %s |\n' "$IMAGE_COMPONENT" "$IMAGE_ARCH" "$bytes" >> "$GITHUB_STEP_SUMMARY"
+          printf '{"component":"%s","arch":"%s","tarBytes":%s}\n' "$IMAGE_COMPONENT" "$IMAGE_ARCH" "$bytes" > "${{ runner.temp }}/selfhost-${IMAGE_COMPONENT}-${IMAGE_ARCH}.size.json"
       - name: Scan the exact image and produce its SBOM
         id: scan
         env:
@@ -108,6 +117,7 @@ jobs:
           path: |
             ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.cdx.json
             ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.trivy.json
+            ${{ runner.temp }}/selfhost-${{ matrix.image.component }}-${{ matrix.platform.arch }}.size.json
           compression-level: 0
           retention-days: 1
           if-no-files-found: ${{ steps.scan.outcome == 'success' && 'error' || 'warn' }}

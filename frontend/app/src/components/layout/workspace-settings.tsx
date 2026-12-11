@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   CreditCard,
+  Database,
   Eye,
   LogOut,
   Languages,
@@ -26,6 +27,7 @@ import { AccountSecurity } from "@/components/auth/account-security";
 import { ReportingSettings } from "@/components/settings/reporting-settings";
 import { PublishingPreferencesSection } from "@/components/settings/publishing-preferences-section";
 import { BillingSettingsSection } from "@/components/settings/billing-settings-section";
+import { DataSettingsSection } from "@/components/settings/data-settings-section";
 import { useWorkspaceEntitlements } from "@/lib/queries";
 import SettingsPage from "@/app/(dashboard)/settings/page";
 
@@ -37,13 +39,14 @@ const SECTION_IDS = [
   "privacy",
   "security",
   "billing",
+  "data",
 ] as const;
 type SettingsSection = (typeof SECTION_IDS)[number] | "administration";
 const LANGUAGE_CODES = supportedLanguages.map(({ code }) => code);
 
 const SECTION_GROUPS = [
   { id: "general", label: "General", sections: ["appearance", "language", "publishing"] },
-  { id: "account", label: "Account", sections: ["account", "privacy", "security"] },
+  { id: "account", label: "Account", sections: ["account", "privacy", "security", "data"] },
   { id: "workspace", label: "Workspace", sections: ["administration", "billing"] },
 ] as const satisfies readonly {
   id: string;
@@ -77,6 +80,12 @@ export default function WorkspaceSettings() {
         navLabel: t("Billing"),
         description: t("Manage your workspace plan and subscription."),
         icon: CreditCard,
+      },
+      data: {
+        label: t("Your data"),
+        navLabel: t("Your data"),
+        description: t("Download a copy of your data or delete it for good."),
+        icon: Database,
       },
       administration: {
         label: t("Administration"),
@@ -370,6 +379,7 @@ export default function WorkspaceSettings() {
           )}
           {section === "security" && <AccountSecurity />}
           {section === "privacy" && <ReportingSettings />}
+          {section === "data" && <DataSettingsSection />}
           {section === "publishing" && <PublishingPreferencesSection />}
           {section === "billing" && <BillingSettingsSection embedded />}
           {section === "administration" && <SettingsPage embedded />}

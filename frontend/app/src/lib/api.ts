@@ -1188,6 +1188,61 @@ export function createBillingCheckout(
   });
 }
 
+export function exportWorkspaceData(workspaceId: string, options?: ApiRequestOptions) {
+  return unwrapOp<"exportWorkspaceData">(
+    (signal) =>
+      client().GET("/workspaces/{workspaceId}/export", {
+        headers: workspaceHeaders(workspaceId),
+        params: { path: { workspaceId } },
+        signal,
+      }),
+    options?.signal,
+  );
+}
+
+export function deleteWorkspace(
+  workspaceId: string,
+  confirmation: string,
+  options?: ApiRequestOptions,
+) {
+  return unwrapOp<"deleteWorkspace">(
+    (signal) =>
+      client().POST("/workspaces/{workspaceId}/deletion", {
+        body: { confirmation },
+        headers: workspaceHeaders(workspaceId),
+        params: { path: { workspaceId } },
+        signal,
+      }),
+    options?.signal,
+  );
+}
+
+// Progress reads send no X-Workspace-ID: a deleted Workspace in that header is refused.
+export function getWorkspaceDeletion(workspaceId: string, options?: ApiRequestOptions) {
+  return unwrapOp<"getWorkspaceDeletion">(
+    (signal) =>
+      client().GET("/workspaces/{workspaceId}/deletion", {
+        params: { path: { workspaceId } },
+        signal,
+      }),
+    options?.signal,
+  );
+}
+
+export function deleteCurrentAccount(options?: ApiRequestOptions) {
+  return unwrapOp<"deleteCurrentAccount">(
+    (signal) => client().POST("/users/me/deletion", { body: { confirmation: "DELETE" }, signal }),
+    options?.signal,
+  );
+}
+
+export function getCurrentAccountDeletion(options?: ApiRequestOptions) {
+  return unwrapOp<"getCurrentAccountDeletion">(
+    (signal) => client().GET("/users/me/deletion", { signal }),
+    options?.signal,
+  );
+}
+
 export function createBillingCustomerPortal(workspaceId: string, options?: ApiRequestOptions) {
   return billingPost({ operation: "createBillingCustomerPortal", options, workspaceId });
 }

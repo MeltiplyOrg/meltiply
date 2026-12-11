@@ -864,6 +864,61 @@ export function useCreateBillingCustomerPortal(scope: SessionScope) {
   );
 }
 
+export function useExportWorkspaceData(scope: SessionScope) {
+  return useMutation({
+    mutationFn: (workspaceId: string) =>
+      runApiQuery(scope, (api) => api.exportWorkspaceData(workspaceId)),
+  });
+}
+
+export type DeletionTarget = { kind: "workspace"; workspaceId: string } | { kind: "account" };
+
+const deletionPollMs = 2000;
+
+// The session ends with the account, so a refused progress read means it is gone.
+function isSignedOutError(error: Error | null): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+export function useDeletion(scope: SessionScope, target: DeletionTarget) {
+  const request = useMutation({
+    mutationFn: (confirmation: string) =>
+      runApiQuery(scope, (api) =>
+        target.kind === "workspace"
+          ? api.deleteWorkspace(target.workspaceId, confirmation)
+          : api.deleteCurrentAccount(),
+      ),
+  });
+  const progress = useQuery({
+    // A new request after a failed job must not read the old job from the cache.
+    queryKey: ["deletion", target, request.submittedAt],
+    queryFn: ({ signal }) =>
+      runApiQuery(
+        scope,
+        (api) =>
+          target.kind === "workspace"
+            ? api.getWorkspaceDeletion(target.workspaceId)
+            : api.getCurrentAccountDeletion(),
+        signal,
+      ),
+    enabled: request.isSuccess,
+    retry: false,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      const over = status === "completed" || status === "failed";
+      return over || isSignedOutError(query.state.error) ? false : deletionPollMs;
+    },
+  });
+  const job = progress.data ?? request.data;
+  return {
+    done: job?.status === "completed" || isSignedOutError(progress.error),
+    error: request.error,
+    job,
+    running: request.isPending || job?.status === "pending" || job?.status === "running",
+    start: request.mutate,
+  };
+}
+
 export function useCreateQueue(scope: SessionScope) {
   return useIdempotentMutation(
     scope,

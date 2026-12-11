@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@meltiply/contracts": "workspace:*",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "catalog:",

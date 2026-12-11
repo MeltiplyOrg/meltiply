@@ -596,7 +596,7 @@ describe("operator management API", () => {
     expect(searched.status).toBe(200);
     await searched.json();
 
-    const rows = await systemQuery<{ after_state: Record<string, unknown> }>(
+    const rows = await systemQuery<{ after_state: { count: number; q_hash: string } }>(
       `SELECT after_state FROM operator_actions
        WHERE action = 'search_users' ORDER BY created_at DESC, id DESC LIMIT 1`,
     );

@@ -1,6 +1,6 @@
 import { errorMessage } from "@meltiply/domain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@meltiply/ui/button";
 import { Input } from "@meltiply/ui/input";
@@ -16,10 +16,16 @@ import {
   suspendOperatorWorkspace,
   unsuspendOperatorWorkspace,
   type OperatorSetOverridesRequest,
-} from "@/lib/api";
+} from "@/lib/operator-api";
 
 import { ReasonAction } from "./operator-shared";
 import { ListsSection, UsageSection } from "./operator-workspace-sections";
+
+const planTiers = ["free", "trial", "pro", "team", "enterprise"] as const;
+
+function isPlanTier(value: string): value is (typeof planTiers)[number] {
+  return (planTiers as readonly string[]).includes(value);
+}
 
 function parseLimit(value: string): number | null | undefined {
   if (value.trim().length === 0) return undefined;
@@ -84,8 +90,8 @@ function buildOverridesBody(draft: OverridesDraft): OperatorSetOverridesRequest 
     return null;
   }
   const body: OperatorSetOverridesRequest = { reason };
-  if (draft.planTier.length > 0) {
-    body.plan_tier = draft.planTier as OperatorSetOverridesRequest["plan_tier"];
+  if (isPlanTier(draft.planTier)) {
+    body.plan_tier = draft.planTier;
   }
   if (draft.accounts !== undefined) body.max_connected_accounts = draft.accounts;
   if (draft.daily !== undefined) body.max_daily_publishes = draft.daily;

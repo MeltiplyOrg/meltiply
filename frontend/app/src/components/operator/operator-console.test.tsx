@@ -19,7 +19,7 @@ import {
 
 import { I18nProvider } from "@/lib/i18n";
 import { renderTestRoutes } from "@/test/router";
-import type { OperatorUserDetail, OperatorWorkspaceDetail } from "@/lib/api";
+import type { OperatorUserDetail, OperatorWorkspaceDetail } from "@/lib/operator-api";
 
 import {
   OperatorHostGate,
@@ -277,7 +277,7 @@ describe("OperatorWorkspaceDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Reason is required.");
 
-    fireEvent.change(screen.getAllByLabelText("Reason (required)")[0]!, {
+    fireEvent.change(screen.getAllByLabelText("Reason (required)")[0], {
       target: { value: "Abuse of the publishing API" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));

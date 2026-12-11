@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { WorkspaceEntitlementLimits, WorkspaceEntitlementOverrides } from "./entitlements";
 import { integerQuery, offsetQuery, textQuery } from "./fields";
+import { listOperatorAuditEntries } from "./operator-audit";
 import { defineMutation, defineQuery, noInput, type RouteFamily } from "./operation";
 import { nullableTimestamp, timestamp, WorkspaceRole, workspaceParams } from "./workspace-shared";
 
@@ -13,14 +14,8 @@ const operatorUserId = z
 
 const operatorUserParams = z.object({ userId: operatorUserId });
 
-const searchLimit = integerQuery(
-  "limit",
-  { maximum: 100, minimum: 1 },
-  z.int().min(1).max(100).default(50),
-);
-
 const operatorSearchQuery = z.object({
-  limit: searchLimit,
+  limit: integerQuery("limit", { maximum: 100, minimum: 1 }, z.int().min(1).max(100).default(50)),
   offset: offsetQuery,
   q: textQuery(
     "q",
@@ -435,5 +430,6 @@ export const operatorManagementRoutes: RouteFamily = {
     unsuspendOperatorWorkspace,
     setOperatorPublishingFrozen,
     setOperatorWorkspaceOverrides,
+    listOperatorAuditEntries,
   ],
 };

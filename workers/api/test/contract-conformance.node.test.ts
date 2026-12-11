@@ -165,6 +165,7 @@ const cases: ConformanceCase[] = [
   },
   { method: "GET", operationId: "listMyWorkspaces", path: "/api/v1/workspaces" },
   { method: "GET", operationId: "searchOperatorUsers", path: "/operator/v1/users/search" },
+  { method: "GET", operationId: "listOperatorAuditEntries", path: "/operator/v1/audit" },
   {
     method: "GET",
     operationId: "inspectOperatorUser",
@@ -914,8 +915,11 @@ function workspaceContractResponse(operationId: string): Response {
 
 function registerWorkspaceContractRoutes(lifecycleApp: Hono<ApiWorkerEnvironment>): void {
   lifecycleApp.get("/api/v1/workspaces", () => workspaceContractResponse("listMyWorkspaces"));
-lifecycleApp.get("/operator/v1/users/search", () =>
+  lifecycleApp.get("/operator/v1/users/search", () =>
     workspaceContractResponse("searchOperatorUsers"),
+  );
+  lifecycleApp.get("/operator/v1/audit", () =>
+    workspaceContractResponse("listOperatorAuditEntries"),
   );
   lifecycleApp.get("/operator/v1/users/:userId", () =>
     workspaceContractResponse("inspectOperatorUser"),
@@ -1023,7 +1027,6 @@ function registerOnboardingContractRoutes(onboardingApp: Hono<ApiWorkerEnvironme
     workspaceContractResponse("completeOnboarding"),
   );
 }
-
 
 registerWorkspaceLifecycleRoutes.mockImplementation(registerWorkspaceContractRoutes);
 registerInstallationRoutes.mockImplementation(registerInstallationContractRoutes);

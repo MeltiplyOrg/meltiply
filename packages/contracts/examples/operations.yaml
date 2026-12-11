@@ -179,6 +179,25 @@ fixtures:
       - *operator_channel
     recent_failed_distributions:
       - *operator_failed_distribution
+  operator_audit_entry: &operator_audit_entry
+    id: 00000000-0000-4000-8000-000000000801
+    actor:
+      subject: operator-subject-1
+      email: operator@meltiply.test
+    action: ban_user
+    target_type: user
+    target_id: 00000000-0000-4000-8000-000000000101
+    target_user_id: 00000000-0000-4000-8000-000000000101
+    target_workspace_id: null
+    reason: Abuse investigation
+    before_state:
+      banned: false
+      suspended: false
+    after_state:
+      banned: true
+      user_id: 00000000-0000-4000-8000-000000000101
+    request_id: operator-request-1
+    created_at: 2026-01-03T00:00:00Z
   my_workspace: &my_workspace
     <<: *workspace
     is_personal: true
@@ -2131,3 +2150,19 @@ operations:
         body: *validation_error
       - status: 429
         body: *rate_limited_error
+
+  listOperatorAuditEntries:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body:
+        entries:
+          - *operator_audit_entry
+        has_more: false
+        limit: 50
+        offset: 0
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error

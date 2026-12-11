@@ -4,6 +4,11 @@ import type { JwtIdentity } from "@meltiply/auth";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import {
+  fakePlatformCapability,
+  fakeProviderAdapter,
+  fakeProviderRegistry,
+} from "../../automation/test/test-doubles";
 import { resolveActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
 import { systemPoolFor } from "../src/database";
@@ -31,7 +36,10 @@ function operatorEnv(overrides: Partial<ApiRuntimeEnv> = {}): ApiRuntimeEnv {
     DB_SYSTEM: {
       connectionString: integrationDatabaseUrl(connectionString, "system"),
     } as Hyperdrive,
+    DEPLOYMENT_MODE: "cloud",
     ENVIRONMENT: "test",
+    MAIL: { send: async () => ({ messageId: "operator-test-mail" }) } as SendEmail,
+    MAIL_FROM_ADDRESS: "no-reply@meltiply.test",
     OPERATOR_HOSTNAME: "localhost",
     TOKEN_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef",
     VERSION: "1.0.0-target.0",
@@ -50,6 +58,14 @@ const betaIdentity: JwtIdentity = {
 
 const app = createApiApp({
   authRateLimiter: async () => ({ status: "ok" }),
+  providerRegistry: fakeProviderRegistry({
+    threads: fakeProviderAdapter("threads", {
+      capability: fakePlatformCapability("threads", { publish: true }),
+      lookupPublication: async () => ({ state: "not_found" as const }),
+      publish: async () => ({ outcome: "confirmed_success" as const }),
+      retryPolicy: { baseDelaySeconds: 15, maxAttempts: 5, maxDelaySeconds: 300 },
+    }),
+  }),
   resolveActor: (environment, identity, request) =>
     resolveActor(databaseOf(environment), identity, request, "operator-test", environment),
   verifyAccessToken: async (_env, token) => {
@@ -133,7 +149,9 @@ describe("operator management API", () => {
       [operatorDistributionId, alphaOrgId, alphaProfileId, operatorPostId, operatorAccountId],
     );
     await systemQuery(
-      "UPDATE workspace_entitlements SET plan_tier = 'pro', updated_at = now() WHERE org_id = $1",
+      `INSERT INTO workspace_entitlements (org_id, plan_tier)
+       VALUES ($1, 'pro')
+       ON CONFLICT (org_id) DO UPDATE SET plan_tier = 'pro', updated_at = now()`,
       [alphaOrgId],
     );
     try {
@@ -186,7 +204,9 @@ describe("operator management API", () => {
       expect(audits.length).toBeGreaterThanOrEqual(2);
     } finally {
       await systemQuery(
-        "UPDATE workspace_entitlements SET plan_tier = 'free', updated_at = now() WHERE org_id = $1",
+        `INSERT INTO workspace_entitlements (org_id, plan_tier)
+         VALUES ($1, 'free')
+         ON CONFLICT (org_id) DO UPDATE SET plan_tier = 'free', updated_at = now()`,
         [alphaOrgId],
       );
       await systemQuery("DELETE FROM distributions WHERE id = $1", [operatorDistributionId]);
@@ -451,10 +471,24 @@ describe("operator management API", () => {
     const noAccess = await app.request("/api/auth/admin/list-users", { method: "GET" }, baseEnv);
     expect(noAccess.status).toBe(404);
 
+    const gateUserId = "auth_user_operator_gate_test";
+    await systemQuery(
+      `INSERT INTO "user" (id, name, email, "emailVerified")
+       VALUES ($1, 'Gate Probe', 'gate-probe@meltiply.local', TRUE)
+       ON CONFLICT (id) DO NOTHING`,
+      [gateUserId],
+    );
+    await systemQuery(
+      `INSERT INTO "account" (id, "accountId", "providerId", "userId", password)
+       VALUES ($1, $2, 'credential', $2,
+         '0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d:51ebb76380734dbeaa0619246752b97221ef1ebff0304296c848df2b68974f91a7c07a7d5f2abd36638784a22f8161967d2b7d089c2b5e1b4fe65d72f9977914')
+       ON CONFLICT (id) DO NOTHING`,
+      [`account-${gateUserId}`, gateUserId],
+    );
     const signIn = await app.request(
       "/api/auth/sign-in/email",
       {
-        body: JSON.stringify({ email: "alpha@meltiply.local", password: "MeltiplyLocal1!" }),
+        body: JSON.stringify({ email: "gate-probe@meltiply.local", password: "MeltiplyLocal1!" }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
       },
@@ -473,8 +507,68 @@ describe("operator management API", () => {
       { headers: pluginHeaders, method: "GET" },
       baseEnv,
     );
-    // Alpha is the installation owner but only a plain platform user: the
-    // Better Auth admin plugin must still refuse.
+    // A plain platform user (the dedicated probe above) must still be
+    // refused by the Better Auth admin plugin.
     expect(pluginCall.status).toBe(403);
+    await systemQuery(`DELETE FROM "session" WHERE "userId" = $1`, [gateUserId]);
+    await systemQuery(`DELETE FROM "account" WHERE "userId" = $1`, [gateUserId]);
+    await systemQuery(`DELETE FROM "user" WHERE id = $1`, [gateUserId]);
+  });
+
+  it("lists audit entries filtered by workspace with secrets scrubbed", async () => {
+    const searched = await operatorRequest("/operator/v1/users/search?q=beta@meltiply.local");
+    expect(searched.status).toBe(200);
+    await searched.json();
+
+    const suspended = await operatorRequest(`/operator/v1/workspaces/${betaOrgId}/suspend`, {
+      body: { reason: "Audit read probe" },
+      key: `op-audit-suspend-${crypto.randomUUID()}`,
+      method: "POST",
+    });
+    expect(suspended.status).toBe(200);
+    try {
+      const listed = await operatorRequest(`/operator/v1/audit?workspaceId=${betaOrgId}&limit=5`);
+      expect(listed.status).toBe(200);
+      const body = z
+        .object({
+          entries: z.array(
+            z.object({
+              action: z.string(),
+              actor: z.object({ subject: z.string() }),
+              after_state: z.unknown(),
+              target_workspace_id: z.string().nullable(),
+            }),
+          ),
+          has_more: z.boolean(),
+        })
+        .parse(await listed.json());
+      expect(body.entries.length).toBeGreaterThan(0);
+      expect(body.entries.every((e) => e.target_workspace_id === betaOrgId)).toBe(true);
+      expect(body.entries.map((e) => e.action)).toContain("suspend_workspace");
+      expect(body.entries.every((e) => e.actor.subject === "operator-subject-1")).toBe(true);
+
+      const raw = await operatorRequest("/operator/v1/audit?limit=100");
+      expect(raw.status).toBe(200);
+      const rawText = await raw.text();
+      expect(rawText).not.toContain("beta@meltiply.local");
+      const page = z
+        .object({ entries: z.array(z.object({ action: z.string() })), has_more: z.boolean() })
+        .parse(JSON.parse(rawText) as unknown);
+      expect(page.has_more).toBe(false);
+
+      const byUser = await operatorRequest(`/operator/v1/audit?userId=${betaUserId}&limit=5`);
+      expect(byUser.status).toBe(200);
+      const byUserBody = z
+        .object({ entries: z.array(z.object({ action: z.string() })) })
+        .parse(await byUser.json());
+      expect(byUserBody.entries.map((e) => e.action)).toContain("ban_user");
+    } finally {
+      await systemQuery(
+        `UPDATE workspace_entitlements
+         SET status = 'active', suspended_at = NULL, suspension_reason = NULL
+         WHERE org_id = $1`,
+        [betaOrgId],
+      );
+    }
   });
 });

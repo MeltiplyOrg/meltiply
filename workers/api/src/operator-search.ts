@@ -2,11 +2,13 @@ import type { AccessClaims } from "@meltiply/auth";
 import { loadWorkspaceEntitlementOrDefault } from "@meltiply/database/entitlements";
 import { isoDateTime, isoDateTimeOrNull, type DatabaseError } from "@meltiply/domain";
 import { Effect } from "effect";
-import type { z } from "zod";
+import { z } from "zod";
 
 import { CoreApiError } from "./api-errors";
+import type { OperatorJsonValue } from "./operator-audit";
 import { normalizeWorkspaceRole } from "./authorization";
 import type { Database } from "./bindings";
+import type { OperatorAuditListResponseBody } from "./contract/operator-audit";
 import type {
   OperatorUserDetail,
   OperatorUserSearchResponse,
@@ -19,6 +21,8 @@ import {
   membershipsEffect,
   runOperatorEntitySearch,
   runOperatorInspect,
+  runOperatorRead,
+  SEARCH_TARGET_ID,
   usageBody,
   userColumns,
   userStatus,
@@ -32,6 +36,17 @@ type OperatorWorkspaceDetailBody = z.output<typeof OperatorWorkspaceDetail>;
 type OperatorWorkspaceSearchResponseBody = z.output<typeof OperatorWorkspaceSearchResponse>;
 
 export interface OperatorSearchService {
+  listAudit(
+    actor: AccessClaims,
+    query: {
+      action?: string;
+      limit: number;
+      offset: number;
+      userId?: string;
+      workspaceId?: string;
+    },
+    requestId: string,
+  ): Effect.Effect<OperatorAuditListResponseBody, CoreApiError | DatabaseError, Database>;
   inspectUser(
     actor: AccessClaims,
     userId: string,
@@ -275,6 +290,103 @@ function inspectWorkspace(actor: AccessClaims, workspaceId: string, requestId: s
   });
 }
 
+const auditState = z.object({}).loose();
+
+type AuditState = z.output<typeof auditState>;
+
+function scrubAuditStateValue(value: OperatorJsonValue | null): AuditState | null {
+  if (value === null) return null;
+  const parsed = z.record(z.string(), z.unknown()).safeParse(value);
+  if (!parsed.success) return auditState.parse({});
+  const { q: _query, ...rest } = parsed.data;
+  return auditState.parse(rest);
+}
+
+function scrubAfterState(value: OperatorJsonValue): AuditState {
+  return scrubAuditStateValue(value) ?? auditState.parse({});
+}
+
+interface OperatorAuditRow extends Record<string, unknown> {
+  action: string;
+  actor_email: string;
+  actor_subject: string;
+  after_state: OperatorJsonValue;
+  before_state: OperatorJsonValue | null;
+  created_at: Date | string;
+  id: string;
+  reason: string;
+  request_id: string;
+  target_id: string;
+  target_type: string;
+  target_user_id: string | null;
+  target_workspace_id: string | null;
+}
+
+function listAudit(
+  actor: AccessClaims,
+  query: { action?: string; limit: number; offset: number; userId?: string; workspaceId?: string },
+  requestId: string,
+) {
+  return runOperatorRead({
+    action: "list_audit",
+    actor,
+    hashInput: JSON.stringify({
+      action: query.action ?? "",
+      actionName: "list_audit",
+      userId: query.userId ?? null,
+      workspaceId: query.workspaceId ?? null,
+    }),
+    requestId,
+    targetId: SEARCH_TARGET_ID,
+    targetType: "search",
+    work: (client) =>
+      Effect.gen(function* () {
+        const found = yield* client.query<OperatorAuditRow>(
+          `SELECT id, actor_subject, actor_email, action, target_type, target_id,
+                  target_user_id, target_workspace_id, reason, before_state, after_state,
+                  request_id, created_at
+           FROM operator_actions
+           WHERE ($1::uuid IS NULL OR target_user_id = $1)
+             AND ($2::uuid IS NULL OR target_workspace_id = $2)
+             AND ($3 = '' OR action = $3)
+           ORDER BY created_at DESC, id DESC
+           LIMIT $4 OFFSET $5`,
+          [
+            query.userId ?? null,
+            query.workspaceId ?? null,
+            query.action ?? "",
+            query.limit + 1,
+            query.offset,
+          ],
+        );
+        const hasMore = found.rows.length > query.limit;
+        const entries = found.rows.slice(0, query.limit).map((row) => ({
+          action: row.action,
+          actor: { email: row.actor_email, subject: row.actor_subject },
+          after_state: scrubAfterState(row.after_state),
+          before_state: scrubAuditStateValue(row.before_state),
+          created_at: isoDateTime(row.created_at),
+          id: row.id,
+          reason: row.reason,
+          request_id: row.request_id,
+          target_id: row.target_id,
+          target_type: row.target_type,
+          target_user_id: row.target_user_id,
+          target_workspace_id: row.target_workspace_id,
+        }));
+        return {
+          after: {
+            action: query.action ?? "",
+            count: entries.length,
+            userId: query.userId ?? null,
+            workspaceId: query.workspaceId ?? null,
+          },
+          result: { entries, has_more: hasMore, limit: query.limit, offset: query.offset },
+        };
+      }),
+  });
+}
+
 export function createOperatorSearchService(): OperatorSearchService {
-  return { inspectUser, inspectWorkspace, searchUsers, searchWorkspaces };
+  return { inspectUser, inspectWorkspace, listAudit, searchUsers, searchWorkspaces };
 }

@@ -2454,6 +2454,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the operator audit log
+         * @description Returns operator audit entries newest first, optionally filtered by target user, target workspace, or action. Entry summaries never contain secrets or user content. Requires a verified operator identity on the operator hostname.
+         */
+        get: operations["listOperatorAuditEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4517,6 +4537,39 @@ export interface components {
         };
         OperatorReasonRequest: {
             reason: string;
+        };
+        OperatorAuditListResponse: {
+            entries: components["schemas"]["OperatorAuditEntry"][];
+            has_more: boolean;
+            limit: number;
+            offset: number;
+        };
+        OperatorAuditEntry: {
+            /** Format: uuid */
+            id: string;
+            actor: {
+                subject: string;
+                /** Format: email */
+                email: string;
+            };
+            action: string;
+            target_type: string;
+            /** Format: uuid */
+            target_id: string;
+            /** Format: uuid */
+            target_user_id: string | null;
+            /** Format: uuid */
+            target_workspace_id: string | null;
+            reason: string;
+            before_state: {
+                [key: string]: unknown;
+            } | null;
+            after_state: {
+                [key: string]: unknown;
+            };
+            request_id: string;
+            /** Format: date-time */
+            created_at: string;
         };
     };
     responses: {
@@ -8511,6 +8564,35 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    listOperatorAuditEntries: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                userId?: string;
+                workspaceId?: string;
+                /** @description Exact audit action identifier. */
+                action?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorAuditListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

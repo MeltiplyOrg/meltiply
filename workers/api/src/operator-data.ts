@@ -16,7 +16,7 @@ import { loadEntitlementUsageEffect, type EntitlementUsage } from "./entitlement
 import { hashIdempotencyRequestEffect } from "./idempotency";
 import { appendOperatorAudit } from "./operator-audit";
 
-const SEARCH_TARGET_ID = "00000000-0000-4000-8000-000000000000";
+export const SEARCH_TARGET_ID = "00000000-0000-4000-8000-000000000000";
 const FAILED_DISTRIBUTION_LIMIT = 10;
 
 export interface OperatorUserRow extends Record<string, unknown> {
@@ -219,7 +219,7 @@ function pageOf<T>(rows: T[], query: { limit: number; offset: number }) {
   return { hasMore: rows.length > query.limit, page: rows.slice(0, query.limit) };
 }
 
-function runOperatorRead<T>(options: {
+export function runOperatorRead<T>(options: {
   action: string;
   actor: AccessClaims;
   hashInput: string;

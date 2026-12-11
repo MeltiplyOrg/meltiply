@@ -168,6 +168,10 @@
     "state": "specified",
     "evidenceAndGate": "Operator management implementation (#309); hosted database and browser acceptance required."
   },
+  "listOperatorAuditEntries": {
+    "state": "specified",
+    "evidenceAndGate": "Operator management implementation (#309); hosted database and browser acceptance required."
+  },
   "listWorkspaceMembers": {
       "state": "specified",
       "evidenceAndGate": "Multi-user Workspace implementation; hosted database and browser acceptance required."

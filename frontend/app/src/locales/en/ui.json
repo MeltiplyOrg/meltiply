@@ -1280,5 +1280,12 @@
   "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.": "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.",
   "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.": "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.",
   "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.": "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.",
-  "Daily publish limit reached. Try again tomorrow.": "Daily publish limit reached. Try again tomorrow."
+  "Daily publish limit reached. Try again tomorrow.": "Daily publish limit reached. Try again tomorrow.",
+  "Impersonation": "Impersonation",
+  "Viewing as {email}": "Viewing as {email}",
+  "Exit impersonation": "Exit impersonation",
+  "Could not exit. Try again.": "Could not exit. Try again.",
+  "This link has expired or was already used. Start again from the operator console.": "This link has expired or was already used. Start again from the operator console.",
+  "Opening the user's view…": "Opening the user's view…",
+  "View as user": "View as user"
 }

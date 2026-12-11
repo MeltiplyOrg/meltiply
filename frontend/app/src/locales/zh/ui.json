@@ -1280,5 +1280,12 @@
   "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.": "已达到存储上限（{actual}/{limit} 字节）。请删除媒体或升级你的套餐。",
   "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.": "此次上传将超出工作区的存储上限。请删除媒体或升级你的套餐。",
   "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.": "已达到每日发布上限。当前套餐下，此工作区每天最多可发布 {limit} 次。请明天再试。",
-  "Daily publish limit reached. Try again tomorrow.": "已达到每日发布上限。请明天再试。"
+  "Daily publish limit reached. Try again tomorrow.": "已达到每日发布上限。请明天再试。",
+  "Impersonation": "模拟登录",
+  "Viewing as {email}": "正在以 {email} 的身份查看",
+  "Exit impersonation": "退出模拟",
+  "Could not exit. Try again.": "无法退出，请重试。",
+  "This link has expired or was already used. Start again from the operator console.": "此链接已过期或已被使用。请从运营控制台重新开始。",
+  "Opening the user's view…": "正在打开用户视图…",
+  "View as user": "以用户身份查看"
 }

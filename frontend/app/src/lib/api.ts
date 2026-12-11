@@ -1406,3 +1406,17 @@ export function submitReportingFeedback(
     options?.signal,
   );
 }
+
+export function getImpersonationStatus(options?: ApiRequestOptions) {
+  return unwrapOp<"getImpersonationStatus">(
+    (signal) => client().GET("/impersonation", { signal }),
+    options?.signal,
+  );
+}
+
+export function endImpersonation(options?: ApiRequestOptions) {
+  return unwrapOp<"endImpersonation">(
+    (signal) => client().POST("/impersonation/end", { signal }),
+    options?.signal,
+  );
+}

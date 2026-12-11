@@ -184,6 +184,18 @@ const server = setupServer(
       });
     },
   ),
+  http.post("http://localhost:8787/operator/v1/users/:userId/impersonate", async ({ request }) => {
+    captured.body = (await request.json()) as { reason?: string };
+    captured.idempotencyKey = request.headers.get("Idempotency-Key");
+    return HttpResponse.json({
+      auth_user_id: "auth-1",
+      email: "ada@example.com",
+      expires_at: "2099-01-01T00:00:00.000Z",
+      handoff_url: "https://app.meltiply.test/impersonate#token=link-token",
+      impersonated_by: "operator-subject-1",
+      user_id: "user-1",
+    });
+  }),
   http.post(
     "http://localhost:8787/__frontend-telemetry",
     () => new HttpResponse(null, { status: 204 }),
@@ -333,6 +345,37 @@ describe("OperatorWorkspaceDetailPage", () => {
 });
 
 describe("OperatorUserDetailPage", () => {
+  it("asks for a reason and then opens the user's view in the same tab", async () => {
+    const assign = vi.fn();
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, assign },
+    });
+    await renderTestRoutes(
+      [
+        {
+          component: () => wrap(<OperatorUserDetailPage userId="user-1" />),
+          path: "/operator/users/$userId",
+        },
+      ],
+      ["/operator/users/user-1"],
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "View as user" }));
+    fireEvent.change(screen.getByLabelText("Reason (required)"), {
+      target: { value: "Ticket 42" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("https://app.meltiply.test/impersonate#token=link-token"),
+    );
+    expect(captured.body).toEqual({ reason: "Ticket 42" });
+    expect(captured.idempotencyKey).toBeTruthy();
+    Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
+  });
+
   it("shows recent audit entries filtered by user", async () => {
     await renderTestRoutes(
       [

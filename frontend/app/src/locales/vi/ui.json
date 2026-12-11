@@ -1280,5 +1280,12 @@
   "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.": "Đã đạt giới hạn dung lượng ({actual}/{limit} byte). Hãy xóa phương tiện hoặc nâng cấp gói của bạn.",
   "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.": "Tệp tải lên này sẽ vượt quá giới hạn dung lượng của không gian làm việc. Hãy xóa phương tiện hoặc nâng cấp gói của bạn.",
   "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.": "Đã đạt giới hạn xuất bản hằng ngày. Với gói hiện tại, không gian làm việc này có thể xuất bản tối đa {limit} lần mỗi ngày. Hãy thử lại vào ngày mai.",
-  "Daily publish limit reached. Try again tomorrow.": "Đã đạt giới hạn xuất bản hằng ngày. Hãy thử lại vào ngày mai."
+  "Daily publish limit reached. Try again tomorrow.": "Đã đạt giới hạn xuất bản hằng ngày. Hãy thử lại vào ngày mai.",
+  "Impersonation": "Giả lập người dùng",
+  "Viewing as {email}": "Đang xem với tư cách {email}",
+  "Exit impersonation": "Thoát giả lập",
+  "Could not exit. Try again.": "Không thể thoát. Hãy thử lại.",
+  "This link has expired or was already used. Start again from the operator console.": "Liên kết này đã hết hạn hoặc đã được dùng. Hãy bắt đầu lại từ bảng điều khiển vận hành.",
+  "Opening the user's view…": "Đang mở chế độ xem của người dùng…",
+  "View as user": "Xem với tư cách người dùng"
 }

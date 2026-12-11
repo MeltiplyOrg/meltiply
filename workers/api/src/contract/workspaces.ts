@@ -8,6 +8,13 @@ import {
   createBillingCustomerPortal,
   getWorkspaceEntitlements,
 } from "./entitlements";
+import {
+  deleteCurrentAccount,
+  deleteWorkspace,
+  exportWorkspaceData,
+  getCurrentAccountDeletion,
+  getWorkspaceDeletion,
+} from "./private-data";
 import { listWorkspaceAudit } from "./workspace-audit";
 import {
   nullableTimestamp,
@@ -347,7 +354,8 @@ export const removeWorkspaceMember = defineMutation({
 export const workspaceRoutes: RouteFamily = {
   tag: "Workspaces",
   prefix: "/workspaces",
-  additionalPrefixes: ["/workspace-invitations"],
+  additionalPrefixes: ["/workspace-invitations", "/users"],
+  excludedPrefixes: ["/users/me"],
   pathParameters: {
     workspaceId: "WorkspaceIdPath",
     invitationId: "InvitationId",
@@ -371,5 +379,10 @@ export const workspaceRoutes: RouteFamily = {
     getWorkspaceEntitlements,
     createBillingCheckout,
     createBillingCustomerPortal,
+    exportWorkspaceData,
+    deleteWorkspace,
+    getWorkspaceDeletion,
+    deleteCurrentAccount,
+    getCurrentAccountDeletion,
   ],
 };

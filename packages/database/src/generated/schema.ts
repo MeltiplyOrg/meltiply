@@ -251,6 +251,16 @@ export interface Comments {
   updated_at: Generated<Timestamp>;
 }
 
+export interface DeletionReceipts {
+  completed_at: Generated<Timestamp>;
+  id: Generated<string>;
+  media_deleted_count: Generated<number>;
+  oauth_failed_count: Generated<number>;
+  oauth_revoked_count: Generated<number>;
+  org_id: string | null;
+  scope: string;
+}
+
 export interface DeviceCode {
   claimSessionId: string | null;
   clientId: string;
@@ -845,6 +855,28 @@ export interface WorkspaceAuditEntries {
   target_type: string;
 }
 
+export interface WorkspaceDeletionJobs {
+  attempt_count: Generated<number>;
+  created_at: Generated<Timestamp>;
+  database_deleted_at: Timestamp | null;
+  id: Generated<string>;
+  last_error_code: string | null;
+  lease_expires_at: Timestamp | null;
+  media_deleted_count: Generated<number>;
+  media_objects_total: Generated<number>;
+  media_purged_at: Timestamp | null;
+  oauth_accounts_total: Generated<number>;
+  oauth_failed_count: Generated<number>;
+  oauth_revoked_at: Timestamp | null;
+  oauth_revoked_count: Generated<number>;
+  org_id: string | null;
+  polar_revoked_at: Timestamp | null;
+  requested_by_user_id: string;
+  scope: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface WorkspaceEntitlements {
   created_at: Generated<Timestamp>;
   max_connected_accounts: Generated<number>;
@@ -897,6 +929,7 @@ export interface DB {
   billing_operations: BillingOperations;
   brand_profiles: BrandProfiles;
   comments: Comments;
+  deletion_receipts: DeletionReceipts;
   deviceCode: DeviceCode;
   distributions: Distributions;
   flow_runs: FlowRuns;
@@ -941,6 +974,7 @@ export interface DB {
   verification: Verification;
   webhook_events: WebhookEvents;
   workspace_audit_entries: WorkspaceAuditEntries;
+  workspace_deletion_jobs: WorkspaceDeletionJobs;
   workspace_entitlements: WorkspaceEntitlements;
   workspace_invitations: WorkspaceInvitations;
 }

@@ -248,6 +248,26 @@
       "state": "specified",
       "evidenceAndGate": "Polar customer portal session creation for cloud workspaces; hosted database acceptance and live Polar sandbox evidence remain."
     },
+    "exportWorkspaceData": {
+      "state": "specified",
+      "evidenceAndGate": "Workspace JSON export without credential material; hosted database acceptance required."
+    },
+    "deleteWorkspace": {
+      "state": "specified",
+      "evidenceAndGate": "Resumable workspace teardown (Polar revoke, OAuth revoke, media purge, tenant cascade); hosted database acceptance required."
+    },
+    "getWorkspaceDeletion": {
+      "state": "specified",
+      "evidenceAndGate": "Workspace deletion progress read; hosted database acceptance required."
+    },
+    "deleteCurrentAccount": {
+      "state": "specified",
+      "evidenceAndGate": "Resumable account deletion ending with user-record removal; hosted database acceptance required."
+    },
+    "getCurrentAccountDeletion": {
+      "state": "specified",
+      "evidenceAndGate": "Account deletion progress read; hosted database acceptance required."
+    },
     "updateWorkspace": {
       "state": "specified",
       "evidenceAndGate": "Contract specified in the Better Auth cutover; Worker route, admin role check, and conformance evidence remain."

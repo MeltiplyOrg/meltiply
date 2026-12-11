@@ -1188,6 +1188,122 @@ operations:
         body: *not_found_error
       - status: 409
         body: *invalid_state_error
+  exportWorkspaceData:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body:
+        exported_at: 2026-01-01T00:00:00Z
+        truncated: false
+        workspace:
+          id: 00000000-0000-4000-8000-000000000001
+          name: Studio
+          slug: studio
+          created_at: 2026-01-01T00:00:00Z
+          updated_at: 2026-01-01T00:00:00Z
+        entitlements:
+          plan_tier: free
+          subscription_status: none
+          status: active
+          publishing_frozen: false
+          suspended_at: null
+          suspension_reason: null
+          limits:
+            connected_accounts: 2
+            daily_publishes: 10
+            storage_bytes: 268435456
+          overrides:
+            connected_accounts: null
+            daily_publishes: null
+            storage_bytes: null
+          polar_customer_id: null
+          polar_subscription_id: null
+          current_period_start: null
+          current_period_end: null
+          cancel_at_period_end: false
+        members: []
+        brand_profiles: []
+        platform_accounts: []
+        posts: []
+        distributions: []
+        assets: []
+        publishing_queues: []
+        audit_entries: []
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+  deleteWorkspace:
+    headers: *bearer_authorization
+    request:
+      confirmation: studio
+    success:
+      status: 202
+      body: &deletion_job_body
+        id: 00000000-0000-4000-8000-000000000201
+        scope: workspace
+        workspace_id: 00000000-0000-4000-8000-000000000001
+        status: pending
+        attempt_count: 0
+        steps:
+          polar_revoked: false
+          oauth_revoked: false
+          media_purged: false
+          database_deleted: false
+        oauth_accounts_total: 0
+        oauth_revoked_count: 0
+        oauth_failed_count: 0
+        media_objects_total: 0
+        media_deleted_count: 0
+        last_error_code: null
+        created_at: 2026-01-01T00:00:00Z
+        updated_at: 2026-01-01T00:00:00Z
+    errors:
+      - status: 400
+        body: *invalid_request_error
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+  getWorkspaceDeletion:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body: *deletion_job_body
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+  deleteCurrentAccount:
+    headers: *bearer_authorization
+    request:
+      confirmation: DELETE
+    success:
+      status: 202
+      body: *deletion_job_body
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 409
+        body: *invalid_state_error
+  getCurrentAccountDeletion:
+    headers: *bearer_authorization
+    success:
+      status: 200
+      body: *deletion_job_body
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 404
+        body: *not_found_error
   listBrandProfiles:
     headers: *bearer_authorization
     success:

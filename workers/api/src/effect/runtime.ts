@@ -330,6 +330,24 @@ export function runWorkerEffect<A, E, R = never>(
   );
 }
 
+export async function runBackgroundEffect<A, E, R = never>(
+  c: Context<ApiWorkerEnvironment>,
+  effect: Effect.Effect<A, E, ApiBindingServices | RequestContext | R>,
+  routeLayer?: Layer.Layer<R, never, ApiBindingServices>,
+): Promise<A> {
+  const scope = requestScope(c);
+  const exit = await Effect.runPromiseExit(
+    Effect.provide(
+      effect,
+      Layer.mergeAll(scope.runtimeLayer, ...(routeLayer === undefined ? [] : [routeLayer])).pipe(
+        Layer.provideMerge(Layer.succeedContext(scope.bindings)),
+      ),
+    ),
+  );
+  if (Exit.isSuccess(exit)) return exit.value;
+  throw Cause.squash(exit.cause);
+}
+
 export function runRouteEffect<E, R = never>(
   c: Context<ApiWorkerEnvironment>,
   effect: Effect.Effect<Response, E, ApiBindingServices | RequestContext | R>,

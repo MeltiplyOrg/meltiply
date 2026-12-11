@@ -5,13 +5,13 @@ import { nullableTimestamp, workspaceParams } from "./workspace-shared";
 
 const nonNegativeInt = z.int().min(0);
 
-const WorkspaceEntitlementLimits = z.strictObject({
+export const WorkspaceEntitlementLimits = z.strictObject({
   connected_accounts: nonNegativeInt,
   daily_publishes: nonNegativeInt,
   storage_bytes: nonNegativeInt,
 });
 
-const WorkspaceEntitlementOverrides = z.strictObject({
+export const WorkspaceEntitlementOverrides = z.strictObject({
   connected_accounts: nonNegativeInt.nullable(),
   daily_publishes: nonNegativeInt.nullable(),
   storage_bytes: nonNegativeInt.nullable(),

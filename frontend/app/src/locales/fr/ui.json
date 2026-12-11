@@ -1280,5 +1280,12 @@
   "Storage limit reached ({actual}/{limit} bytes). Remove media or upgrade your plan.": "Limite de stockage atteint ({actual}/{limit} octets). Supprimez des médias ou passez à une offre supérieure.",
   "This upload would exceed the workspace storage limit. Remove media or upgrade your plan.": "Cet envoi dépasserait la limite de stockage de l'espace de travail. Supprimez des médias ou passez à une offre supérieure.",
   "Daily publish limit reached. This workspace can publish at most {limit} times per day on the current plan. Try again tomorrow.": "Limite de publications quotidiennes atteint. Cet espace de travail peut publier au maximum {limit} fois par jour avec l'offre actuelle. Réessayez demain.",
-  "Daily publish limit reached. Try again tomorrow.": "Limite de publications quotidiennes atteint. Réessayez demain."
+  "Daily publish limit reached. Try again tomorrow.": "Limite de publications quotidiennes atteint. Réessayez demain.",
+  "Impersonation": "Emprunt d’identité",
+  "Viewing as {email}": "Vue en tant que {email}",
+  "Exit impersonation": "Quitter la vue",
+  "Could not exit. Try again.": "Impossible de quitter. Réessayez.",
+  "This link has expired or was already used. Start again from the operator console.": "Ce lien a expiré ou a déjà été utilisé. Recommencez depuis la console opérateur.",
+  "Opening the user's view…": "Ouverture de la vue de l’utilisateur…",
+  "View as user": "Voir en tant qu’utilisateur"
 }

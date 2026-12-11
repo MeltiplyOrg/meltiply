@@ -21,12 +21,14 @@ import {
   type AuthSessionSnapshot,
 } from "@/lib/auth-session";
 import { authSessionRefreshedEvent } from "@/lib/runtime-events";
+import { exitImpersonation } from "@/lib/impersonation";
 import { readFunctionalStorage, writeFunctionalStorage } from "@meltiply/ui/cookie-consent";
 import { WorkspaceLoadingSkeleton } from "@/components/layout/workspace-loading-skeleton";
 
 export interface MeltiplyAuthContextValue {
   brandProfileId: string | null;
   cacheScope: string;
+  impersonating: boolean;
   isLoaded: boolean;
   isSignedIn: boolean;
   refreshSession: () => Promise<void>;
@@ -54,6 +56,7 @@ function persistSelectedWorkspaceId(userId: string, workspaceId: string | null):
 export function AppAuthProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [workspaceId, setWorkspaceIdState] = useState<string | null>(null);
+  const [impersonating, setImpersonating] = useState(false);
   const [brandProfileId, setBrandProfileId] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const userIdRef = useRef<string | null>(null);
@@ -74,6 +77,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     userIdRef.current = null;
     workspaceIdRef.current = null;
     setUser(null);
+    setImpersonating(false);
     setWorkspaceIdState(null);
     setBrandProfileId(null);
   }, [queryClient, resetPrivateCache]);
@@ -103,6 +107,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
           setBrandProfileId(null);
         }
         setUser(nextUser);
+        setImpersonating(Boolean(result?.session.impersonatedBy));
       } catch {
         if (read === latestSessionRead.current) clearSession();
       } finally {
@@ -115,6 +120,10 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
   const refreshSession = useCallback(() => resolveSession(true), [resolveSession]);
 
   const handleSignOut = useCallback(async () => {
+    if (impersonating) {
+      await exitImpersonation();
+      return;
+    }
     try {
       await authClient.signOut();
     } finally {
@@ -123,7 +132,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       queryClient?.setQueryData(authSessionQueryKey, null);
       setIsLoaded(true);
     }
-  }, [clearSession, queryClient]);
+  }, [clearSession, impersonating, queryClient]);
 
   const setWorkspaceId = useCallback(
     (nextWorkspaceId: string | null) => {
@@ -183,6 +192,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
     () => ({
       brandProfileId,
       cacheScope,
+      impersonating,
       isLoaded,
       isSignedIn: user !== null,
       refreshSession,
@@ -196,6 +206,7 @@ export function AppAuthProvider({ children }: { children: React.ReactNode }): Re
       brandProfileId,
       cacheScope,
       handleSignOut,
+      impersonating,
       isLoaded,
       refreshSession,
       setWorkspaceId,

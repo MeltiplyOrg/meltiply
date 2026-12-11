@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import { getPublicEnv, isOperatorHostName } from "@/lib/env";
 import {
   banOperatorUser,
+  impersonateOperatorUser,
   inspectOperatorUser,
   searchOperatorUsers,
   searchOperatorWorkspaces,
@@ -159,6 +160,61 @@ export function OperatorSearchPage() {
   );
 }
 
+function UserActionsSection({
+  banned,
+  onDone,
+  userId,
+}: {
+  banned: boolean;
+  onDone: () => Promise<void>;
+  userId: string;
+}) {
+  const { t } = useI18n();
+  const banMutation = useMutation({
+    mutationFn: (reason: string) => banOperatorUser(userId, reason),
+    onSuccess: onDone,
+  });
+  const unbanMutation = useMutation({
+    mutationFn: (reason: string) => unbanOperatorUser(userId, reason),
+    onSuccess: onDone,
+  });
+  const impersonateMutation = useMutation({
+    mutationFn: (reason: string) => impersonateOperatorUser(userId, reason),
+    onSuccess: ({ handoff_url: handoffUrl }) => {
+      // Same tab, so Exit lands the operator back here.
+      if (handoffUrl) window.location.assign(handoffUrl);
+    },
+  });
+  const error = banMutation.error ?? unbanMutation.error ?? impersonateMutation.error;
+
+  return (
+    <section aria-label={t("Operator actions")} className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold">{t("Operator actions")}</h2>
+      {error ? <p role="alert">{errorMessage(error, "")}</p> : null}
+      {banned ? (
+        <ReasonAction
+          busy={unbanMutation.isPending}
+          label={t("Unban user")}
+          onConfirm={(reason) => unbanMutation.mutate(reason)}
+        />
+      ) : (
+        <>
+          <ReasonAction
+            busy={banMutation.isPending}
+            label={t("Ban user")}
+            onConfirm={(reason) => banMutation.mutate(reason)}
+          />
+          <ReasonAction
+            busy={impersonateMutation.isPending}
+            label={t("View as user")}
+            onConfirm={(reason) => impersonateMutation.mutate(reason)}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
 export function OperatorUserDetailPage({ userId }: { userId: string }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -174,15 +230,6 @@ export function OperatorUserDetailPage({ userId }: { userId: string }) {
       queryClient.invalidateQueries({ queryKey: ["operator", "audit"] }),
     ]);
   };
-  const banMutation = useMutation({
-    mutationFn: (reason: string) => banOperatorUser(userId, reason),
-    onSuccess: invalidateUser,
-  });
-  const unbanMutation = useMutation({
-    mutationFn: (reason: string) => unbanOperatorUser(userId, reason),
-    onSuccess: invalidateUser,
-  });
-
   if (detailQuery.isPending) return <p>{t("Loading…")}</p>;
   if (detailQuery.isError) return <p role="alert">{errorMessage(detailQuery.error, "")}</p>;
   const user = detailQuery.data;
@@ -211,24 +258,11 @@ export function OperatorUserDetailPage({ userId }: { userId: string }) {
           {feedback}
         </p>
       ) : null}
-      {banMutation.isError ? <p role="alert">{errorMessage(banMutation.error, "")}</p> : null}
-      {unbanMutation.isError ? <p role="alert">{errorMessage(unbanMutation.error, "")}</p> : null}
-      <section aria-label={t("Operator actions")} className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">{t("Operator actions")}</h2>
-        {user.status === "banned" ? (
-          <ReasonAction
-            busy={unbanMutation.isPending}
-            label={t("Unban user")}
-            onConfirm={(reason) => unbanMutation.mutate(reason)}
-          />
-        ) : (
-          <ReasonAction
-            busy={banMutation.isPending}
-            label={t("Ban user")}
-            onConfirm={(reason) => banMutation.mutate(reason)}
-          />
-        )}
-      </section>
+      <UserActionsSection
+        banned={user.status === "banned"}
+        onDone={invalidateUser}
+        userId={userId}
+      />
       <UserWorkspacesSection user={user} />
       <OperatorAuditSection userId={userId} />
     </main>

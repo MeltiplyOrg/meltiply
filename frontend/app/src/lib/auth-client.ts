@@ -15,6 +15,7 @@ export interface AuthUser {
 interface AuthSession {
   expiresAt: string | Date;
   id: string;
+  impersonatedBy?: string | null;
   token?: string;
   userId: string;
 }
@@ -43,6 +44,7 @@ const authSessionResultSchema = Schema.Struct({
   session: Schema.Struct({
     expiresAt: Schema.String,
     id: Schema.String,
+    impersonatedBy: Schema.optional(Schema.NullOr(Schema.String)),
     token: Schema.optional(Schema.String),
     userId: Schema.String,
   }),
@@ -160,6 +162,12 @@ async function signUpEmail({
   return Schema.decodeUnknownSync(authTokenResultSchema)(await response.json());
 }
 
+// Trades the single-use operator link for a browser session on this host.
+async function acceptImpersonation(token: string): Promise<void> {
+  await requireOk(await postAuthJson("impersonation/accept", { token }));
+  clearAuthJwt();
+}
+
 async function signOut(): Promise<void> {
   try {
     await postAuthJson("sign-out", {});
@@ -269,6 +277,7 @@ async function manageTwoFactor(
 }
 
 export const authClient = {
+  acceptImpersonation,
   requestDeviceAuthorization,
   changePassword,
   requestPasswordReset,

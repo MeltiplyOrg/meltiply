@@ -16,6 +16,7 @@ export type OperatorWorkspaceMutationReceipt =
 export type OperatorOverridesReceipt = components["schemas"]["OperatorOverridesReceipt"];
 export type OperatorSetOverridesRequest = components["schemas"]["OperatorSetOverridesRequest"];
 export type OperatorAuditListResponse = components["schemas"]["OperatorAuditListResponse"];
+export type OperatorImpersonationReceipt = components["schemas"]["OperatorImpersonationReceipt"];
 
 export interface OperatorSearchParams {
   limit?: number;
@@ -205,6 +206,21 @@ export async function setOperatorWorkspaceOverrides(
       params: {
         header: { "Idempotency-Key": createMutationKey() },
         path: { workspaceId },
+      },
+    }),
+  );
+}
+
+export async function impersonateOperatorUser(
+  userId: string,
+  reason: string,
+): Promise<OperatorImpersonationReceipt> {
+  return unwrap(
+    await client().POST("/operator/v1/users/{userId}/impersonate", {
+      body: { reason },
+      params: {
+        header: { "Idempotency-Key": createMutationKey() },
+        path: { userId },
       },
     }),
   );

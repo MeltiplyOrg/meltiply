@@ -3508,6 +3508,94 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /workspaces/{workspaceId}/billing/checkout:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    post:
+      tags:
+        - Workspaces
+      operationId: createBillingCheckout
+      summary: Start Polar Checkout for a plan upgrade
+      description: |
+        Creates a Polar Checkout session for the addressed workspace and the
+        requested plan, linked to the workspace as the Polar customer. The
+        caller is redirected to checkout_url to pay. Requires the Workspace
+        Admin role. Cloud mode only: in selfhost mode, and when hosted billing
+        is not configured, this operation is unavailable. Access changes only
+        after Polar confirms payment through its webhook, never on return from
+        the checkout page.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBillingCheckoutRequest"
+      responses:
+        "201":
+          description: Polar Checkout session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCheckout"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /workspaces/{workspaceId}/billing/portal:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceIdPath"
+    post:
+      tags:
+        - Workspaces
+      operationId: createBillingCustomerPortal
+      summary: Open the Polar customer portal for the workspace
+      description: |
+        Creates a Polar customer session for the addressed workspace and
+        returns customer_portal_url, where the workspace manages invoices,
+        payment methods, and cancellation. Requires the Workspace Admin role.
+        Cloud mode only. Returns 409 until the workspace has a Polar customer
+        (created by its first checkout).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Polar customer portal session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingCustomerPortal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502":
+          $ref: "#/components/responses/UpstreamError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     bearerAuth:
@@ -7845,6 +7933,9 @@ components:
             - active
             - past_due
             - canceled
+            - paused
+        billing:
+          $ref: "#/components/schemas/WorkspaceBilling"
         status:
           type: string
           enum:
@@ -7923,6 +8014,7 @@ components:
         - deployment_mode
         - plan_tier
         - subscription_status
+        - billing
         - status
         - publishing_frozen
         - suspended_at
@@ -8325,6 +8417,7 @@ components:
             - active
             - past_due
             - canceled
+            - paused
         status:
           type: string
           enum:
@@ -8481,6 +8574,7 @@ components:
             - active
             - past_due
             - canceled
+            - paused
         status:
           type: string
           enum:
@@ -8674,4 +8768,81 @@ components:
         - after_state
         - request_id
         - created_at
+      additionalProperties: false
+    WorkspaceBilling:
+      type: object
+      properties:
+        configured:
+          type: boolean
+          description: |
+            True only in cloud mode when hosted billing is configured on the
+            server. False in selfhost mode and whenever Polar is not set up.
+        polar_customer_id:
+          type:
+            - string
+            - "null"
+        polar_subscription_id:
+          type:
+            - string
+            - "null"
+        current_period_start:
+          type:
+            - string
+            - "null"
+          format: date-time
+        current_period_end:
+          type:
+            - string
+            - "null"
+          format: date-time
+        cancel_at_period_end:
+          type: boolean
+      required:
+        - configured
+        - polar_customer_id
+        - polar_subscription_id
+        - current_period_start
+        - current_period_end
+        - cancel_at_period_end
+      additionalProperties: false
+    BillingCheckout:
+      type: object
+      properties:
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        checkout_url:
+          type: string
+          format: uri
+      required:
+        - expires_at
+        - checkout_url
+      additionalProperties: false
+    CreateBillingCheckoutRequest:
+      type: object
+      properties:
+        plan_tier:
+          type: string
+          enum:
+            - pro
+            - team
+      required:
+        - plan_tier
+      additionalProperties: false
+    BillingCustomerPortal:
+      type: object
+      properties:
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        customer_portal_url:
+          type: string
+          format: uri
+      required:
+        - expires_at
+        - customer_portal_url
       additionalProperties: false

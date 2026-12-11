@@ -228,6 +228,14 @@
       "state": "specified",
       "evidenceAndGate": "Workspace plan, limits, usage, and moderation read; hosted database acceptance required."
     },
+    "createBillingCheckout": {
+      "state": "specified",
+      "evidenceAndGate": "Polar Checkout session creation for cloud workspaces; hosted database acceptance and live Polar sandbox evidence remain."
+    },
+    "createBillingCustomerPortal": {
+      "state": "specified",
+      "evidenceAndGate": "Polar customer portal session creation for cloud workspaces; hosted database acceptance and live Polar sandbox evidence remain."
+    },
     "updateWorkspace": {
       "state": "specified",
       "evidenceAndGate": "Contract specified in the Better Auth cutover; Worker route, admin role check, and conformance evidence remain."

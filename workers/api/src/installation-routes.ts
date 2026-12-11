@@ -22,6 +22,7 @@ import * as installation from "./contract/installation";
 import { getWorkspaceEntitlements } from "./contract/entitlements";
 import { loadWorkspaceEntitlementOrDefault } from "@meltiply/database/entitlements";
 import { loadEntitlementUsageEffect } from "./entitlements";
+import { polarBillingConfigured, polarSettings } from "./polar";
 import { deploymentSettings } from "./env";
 import { NoContentResult, VerbatimJson } from "./contract/operation";
 import { registerMutation, registerQuery } from "./contract/register";
@@ -232,8 +233,17 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
           const record = yield* loadWorkspaceEntitlementOrDefault(client, workspaceId);
           const usage = yield* loadEntitlementUsageEffect(client, workspaceId);
           const limits = effectiveEntitlementLimits(record);
+          const settings = deploymentSettings(c.env);
           return {
-            deployment_mode: deploymentSettings(c.env).mode,
+            billing: {
+              cancel_at_period_end: record.billing.cancelAtPeriodEnd,
+              configured: settings.mode === "cloud" && polarBillingConfigured(polarSettings(c.env)),
+              current_period_end: isoDateTimeOrNull(record.billing.currentPeriodEnd),
+              current_period_start: isoDateTimeOrNull(record.billing.currentPeriodStart),
+              polar_customer_id: record.billing.customerId,
+              polar_subscription_id: record.billing.subscriptionId,
+            },
+            deployment_mode: settings.mode,
             limits: {
               connected_accounts: limits.maxConnectedAccounts,
               daily_publishes: limits.maxDailyPublishes,

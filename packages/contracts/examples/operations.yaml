@@ -242,6 +242,13 @@ fixtures:
     deployment_mode: cloud
     plan_tier: free
     subscription_status: none
+    billing:
+      configured: true
+      polar_customer_id: cus_000000000001
+      polar_subscription_id: sub_000000000001
+      current_period_start: 2026-01-01T00:00:00Z
+      current_period_end: 2026-02-01T00:00:00Z
+      cancel_at_period_end: false
     status: active
     publishing_frozen: false
     suspended_at: null
@@ -1142,6 +1149,38 @@ operations:
         body: *forbidden_error
       - status: 404
         body: *not_found_error
+  createBillingCheckout:
+    headers: *bearer_authorization
+    request:
+      plan_tier: pro
+    success:
+      status: 201
+      body:
+        checkout_url: https://checkout.polar.sh/checkout_000000000001
+        expires_at: 2026-01-02T00:00:00Z
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+  createBillingCustomerPortal:
+    headers: *bearer_authorization
+    success:
+      status: 201
+      body:
+        customer_portal_url: https://polar.sh/portal/session_000000000001
+        expires_at: 2026-01-01T01:00:00Z
+    errors:
+      - status: 401
+        body: *authentication_error
+      - status: 403
+        body: *forbidden_error
+      - status: 404
+        body: *not_found_error
+      - status: 409
+        body: *invalid_state_error
   listBrandProfiles:
     headers: *bearer_authorization
     success:

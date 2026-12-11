@@ -171,14 +171,18 @@ function countPublishesTodayEffect(
   excludeDistributionId?: string,
 ): Effect.Effect<number, DatabaseError> {
   // "Today" counts rows created today plus rows created earlier but touched
-  // today (a cross-day retry re-queues the same row with its old created_at;
-  // its updated_at is what places it in today's publish budget). A row
-  // matches at most once, so same-day create-then-fail rows count once.
+  // today in a publish-attempted state (a cross-day retry re-queues the same
+  // row with its old created_at; its updated_at is what places it in today's
+  // publish budget). Rows merely touched today while scheduled or cancelled
+  // never attempted a publish today and do not count. A row matches at most
+  // once, so same-day create-then-fail rows count once.
   return client
     .query<{ count: string }>(
       `SELECT count(*)::text AS count
        FROM distributions
-       WHERE org_id = $1 AND (created_at >= $2 OR updated_at >= $2)
+       WHERE org_id = $1 AND (created_at >= $2 OR (updated_at >= $2 AND status IN (
+              'queued', 'processing', 'awaiting_provider', 'delivered',
+              'published', 'failed', 'needs_reconciliation')))
          AND ($3::uuid IS NULL OR id <> $3)`,
       [organizationId, utcDayStart(instant), excludeDistributionId ?? null],
     )

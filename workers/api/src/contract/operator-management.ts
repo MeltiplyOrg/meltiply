@@ -84,7 +84,7 @@ const OperatorWorkspaceUsage = z
 const OperatorEntitlementState = z
   .strictObject({
     plan_tier: z.enum(["free", "trial", "pro", "team", "enterprise"]),
-    subscription_status: z.enum(["none", "trialing", "active", "past_due", "canceled"]),
+    subscription_status: z.enum(["none", "trialing", "active", "past_due", "canceled", "paused"]),
     status: z.enum(["active", "suspended"]),
     publishing_frozen: z.boolean(),
     suspended_at: nullableTimestamp,

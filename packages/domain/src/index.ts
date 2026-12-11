@@ -218,7 +218,13 @@ export const COMMUNITY_LIMITS: CommunityLimits = Object.freeze({
 
 export type WorkspaceEntitlementStatus = "active" | "suspended";
 export type WorkspacePlanTier = "enterprise" | "free" | "pro" | "team" | "trial";
-export type WorkspaceSubscriptionStatus = "active" | "canceled" | "none" | "past_due" | "trialing";
+export type WorkspaceSubscriptionStatus =
+  | "active"
+  | "canceled"
+  | "none"
+  | "past_due"
+  | "paused"
+  | "trialing";
 
 export interface WorkspaceEntitlementLimits {
   readonly maxConnectedAccounts: number;
@@ -235,6 +241,48 @@ export const CLOUD_FREE_ENTITLEMENT_LIMITS: WorkspaceEntitlementLimits = Object.
   maxStorageBytes: 268_435_456,
 });
 
+// The one place plan tiers map to base limits. Free and trial keep the
+// migration 039 defaults; pro and team are the hosted-billing placeholders.
+// Prices live only in Polar; this map is quota only. Enterprise is
+// negotiated per workspace through manual overrides, so its base limits are
+// the team ceiling until an override says otherwise.
+const WORKSPACE_PLAN_LIMITS: Readonly<
+  Record<WorkspacePlanTier, WorkspaceEntitlementLimits>
+> = Object.freeze({
+  enterprise: Object.freeze({
+    maxConnectedAccounts: 30,
+    maxDailyPublishes: 500,
+    maxStorageBytes: 26_843_545_600,
+  }),
+  free: CLOUD_FREE_ENTITLEMENT_LIMITS,
+  pro: Object.freeze({
+    maxConnectedAccounts: 10,
+    maxDailyPublishes: 100,
+    maxStorageBytes: 5_368_709_120,
+  }),
+  team: Object.freeze({
+    maxConnectedAccounts: 30,
+    maxDailyPublishes: 500,
+    maxStorageBytes: 26_843_545_600,
+  }),
+  trial: CLOUD_FREE_ENTITLEMENT_LIMITS,
+});
+
+export function entitlementLimitsForPlanTier(
+  planTier: WorkspacePlanTier,
+): WorkspaceEntitlementLimits {
+  return WORKSPACE_PLAN_LIMITS[planTier];
+}
+
+export interface WorkspaceBillingState {
+  readonly cancelAtPeriodEnd: boolean;
+  readonly currentPeriodEnd: Date | string | null;
+  readonly currentPeriodStart: Date | string | null;
+  readonly customerId: string | null;
+  readonly lastEventAt: Date | string | null;
+  readonly subscriptionId: string | null;
+}
+
 export interface WorkspaceEntitlementOverrides {
   readonly maxConnectedAccounts: number | null;
   readonly maxDailyPublishes: number | null;
@@ -242,6 +290,7 @@ export interface WorkspaceEntitlementOverrides {
 }
 
 export interface WorkspaceEntitlementRecord {
+  readonly billing: WorkspaceBillingState;
   readonly limits: WorkspaceEntitlementLimits;
   readonly overrides: WorkspaceEntitlementOverrides;
   readonly planTier: WorkspacePlanTier;
@@ -274,6 +323,14 @@ export function entitlementPublishBlock(record: {
 
 export function defaultWorkspaceEntitlementRecord(): WorkspaceEntitlementRecord {
   return {
+    billing: {
+      cancelAtPeriodEnd: false,
+      currentPeriodEnd: null,
+      currentPeriodStart: null,
+      customerId: null,
+      lastEventAt: null,
+      subscriptionId: null,
+    },
     limits: CLOUD_FREE_ENTITLEMENT_LIMITS,
     overrides: { maxConnectedAccounts: null, maxDailyPublishes: null, maxStorageBytes: null },
     planTier: "free",

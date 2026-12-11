@@ -34,6 +34,11 @@ export interface ApiWorkerEnv extends Partial<Record<ProviderOriginSetting, stri
   INSTAGRAM_LIVE_ACCEPTED?: string;
   OBJECT_STORAGE_PROVIDER?: string;
   OPERATOR_HOSTNAME?: string;
+  POLAR_ACCESS_TOKEN?: string;
+  POLAR_API_BASE_URL?: string;
+  POLAR_PRODUCT_PRO_ID?: string;
+  POLAR_PRODUCT_TEAM_ID?: string;
+  POLAR_WEBHOOK_SECRET?: string;
   R2_ACCESS_KEY_ID?: string;
   R2_ACCOUNT_ID?: string;
   R2_BUCKET_NAME?: string;

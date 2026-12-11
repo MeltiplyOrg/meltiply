@@ -230,7 +230,7 @@ export interface PolarEntitlementSnapshot {
 function mappedPolarStatus(
   status: string,
   tier: PolarPlanTier,
-): { planTier: WorkspacePlanTier; subscriptionStatus: WorkspaceSubscriptionStatus } {
+): Pick<PolarEntitlementSnapshot, "planTier" | "subscriptionStatus"> {
   switch (status) {
     case "active":
       return { planTier: tier, subscriptionStatus: "active" };

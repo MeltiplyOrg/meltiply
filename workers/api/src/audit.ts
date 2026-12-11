@@ -10,6 +10,7 @@ import { Database } from "./bindings";
 interface AuditActor {
   displayName: string | null;
   email: string;
+  impersonatedBy: string | null;
   userId: string;
 }
 
@@ -31,15 +32,16 @@ export function recordWorkspaceAuditEffect(
   return client
     .query(
       `INSERT INTO workspace_audit_entries (
-         org_id, actor_user_id, actor_email, actor_display_name,
+         org_id, actor_user_id, actor_email, actor_display_name, impersonated_by,
          action, target_type, target_id, before_state, after_state, request_id
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11)`,
       [
         entry.orgId,
         entry.actor.userId,
         entry.actor.email,
         entry.actor.displayName,
+        entry.actor.impersonatedBy,
         entry.action,
         entry.targetType,
         entry.targetId,
@@ -58,11 +60,21 @@ interface InternalActorRow extends Record<string, unknown> {
 }
 
 export function auditActorFrom(row: InternalActorRow): AuditActor {
-  return { displayName: row.display_name, email: row.email, userId: row.id };
+  return {
+    displayName: row.display_name,
+    email: row.email,
+    impersonatedBy: null,
+    userId: row.id,
+  };
 }
 
 export function auditActorFromResolved(actor: ResolvedActor): AuditActor {
-  return { displayName: actor.displayName, email: actor.email, userId: actor.userId };
+  return {
+    displayName: actor.displayName,
+    email: actor.email,
+    impersonatedBy: actor.impersonatedBy ?? null,
+    userId: actor.userId,
+  };
 }
 
 export function recordWorkspaceAuditBestEffort(

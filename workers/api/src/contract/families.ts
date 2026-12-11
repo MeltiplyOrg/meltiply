@@ -4,6 +4,7 @@ import { brandProfileRoutes } from "./brand-profiles";
 import { calendarRoutes, distributionRoutes } from "./distributions";
 import { inboxRoutes } from "./inbox";
 import { installationRoutes } from "./installation";
+import { impersonationRoutes } from "./impersonation";
 import { onboardingRoutes } from "./onboarding";
 import { operatorManagementRoutes } from "./operator-management";
 import type { RouteFamily } from "./operation";
@@ -30,4 +31,5 @@ export const routeFamilies: readonly RouteFamily[] = [
   onboardingRoutes,
   reportingRoutes,
   operatorManagementRoutes,
+  impersonationRoutes,
 ];

@@ -3,6 +3,7 @@ import type { WorkspaceRole } from "@meltiply/domain";
 
 export interface ResolvedActor {
   authUserId: string;
+  impersonatedBy?: string;
   claims: SessionClaims;
   displayName: string | null;
   email: string;

@@ -39,6 +39,7 @@ function verifiedIdentity(identity: JwtIdentity) {
     authUserId,
     email,
     emailVerified: identity.emailVerified !== false,
+    impersonatedBy: identity.impersonatedBy ?? null,
     name: identity.name ?? null,
   };
 }
@@ -123,10 +124,15 @@ function resolveWorkspace(
     .pipe(Effect.map((result) => result.rows[0] ?? null));
 }
 
-function resolvedActor(user: InternalUserRow, workspace: WorkspaceRow): ResolvedActor {
+function resolvedActor(
+  user: InternalUserRow,
+  workspace: WorkspaceRow,
+  impersonatedBy?: string | null,
+): ResolvedActor {
   const role = user.installation_owner ? "admin" : normalizeWorkspaceRole(workspace.role);
   return {
     authUserId: user.auth_user_id,
+    ...(impersonatedBy ? { impersonatedBy } : {}),
     claims: {
       organizationId: workspace.id,
       organizationRole: role,
@@ -212,12 +218,16 @@ function existingMembershipActor(
           new CoreApiError(403, "account_suspended", "This account is suspended."),
         );
       }
-      return resolvedActor(current, {
-        id: current.workspace_id,
-        name: current.workspace_name,
-        slug: current.workspace_slug,
-        role: current.workspace_role,
-      });
+      return resolvedActor(
+        current,
+        {
+          id: current.workspace_id,
+          name: current.workspace_name,
+          slug: current.workspace_slug,
+          role: current.workspace_role,
+        },
+        verified.impersonatedBy,
+      );
     }
     return null;
   });
@@ -288,7 +298,11 @@ function resolveActorInTransaction(
           [workspace.id, user.id],
         );
       }
-      return resolvedActor({ ...user, installation_owner: isInstallationOwner }, workspace);
+      return resolvedActor(
+        { ...user, installation_owner: isInstallationOwner },
+        workspace,
+        verified.impersonatedBy,
+      );
     }),
   );
 }

@@ -172,6 +172,18 @@
     "state": "specified",
     "evidenceAndGate": "Operator management implementation (#309); hosted database and browser acceptance required."
   },
+  "impersonateOperatorUser": {
+    "state": "specified",
+    "evidenceAndGate": "Operator impersonation implementation (#312); hosted database and browser acceptance required."
+  },
+  "getImpersonationStatus": {
+    "state": "specified",
+    "evidenceAndGate": "Operator impersonation implementation (#312); hosted database and browser acceptance required."
+  },
+  "endImpersonation": {
+    "state": "specified",
+    "evidenceAndGate": "Operator impersonation implementation (#312); hosted database and browser acceptance required."
+  },
   "listWorkspaceMembers": {
       "state": "specified",
       "evidenceAndGate": "Multi-user Workspace implementation; hosted database and browser acceptance required."

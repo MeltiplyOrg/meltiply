@@ -5,17 +5,30 @@ import { nullableTimestamp, workspaceParams } from "./workspace-shared";
 
 const nonNegativeInt = z.int().min(0);
 
-export const WorkspaceEntitlementLimits = z.strictObject({
+const WorkspaceEntitlementLimits = z.strictObject({
   connected_accounts: nonNegativeInt,
   daily_publishes: nonNegativeInt,
   storage_bytes: nonNegativeInt,
 });
 
-export const WorkspaceEntitlementOverrides = z.strictObject({
+const WorkspaceEntitlementOverrides = z.strictObject({
   connected_accounts: nonNegativeInt.nullable(),
   daily_publishes: nonNegativeInt.nullable(),
   storage_bytes: nonNegativeInt.nullable(),
 });
+
+export const OperatorEntitlementState = z
+  .strictObject({
+    plan_tier: z.enum(["free", "trial", "pro", "team", "enterprise"]),
+    subscription_status: z.enum(["none", "trialing", "active", "past_due", "canceled", "paused"]),
+    status: z.enum(["active", "suspended"]),
+    publishing_frozen: z.boolean(),
+    suspended_at: nullableTimestamp,
+    suspension_reason: z.string().nullable(),
+    limits: WorkspaceEntitlementLimits,
+    overrides: WorkspaceEntitlementOverrides,
+  })
+  .meta({ id: "OperatorEntitlementState" });
 
 const WorkspaceEntitlementUsage = z.strictObject({
   connected_accounts: nonNegativeInt,

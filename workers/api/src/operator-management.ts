@@ -167,6 +167,7 @@ function mutateUser(action: "ban_user" | "unban_user") {
             );
           }
           const banned = action === "ban_user";
+          const banReason = user.ban_reason;
           yield* client.query(
             `UPDATE "user" SET banned = $2, "banReason" = $3, "banExpires" = NULL, "updatedAt" = now()
              WHERE id = $1`,
@@ -174,14 +175,15 @@ function mutateUser(action: "ban_user" | "unban_user") {
           );
           if (banned) {
             yield* client.query(
-              `UPDATE users SET suspended_at = COALESCE(suspended_at, now()), suspension_reason = $2, updated_at = now() WHERE id = $1`,
+              `UPDATE users SET suspended_at = COALESCE(suspended_at, now()), suspension_reason = COALESCE(suspension_reason, $2), updated_at = now() WHERE id = $1`,
               [user.id, reason],
             );
             yield* client.query(`DELETE FROM "session" WHERE "userId" = $1`, [user.auth_user_id]);
           } else {
             yield* client.query(
-              `UPDATE users SET suspended_at = NULL, suspension_reason = NULL, updated_at = now() WHERE id = $1`,
-              [user.id],
+              `UPDATE users SET suspended_at = NULL, suspension_reason = NULL, updated_at = now()
+               WHERE id = $1 AND suspension_reason = $2`,
+              [user.id, banReason],
             );
           }
           const value = { banned, user_id: user.id };

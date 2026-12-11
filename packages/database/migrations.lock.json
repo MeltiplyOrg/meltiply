@@ -39,5 +39,5 @@
   "038_drop_dormant_billing_columns.sql": "8395c5bbca0f9f2382bb83d0ad9b0a56c939a4a0c00c99c2bf0fd2ebc09737a8",
   "039_workspace_entitlements.sql": "1bd916d661ccaf9a5558ed2e0794b899f2041c8804bacbca4d182f09243c26e8",
   "040_unified_workspace_model.sql": "b00ab90bc637512a61056975e14694826120d18d6dbfec6451e764f2d59a0584",
-  "041_operator_management.sql": "14f00a37ce80f18168d4cb4850fa84163f063a3303dc911b858d1bc4a313996b"
+  "041_operator_management.sql": "a07d4363fdbf08e610d1f5d1b2f583f9c9b4d011e04cf464ab874f8380b2558d"
 }

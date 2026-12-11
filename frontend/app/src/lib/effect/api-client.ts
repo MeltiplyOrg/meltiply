@@ -59,11 +59,16 @@ type DirectOperationName =
   | "createBillingCheckout"
   | "createBillingCustomerPortal"
   | "createWorkspaceInvitation"
+  | "deleteCurrentAccount"
   | "deleteInstallationMember"
+  | "deleteWorkspace"
+  | "exportWorkspaceData"
+  | "getCurrentAccountDeletion"
   | "getInstallation"
   | "getOnboarding"
   | "getReportingFeedback"
   | "getReportingPolicy"
+  | "getWorkspaceDeletion"
   | "listMyWorkspaces"
   | "listWorkspaceAudit"
   | "listWorkspaceInvitations"
@@ -163,11 +168,16 @@ function directOperations(): DirectOperations {
     createBillingCheckout: (...args) => api.createBillingCheckout(...args),
     createBillingCustomerPortal: (...args) => api.createBillingCustomerPortal(...args),
     createWorkspaceInvitation: (...args) => api.createWorkspaceInvitation(...args),
+    deleteCurrentAccount: (...args) => api.deleteCurrentAccount(...args),
     deleteInstallationMember: (...args) => api.deleteInstallationMember(...args),
+    deleteWorkspace: (...args) => api.deleteWorkspace(...args),
+    exportWorkspaceData: (...args) => api.exportWorkspaceData(...args),
+    getCurrentAccountDeletion: (...args) => api.getCurrentAccountDeletion(...args),
     getInstallation: (...args) => api.getInstallation(...args),
     getOnboarding: (...args) => api.getOnboarding(...args),
     getReportingFeedback: (...args) => api.getReportingFeedback(...args),
     getReportingPolicy: (...args) => api.getReportingPolicy(...args),
+    getWorkspaceDeletion: (...args) => api.getWorkspaceDeletion(...args),
     listMyWorkspaces: (...args) => api.listMyWorkspaces(...args),
     listWorkspaceAudit: (...args) => api.listWorkspaceAudit(...args),
     listWorkspaceInvitations: (...args) => api.listWorkspaceInvitations(...args),

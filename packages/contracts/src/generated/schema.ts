@@ -2693,10 +2693,12 @@ export interface paths {
         /**
          * Permanently delete the current account
          * @description Starts permanent deletion of the caller's own account. confirmation
-         *     must be the literal DELETE. The caller's personal workspace (and any
-         *     workspace left with no members) is torn down like a workspace deletion
-         *     and removed; memberships in shared workspaces that keep other members
-         *     are simply removed. Sessions are revoked and the user record is
+         *     must be the literal DELETE. Every workspace that only the caller belongs
+         *     to is torn down like a workspace deletion and removed; memberships in
+         *     other workspaces are simply removed. The request is refused with 409
+         *     while the caller's personal workspace has other members, or while the
+         *     caller is the only admin of a workspace that has other members.
+         *     Sessions are revoked and the user record is
          *     deleted last, so signing in again with the old credentials fails. One
          *     active deletion job exists per account; retrying resumes a failed job.
          *     The installation owner cannot delete the account before transferring

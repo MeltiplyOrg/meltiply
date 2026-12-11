@@ -34,6 +34,7 @@ export interface DeletionJobRow extends Record<string, unknown> {
   polar_revoked_at: Date | string | null;
   requested_by_user_id: string;
   scope: "account" | "workspace";
+  stalled: boolean;
   status: "completed" | "failed" | "pending" | "running";
   updated_at: Date | string;
 }
@@ -41,7 +42,9 @@ export interface DeletionJobRow extends Record<string, unknown> {
 export const deletionJobColumns = `id, scope, org_id, requested_by_user_id, status, attempt_count,
   polar_revoked_at, oauth_revoked_at, media_purged_at, database_deleted_at,
   oauth_accounts_total, oauth_revoked_count, oauth_failed_count,
-  media_objects_total, media_deleted_count, last_error_code, created_at, updated_at`;
+  media_objects_total, media_deleted_count, last_error_code, created_at, updated_at,
+  (status = 'running' AND lease_expires_at < now())
+    OR (status = 'pending' AND updated_at < now() - interval '1 minute') AS stalled`;
 
 
 
@@ -120,11 +123,15 @@ function finalizeWorkspaceDeletion(
         [job.id, orgId],
       );
       if (orgSlug !== null && orgSlug === personalSlugFor(job.requested_by_user_id)) {
-        const remaining = yield* client.query<{ count: number }>(
-          "SELECT COUNT(*)::int AS count FROM org_members WHERE user_id = $1",
+        // The Installation Owner always stays: without one, the next person to
+        // sign in would take over the installation.
+        const orphaned = yield* client.query(
+          `SELECT 1 FROM users u
+           WHERE u.id = $1 AND NOT u.installation_owner
+             AND NOT EXISTS (SELECT 1 FROM org_members m WHERE m.user_id = u.id)`,
           [job.requested_by_user_id],
         );
-        if ((remaining.rows[0]?.count ?? 0) === 0) {
+        if (orphaned.rows.length > 0) {
           yield* deleteUserRows(client, job.requested_by_user_id);
           yield* client.query(
             `INSERT INTO deletion_receipts (scope, org_id, oauth_revoked_count, oauth_failed_count, media_deleted_count)
@@ -149,10 +156,62 @@ function finalizeWorkspaceDeletion(
   );
 }
 
-interface AccountOrgRow extends Record<string, unknown> {
+export interface AccountWorkspaceRow extends Record<string, unknown> {
   id: string;
   member_count: number;
+  name: string;
+  only_admin: boolean;
   slug: string;
+}
+
+export interface AccountDeletionBlocker {
+  readonly code: "personal_workspace_shared" | "sole_workspace_admin";
+  readonly message: string;
+}
+
+export function listAccountWorkspaces(
+  client: EffectTransactionClient,
+  userId: string,
+): Effect.Effect<readonly AccountWorkspaceRow[], DatabaseError> {
+  return client
+    .query<AccountWorkspaceRow>(
+      `SELECT o.id, o.name, o.slug,
+              (SELECT COUNT(*)::int FROM org_members m WHERE m.org_id = o.id) AS member_count,
+              om.role = 'admin' AND NOT EXISTS (
+                SELECT 1 FROM org_members m
+                WHERE m.org_id = o.id AND m.user_id <> $1 AND m.role = 'admin'
+              ) AS only_admin
+       FROM org_members om
+       JOIN organizations o ON o.id = om.org_id
+       WHERE om.user_id = $1
+       ORDER BY o.created_at ASC, o.id ASC`,
+      [userId],
+    )
+    .pipe(Effect.map((result) => result.rows));
+}
+
+// Deleting an account must not take other people's work with it, or leave them
+// in a Workspace that nobody can administer.
+export function accountDeletionBlocker(
+  workspaces: readonly AccountWorkspaceRow[],
+  userId: string,
+): AccountDeletionBlocker | null {
+  for (const workspace of workspaces) {
+    if (workspace.member_count <= 1) continue;
+    if (workspace.slug === personalSlugFor(userId)) {
+      return {
+        code: "personal_workspace_shared",
+        message: `Other people are in your personal workspace "${workspace.name}". Remove them or delete that workspace first.`,
+      };
+    }
+    if (workspace.only_admin) {
+      return {
+        code: "sole_workspace_admin",
+        message: `You are the only admin of "${workspace.name}". Make someone else an admin or delete that workspace first.`,
+      };
+    }
+  }
+  return null;
 }
 
 function executeAccountDeletion(
@@ -166,20 +225,13 @@ function executeAccountDeletion(
 > {
   return Effect.gen(function* () {
     const userId = job.requested_by_user_id;
-    const orgs = yield* withSystemTransactionEffect((client) =>
-      client.query<AccountOrgRow>(
-        `SELECT o.id, o.slug,
-                (SELECT COUNT(*)::int FROM org_members m WHERE m.org_id = o.id) AS member_count
-         FROM org_members om
-         JOIN organizations o ON o.id = om.org_id
-         WHERE om.user_id = $1
-         ORDER BY o.created_at ASC, o.id ASC`,
-        [userId],
-      ),
+    const workspaces = yield* withSystemTransactionEffect((client) =>
+      listAccountWorkspaces(client, userId),
     );
-    for (const org of orgs.rows) {
-      const deleteOrg = org.slug === personalSlugFor(userId) || org.member_count <= 1;
-      if (deleteOrg) {
+    const blocker = accountDeletionBlocker(workspaces, userId);
+    if (blocker) return yield* Effect.fail(new DeletionStepFailure(blocker.code));
+    for (const org of workspaces) {
+      if (org.member_count <= 1) {
         yield* teardownWorkspaceExternals(job.id, org.id, env, dependencies, job.attempt_count);
         yield* withSystemTransactionEffect((client) =>
           client.query("DELETE FROM organizations WHERE id = $1", [org.id]),

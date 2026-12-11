@@ -276,10 +276,12 @@ export const deleteCurrentAccount = defineMutation({
   summary: "Permanently delete the current account",
   description:
     "Starts permanent deletion of the caller's own account. confirmation\n" +
-    "must be the literal DELETE. The caller's personal workspace (and any\n" +
-    "workspace left with no members) is torn down like a workspace deletion\n" +
-    "and removed; memberships in shared workspaces that keep other members\n" +
-    "are simply removed. Sessions are revoked and the user record is\n" +
+    "must be the literal DELETE. Every workspace that only the caller belongs\n" +
+    "to is torn down like a workspace deletion and removed; memberships in\n" +
+    "other workspaces are simply removed. The request is refused with 409\n" +
+    "while the caller's personal workspace has other members, or while the\n" +
+    "caller is the only admin of a workspace that has other members.\n" +
+    "Sessions are revoked and the user record is\n" +
     "deleted last, so signing in again with the old credentials fails. One\n" +
     "active deletion job exists per account; retrying resumes a failed job.\n" +
     "The installation owner cannot delete the account before transferring\n" +

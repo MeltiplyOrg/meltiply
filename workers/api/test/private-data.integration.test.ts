@@ -102,6 +102,7 @@ interface PolarCall {
 }
 const polarCalls: PolarCall[] = [];
 let polarShouldFail = false;
+let polarRefusal: string | undefined;
 async function fakePolarFetch(
   input: Parameters<typeof fetch>[0],
   init?: Parameters<typeof fetch>[1],
@@ -110,6 +111,7 @@ async function fakePolarFetch(
   polarCalls.push({ method: init?.method ?? "GET", url });
   if (url.includes("/v1/subscriptions/")) {
     if (polarShouldFail) return new Response("boom", { status: 500 });
+    if (polarRefusal) return Response.json({ error: polarRefusal }, { status: 403 });
     return new Response(JSON.stringify({ id: "sub_test", status: "canceled" }), {
       headers: { "Content-Type": "application/json" },
       status: 200,
@@ -415,6 +417,7 @@ async function resetFakes(): Promise<void> {
   duringRevoke = undefined;
   storageShouldFail = false;
   polarShouldFail = false;
+  polarRefusal = undefined;
 }
 
 describe("workspace data export and deletion with PostgreSQL", () => {
@@ -563,6 +566,28 @@ describe("workspace data export and deletion with PostgreSQL", () => {
     const finished = await pollJob(`/api/v1/workspaces/${workspace.id}/deletion`, cloudEnv);
     expect(deletionJobBodySchema.parse(finished.body).status).toBe("completed");
     expect(revokedTokens).toContain("threads-access-token-plain");
+  });
+
+  it("treats an already revoked subscription as cancelled, but not other refusals", async () => {
+    await resetFakes();
+    const owner = await seedUser();
+    const refused = await seedWorkspace(owner, {});
+    currentActor = actorFor(owner, refused);
+    polarRefusal = "NotPermitted";
+    await api(`/api/v1/workspaces/${refused.id}/deletion`, cloudEnv, {
+      body: { confirmation: refused.slug },
+      method: "POST",
+    });
+    const failed = await pollJob(`/api/v1/workspaces/${refused.id}/deletion`, cloudEnv);
+    expect(deletionJobBodySchema.parse(failed.body).last_error_code).toBe("polar_revoke_failed");
+
+    polarRefusal = "AlreadyCanceledSubscription";
+    await api(`/api/v1/workspaces/${refused.id}/deletion`, cloudEnv, {
+      body: { confirmation: refused.slug },
+      method: "POST",
+    });
+    const finished = await pollJob(`/api/v1/workspaces/${refused.id}/deletion`, cloudEnv);
+    expect(deletionJobBodySchema.parse(finished.body).status).toBe("completed");
   });
 
   it("skips Polar in selfhost mode", async () => {

@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import type { Database } from "./bindings";
 import { withSystemTransactionEffect } from "./database";
 import { deploymentSettings, type ApiWorkerEnv } from "./env";
-import { polarSettings, PolarUpstreamError, revokePolarSubscription } from "./polar";
+import { polarSettings, revokePolarSubscription } from "./polar";
 import { tokenCipherFor } from "./token-credentials";
 
 export class DeletionStepFailure extends Error {
@@ -74,18 +74,10 @@ function revokePolarForOrg(
     if (!settings.accessToken) {
       return yield* Effect.fail(new DeletionStepFailure("polar_not_configured"));
     }
-    const outcome = yield* Effect.result(
-      Effect.tryPromise({
-        catch: (cause: unknown) =>
-          cause instanceof PolarUpstreamError
-            ? cause
-            : new PolarUpstreamError(null, "Polar request failed."),
-        try: () => revokePolarSubscription(settings, subscription, polarFetch),
-      }),
-    );
-    if (outcome._tag === "Failure" && outcome.failure.status !== 404) {
-      return yield* Effect.fail(new DeletionStepFailure("polar_revoke_failed"));
-    }
+    yield* Effect.tryPromise({
+      catch: () => new DeletionStepFailure("polar_revoke_failed"),
+      try: () => revokePolarSubscription(settings, subscription, polarFetch),
+    });
     yield* markDone;
   });
 }

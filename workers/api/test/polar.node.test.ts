@@ -220,7 +220,7 @@ describe("Polar subscription entitlement mapping", () => {
     });
   });
 
-  it("resolves the plan from subscription metadata before product ids", () => {
+  it("falls back to subscription metadata when the product is not configured", () => {
     const { snapshot } = snapshotOf({
       metadata: { meltiply_plan_tier: "team", workspace_id: workspaceId },
       product_id: "prod_unconfigured",
@@ -228,9 +228,24 @@ describe("Polar subscription entitlement mapping", () => {
     expect(snapshot).toMatchObject({ planTier: "team" });
   });
 
+  it("prefers the charged product id over stale subscription metadata after a plan switch", () => {
+    const { snapshot } = snapshotOf({
+      metadata: { meltiply_plan_tier: "team", workspace_id: workspaceId },
+      product_id: "prod_pro_1",
+    });
+    expect(snapshot).toMatchObject({ planTier: "pro" });
+  });
+
   it("returns no snapshot for an unconfigured product without metadata", () => {
     expect(snapshotOf({ metadata: {}, product_id: "prod_unconfigured" }).snapshot).toBeNull();
-    expect(snapshotOf({ status: "some_future_status" }).snapshot).toBeNull();
+  });
+
+  it("fails closed to free limits for an unknown subscription status", () => {
+    expect(snapshotOf({ status: "some_future_status" }).snapshot).toMatchObject({
+      limits: { maxConnectedAccounts: 2, maxDailyPublishes: 10 },
+      planTier: "free",
+      subscriptionStatus: "none",
+    });
   });
 
   it("resolves the workspace from metadata, falling back to the customer external id", () => {

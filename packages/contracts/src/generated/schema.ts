@@ -2177,8 +2177,9 @@ export interface paths {
          * @description Returns the workspace plan tier, subscription status, effective limits
          *     (a manual override wins over the base limit), live usage for connected
          *     accounts, today's publishes and R2 storage, and moderation state.
-         *     Any workspace member may read it. In selfhost mode the limits are
-         *     informational only and never block operations.
+         *     Any workspace member may read it; Polar customer and subscription ids
+         *     are included only for workspace admins. In selfhost mode the limits
+         *     are informational only and never block operations.
          */
         get: operations["getWorkspaceEntitlements"];
         put?: never;

@@ -1,31 +1,42 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "../..");
 const read = (path) => readFile(resolve(root, path), "utf8");
-const lock = JSON.parse(await read("scripts/selfhost/package-lock.json"));
 
-test("the self-host image installs only the pre-releases ADR 0003 excepts", () => {
-  const preReleases = Object.entries(lock.packages)
-    .filter(([path, entry]) => path && !entry.dev && entry.version?.includes("-"))
-    .map(([path]) => path.split("node_modules/").at(-1));
-  assert.deepEqual(
-    preReleases,
-    ["miniflare", "youch"],
-    "Change the exception and this list together",
+test("the self-host runtime resolves through the main Bun workspace with one lock", async () => {
+  const rootManifest = JSON.parse(await read("package.json"));
+  assert.ok(
+    rootManifest.workspaces.includes("scripts/selfhost"),
+    "scripts/selfhost must be a Bun workspace member",
   );
+  assert.equal(
+    existsSync(resolve(root, "scripts/selfhost/package-lock.json")),
+    false,
+    "the self-host runtime must not carry an independently edited lockfile",
+  );
+  const manifest = JSON.parse(await read("scripts/selfhost/package.json"));
+  for (const [name, version] of Object.entries(manifest.dependencies)) {
+    assert.equal(version, "catalog:", `${name} must resolve from the root catalog`);
+  }
+  assert.equal(manifest.devDependencies.effect, rootManifest.devDependencies.effect);
+  const dockerfile = await read("scripts/selfhost/Dockerfile");
+  assert.match(dockerfile, /find node_modules\/@img -maxdepth 1 -name "\*musl\*"/);
+  assert.match(dockerfile, /find node_modules -type d -name "@types" -prune/);
 });
 
 test("the pinned workerd supports the self-hosted compatibility date", async () => {
   const { meltiplyWorkerCompatibility } = await import("../../infra/alchemy/worker-defaults.ts");
-  const { version } = lock.packages["node_modules/workerd"];
+  const rootManifest = JSON.parse(await read("package.json"));
+  const version = rootManifest.overrides["@alchemy.run/cloudflare-runtime"].workerd;
   const [, year, month, day] = version.match(/^\d+\.(\d{4})(\d{2})(\d{2})\./);
   const date = meltiplyWorkerCompatibility.date;
   assert.ok(
     date <= `${year}-${month}-${day}`,
-    `self-hosted workers need ${date}; upgrade miniflare in scripts/selfhost/package.json`,
+    `self-hosted workers need ${date}; upgrade the miniflare catalog entry in package.json`,
   );
 });
 

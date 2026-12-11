@@ -140,15 +140,6 @@ export function catalogDrift(root = repositoryRoot) {
       }),
     );
   }
-  const selfhostPath = join("scripts", "selfhost", "package.json");
-  violations.push(
-    ...manifestViolations({
-      entries,
-      manifest: readManifest(join(root, selfhostPath)),
-      path: selfhostPath,
-      useCatalogReferences: false,
-    }),
-  );
   return violations.sort((left, right) => left.localeCompare(right));
 }
 

@@ -66,8 +66,8 @@ function validateDependabotAutomation(config) {
   const npmBlocks = blocks.filter((block) => ecosystemValue(block) === "npm");
   assert.deepEqual(
     npmBlocks.map((block) => directoryValue(block)),
-    ['"/scripts/selfhost"'],
-    "npm updates must target only the self-host runtime lockfile",
+    [],
+    "no npm ecosystem remains; the self-host runtime resolves through the Bun workspace",
   );
 
   const actions = blocks.find((block) => ecosystemValue(block) === "github-actions");
@@ -105,7 +105,7 @@ function validateRenovateSecurityAutomation(config) {
   );
   assert.deepEqual(
     config.enabledManagers,
-    ["bun", "npm", "github-actions", "docker-compose"],
+    ["bun", "github-actions", "docker-compose"],
     "Renovate security coverage must match Dependabot's routine ecosystems",
   );
   assert.equal(config.osvVulnerabilityAlerts, true, "Renovate must use OSV vulnerability data");
@@ -131,7 +131,7 @@ function validateRenovateSecurityAutomation(config) {
   );
 }
 
-test("dependency automation uses native Bun and scoped npm update ownership", () => {
+test("dependency automation uses native Bun for every JavaScript package", () => {
   validateDependabotAutomation(config);
 });
 

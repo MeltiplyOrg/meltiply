@@ -5,7 +5,8 @@
   "workspaces": [
     "frontend/*",
     "packages/*",
-    "workers/*"
+    "workers/*",
+    "scripts/selfhost"
   ],
   "type": "module",
   "scripts": {
@@ -220,7 +221,9 @@
     "better-auth": "1.7.29",
     "jose": "6.2.19",
     "kysely": "0.29.5",
-    "fast-check": "^4.11.0"
+    "fast-check": "^4.11.0",
+    "miniflare": "5.20261129.0-beta",
+    "nodemailer": "10.6.1"
   },
   "catalogs": {
     "typescript5": {

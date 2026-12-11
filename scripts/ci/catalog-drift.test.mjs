@@ -54,25 +54,25 @@ describe("catalog drift", () => {
     );
   });
 
-  it("rejects a self-host range and accepts the exact catalog version", () => {
+  it("rejects a self-host range and accepts the catalog reference", () => {
     const drifted = manifestViolations({
       entries,
       manifest: { dependencies: { pg: "^8.22.0" } },
       path: "scripts/selfhost/package.json",
-      useCatalogReferences: false,
+      useCatalogReferences: true,
     });
     assert.equal(drifted.length, 1);
     assert.match(
       drifted[0],
-      /scripts\/selfhost\/package\.json: dependencies\.pg declares "\^8\.22\.0"; use 8\.22\.0 from catalog\.pg/,
+      /scripts\/selfhost\/package\.json: dependencies\.pg declares "\^8\.22\.0"; use catalog: from catalog\.pg \(8\.22\.0\)/,
     );
 
     assert.deepEqual(
       manifestViolations({
         entries,
-        manifest: { dependencies: { pg: "8.22.0" } },
+        manifest: { dependencies: { pg: "catalog:" } },
         path: "scripts/selfhost/package.json",
-        useCatalogReferences: false,
+        useCatalogReferences: true,
       }),
       [],
     );
@@ -138,7 +138,7 @@ describe("catalog drift", () => {
     await mkdir(join(root, "scripts/selfhost"), { recursive: true });
     const rootManifest = {
       name: "fixture",
-      workspaces: ["packages/*"],
+      workspaces: ["packages/*", "scripts/selfhost"],
       catalog: { zod: "4.6.7" },
     };
     const write = async (path, value) => {
@@ -163,7 +163,7 @@ describe("catalog drift", () => {
       dependencies: { zod: "catalog:" },
     });
     await write("scripts/selfhost/package.json", {
-      dependencies: { zod: "4.6.7" },
+      dependencies: { zod: "catalog:" },
     });
     assert.deepEqual(catalogDrift(root), []);
   });

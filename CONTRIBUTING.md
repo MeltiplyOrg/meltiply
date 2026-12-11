@@ -23,10 +23,10 @@ development-tool restrictions and binary/native redistribution obligations.
 Dependabot owns routine version-update PRs. The root Bun workspace intentionally uses
 the native `bun` ecosystem in [`.github/dependabot.yml`](.github/dependabot.yml), so
 a manifest update and its regenerated `bun.lock` arrive in the same commit. The
-self-host runtime uses the `npm` ecosystem at `scripts/selfhost`, so its
-`package-lock.json` is regenerated in the same PR. Routine minor and patch updates
-are grouped per ecosystem each Monday at 06:00 UTC; major updates remain one package
-per PR. Version updates wait three days after publication.
+self-host runtime at `scripts/selfhost` is a member of that workspace and resolves
+through the same `bun.lock`, so its updates land in the same PRs. Routine minor and
+patch updates are grouped per ecosystem each Monday at 06:00 UTC; major updates
+remain one package per PR. Version updates wait three days after publication.
 
 Renovate owns security-update PRs through [`.github/renovate.json`](.github/renovate.json)
 because Dependabot does not support security updates for the Bun ecosystem. Renovate
@@ -52,16 +52,10 @@ migrations, and fixtures. Run `make setup` alone only when the host tools are al
 present. Keep credentials out of commits; configure overrides in that root `.env`
 using [`.env.example`](.env.example).
 
-The self-host runtime is a separate npm package, outside the Bun workspaces.
-Before repository-wide linting or running its local smoke scripts, install its
-locked development dependencies as well:
-
-```bash
-npm ci --prefix scripts/selfhost --include=dev
-```
-
-This supplies Miniflare and PostgreSQL types at their owning package boundary;
-do not rely on transitive dependencies from other workspaces.
+The self-host runtime at `scripts/selfhost` is a member of the Bun workspace, so
+the usual `bun install --frozen-lockfile` supplies its dependencies, including
+Miniflare and PostgreSQL types at their owning package boundary; do not rely on
+transitive dependencies from other workspaces.
 
 `make dev` starts the database, Workers, app, and public site on loopback. Public
 tunnels require `MELTIPLY_DEV_TUNNEL=1 make dev`; callback and webhook URLs must match

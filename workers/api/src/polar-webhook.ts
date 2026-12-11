@@ -208,11 +208,11 @@ function resolvePolarPlanTier(
   settings: PolarSettings,
   input: PolarMetadataTierInput,
 ): PolarPlanTier | null {
-  const fromSubscriptionMetadata = planTierFromMetadataValue(input.metadata?.meltiply_plan_tier);
-  if (fromSubscriptionMetadata) return fromSubscriptionMetadata;
   if (settings.productProId && input.productId === settings.productProId) return "pro";
   if (settings.productTeamId && input.productId === settings.productTeamId) return "team";
-  return planTierFromMetadataValue(input.productMetadata?.meltiply_plan_tier);
+  const fromProductMetadata = planTierFromMetadataValue(input.productMetadata?.meltiply_plan_tier);
+  if (fromProductMetadata) return fromProductMetadata;
+  return planTierFromMetadataValue(input.metadata?.meltiply_plan_tier);
 }
 
 export interface PolarEntitlementSnapshot {
@@ -230,7 +230,7 @@ export interface PolarEntitlementSnapshot {
 function mappedPolarStatus(
   status: string,
   tier: PolarPlanTier,
-): { planTier: WorkspacePlanTier; subscriptionStatus: WorkspaceSubscriptionStatus } | null {
+): { planTier: WorkspacePlanTier; subscriptionStatus: WorkspaceSubscriptionStatus } {
   switch (status) {
     case "active":
       return { planTier: tier, subscriptionStatus: "active" };
@@ -245,11 +245,9 @@ function mappedPolarStatus(
       return { planTier: "free", subscriptionStatus: "canceled" };
     case "unpaid":
       return { planTier: "free", subscriptionStatus: "past_due" };
-    case "incomplete":
-    case "incomplete_expired":
-      return { planTier: "free", subscriptionStatus: "none" };
+    // incomplete, incomplete_expired, and any status we do not know: no paid access.
     default:
-      return null;
+      return { planTier: "free", subscriptionStatus: "none" };
   }
 }
 
@@ -265,7 +263,6 @@ export function entitlementSnapshotFromSubscription(
   });
   if (!tier) return null;
   const mapped = mappedPolarStatus(subscription.status, tier);
-  if (!mapped) return null;
   return {
     cancelAtPeriodEnd: subscription.cancel_at_period_end,
     currentPeriodEnd: subscription.current_period_end,

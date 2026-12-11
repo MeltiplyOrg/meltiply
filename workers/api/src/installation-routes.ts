@@ -234,14 +234,15 @@ export function registerInstallationRoutes(app: Hono<ApiWorkerEnvironment>): voi
           const usage = yield* loadEntitlementUsageEffect(client, workspaceId);
           const limits = effectiveEntitlementLimits(record);
           const settings = deploymentSettings(c.env);
+          const showBillingIds = actor.role === "admin" || actor.isInstallationOwner;
           return {
             billing: {
               cancel_at_period_end: record.billing.cancelAtPeriodEnd,
               configured: settings.mode === "cloud" && polarBillingConfigured(polarSettings(c.env)),
               current_period_end: isoDateTimeOrNull(record.billing.currentPeriodEnd),
               current_period_start: isoDateTimeOrNull(record.billing.currentPeriodStart),
-              polar_customer_id: record.billing.customerId,
-              polar_subscription_id: record.billing.subscriptionId,
+              polar_customer_id: showBillingIds ? record.billing.customerId : null,
+              polar_subscription_id: showBillingIds ? record.billing.subscriptionId : null,
             },
             deployment_mode: settings.mode,
             limits: {

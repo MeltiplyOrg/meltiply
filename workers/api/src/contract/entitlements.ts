@@ -64,8 +64,9 @@ export const getWorkspaceEntitlements = defineQuery({
     "Returns the workspace plan tier, subscription status, effective limits\n" +
     "(a manual override wins over the base limit), live usage for connected\n" +
     "accounts, today's publishes and R2 storage, and moderation state.\n" +
-    "Any workspace member may read it. In selfhost mode the limits are\n" +
-    "informational only and never block operations.\n",
+    "Any workspace member may read it; Polar customer and subscription ids\n" +
+    "are included only for workspace admins. In selfhost mode the limits\n" +
+    "are informational only and never block operations.\n",
   params: workspaceParams,
   query: noInput,
   status: 200,

@@ -73,6 +73,7 @@ const identity: JwtIdentity = {
   subject: "auth_user_local_alpha",
 };
 
+let viewerMode = false;
 const app: Hono<ApiWorkerEnvironment> = createApiApp({
   assetService,
   coreService,
@@ -82,14 +83,14 @@ const app: Hono<ApiWorkerEnvironment> = createApiApp({
     authUserId: "auth_user_local_alpha",
     claims: {
       organizationId,
-      organizationRole: "admin",
+      organizationRole: viewerMode ? "viewer" : "admin",
       subject: "auth_user_local_alpha",
       userId: seededUserId,
     },
     displayName: "Alpha Creator",
     email: "alpha@meltiply.local",
     isInstallationOwner: false,
-    role: "admin",
+    role: viewerMode ? "viewer" : "admin",
     userId: seededUserId,
     workspace: { id: organizationId, name: "Billing Studio", slug: "billing-studio" },
   }),
@@ -363,6 +364,18 @@ describeIntegration("Polar billing with PostgreSQL", () => {
       limits: { daily_publishes: 7 },
       plan_tier: "pro",
     });
+
+    viewerMode = true;
+    try {
+      const memberRead = await api(`/api/v1/workspaces/${organizationId}/entitlements`, cloudEnv);
+      expect(memberRead.status).toBe(200);
+      expect(memberRead.body).toMatchObject({
+        billing: { polar_customer_id: null, polar_subscription_id: null },
+        plan_tier: "pro",
+      });
+    } finally {
+      viewerMode = false;
+    }
   });
 
   it("replays duplicate deliveries idempotently and rejects bad signatures", async () => {

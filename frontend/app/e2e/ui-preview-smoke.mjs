@@ -288,6 +288,10 @@ try {
       await expect(page.getByRole("heading", { name: /^Connect / }).first()).toBeVisible();
     else if (route === "/invitations/accept")
       await expect(page.getByRole("heading", { name: /^Join / }).first()).toBeVisible();
+    else if (route.startsWith("/operator"))
+      await expect(
+        page.getByRole("heading", { name: "Operator Console", exact: true }),
+      ).toHaveCount(0);
     else await expect(page.getByRole("main").first()).toBeVisible();
     for (const dark of [false, true])
       for (const width of [1280, 390]) {

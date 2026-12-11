@@ -117,6 +117,53 @@ test("aborts with placeholder drift instead of returning a partial catalog", asy
   );
 });
 
+test("generates ICU pilot translations with nested placeholders intact", async () => {
+  const provider = scriptedProvider([
+    ["{count, plural, one {# seleccionado} other {# seleccionados}}"],
+  ]);
+
+  const { result, stats } = await generateNamespace({
+    source: {
+      "bulk.selected": "{count, plural, one {# selected} other {# selected}}",
+    },
+    provider,
+    to: "es",
+  });
+
+  assert.deepEqual(result, {
+    "bulk.selected": "{count, plural, one {# seleccionado} other {# seleccionados}}",
+  });
+  assert.deepEqual(stats, { translated: 1, reused: 0, skipped: 0, failed: 0 });
+});
+
+test("aborts ICU generation when a nested placeholder is dropped", async () => {
+  const provider = scriptedProvider([
+    ["{outcome, select, partial {Deleted of posts} other {Deleted posts}}"],
+  ]);
+
+  await assert.rejects(
+    generateNamespace({
+      source: {
+        "posts.bulkDelete.result":
+          "{outcome, select, partial {Deleted {succeeded} of {total, plural, one {# post} other {# posts}}} other {Deleted {count, plural, one {# post} other {# posts}}}}",
+      },
+      provider,
+      to: "es",
+    }),
+    (error) => {
+      assert.ok(error instanceof PlaceholderDriftError);
+      assert.deepEqual(error.drift, [
+        {
+          key: "posts.bulkDelete.result",
+          missing: ["{count}", "{succeeded}", "{total}"],
+          added: [],
+        },
+      ]);
+      return true;
+    },
+  );
+});
+
 test("retries transient provider failures with backoff", async () => {
   const rateLimited = Object.assign(new Error("rate limited"), { status: 429 });
   const overloaded = Object.assign(new Error("overloaded"), { status: 503 });

@@ -18,6 +18,12 @@ import {
 } from "@/lib/queries";
 import { RollingCount } from "@meltiply/ui/rolling-count";
 import { Trans, useI18n } from "@/lib/i18n";
+import {
+  postsBulkDeleteConfirmMessage,
+  postsBulkDeleteRemainingMessage,
+  postsBulkDeleteResultMessage,
+  usePilotT,
+} from "@/lib/lingui-pilot";
 import { useSearchParams } from "@/lib/navigation";
 import { toast } from "@meltiply/ui/toast";
 import { Alert } from "@meltiply/ui/alert";
@@ -109,6 +115,7 @@ export function PostsView({
   } = useWorkspace();
   const scope = useSessionScope();
   const { t } = useI18n();
+  const pt = usePilotT();
   const publishingTimeZone = usePublishingTimeZone();
   const searchParams = useSearchParams();
 
@@ -489,7 +496,12 @@ export function PostsView({
     }
     if (failed === 0) {
       toast(
-        succeeded === 1 ? t("Post deleted") : t("Deleted {count} posts", { count: succeeded }),
+        pt("posts.bulkDelete.result", postsBulkDeleteResultMessage, {
+          outcome: succeeded === 1 ? "single" : "other",
+          succeeded,
+          total: targets.length,
+          count: succeeded,
+        }),
         {
           description: t("The posts were removed and their pending channels stopped."),
           variant: "success",
@@ -501,12 +513,22 @@ export function PostsView({
         variant: "error",
       });
     } else {
-      toast(t("Deleted {succeeded} of {total} posts", { succeeded, total: targets.length }), {
-        description: t("{failed} could not be deleted and remain selected.", { failed }),
-        variant: "error",
-      });
+      toast(
+        pt("posts.bulkDelete.result", postsBulkDeleteResultMessage, {
+          outcome: "partial",
+          succeeded,
+          total: targets.length,
+          count: succeeded,
+        }),
+        {
+          description: pt("posts.bulkDelete.remaining", postsBulkDeleteRemainingMessage, {
+            failed,
+          }),
+          variant: "error",
+        },
+      );
     }
-  }, [bulkDeleteTargets, bulkDeleteBusy, deletePostsBatch, t]);
+  }, [bulkDeleteTargets, bulkDeleteBusy, deletePostsBatch, pt, t]);
 
   const handleEditPost = useCallback(
     (postId: string) => {
@@ -982,7 +1004,9 @@ export function PostsView({
         <CenterAlertDialogContent>
           <CenterAlertDialogHeader>
             <CenterAlertDialogTitle>
-              {t("Delete {count} posts?", { count: shownBulkDeleteTargets?.length ?? 0 })}
+              {pt("posts.bulkDelete.confirm", postsBulkDeleteConfirmMessage, {
+                count: shownBulkDeleteTargets?.length ?? 0,
+              })}
             </CenterAlertDialogTitle>
             <CenterAlertDialogDescription>
               {t(

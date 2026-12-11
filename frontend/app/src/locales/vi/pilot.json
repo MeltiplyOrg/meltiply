@@ -1,0 +1,9 @@
+{
+  "bulk.selected": "{count, plural, other {<count>#</count> đã chọn}}",
+  "posts.bulkDelete.confirm": "{count, plural, other {Xóa # bài viết?}}",
+  "posts.bulkDelete.result": "{outcome, select, single {Bài viết đã xóa} partial {Đã xóa {succeeded} trong số {total, plural, other {#}} bài viết} other {Đã xóa {count, plural, other {#}} bài viết}}",
+  "posts.bulkDelete.remaining": "{failed, plural, other {# bài viết không thể xóa và vẫn được chọn.}}",
+  "channels.bulkDisconnect.confirm": "{count, plural, other {Ngắt kết nối # kênh?}}",
+  "channels.bulkDisconnect.result": "{outcome, select, single {Kênh đã ngắt kết nối} partial {{succeeded} trong số {total, plural, other {#}} kênh đã ngắt kết nối} other {{count, plural, other {#}} kênh đã ngắt kết nối}}",
+  "channels.bulkDisconnect.remaining": "{failed, plural, other {# kênh không thể ngắt kết nối và vẫn được chọn.}}"
+}

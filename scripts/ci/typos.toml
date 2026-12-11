@@ -45,6 +45,12 @@ extend-glob = ["calendar-date-detail-dialog.test.tsx"]
 [type.calendar-date-detail-dialog-test.extend-words]
 Oktober = "Oktober"
 
+[type.lingui-pilot-test]
+extend-glob = ["lingui-pilot.test.tsx"]
+
+[type.lingui-pilot-test.extend-words]
+sur = "sur"
+
 [type.python-license]
 extend-glob = ["python-argparse.txt"]
 

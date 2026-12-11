@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 const temporaryRoots = [];
 
-function fixture({ en, es, glossary }) {
+function fixture({ en, es, glossary, namespace = "ui.json" }) {
   const root = mkdtempSync(join(tmpdir(), "meltiply-i18n-check-"));
   temporaryRoots.push(root);
   const files = {
@@ -22,8 +22,8 @@ function fixture({ en, es, glossary }) {
         intentionallyIdentical: [],
       },
     ),
-    "en/ui.json": JSON.stringify(en),
-    "es/ui.json": JSON.stringify(es),
+    [`en/${namespace}`]: JSON.stringify(en),
+    [`es/${namespace}`]: JSON.stringify(es),
   };
   for (const [path, content] of Object.entries(files)) {
     const destination = join(root, path);
@@ -127,6 +127,46 @@ test("allows intentionally identical values declared in the glossary", () => {
   const result = runCheck(root);
 
   assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test("passes on ICU plural and select pilot catalogs", () => {
+  const root = fixture({
+    namespace: "pilot.json",
+    en: {
+      "bulk.selected": "{count, plural, one {# selected} other {# selected}}",
+      "posts.result":
+        "{outcome, select, single {Post deleted} partial {Deleted {succeeded} of {total, plural, one {# post} other {# posts}}} other {Deleted {count, plural, one {# post} other {# posts}}}}",
+    },
+    es: {
+      "bulk.selected": "{count, plural, one {# seleccionado} other {# seleccionados}}",
+      "posts.result":
+        "{outcome, select, single {Publicación eliminada} partial {Se eliminaron {succeeded} de {total, plural, one {# publicación} other {# publicaciones}}} other {Se eliminaron {count, plural, one {# publicación} other {# publicaciones}}}}",
+    },
+  });
+
+  const result = runCheck(root);
+
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /coverage 100\.0%/u);
+});
+
+test("fails when an ICU translation drops a nested placeholder", () => {
+  const root = fixture({
+    namespace: "pilot.json",
+    en: {
+      "posts.result":
+        "{outcome, select, partial {Deleted {succeeded} of {total, plural, one {# post} other {# posts}}} other {Deleted {count, plural, one {# post} other {# posts}}}}",
+    },
+    es: {
+      "posts.result":
+        "{outcome, select, partial {Se eliminaron de {total, plural, one {# publicación} other {# publicaciones}}} other {Se eliminaron {count, plural, one {# publicación} other {# publicaciones}}}}",
+    },
+  });
+
+  const result = runCheck(root);
+
+  assert.equal(result.status, 1);
+  assert.match(result.stdout + result.stderr, /placeholder|\{succeeded\}/u);
 });
 
 test("rejects a glossary term the ignore-key list cannot represent", () => {

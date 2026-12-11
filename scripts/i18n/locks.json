@@ -505,25 +505,9 @@
       "sourceHash": "e135772cf5c865cc",
       "translationHash": "278ced31ae08950b"
     },
-    "de::ui::Disconnect {count} channels?": {
-      "sourceHash": "51d3604533b8ef29",
-      "translationHash": "8c029ef996b5647a"
-    },
     "de::ui::Scheduled and queued posts for these channels will stop publishing. You can reconnect them at any time.": {
       "sourceHash": "7e3f94b49612be58",
       "translationHash": "d8ad272bf2354245"
-    },
-    "de::ui::{count} channels disconnected": {
-      "sourceHash": "c1feba258017eb58",
-      "translationHash": "ab9b6aeec8f49823"
-    },
-    "de::ui::{succeeded} of {total} channels disconnected": {
-      "sourceHash": "bd9c011edd6e46a4",
-      "translationHash": "c6e97668877ac29f"
-    },
-    "de::ui::{failed} could not be disconnected and remain selected.": {
-      "sourceHash": "7835cd7dd2573873",
-      "translationHash": "5ee908ac116196c3"
     },
     "de::ui::Select post": {
       "sourceHash": "933292688508afac",
@@ -541,10 +525,6 @@
       "sourceHash": "a2fba9ee96138e22",
       "translationHash": "3e63b275c5af2d7f"
     },
-    "de::ui::Delete {count} posts?": {
-      "sourceHash": "e28c7be104be8cab",
-      "translationHash": "e3ef37cd5e0a63c0"
-    },
     "de::ui::Deleting the selected posts removes their drafts and stops their pending channels. Anything already published stays live on its platform — deleting a post here never removes a copy from a platform.": {
       "sourceHash": "363a259ccb5012f8",
       "translationHash": "4e73f2015db0125a"
@@ -553,10 +533,6 @@
       "sourceHash": "7b8264497b5f15a2",
       "translationHash": "b41264757dd0466a"
     },
-    "de::ui::Deleted {count} posts": {
-      "sourceHash": "307a3fc6ddd6b6ab",
-      "translationHash": "56370602e4af72bb"
-    },
     "de::ui::The posts were removed and their pending channels stopped.": {
       "sourceHash": "a300d5a5b9321316",
       "translationHash": "8e2222bafe055b8d"
@@ -564,14 +540,6 @@
     "de::ui::Could not delete the selected posts": {
       "sourceHash": "d8084bd2ef0bcdb7",
       "translationHash": "8b1bc12b17bda12c"
-    },
-    "de::ui::Deleted {succeeded} of {total} posts": {
-      "sourceHash": "c7c93e385ad691d0",
-      "translationHash": "06d88c830f521d06"
-    },
-    "de::ui::{failed} could not be deleted and remain selected.": {
-      "sourceHash": "c350fa4e668fe18d",
-      "translationHash": "d69f954ab67c74d0"
     },
     "de::ui::Channel settings": {
       "sourceHash": "afc219f2a1e7b328",
@@ -2929,25 +2897,9 @@
       "sourceHash": "e135772cf5c865cc",
       "translationHash": "2d53a29efcf32f01"
     },
-    "es::ui::Disconnect {count} channels?": {
-      "sourceHash": "51d3604533b8ef29",
-      "translationHash": "48ea486779641a40"
-    },
     "es::ui::Scheduled and queued posts for these channels will stop publishing. You can reconnect them at any time.": {
       "sourceHash": "7e3f94b49612be58",
       "translationHash": "4c924e947143c003"
-    },
-    "es::ui::{count} channels disconnected": {
-      "sourceHash": "c1feba258017eb58",
-      "translationHash": "f9b6447565ba7491"
-    },
-    "es::ui::{succeeded} of {total} channels disconnected": {
-      "sourceHash": "bd9c011edd6e46a4",
-      "translationHash": "db31c1e21ffb8652"
-    },
-    "es::ui::{failed} could not be disconnected and remain selected.": {
-      "sourceHash": "7835cd7dd2573873",
-      "translationHash": "3ba6f1777dee4a57"
     },
     "es::ui::Select post": {
       "sourceHash": "933292688508afac",
@@ -2965,10 +2917,6 @@
       "sourceHash": "a2fba9ee96138e22",
       "translationHash": "cb603eef2d18093b"
     },
-    "es::ui::Delete {count} posts?": {
-      "sourceHash": "e28c7be104be8cab",
-      "translationHash": "a6d224f62d52dd3d"
-    },
     "es::ui::Deleting the selected posts removes their drafts and stops their pending channels. Anything already published stays live on its platform — deleting a post here never removes a copy from a platform.": {
       "sourceHash": "363a259ccb5012f8",
       "translationHash": "dcab5c7c5c1c9d77"
@@ -2977,10 +2925,6 @@
       "sourceHash": "7b8264497b5f15a2",
       "translationHash": "2a629e1cb7e920e8"
     },
-    "es::ui::Deleted {count} posts": {
-      "sourceHash": "307a3fc6ddd6b6ab",
-      "translationHash": "be15255c5e05250b"
-    },
     "es::ui::The posts were removed and their pending channels stopped.": {
       "sourceHash": "a300d5a5b9321316",
       "translationHash": "3a405d811684c687"
@@ -2988,14 +2932,6 @@
     "es::ui::Could not delete the selected posts": {
       "sourceHash": "d8084bd2ef0bcdb7",
       "translationHash": "6765b7b579c969a5"
-    },
-    "es::ui::Deleted {succeeded} of {total} posts": {
-      "sourceHash": "c7c93e385ad691d0",
-      "translationHash": "d7ed9cff0d3e4cbc"
-    },
-    "es::ui::{failed} could not be deleted and remain selected.": {
-      "sourceHash": "c350fa4e668fe18d",
-      "translationHash": "b81e78f81e6c2e43"
     },
     "es::ui::Channel settings": {
       "sourceHash": "afc219f2a1e7b328",
@@ -5353,25 +5289,9 @@
       "sourceHash": "e135772cf5c865cc",
       "translationHash": "4990c4349905a94d"
     },
-    "fr::ui::Disconnect {count} channels?": {
-      "sourceHash": "51d3604533b8ef29",
-      "translationHash": "edde1a7bf40b2ba4"
-    },
     "fr::ui::Scheduled and queued posts for these channels will stop publishing. You can reconnect them at any time.": {
       "sourceHash": "7e3f94b49612be58",
       "translationHash": "72fd61c22087ae17"
-    },
-    "fr::ui::{count} channels disconnected": {
-      "sourceHash": "c1feba258017eb58",
-      "translationHash": "e22e04188a729f31"
-    },
-    "fr::ui::{succeeded} of {total} channels disconnected": {
-      "sourceHash": "bd9c011edd6e46a4",
-      "translationHash": "00d0ea940cbecd0a"
-    },
-    "fr::ui::{failed} could not be disconnected and remain selected.": {
-      "sourceHash": "7835cd7dd2573873",
-      "translationHash": "f71b6414b6414393"
     },
     "fr::ui::Select post": {
       "sourceHash": "933292688508afac",
@@ -5389,10 +5309,6 @@
       "sourceHash": "a2fba9ee96138e22",
       "translationHash": "f25dfce606f034bb"
     },
-    "fr::ui::Delete {count} posts?": {
-      "sourceHash": "e28c7be104be8cab",
-      "translationHash": "9a1fe5d0932c9bcb"
-    },
     "fr::ui::Deleting the selected posts removes their drafts and stops their pending channels. Anything already published stays live on its platform — deleting a post here never removes a copy from a platform.": {
       "sourceHash": "363a259ccb5012f8",
       "translationHash": "f6e738071b349d65"
@@ -5401,10 +5317,6 @@
       "sourceHash": "7b8264497b5f15a2",
       "translationHash": "f905b3530d4c4527"
     },
-    "fr::ui::Deleted {count} posts": {
-      "sourceHash": "307a3fc6ddd6b6ab",
-      "translationHash": "9591d80c423f0fea"
-    },
     "fr::ui::The posts were removed and their pending channels stopped.": {
       "sourceHash": "a300d5a5b9321316",
       "translationHash": "ecb3c0cd1c0e8729"
@@ -5412,14 +5324,6 @@
     "fr::ui::Could not delete the selected posts": {
       "sourceHash": "d8084bd2ef0bcdb7",
       "translationHash": "1ec7516f6118223a"
-    },
-    "fr::ui::Deleted {succeeded} of {total} posts": {
-      "sourceHash": "c7c93e385ad691d0",
-      "translationHash": "91f326f735d4c5bc"
-    },
-    "fr::ui::{failed} could not be deleted and remain selected.": {
-      "sourceHash": "c350fa4e668fe18d",
-      "translationHash": "00f1835cebc43b4e"
     },
     "fr::ui::Channel settings": {
       "sourceHash": "afc219f2a1e7b328",
@@ -7777,25 +7681,9 @@
       "sourceHash": "e135772cf5c865cc",
       "translationHash": "6884154d20c53566"
     },
-    "it::ui::Disconnect {count} channels?": {
-      "sourceHash": "51d3604533b8ef29",
-      "translationHash": "21a9620ef20a3728"
-    },
     "it::ui::Scheduled and queued posts for these channels will stop publishing. You can reconnect them at any time.": {
       "sourceHash": "7e3f94b49612be58",
       "translationHash": "82718b7a2dac6d77"
-    },
-    "it::ui::{count} channels disconnected": {
-      "sourceHash": "c1feba258017eb58",
-      "translationHash": "2a916b6f64424267"
-    },
-    "it::ui::{succeeded} of {total} channels disconnected": {
-      "sourceHash": "bd9c011edd6e46a4",
-      "translationHash": "8bae4b4dbde5277a"
-    },
-    "it::ui::{failed} could not be disconnected and remain selected.": {
-      "sourceHash": "7835cd7dd2573873",
-      "translationHash": "68a1b48b3ac2dd49"
     },
     "it::ui::Select post": {
       "sourceHash": "933292688508afac",
@@ -7813,10 +7701,6 @@
       "sourceHash": "a2fba9ee96138e22",
       "translationHash": "b5187d9773b4cb2e"
     },
-    "it::ui::Delete {count} posts?": {
-      "sourceHash": "e28c7be104be8cab",
-      "translationHash": "593e48d6a26b61eb"
-    },
     "it::ui::Deleting the selected posts removes their drafts and stops their pending channels. Anything already published stays live on its platform — deleting a post here never removes a copy from a platform.": {
       "sourceHash": "363a259ccb5012f8",
       "translationHash": "2497bd6ea3480ba9"
@@ -7825,10 +7709,6 @@
       "sourceHash": "7b8264497b5f15a2",
       "translationHash": "58badade2a56b3e9"
     },
-    "it::ui::Deleted {count} posts": {
-      "sourceHash": "307a3fc6ddd6b6ab",
-      "translationHash": "ffb6d6af0d0375da"
-    },
     "it::ui::The posts were removed and their pending channels stopped.": {
       "sourceHash": "a300d5a5b9321316",
       "translationHash": "7313b89dd53a5bda"
@@ -7836,14 +7716,6 @@
     "it::ui::Could not delete the selected posts": {
       "sourceHash": "d8084bd2ef0bcdb7",
       "translationHash": "d66f45f96f6fe8ca"
-    },
-    "it::ui::Deleted {succeeded} of {total} posts": {
-      "sourceHash": "c7c93e385ad691d0",
-      "translationHash": "2349f3cdfc254a13"
-    },
-    "it::ui::{failed} could not be deleted and remain selected.": {
-      "sourceHash": "c350fa4e668fe18d",
-      "translationHash": "a5073d4aee7377c8"
     },
     "it::ui::Channel settings": {
       "sourceHash": "afc219f2a1e7b328",
@@ -10201,25 +10073,9 @@
       "sourceHash": "e135772cf5c865cc",
       "translationHash": "bf51fc36fed63513"
     },
-    "pt-BR::ui::Disconnect {count} channels?": {
-      "sourceHash": "51d3604533b8ef29",
-      "translationHash": "ec5c3304ebb0c4d2"
-    },
     "pt-BR::ui::Scheduled and queued posts for these channels will stop publishing. You can reconnect them at any time.": {
       "sourceHash": "7e3f94b49612be58",
       "translationHash": "c5fad9f6d92bc5cd"
-    },
-    "pt-BR::ui::{count} channels disconnected": {
-      "sourceHash": "c1feba258017eb58",
-      "translationHash": "02daf68cca62d250"
-    },
-    "pt-BR::ui::{succeeded} of {total} channels disconnected": {
-      "sourceHash": "bd9c011edd6e46a4",
-      "translationHash": "cabc39b2e11b5ed1"
-    },
-    "pt-BR::ui::{failed} could not be disconnected and remain selected.": {
-      "sourceHash": "7835cd7dd2573873",
-      "translationHash": "82541d71f7b7507b"
     },
     "pt-BR::ui::Select post": {
       "sourceHash": "933292688508afac",
@@ -10237,10 +10093,6 @@
       "sourceHash": "a2fba9ee96138e22",
       "translationHash": "56ee87db70ca3310"
     },
-    "pt-BR::ui::Delete {count} posts?": {
-      "sourceHash": "e28c7be104be8cab",
-      "translationHash": "23fb8bb5230ca2f1"
-    },
     "pt-BR::ui::Deleting the selected posts removes their drafts and stops their pending channels. Anything already published stays live on its platform — deleting a post here never removes a copy from a platform.": {
       "sourceHash": "363a259ccb5012f8",
       "translationHash": "e78af1fff32117d9"
@@ -10249,10 +10101,6 @@
       "sourceHash": "7b8264497b5f15a2",
       "translationHash": "108c657e83bcd594"
     },
-    "pt-BR::ui::Deleted {count} posts": {
-      "sourceHash": "307a3fc6ddd6b6ab",
-      "translationHash": "1ba9a1b7167d891d"
-    },
     "pt-BR::ui::The posts were removed and their pending channels stopped.": {
       "sourceHash": "a300d5a5b9321316",
       "translationHash": "f42584012f10bffb"
@@ -10260,14 +10108,6 @@
     "pt-BR::ui::Could not delete the selected posts": {
       "sourceHash": "d8084bd2ef0bcdb7",
       "translationHash": "1372f13b98687162"
-    },
-    "pt-BR::ui::Deleted {succeeded} of {total} posts": {
-      "sourceHash": "c7c93e385ad691d0",
-      "translationHash": "fce248bea8d6e572"
-    },
-    "pt-BR::ui::{failed} could not be deleted and remain selected.": {
-      "sourceHash": "c350fa4e668fe18d",
-      "translationHash": "743dd8fbc3579f14"
     },
     "pt-BR::ui::Channel settings": {
       "sourceHash": "afc219f2a1e7b328",
@@ -12625,25 +12465,9 @@
       "sourceHash": "e135772cf5c865cc",
       "translationHash": "a64d03009b6153cd"
     },
-    "vi::ui::Disconnect {count} channels?": {
-      "sourceHash": "51d3604533b8ef29",
-      "translationHash": "ae8505d5cad8b97b"
-    },
     "vi::ui::Scheduled and queued posts for these channels will stop publishing. You can reconnect them at any time.": {
       "sourceHash": "7e3f94b49612be58",
       "translationHash": "e7b2c08217854fa2"
-    },
-    "vi::ui::{count} channels disconnected": {
-      "sourceHash": "c1feba258017eb58",
-      "translationHash": "109fa8dd70b8679a"
-    },
-    "vi::ui::{succeeded} of {total} channels disconnected": {
-      "sourceHash": "bd9c011edd6e46a4",
-      "translationHash": "9d4082e8f963b0b8"
-    },
-    "vi::ui::{failed} could not be disconnected and remain selected.": {
-      "sourceHash": "7835cd7dd2573873",
-      "translationHash": "0a606e52615e5550"
     },
     "vi::ui::Select post": {
       "sourceHash": "933292688508afac",
@@ -12661,10 +12485,6 @@
       "sourceHash": "a2fba9ee96138e22",
       "translationHash": "79f6f4e742d0987c"
     },
-    "vi::ui::Delete {count} posts?": {
-      "sourceHash": "e28c7be104be8cab",
-      "translationHash": "99435583d9df74e2"
-    },
     "vi::ui::Deleting the selected posts removes their drafts and stops their pending channels. Anything already published stays live on its platform — deleting a post here never removes a copy from a platform.": {
       "sourceHash": "363a259ccb5012f8",
       "translationHash": "80803233adf1eb4f"
@@ -12673,10 +12493,6 @@
       "sourceHash": "7b8264497b5f15a2",
       "translationHash": "875143a1d1f2b84e"
     },
-    "vi::ui::Deleted {count} posts": {
-      "sourceHash": "307a3fc6ddd6b6ab",
-      "translationHash": "d36af5ce0bdb324b"
-    },
     "vi::ui::The posts were removed and their pending channels stopped.": {
       "sourceHash": "a300d5a5b9321316",
       "translationHash": "f83a6a3ad7635855"
@@ -12684,14 +12500,6 @@
     "vi::ui::Could not delete the selected posts": {
       "sourceHash": "d8084bd2ef0bcdb7",
       "translationHash": "cb7c1c5487d75cec"
-    },
-    "vi::ui::Deleted {succeeded} of {total} posts": {
-      "sourceHash": "c7c93e385ad691d0",
-      "translationHash": "8c60f1bcab29d961"
-    },
-    "vi::ui::{failed} could not be deleted and remain selected.": {
-      "sourceHash": "c350fa4e668fe18d",
-      "translationHash": "1b49474304389198"
     },
     "vi::ui::Channel settings": {
       "sourceHash": "afc219f2a1e7b328",
@@ -15049,25 +14857,9 @@
       "sourceHash": "e135772cf5c865cc",
       "translationHash": "3432bdc35a5d65e7"
     },
-    "zh::ui::Disconnect {count} channels?": {
-      "sourceHash": "51d3604533b8ef29",
-      "translationHash": "eae502b7d66b7f68"
-    },
     "zh::ui::Scheduled and queued posts for these channels will stop publishing. You can reconnect them at any time.": {
       "sourceHash": "7e3f94b49612be58",
       "translationHash": "58a790eba719f4fa"
-    },
-    "zh::ui::{count} channels disconnected": {
-      "sourceHash": "c1feba258017eb58",
-      "translationHash": "beb6f1fed83c66bf"
-    },
-    "zh::ui::{succeeded} of {total} channels disconnected": {
-      "sourceHash": "bd9c011edd6e46a4",
-      "translationHash": "32d07927bdd65b18"
-    },
-    "zh::ui::{failed} could not be disconnected and remain selected.": {
-      "sourceHash": "7835cd7dd2573873",
-      "translationHash": "1d610f7648927972"
     },
     "zh::ui::Select post": {
       "sourceHash": "933292688508afac",
@@ -15085,10 +14877,6 @@
       "sourceHash": "a2fba9ee96138e22",
       "translationHash": "b8e6e16840e16426"
     },
-    "zh::ui::Delete {count} posts?": {
-      "sourceHash": "e28c7be104be8cab",
-      "translationHash": "048b1d0649306d47"
-    },
     "zh::ui::Deleting the selected posts removes their drafts and stops their pending channels. Anything already published stays live on its platform — deleting a post here never removes a copy from a platform.": {
       "sourceHash": "363a259ccb5012f8",
       "translationHash": "40a275dfbf8d267c"
@@ -15097,10 +14885,6 @@
       "sourceHash": "7b8264497b5f15a2",
       "translationHash": "c340ad00816acbf6"
     },
-    "zh::ui::Deleted {count} posts": {
-      "sourceHash": "307a3fc6ddd6b6ab",
-      "translationHash": "ed965cb698ee2b7a"
-    },
     "zh::ui::The posts were removed and their pending channels stopped.": {
       "sourceHash": "a300d5a5b9321316",
       "translationHash": "98391c8ccba392e2"
@@ -15108,14 +14892,6 @@
     "zh::ui::Could not delete the selected posts": {
       "sourceHash": "d8084bd2ef0bcdb7",
       "translationHash": "30a5da34a30127a2"
-    },
-    "zh::ui::Deleted {succeeded} of {total} posts": {
-      "sourceHash": "c7c93e385ad691d0",
-      "translationHash": "ac9db96d84d26036"
-    },
-    "zh::ui::{failed} could not be deleted and remain selected.": {
-      "sourceHash": "c350fa4e668fe18d",
-      "translationHash": "66b2e2e77ab8262e"
     },
     "zh::ui::Channel settings": {
       "sourceHash": "afc219f2a1e7b328",
@@ -17192,6 +16968,202 @@
     "zh::ui::Apply preview": {
       "sourceHash": "5215abeb7ecbd701",
       "translationHash": "e322bfbb2a110ce3"
+    },
+    "de::pilot::bulk.selected": {
+      "sourceHash": "038bbf6baaa0fa59",
+      "translationHash": "c3def977f609c588"
+    },
+    "de::pilot::posts.bulkDelete.confirm": {
+      "sourceHash": "c06de273163acc4b",
+      "translationHash": "53364ad7b6c562e0"
+    },
+    "de::pilot::posts.bulkDelete.result": {
+      "sourceHash": "e1967a79e70c7f29",
+      "translationHash": "cdc7e0be0d480239"
+    },
+    "de::pilot::posts.bulkDelete.remaining": {
+      "sourceHash": "3da46c7d41bc0c64",
+      "translationHash": "3a243479a3c36c93"
+    },
+    "de::pilot::channels.bulkDisconnect.confirm": {
+      "sourceHash": "ce73aa48f3b34fd9",
+      "translationHash": "0e5c8094fd9a2373"
+    },
+    "de::pilot::channels.bulkDisconnect.result": {
+      "sourceHash": "faaa30d36f366d33",
+      "translationHash": "25d125e701266ba9"
+    },
+    "de::pilot::channels.bulkDisconnect.remaining": {
+      "sourceHash": "08119b823d783d66",
+      "translationHash": "e43b2874824cc376"
+    },
+    "es::pilot::bulk.selected": {
+      "sourceHash": "038bbf6baaa0fa59",
+      "translationHash": "700bf3b15eee1fa5"
+    },
+    "es::pilot::posts.bulkDelete.confirm": {
+      "sourceHash": "c06de273163acc4b",
+      "translationHash": "e2b78dd64c46e045"
+    },
+    "es::pilot::posts.bulkDelete.result": {
+      "sourceHash": "e1967a79e70c7f29",
+      "translationHash": "41d6d985b9db1749"
+    },
+    "es::pilot::posts.bulkDelete.remaining": {
+      "sourceHash": "3da46c7d41bc0c64",
+      "translationHash": "19db53b5bc07169b"
+    },
+    "es::pilot::channels.bulkDisconnect.confirm": {
+      "sourceHash": "ce73aa48f3b34fd9",
+      "translationHash": "38d9a6dc14a9d07b"
+    },
+    "es::pilot::channels.bulkDisconnect.result": {
+      "sourceHash": "faaa30d36f366d33",
+      "translationHash": "6b8acfd6b9641388"
+    },
+    "es::pilot::channels.bulkDisconnect.remaining": {
+      "sourceHash": "08119b823d783d66",
+      "translationHash": "207fee75fa306d02"
+    },
+    "fr::pilot::bulk.selected": {
+      "sourceHash": "038bbf6baaa0fa59",
+      "translationHash": "cacd24e4c039414f"
+    },
+    "fr::pilot::posts.bulkDelete.confirm": {
+      "sourceHash": "c06de273163acc4b",
+      "translationHash": "cc89d1a618e5bada"
+    },
+    "fr::pilot::posts.bulkDelete.result": {
+      "sourceHash": "e1967a79e70c7f29",
+      "translationHash": "c83080b92e94b1ec"
+    },
+    "fr::pilot::posts.bulkDelete.remaining": {
+      "sourceHash": "3da46c7d41bc0c64",
+      "translationHash": "92479d18440c290c"
+    },
+    "fr::pilot::channels.bulkDisconnect.confirm": {
+      "sourceHash": "ce73aa48f3b34fd9",
+      "translationHash": "bdc66009f9af59c2"
+    },
+    "fr::pilot::channels.bulkDisconnect.result": {
+      "sourceHash": "faaa30d36f366d33",
+      "translationHash": "0ccd2a8104e98ea2"
+    },
+    "fr::pilot::channels.bulkDisconnect.remaining": {
+      "sourceHash": "08119b823d783d66",
+      "translationHash": "60d6e977fa20464c"
+    },
+    "it::pilot::bulk.selected": {
+      "sourceHash": "038bbf6baaa0fa59",
+      "translationHash": "6f68cdb6dac1a404"
+    },
+    "it::pilot::posts.bulkDelete.confirm": {
+      "sourceHash": "c06de273163acc4b",
+      "translationHash": "1daeaa5a0fa2d64b"
+    },
+    "it::pilot::posts.bulkDelete.result": {
+      "sourceHash": "e1967a79e70c7f29",
+      "translationHash": "477bfcd2cf5c514f"
+    },
+    "it::pilot::posts.bulkDelete.remaining": {
+      "sourceHash": "3da46c7d41bc0c64",
+      "translationHash": "fbe0abc9cc8be625"
+    },
+    "it::pilot::channels.bulkDisconnect.confirm": {
+      "sourceHash": "ce73aa48f3b34fd9",
+      "translationHash": "74d7f8704a0edb07"
+    },
+    "it::pilot::channels.bulkDisconnect.result": {
+      "sourceHash": "faaa30d36f366d33",
+      "translationHash": "6c2942d7ed9f1eaa"
+    },
+    "it::pilot::channels.bulkDisconnect.remaining": {
+      "sourceHash": "08119b823d783d66",
+      "translationHash": "b6a9cc3ea70c1ee6"
+    },
+    "pt-BR::pilot::bulk.selected": {
+      "sourceHash": "038bbf6baaa0fa59",
+      "translationHash": "a004bee18f404069"
+    },
+    "pt-BR::pilot::posts.bulkDelete.confirm": {
+      "sourceHash": "c06de273163acc4b",
+      "translationHash": "917d39fd17b7f3ee"
+    },
+    "pt-BR::pilot::posts.bulkDelete.result": {
+      "sourceHash": "e1967a79e70c7f29",
+      "translationHash": "10f675892aac8b57"
+    },
+    "pt-BR::pilot::posts.bulkDelete.remaining": {
+      "sourceHash": "3da46c7d41bc0c64",
+      "translationHash": "2702ee72a6e40d19"
+    },
+    "pt-BR::pilot::channels.bulkDisconnect.confirm": {
+      "sourceHash": "ce73aa48f3b34fd9",
+      "translationHash": "b2c139ab9a3c6c08"
+    },
+    "pt-BR::pilot::channels.bulkDisconnect.result": {
+      "sourceHash": "faaa30d36f366d33",
+      "translationHash": "14752e8e80d0b79a"
+    },
+    "pt-BR::pilot::channels.bulkDisconnect.remaining": {
+      "sourceHash": "08119b823d783d66",
+      "translationHash": "620005032f706e0e"
+    },
+    "vi::pilot::bulk.selected": {
+      "sourceHash": "038bbf6baaa0fa59",
+      "translationHash": "9a4602586905eb85"
+    },
+    "vi::pilot::posts.bulkDelete.confirm": {
+      "sourceHash": "c06de273163acc4b",
+      "translationHash": "fb62025a1ec2a81a"
+    },
+    "vi::pilot::posts.bulkDelete.result": {
+      "sourceHash": "e1967a79e70c7f29",
+      "translationHash": "eec5903a6fc2fc09"
+    },
+    "vi::pilot::posts.bulkDelete.remaining": {
+      "sourceHash": "3da46c7d41bc0c64",
+      "translationHash": "c16d29454be39843"
+    },
+    "vi::pilot::channels.bulkDisconnect.confirm": {
+      "sourceHash": "ce73aa48f3b34fd9",
+      "translationHash": "52d62749188932a0"
+    },
+    "vi::pilot::channels.bulkDisconnect.result": {
+      "sourceHash": "faaa30d36f366d33",
+      "translationHash": "f475a3ea82b0731b"
+    },
+    "vi::pilot::channels.bulkDisconnect.remaining": {
+      "sourceHash": "08119b823d783d66",
+      "translationHash": "9b07db9561e16b1e"
+    },
+    "zh::pilot::bulk.selected": {
+      "sourceHash": "038bbf6baaa0fa59",
+      "translationHash": "495398474a0c3bcf"
+    },
+    "zh::pilot::posts.bulkDelete.confirm": {
+      "sourceHash": "c06de273163acc4b",
+      "translationHash": "ff96c9babad87c5b"
+    },
+    "zh::pilot::posts.bulkDelete.result": {
+      "sourceHash": "e1967a79e70c7f29",
+      "translationHash": "25e2bf0466f1d074"
+    },
+    "zh::pilot::posts.bulkDelete.remaining": {
+      "sourceHash": "3da46c7d41bc0c64",
+      "translationHash": "30dd5a1038c92902"
+    },
+    "zh::pilot::channels.bulkDisconnect.confirm": {
+      "sourceHash": "ce73aa48f3b34fd9",
+      "translationHash": "7790d9d9b1cee064"
+    },
+    "zh::pilot::channels.bulkDisconnect.result": {
+      "sourceHash": "faaa30d36f366d33",
+      "translationHash": "f7d3c4835c2b2d54"
+    },
+    "zh::pilot::channels.bulkDisconnect.remaining": {
+      "sourceHash": "08119b823d783d66",
+      "translationHash": "860090864503cba8"
     }
   }
 }

@@ -87,6 +87,7 @@ vi.mock("@/lib/i18n", async (importOriginal) => {
   return {
     ...actual,
     useI18n: () => ({
+      language: "en" as const,
       t: (value: string, values?: Record<string, string | number>) =>
         actual.translate("en", value, values),
       tStatus: (value: string) => value,
@@ -434,7 +435,7 @@ describe("Channels selection", () => {
     );
     fireEvent.click(bulkActionButton());
     const confirmation = await screen.findByRole("alertdialog", {
-      name: "Disconnect 1 channels?",
+      name: "Disconnect 1 channel?",
     });
     await act(async () => {
       fireEvent.click(within(confirmation).getByRole("button", { name: "Disconnect" }));

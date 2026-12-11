@@ -435,13 +435,17 @@ export interface OperatorActions {
   after_state: Json;
   before_state: Json;
   created_at: Generated<Timestamp>;
+  entry_hash: string | null;
   id: Generated<string>;
   idempotency_key: string;
+  prev_hash: string | null;
   reason: string;
   request_hash: string;
   request_id: string;
   target_id: string;
   target_type: string;
+  target_user_id: string | null;
+  target_workspace_id: string | null;
 }
 
 export interface OrganizationLocks {
@@ -723,6 +727,7 @@ export interface Session {
   createdAt: Generated<Timestamp>;
   expiresAt: Timestamp;
   id: string;
+  impersonatedBy: string | null;
   ipAddress: string | null;
   token: string;
   updatedAt: Generated<Timestamp>;
@@ -774,12 +779,16 @@ export interface UsageRecords {
 }
 
 export interface User {
+  banExpires: Timestamp | null;
+  banned: Generated<boolean>;
+  banReason: string | null;
   createdAt: Generated<Timestamp>;
   email: string;
   emailVerified: Generated<boolean>;
   id: string;
   image: string | null;
   name: string;
+  role: Generated<string>;
   twoFactorEnabled: Generated<boolean>;
   updatedAt: Generated<Timestamp>;
 }

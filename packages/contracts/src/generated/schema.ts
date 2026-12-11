@@ -2213,6 +2213,247 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/v1/users/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search users by email, ID, or social handle
+         * @description Returns matching users with their workspace memberships. The caller's search is recorded in the operator audit log. Requires a verified operator identity on the operator hostname.
+         */
+        get: operations["searchOperatorUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["OperatorUserId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Inspect a user across workspaces
+         * @description Returns the user, every workspace they belong to with plan tier, usage, connected channels, and recent failed publishes. The inspection is recorded in the operator audit log.
+         */
+        get: operations["inspectOperatorUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/workspaces/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search workspaces by name, ID, owner email, or social handle
+         * @description Returns matching workspaces with plan tier and moderation status. The caller's search is recorded in the operator audit log.
+         */
+        get: operations["searchOperatorWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/workspaces/{workspaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Inspect a workspace
+         * @description Returns entitlements, live usage, members, connected channels, and recent failed publishes. The inspection is recorded in the operator audit log.
+         */
+        get: operations["inspectOperatorWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/users/{userId}/ban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["OperatorUserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ban a user and revoke their sessions
+         * @description Sets the platform ban, records the internal suspension, revokes every active session immediately, and writes an audit entry with the reason.
+         */
+        post: operations["banOperatorUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/users/{userId}/unban": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["OperatorUserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift a platform ban
+         * @description Clears the platform ban and the internal suspension recorded for it, and writes an audit entry with the reason.
+         */
+        post: operations["unbanOperatorUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/workspaces/{workspaceId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a workspace
+         * @description Marks the workspace suspended with the reason; mutations and publishes stop immediately in the API and the automation consumer.
+         */
+        post: operations["suspendOperatorWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/workspaces/{workspaceId}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lift a workspace suspension
+         * @description Returns a suspended workspace to active and writes an audit entry.
+         */
+        post: operations["unsuspendOperatorWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/workspaces/{workspaceId}/publishing-freeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze or unfreeze publishing for a workspace
+         * @description Sets publishing_frozen; publishing stops or resumes immediately in the API and the automation consumer.
+         */
+        post: operations["setOperatorPublishingFrozen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/v1/workspaces/{workspaceId}/overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply or clear manual quota and plan overrides
+         * @description Sets the plan tier and/or override limits; a null override clears it back to the base limit. Writes an audit entry with before/after state.
+         */
+        post: operations["setOperatorWorkspaceOverrides"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4080,6 +4321,203 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        OperatorUserSearchResponse: {
+            users: components["schemas"]["OperatorUserSummary"][];
+            has_more: boolean;
+            limit: number;
+            offset: number;
+        };
+        OperatorUserSummary: {
+            /** Format: uuid */
+            id: string;
+            auth_user_id: string;
+            /** Format: email */
+            email: string;
+            display_name: string | null;
+            /** @enum {string} */
+            status: "active" | "banned" | "suspended";
+            is_installation_owner: boolean;
+            /** Format: date-time */
+            created_at: string;
+            workspaces: components["schemas"]["OperatorUserWorkspace"][];
+        };
+        OperatorUserWorkspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            role: components["schemas"]["WorkspaceRole"];
+        };
+        OperatorUserDetail: {
+            /** Format: uuid */
+            id: string;
+            auth_user_id: string;
+            /** Format: email */
+            email: string;
+            display_name: string | null;
+            /** @enum {string} */
+            status: "active" | "banned" | "suspended";
+            banned_reason: string | null;
+            /** Format: date-time */
+            ban_expires: string | null;
+            suspension_reason: string | null;
+            is_installation_owner: boolean;
+            /** Format: date-time */
+            created_at: string;
+            workspaces: components["schemas"]["OperatorUserDetailWorkspace"][];
+        };
+        OperatorUserDetailWorkspace: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            role: components["schemas"]["WorkspaceRole"];
+            /** @enum {string} */
+            plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
+            /** @enum {string} */
+            status: "active" | "suspended";
+            publishing_frozen: boolean;
+            usage: components["schemas"]["OperatorWorkspaceUsage"];
+            connected_channels: components["schemas"]["OperatorConnectedChannel"][];
+            recent_failed_distributions: components["schemas"]["OperatorFailedDistribution"][];
+        };
+        OperatorWorkspaceUsage: {
+            connected_accounts: number;
+            daily_publishes_today: number;
+            storage_bytes: number;
+        };
+        OperatorConnectedChannel: {
+            platform: string;
+            handle: string | null;
+            platform_user_id: string;
+            connection_status: string;
+        };
+        OperatorFailedDistribution: {
+            /** Format: uuid */
+            id: string;
+            platform: string;
+            failure_code: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        OperatorWorkspaceSearchResponse: {
+            workspaces: components["schemas"]["OperatorWorkspaceSummary"][];
+            has_more: boolean;
+            limit: number;
+            offset: number;
+        };
+        OperatorWorkspaceSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /** Format: date-time */
+            created_at: string;
+            member_count: number;
+            /** @enum {string} */
+            plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
+            /** @enum {string} */
+            status: "active" | "suspended";
+        };
+        OperatorWorkspaceDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            entitlements: components["schemas"]["OperatorEntitlementState"];
+            usage: components["schemas"]["OperatorWorkspaceUsage"];
+            members: components["schemas"]["OperatorWorkspaceMember"][];
+            connected_channels: components["schemas"]["OperatorConnectedChannel"][];
+            recent_failed_distributions: components["schemas"]["OperatorFailedDistribution"][];
+        };
+        OperatorEntitlementState: {
+            /** @enum {string} */
+            plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
+            /** @enum {string} */
+            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled";
+            /** @enum {string} */
+            status: "active" | "suspended";
+            publishing_frozen: boolean;
+            /** Format: date-time */
+            suspended_at: string | null;
+            suspension_reason: string | null;
+            limits: {
+                connected_accounts: number;
+                daily_publishes: number;
+                storage_bytes: number;
+            };
+            overrides: {
+                connected_accounts: number | null;
+                daily_publishes: number | null;
+                storage_bytes: number | null;
+            };
+        };
+        OperatorWorkspaceMember: {
+            /** Format: uuid */
+            user_id: string;
+            /** Format: email */
+            email: string;
+            display_name: string | null;
+            role: components["schemas"]["WorkspaceRole"];
+            /** @enum {string} */
+            status: "active" | "suspended";
+            is_installation_owner: boolean;
+        };
+        OperatorBanReceipt: {
+            /** Format: uuid */
+            user_id: string;
+            banned: boolean;
+        };
+        OperatorWorkspaceMutationReceipt: {
+            /** Format: uuid */
+            workspace_id: string;
+            /** @enum {string} */
+            status: "active" | "suspended";
+            publishing_frozen: boolean;
+        };
+        OperatorPublishingFreezeRequest: {
+            frozen: boolean;
+            reason: string;
+        };
+        OperatorOverridesReceipt: {
+            /** @enum {string} */
+            plan_tier: "free" | "trial" | "pro" | "team" | "enterprise";
+            /** @enum {string} */
+            subscription_status: "none" | "trialing" | "active" | "past_due" | "canceled";
+            /** @enum {string} */
+            status: "active" | "suspended";
+            publishing_frozen: boolean;
+            /** Format: date-time */
+            suspended_at: string | null;
+            suspension_reason: string | null;
+            limits: {
+                connected_accounts: number;
+                daily_publishes: number;
+                storage_bytes: number;
+            };
+            overrides: {
+                connected_accounts: number | null;
+                daily_publishes: number | null;
+                storage_bytes: number | null;
+            };
+            /** Format: uuid */
+            workspace_id: string;
+        };
+        OperatorSetOverridesRequest: {
+            reason: string;
+            /** @enum {string} */
+            plan_tier?: "free" | "trial" | "pro" | "team" | "enterprise";
+            max_connected_accounts?: number | null;
+            max_daily_publishes?: number | null;
+            max_storage_bytes?: number | null;
+        };
+        OperatorReasonRequest: {
+            reason: string;
+        };
     };
     responses: {
         /** @description Malformed request. */
@@ -4267,6 +4705,7 @@ export interface components {
         BrandProfileId: string;
         /** @description Brand Profile UUID within the active workspace. */
         ProfileId: string;
+        OperatorUserId: string;
     };
     requestBodies: never;
     headers: {
@@ -7733,6 +8172,345 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    searchOperatorUsers: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Case-insensitive substring matched against email and display name, or an exact user/workspace ID or connected social handle. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching users. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserSearchResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    inspectOperatorUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["OperatorUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorUserDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    searchOperatorWorkspaces: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                /** @description Case-insensitive substring matched against email and display name, or an exact user/workspace ID or connected social handle. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching workspaces. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorWorkspaceSearchResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    inspectOperatorWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorWorkspaceDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    banOperatorUser: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                userId: components["parameters"]["OperatorUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Banned user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBanReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    unbanOperatorUser: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                userId: components["parameters"]["OperatorUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Unbanned user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBanReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    suspendOperatorWorkspace: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Suspended workspace. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorWorkspaceMutationReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    unsuspendOperatorWorkspace: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Active workspace. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorWorkspaceMutationReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    setOperatorPublishingFrozen: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorPublishingFreezeRequest"];
+            };
+        };
+        responses: {
+            /** @description Workspace publishing state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorWorkspaceMutationReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    setOperatorWorkspaceOverrides: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /**
+                 * @description Workspace UUID addressed by this lifecycle operation. The server
+                 *     resolves the caller's membership and role for this workspace; the
+                 *     X-Workspace-ID header is not used on workspace lifecycle routes.
+                 */
+                workspaceId: components["parameters"]["WorkspaceIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorSetOverridesRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated entitlements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOverridesReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
         };
     };
 }

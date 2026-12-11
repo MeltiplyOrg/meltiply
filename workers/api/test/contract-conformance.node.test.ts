@@ -164,6 +164,52 @@ const cases: ConformanceCase[] = [
     path: "/api/v1/workspaces/00000000-0000-4000-8000-000000000001",
   },
   { method: "GET", operationId: "listMyWorkspaces", path: "/api/v1/workspaces" },
+  { method: "GET", operationId: "searchOperatorUsers", path: "/operator/v1/users/search" },
+  {
+    method: "GET",
+    operationId: "inspectOperatorUser",
+    path: "/operator/v1/users/00000000-0000-4000-8000-000000000101",
+  },
+  {
+    method: "GET",
+    operationId: "searchOperatorWorkspaces",
+    path: "/operator/v1/workspaces/search",
+  },
+  {
+    method: "GET",
+    operationId: "inspectOperatorWorkspace",
+    path: "/operator/v1/workspaces/00000000-0000-4000-8000-000000000001",
+  },
+  {
+    method: "POST",
+    operationId: "banOperatorUser",
+    path: "/operator/v1/users/00000000-0000-4000-8000-000000000101/ban",
+  },
+  {
+    method: "POST",
+    operationId: "unbanOperatorUser",
+    path: "/operator/v1/users/00000000-0000-4000-8000-000000000101/unban",
+  },
+  {
+    method: "POST",
+    operationId: "suspendOperatorWorkspace",
+    path: "/operator/v1/workspaces/00000000-0000-4000-8000-000000000001/suspend",
+  },
+  {
+    method: "POST",
+    operationId: "unsuspendOperatorWorkspace",
+    path: "/operator/v1/workspaces/00000000-0000-4000-8000-000000000001/unsuspend",
+  },
+  {
+    method: "POST",
+    operationId: "setOperatorPublishingFrozen",
+    path: "/operator/v1/workspaces/00000000-0000-4000-8000-000000000001/publishing-freeze",
+  },
+  {
+    method: "POST",
+    operationId: "setOperatorWorkspaceOverrides",
+    path: "/operator/v1/workspaces/00000000-0000-4000-8000-000000000001/overrides",
+  },
   {
     method: "GET",
     operationId: "listWorkspaceMembers",
@@ -756,6 +802,7 @@ const env = fakeEnv({
   DB_AUTHENTICATED: {} as Hyperdrive,
   DB_SYSTEM: {} as Hyperdrive,
   APP_URL: "http://localhost:3000",
+  OPERATOR_HOSTNAME: "localhost",
   OAUTH_STATE: fakeOAuthStateNamespace(oauthState),
   R2_ACCESS_KEY_ID: "test-access-key",
   R2_ACCOUNT_ID: "test-account",
@@ -867,6 +914,36 @@ function workspaceContractResponse(operationId: string): Response {
 
 function registerWorkspaceContractRoutes(lifecycleApp: Hono<ApiWorkerEnvironment>): void {
   lifecycleApp.get("/api/v1/workspaces", () => workspaceContractResponse("listMyWorkspaces"));
+lifecycleApp.get("/operator/v1/users/search", () =>
+    workspaceContractResponse("searchOperatorUsers"),
+  );
+  lifecycleApp.get("/operator/v1/users/:userId", () =>
+    workspaceContractResponse("inspectOperatorUser"),
+  );
+  lifecycleApp.get("/operator/v1/workspaces/search", () =>
+    workspaceContractResponse("searchOperatorWorkspaces"),
+  );
+  lifecycleApp.get("/operator/v1/workspaces/:workspaceId", () =>
+    workspaceContractResponse("inspectOperatorWorkspace"),
+  );
+  lifecycleApp.post("/operator/v1/users/:userId/ban", () =>
+    workspaceContractResponse("banOperatorUser"),
+  );
+  lifecycleApp.post("/operator/v1/users/:userId/unban", () =>
+    workspaceContractResponse("unbanOperatorUser"),
+  );
+  lifecycleApp.post("/operator/v1/workspaces/:workspaceId/suspend", () =>
+    workspaceContractResponse("suspendOperatorWorkspace"),
+  );
+  lifecycleApp.post("/operator/v1/workspaces/:workspaceId/unsuspend", () =>
+    workspaceContractResponse("unsuspendOperatorWorkspace"),
+  );
+  lifecycleApp.post("/operator/v1/workspaces/:workspaceId/publishing-freeze", () =>
+    workspaceContractResponse("setOperatorPublishingFrozen"),
+  );
+  lifecycleApp.post("/operator/v1/workspaces/:workspaceId/overrides", () =>
+    workspaceContractResponse("setOperatorWorkspaceOverrides"),
+  );
   lifecycleApp.get("/api/v1/workspaces/:workspaceId/members", () =>
     workspaceContractResponse("listWorkspaceMembers"),
   );
@@ -947,6 +1024,7 @@ function registerOnboardingContractRoutes(onboardingApp: Hono<ApiWorkerEnvironme
   );
 }
 
+
 registerWorkspaceLifecycleRoutes.mockImplementation(registerWorkspaceContractRoutes);
 registerInstallationRoutes.mockImplementation(registerInstallationContractRoutes);
 registerOnboardingRoutes.mockImplementation(registerOnboardingContractRoutes);
@@ -977,6 +1055,10 @@ const app = createApiApp({
   resolveActor: async () => actorFixture,
   revokeOAuthConnection: () => Effect.succeed(undefined),
   saveOAuthConnection: () => Effect.succeed(undefined),
+  verifyAccessToken: async () => ({
+    email: "operator@example.test",
+    subject: "conformance-operator",
+  }),
   verifyJwtToken: async () => jwtIdentity,
 });
 
@@ -1051,6 +1133,10 @@ function errorApp(status: number) {
     resolveActor: async () => actorFixture,
     revokeOAuthConnection: () => Effect.succeed(undefined),
     saveOAuthConnection: () => Effect.succeed(undefined),
+    verifyAccessToken: async () => ({
+      email: "operator@example.test",
+      subject: "conformance-operator",
+    }),
     verifyJwtToken: async () => jwtIdentity,
   });
 }
@@ -1163,6 +1249,9 @@ describe("API Worker OpenAPI conformance", () => {
       const requestId = `conformance-${testCase.operationId}`;
       const headers = {
         Authorization: bearerAuthorization,
+        ...(testCase.path.startsWith("/operator/")
+          ? { "Cf-Access-Jwt-Assertion": "conformance-access-token" }
+          : {}),
         "Idempotency-Key": `worker-conformance-${testCase.operationId}`,
         "X-Request-ID": requestId,
         ...(example.request === undefined ? {} : { "Content-Type": "application/json" }),
@@ -1216,6 +1305,9 @@ describe("API Worker OpenAPI conformance", () => {
       it(`${testCase.operationId} implements its documented ${errorExample.status} error fixture`, async () => {
         const errorRequest = errorPathOverrides.get(testCase.operationId) ?? testCase.path;
         const headers = {
+          ...(testCase.path.startsWith("/operator/")
+            ? { "Cf-Access-Jwt-Assertion": "conformance-access-token" }
+            : {}),
           "Idempotency-Key": `worker-error-${testCase.operationId}-${errorIndex}`,
           ...(errorExample.status === 401 ? {} : { Authorization: bearerAuthorization }),
           ...(example.request === undefined ? {} : { "Content-Type": "application/json" }),

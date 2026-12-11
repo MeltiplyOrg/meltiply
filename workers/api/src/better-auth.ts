@@ -1,4 +1,4 @@
-import { createBetterAuth, type BetterAuthInstance } from "@meltiply/auth";
+import { createBetterAuth, type AccessClaims, type BetterAuthInstance } from "@meltiply/auth";
 import { Context } from "effect";
 import { isDevelopmentEnvironment, isRequestScopedDatabasePool } from "@meltiply/domain";
 import {
@@ -9,7 +9,7 @@ import {
 } from "./device-authorization";
 import { deploymentSettings, requiresEmailVerification, type ApiWorkerEnv } from "./env";
 import { sha256Hex } from "./crypto";
-import { allowedOriginsFor } from "./verifier-cache";
+import { accessVerifierFor, allowedOriginsFor } from "./verifier-cache";
 import { mailSenderConfiguration } from "@meltiply/domain/mail-content";
 import { authPolicyHandler } from "./auth-policy";
 import { Database, OutboundMail, type DatabaseBinding } from "./bindings";
@@ -25,6 +25,8 @@ let betterAuthCached:
       mailBinding: unknown;
       mailFromAddress: string | undefined;
       mailFromName: string | undefined;
+      operatorHost: string | undefined;
+      operatorVerifierCustom: boolean;
       origins: string;
       requireEmailVerification: boolean;
       secret: string;
@@ -45,6 +47,7 @@ interface RateLimitHitRow extends Record<string, unknown> {
 export async function betterAuthFor(
   env: ApiWorkerEnv,
   bindings: Context.Context<Database | OutboundMail>,
+  verifyOperatorAccess?: (token: string) => Promise<AccessClaims>,
 ): Promise<BetterAuthInstance> {
   const databaseBinding = Context.get(bindings, Database);
   const mail = Context.get(bindings, OutboundMail);
@@ -81,6 +84,8 @@ export async function betterAuthFor(
     betterAuthCached &&
     betterAuthCached.secret === secret &&
     betterAuthCached.baseURL === baseURL &&
+    betterAuthCached.operatorHost === env.OPERATOR_HOSTNAME &&
+    betterAuthCached.operatorVerifierCustom === (verifyOperatorAccess !== undefined) &&
     betterAuthCached.origins === origins &&
     betterAuthCached.environment === env.ENVIRONMENT &&
     betterAuthCached.deploymentSettingsKey === deploymentSettingsKey &&
@@ -126,6 +131,7 @@ export async function betterAuthFor(
       secret,
       trustedOrigins: trustedOrigins.length > 0 ? trustedOrigins : undefined,
     }),
+    verifyOperatorAccess ?? (async (token) => accessVerifierFor(env)(token)),
   );
 
   if (!requestOwnedPool) {
@@ -137,6 +143,8 @@ export async function betterAuthFor(
       mailBinding: mail.identity,
       mailFromAddress: senderAddress?.email,
       mailFromName: senderAddress?.name,
+      operatorHost: env.OPERATOR_HOSTNAME,
+      operatorVerifierCustom: verifyOperatorAccess !== undefined,
       origins,
       requireEmailVerification,
       secret,

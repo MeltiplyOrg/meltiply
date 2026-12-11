@@ -643,14 +643,9 @@ describeIntegration("Worker core service with PostgreSQL RLS", () => {
            '93000000-0000-4000-8000-000000000022'
          )`,
         );
-        yield* client.query(
-          `DELETE FROM operator_actions
-         WHERE target_id IN (
-           '93000000-0000-4000-8000-000000000020',
-           '93000000-0000-4000-8000-000000000021',
-           '93000000-0000-4000-8000-000000000022'
-         )`,
-        );
+        // Audit rows are append-only; reset the table between tests instead
+        // of deleting individual rows.
+        yield* client.query("TRUNCATE operator_actions");
         yield* client.query(
           "DELETE FROM operator_action_locks WHERE idempotency_key LIKE 'integration-%'",
         );

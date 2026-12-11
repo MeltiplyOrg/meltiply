@@ -1271,6 +1271,37 @@ export function processDistributionMessage(
       return "processed" as const;
     }
     const now = dependencies.now?.() ?? new Date();
+    // Last-moment entitlement recheck: prepare() recorded the provider
+    // intent, but a suspension or freeze committed since then must still
+    // stop this publish before any provider call. Settling mirrors the
+    // prepare-time block (retryable failure, lease finished); the recorded
+    // intent is reused idempotently if the distribution is retried after
+    // the workspace is restored.
+    if (entitlementsEnforced(env)) {
+      const block = yield* transaction(env, (client) =>
+        loadWorkspaceEntitlementOrDefault(client, row.org_id).pipe(
+          Effect.map((record) => entitlementPublishBlock(record)),
+        ),
+      ).pipe(Effect.mapError(classifyJobError));
+      if (block) {
+        yield* transaction(env, (client) =>
+          Effect.gen(function* () {
+            yield* executeTypedQuery(
+              client,
+              failBlockedDistribution(
+                row.id,
+                block,
+                block === "workspace_suspended"
+                  ? "This workspace is suspended."
+                  : "Publishing is frozen for this workspace.",
+              ),
+            );
+            yield* finishJobLease(client, eventKey(message), "succeeded");
+          }),
+        ).pipe(Effect.mapError(classifyJobError));
+        return "skipped" as const;
+      }
+    }
     const execution = yield* executeProviderPublishEffect(
       providers,
       {

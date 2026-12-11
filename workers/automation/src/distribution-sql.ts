@@ -262,7 +262,7 @@ export function failBlockedDistribution(
       updated_at: sqlNow,
     })
     .where("id", "=", distributionId)
-    .where("status", "in", ["queued", "scheduled"]);
+    .where("status", "in", ["processing", "queued", "scheduled"]);
 }
 
 export function failUnavailableDistributionMedia(distributionId: string) {

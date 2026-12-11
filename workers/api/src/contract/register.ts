@@ -27,7 +27,7 @@ import {
 } from "./operation";
 import { jsonBody, rejectUnknownKeys, sharedIdempotencyKey } from "./request";
 
-type MutationResult<Success> = [Success] extends [undefined]
+export type MutationResult<Success> = [Success] extends [undefined]
   ? { replayed: boolean; value?: undefined }
   : IdempotentResult<Success>;
 

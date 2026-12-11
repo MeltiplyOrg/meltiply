@@ -11,7 +11,7 @@ import { Effect } from "effect";
 
 import type { withSystemTransactionEffect } from "../src/database";
 import type { AutomationEnv } from "../src/env";
-import type { ReplyWorkflowPayload } from "../src/messages";
+import type { AssetWorkflowPayload, ReplyWorkflowPayload } from "../src/messages";
 
 export type FakeQueryResult<Row extends Record<string, unknown> = Record<string, unknown>> = {
   rowCount?: number | null;
@@ -224,6 +224,20 @@ export function fakeProviderRegistry(
     if (adapter) registry.register(platform, adapter);
   }
   return registry;
+}
+
+export function fakeAssetWorkflow(
+  createBatch: (
+    batch: WorkflowInstanceCreateOptions<AssetWorkflowPayload>[],
+  ) => Promise<WorkflowInstance[]>,
+): Workflow<AssetWorkflowPayload> {
+  const notStubbed = unstubbed("Workflow");
+  return {
+    create: notStubbed,
+    createBatch: createBatch as Workflow<AssetWorkflowPayload>["createBatch"],
+    deleteBatch: notStubbed,
+    get: notStubbed,
+  };
 }
 
 export function fakeReplyWorkflow(

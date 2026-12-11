@@ -1,4 +1,5 @@
 import { isUuid } from "@meltiply/domain";
+import { Predicate } from "effect";
 
 export interface OutboxMessage {
   attempt?: number;
@@ -33,6 +34,17 @@ export interface ReplyWorkflowPayload {
   request_id?: string | null;
   type: "reply.workflow";
   traceparent?: string | null;
+  version: 1;
+}
+
+export interface AssetWorkflowPayload {
+  asset_id: string;
+  event_id: string;
+  organization_id: string;
+  request_id?: string | null;
+  session_id?: string;
+  traceparent?: string | null;
+  type: "asset.workflow";
   version: 1;
 }
 
@@ -127,6 +139,26 @@ export function isReplyWorkflowPayload(value: unknown): value is ReplyWorkflowPa
   );
 }
 
+export function isAssetWorkflowPayload(value: unknown): value is AssetWorkflowPayload {
+  if (!record(value)) return false;
+  return (
+    value.type === "asset.workflow" &&
+    value.version === 1 &&
+    Predicate.isString(value.asset_id) &&
+    Predicate.isString(value.event_id) &&
+    Predicate.isString(value.organization_id) &&
+    (value.request_id === undefined ||
+      value.request_id === null ||
+      Predicate.isString(value.request_id)) &&
+    (value.session_id === undefined ||
+      value.session_id === null ||
+      Predicate.isString(value.session_id)) &&
+    (value.traceparent === undefined ||
+      value.traceparent === null ||
+      Predicate.isString(value.traceparent))
+  );
+}
+
 export function isProviderSyncMessage(value: unknown): value is ProviderSyncMessage {
   if (!record(value)) return false;
   return (
@@ -161,6 +193,21 @@ export function replyWorkflowPayload(message: OutboxMessage): ReplyWorkflowPaylo
     request_id: message.request_id,
     traceparent: message.traceparent,
     type: "reply.workflow",
+    version: 1,
+  };
+}
+
+export function assetWorkflowPayload(message: OutboxMessage): AssetWorkflowPayload {
+  return {
+    asset_id: message.aggregate_id,
+    event_id: message.event_id,
+    organization_id: message.organization_id,
+    request_id: message.request_id,
+    ...(Predicate.isString(message.payload.session_id)
+      ? { session_id: message.payload.session_id }
+      : {}),
+    traceparent: message.traceparent,
+    type: "asset.workflow",
     version: 1,
   };
 }

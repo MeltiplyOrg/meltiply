@@ -96,6 +96,15 @@ test("the self-host image uses Alchemy Rolldown artifacts instead of Wrangler dr
   assert.doesNotMatch(runtime, /scriptPath: resolve\(dist, name/);
 });
 
+test("the self-host runtime binds the asset Workflow beside the reply Workflow", async () => {
+  const runtime = await read("scripts/selfhost/runtime.mjs");
+  assert.match(runtime, /meltiply-asset-selfhost/);
+  assert.match(runtime, /className: "AssetWorkflow"/);
+  assert.match(runtime, /ASSET_WORKFLOW: \{ \.\.\.assetWorkflow, scriptName: "automation" \}/);
+  const automation = await read("scripts/selfhost/automation.ts");
+  assert.match(automation, /export \{ AssetWorkflow, ReplyWorkflow \}/);
+});
+
 test("the self-host automation adapter composes the shared application handler", async () => {
   const source = await read("scripts/selfhost/automation.ts");
   assert.match(source, /createAutomationHandler\(\)/);

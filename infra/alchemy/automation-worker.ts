@@ -63,6 +63,10 @@ export function replyWorkflowName(stage: ParsedStage) {
   return `meltiply-reply-${dnsStageSuffix(stage)}`;
 }
 
+export function assetWorkflowName(stage: ParsedStage) {
+  return `meltiply-asset-${dnsStageSuffix(stage)}`;
+}
+
 const queueFor = (queues: readonly WorkloadQueueTopology[], workload: WorkloadName) => {
   const topology = queues.find((entry) => entry.workload === workload);
   if (!topology) throw new TypeError(`missing queue topology for ${workload}`);
@@ -134,6 +138,10 @@ export function automationWorkerResource(
         REPLY_WORKFLOW: Cloudflare.Workflow("REPLY_WORKFLOW", {
           className: "ReplyWorkflow",
           workflowName: replyWorkflowName(stage),
+        }),
+        ASSET_WORKFLOW: Cloudflare.Workflow("ASSET_WORKFLOW", {
+          className: "AssetWorkflow",
+          workflowName: assetWorkflowName(stage),
         }),
         MEDIA_PROCESSOR: mediaProcessorBinding(stage, config.localMediaProcessor),
         ANALYTICS_QUEUE: queueFor(queues, "analytics"),

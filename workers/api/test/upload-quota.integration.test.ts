@@ -50,7 +50,11 @@ import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import type { ApiRuntimeEnv, ApiWorkerEnvironment } from "../src/bindings";
 import { createPostApiService } from "../src/post-service";
-import { createAssetJobProcessor } from "../../automation/src/assets";
+import { processAssetMediaMessage } from "../../automation/src/asset-workflow-runtime";
+import {
+  createAssetJobProcessor,
+  type AssetJobProcessor,
+} from "../../automation/src/assets";
 import type { AutomationEnv } from "../../automation/src/env";
 import type { NativeProcessorJob } from "../../automation/src/native-processor";
 import type { OutboxMessage } from "../../automation/src/messages";
@@ -481,10 +485,15 @@ const mediaProcessorNamespace: AutomationEnv["MEDIA_PROCESSOR"] = {
   idFromName: (name: string) => ({ name, toString: () => name, equals: () => false }),
 };
 
-const assetProcessor = createAssetJobProcessor(
-  { ...automationEnv, MEDIA_PROCESSOR: mediaProcessorNamespace },
-  automationObjectStore,
-);
+const assetProcessorEnv = { ...automationEnv, MEDIA_PROCESSOR: mediaProcessorNamespace };
+const assetProcessor: AssetJobProcessor = {
+  process: (message) =>
+    message.topic === "asset.deletion.requested"
+      ? createAssetJobProcessor(assetProcessorEnv, automationObjectStore).process(message)
+      : processAssetMediaMessage(assetProcessorEnv, automationObjectStore, message),
+  runMaintenance: createAssetJobProcessor(assetProcessorEnv, automationObjectStore)
+    .runMaintenance,
+};
 
 interface Studio {
   accountId: string;

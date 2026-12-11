@@ -29,7 +29,8 @@ vi.mock("@meltiply/domain", async (importOriginal) => ({
 import { createApiApp } from "../../api/src/app";
 import { createCoreApiService } from "../../api/src/core-service";
 import type { ApiRuntimeEnv } from "../../api/src/bindings";
-import { createAssetJobProcessor } from "../src/assets";
+import { processAssetMediaMessage } from "../src/asset-workflow-runtime";
+import { createAssetJobProcessor, type AssetJobProcessor } from "../src/assets";
 import { systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import {
   enqueueDueDistributions,
@@ -67,6 +68,17 @@ const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {
   throw new Error("MELTIPLY_DATABASE_TEST_URL is required for PostgreSQL integration suites");
 }
+function assetJobProcessor(env: AutomationEnv, storage: ObjectStore): AssetJobProcessor {
+  const deletion = createAssetJobProcessor(env, storage);
+  return {
+    process: (message) =>
+      message.topic === "asset.deletion.requested"
+        ? deletion.process(message)
+        : processAssetMediaMessage(env, storage, message),
+    runMaintenance: deletion.runMaintenance,
+  };
+}
+
 const describeIntegration = describe;
 const organizationId = "20000000-0000-4000-8000-000000000001";
 const userId = "10000000-0000-4000-8000-000000000001";
@@ -1423,7 +1435,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       harness,
       title: "Automation integration promoted",
     });
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventId, assetId))),
@@ -1611,7 +1623,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       return original.rows[0]!.id;
     });
     expect(originalObjectId).toMatch(/^[0-9a-f-]{36}$/);
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventA, assetId))),
@@ -1701,7 +1713,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         [organizationId, assetId, seededAlphaProfileId, profile, ready.rows[0]!.id],
       );
     });
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventId, assetId))),
@@ -1743,7 +1755,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       title: "Automation integration batch collision",
     });
     const chargedBefore = await chargedObjectBytes(organizationId);
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
     const message = outboxMessage(eventId, assetId);
 
     const [firstOutcome, secondOutcome] = await Promise.allSettled([
@@ -1806,7 +1818,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -1838,7 +1850,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -1893,7 +1905,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -1960,7 +1972,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       },
       kind: "failure",
     });
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
     const message = outboxMessage(eventId, assetId);
 
     await expect(Effect.runPromise(processorJob.process(message))).rejects.toThrow(
@@ -2062,7 +2074,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       expect(await chargedObjectBytes(organizationId)).toBe(chargedSoFar + BigInt(holderBytes));
 
-      const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+      const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
       const message = outboxMessage(eventId, assetId);
 
       await expect(Effect.runPromise(processorJob.process(message))).resolves.toBe("processed");
@@ -2137,7 +2149,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -2176,7 +2188,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       },
       kind: "failure",
     });
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
     const message = outboxMessage(eventId, assetId);
 
     await expect(Effect.runPromise(processorJob.process(message))).rejects.toThrow(
@@ -2220,7 +2232,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       title: "Automation integration permanent failure",
     });
     const readyKey = `${organizationId}/${assetId}/rendition-${profile}`;
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventId, assetId))),
@@ -2270,7 +2282,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -2323,7 +2335,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         [organizationId, assetId, seededAlphaProfileId],
       );
     });
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventId, assetId))),
@@ -2432,7 +2444,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -2468,7 +2480,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -2530,7 +2542,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -2589,7 +2601,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       await expect(
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage(eventId, assetId),
           ),
         ),
@@ -2627,7 +2639,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -2664,7 +2676,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -2736,7 +2748,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       });
       await expect(
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage("automation-integration-processing-quota-control", controlAssetId),
           ),
         ),
@@ -2761,7 +2773,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       });
       await expect(
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage("automation-integration-processing-quota-blocked", blockedAssetId),
           ),
         ),
@@ -2837,12 +2849,12 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       await Promise.all([
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage("automation-integration-processing-promotion-first", firstAssetId),
           ),
         ),
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage("automation-integration-processing-promotion-second", secondAssetId),
           ),
         ),
@@ -2923,7 +2935,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       await expect(
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage(eventId, assetId),
           ),
         ),
@@ -2990,7 +3002,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       await expect(
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage(eventId, assetId),
           ),
         ),
@@ -3060,7 +3072,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -3161,7 +3173,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       await expect(
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage(eventId, assetId),
           ),
         ),
@@ -3180,7 +3192,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       );
       await expect(
         Effect.runPromise(
-          createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+          assetJobProcessor(processorEnv(processor), harness.storage).process(
             outboxMessage(eventId, assetId),
           ),
         ),
@@ -3227,7 +3239,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -3267,7 +3279,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -3314,7 +3326,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
     await expect(
       Effect.runPromise(
-        createAssetJobProcessor(processorEnv(processor), harness.storage).process(
+        assetJobProcessor(processorEnv(processor), harness.storage).process(
           outboxMessage(eventId, assetId),
         ),
       ),
@@ -3382,7 +3394,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     const message = outboxMessage(eventId, assetId, "asset.deletion.requested");
 
     await expect(
-      Effect.runPromise(createAssetJobProcessor(env, ambiguousStorage).process(message)),
+      Effect.runPromise(assetJobProcessor(env, ambiguousStorage).process(message)),
     ).rejects.toThrow("storage delete acknowledgement was lost");
     const failedState = await deletionState(assetId, eventId);
     expect(failedState).toMatchObject({
@@ -3395,7 +3407,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     ]);
 
     await expect(
-      Effect.runPromise(createAssetJobProcessor(env, harness.storage).process(message)),
+      Effect.runPromise(assetJobProcessor(env, harness.storage).process(message)),
     ).resolves.toBe("processed");
     const settledState = await deletionState(assetId, eventId);
     expect(settledState).toMatchObject({
@@ -3458,7 +3470,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     const message = outboxMessage(eventId, assetId, "asset.deletion.requested");
 
     await expect(
-      Effect.runPromise(createAssetJobProcessor(env, interruptedStorage).process(message)),
+      Effect.runPromise(assetJobProcessor(env, interruptedStorage).process(message)),
     ).rejects.toThrow("processing terminated before original deletion");
     const interruptedState = await deletionState(assetId, eventId);
     expect(interruptedState).toMatchObject({
@@ -3473,10 +3485,10 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     expect(harness.deletes).toEqual([renditionKey]);
 
     await expect(
-      Effect.runPromise(createAssetJobProcessor(env, harness.storage).process(message)),
+      Effect.runPromise(assetJobProcessor(env, harness.storage).process(message)),
     ).resolves.toBe("processed");
     await expect(
-      Effect.runPromise(createAssetJobProcessor(env, harness.storage).process(message)),
+      Effect.runPromise(assetJobProcessor(env, harness.storage).process(message)),
     ).resolves.toBe("skipped");
     const settledState = await deletionState(assetId, eventId);
     expect(settledState).toMatchObject({
@@ -3555,7 +3567,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       const message = outboxMessage(eventId, assetId, "asset.deletion.requested");
 
       await expect(
-        Effect.runPromise(createAssetJobProcessor(env, harness.storage).process(message)),
+        Effect.runPromise(assetJobProcessor(env, harness.storage).process(message)),
       ).rejects.toThrow(/held by an active provider operation/u);
       const rolledBack = await deletionState(assetId, eventId);
       expect(rolledBack).toMatchObject({
@@ -3580,7 +3592,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         client.query("DELETE FROM provider_operations WHERE id = $1", [providerOperationId]),
       );
       await expect(
-        Effect.runPromise(createAssetJobProcessor(env, harness.storage).process(message)),
+        Effect.runPromise(assetJobProcessor(env, harness.storage).process(message)),
       ).resolves.toBe("processed");
       const settledState = await deletionState(assetId, eventId);
       expect(settledState).toMatchObject({
@@ -3632,7 +3644,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       );
     });
     harness.put(deleteKey, png(8, 8), "image/png");
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     const invalidMessage = outboxMessage("automation-integration-invalid", invalidId);
     await expect(Effect.runPromise(processorJob.process(invalidMessage))).resolves.toBe(
@@ -3697,9 +3709,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       );
     });
     const harness = objectStoreHarness();
-    const result = await Effect.runPromise(
-      createAssetJobProcessor(env, harness.storage).runMaintenance,
-    );
+    const result = await Effect.runPromise(assetJobProcessor(env, harness.storage).runMaintenance);
     expect(result).toMatchObject({
       cleanup_errors: 0,
       expired_sessions: 1,
@@ -3781,7 +3791,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     });
 
     const harness = objectStoreHarness();
-    const processor = createAssetJobProcessor(env, harness.storage);
+    const processor = assetJobProcessor(env, harness.storage);
 
     const sweep1 = await Effect.runPromise(processor.runMaintenance);
     expect(sweep1).toMatchObject({
@@ -3866,7 +3876,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     });
     const processingKey = `staging/${organizationId}/${assetId}/processing-${profile}`;
     const readyKey = `${organizationId}/${assetId}/rendition-${profile}`;
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventId, assetId))),
@@ -3932,7 +3942,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     });
     const processingKey = `staging/${organizationId}/${assetId}/processing-${profile}`;
     const readyKey = `${organizationId}/${assetId}/rendition-${profile}`;
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventId, assetId))),
@@ -4002,7 +4012,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     });
     const processingKey = `staging/${organizationId}/${assetId}/processing-${profile}`;
     const readyKey = `${organizationId}/${assetId}/rendition-${profile}`;
-    const processorJob = createAssetJobProcessor(processorEnv(processor), harness.storage);
+    const processorJob = assetJobProcessor(processorEnv(processor), harness.storage);
 
     await expect(
       Effect.runPromise(processorJob.process(outboxMessage(eventId, assetId))),
@@ -4125,7 +4135,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     });
 
     const harness = objectStoreHarness();
-    const processor = createAssetJobProcessor(env, harness.storage);
+    const processor = assetJobProcessor(env, harness.storage);
     const sweep = await Effect.runPromise(processor.runMaintenance);
     expect(sweep).toMatchObject({
       cleanup_errors: 0,
@@ -4212,7 +4222,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
     });
 
     const processorNs = mediaProcessorNamespace(harness);
-    const processor = createAssetJobProcessor(processorEnv(processorNs), harness.storage);
+    const processor = assetJobProcessor(processorEnv(processorNs), harness.storage);
 
     const outcome = await Effect.runPromise(
       processor.process(outboxMessage("migrated-original-test-event", assetId)),
@@ -4484,7 +4494,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
 
       const harness = objectStoreHarness();
       harness.failKeys.add(staleForeignKey);
-      const processor = createAssetJobProcessor(env, harness.storage);
+      const processor = assetJobProcessor(env, harness.storage);
       await expect(Effect.runPromise(processor.runMaintenance)).resolves.toMatchObject({
         cleanup_errors: 1,
         expired_sessions: 50,

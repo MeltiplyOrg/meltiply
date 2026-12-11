@@ -10,6 +10,12 @@ export function automationError(message: string): (cause: unknown) => Automation
   return (cause) => new AutomationError({ cause, message: errorMessage(cause, message) });
 }
 
+export function toAutomationError(cause: unknown): AutomationError {
+  return cause instanceof AutomationError
+    ? cause
+    : new AutomationError({ cause, message: errorMessage(cause, "unknown error") });
+}
+
 const urlPattern = /https?:\/\/\S+/gi;
 const credentialPattern = /(token|secret|password)=\S+/gi;
 

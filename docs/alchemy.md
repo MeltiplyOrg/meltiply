@@ -159,6 +159,7 @@ Its bindings mirror the release contract:
 - `DB_SYSTEM` binds only the system Hyperdrive configuration.
 - `MAIL` is a `SendEmail` binding restricted to the configured sender address.
 - `REPLY_WORKFLOW` is the `ReplyWorkflow` workflow named `meltiply-reply-<dns-stage>`.
+- `ASSET_WORKFLOW` is the `AssetWorkflow` workflow named `meltiply-asset-<dns-stage>`.
 - `MEDIA_PROCESSOR` binds a fleet-scheduled `Cloudflare.Container` directly. The application uses
   the `workers/automation/processor` Dockerfile, `instanceType: "standard-3"`,
   `maxInstances: 4`, and `schedulingPolicy: "default"`; it is named

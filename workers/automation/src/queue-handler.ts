@@ -12,6 +12,7 @@ import { Effect, Exit, Predicate } from "effect";
 import type { AssetJobProcessor } from "./assets";
 import { queueDiagnosticReport, registerDiagnostic } from "./diagnostic-reporting";
 import {
+  AssetWorkflowDispatcher,
   classifyJobError,
   configureJobLogging,
   exitToJobOutcome,
@@ -50,6 +51,10 @@ interface QueueDispatchers {
     env: AutomationEnv,
     message: OutboxMessage,
   ) => Effect.Effect<"enqueued", AutomationJobError, ReplyWorkflowDispatcher>;
+  enqueueAssetWorkflow: (
+    env: AutomationEnv,
+    message: OutboxMessage,
+  ) => Effect.Effect<"enqueued", AutomationJobError, AssetWorkflowDispatcher>;
   processDistribution: (
     env: AutomationEnv,
     message: OutboxMessage,
@@ -70,6 +75,7 @@ interface QueueDispatchers {
 
 function buildQueueDispatchers(dependencies: AutomationDependencies): QueueDispatchers {
   const replyEnqueueOverride = dependencies.replyWorkflowEnqueue;
+  const assetEnqueueOverride = dependencies.assetWorkflowEnqueue;
   return {
     processProviderSync: withLazyModule(
       dependencies.providerSyncProcessor,
@@ -81,6 +87,13 @@ function buildQueueDispatchers(dependencies: AutomationDependencies): QueueDispa
       : (_env, message) =>
           Effect.gen(function* () {
             const dispatcher = yield* ReplyWorkflowDispatcher;
+            return yield* dispatcher.enqueue(message);
+          }).pipe(Effect.mapError(classifyJobError)),
+    enqueueAssetWorkflow: assetEnqueueOverride
+      ? (env, message) => Effect.suspend(() => assetEnqueueOverride(env, message))
+      : (_env, message) =>
+          Effect.gen(function* () {
+            const dispatcher = yield* AssetWorkflowDispatcher;
             return yield* dispatcher.enqueue(message);
           }).pipe(Effect.mapError(classifyJobError)),
     processDistribution: withLazyModule(
@@ -107,7 +120,11 @@ function dispatchQueueMessage(
 ): Effect.Effect<
   string,
   AutomationJobError,
-  ProviderService | ReplyWorkflowDispatcher | QueuePublisher | ReportingService
+  | ProviderService
+  | ReplyWorkflowDispatcher
+  | AssetWorkflowDispatcher
+  | QueuePublisher
+  | ReportingService
 > {
   if (parsed.kind === "provider_sync") {
     return dispatchers.processProviderSync(env, parsed.message);
@@ -122,6 +139,9 @@ function dispatchQueueMessage(
     }
     if (message.topic === "comment.reply.requested") {
       return dispatchers.enqueueReplyWorkflow(env, message);
+    }
+    if (message.topic === "asset.processing.requested") {
+      return dispatchers.enqueueAssetWorkflow(env, message);
     }
     if (message.topic === "notification.delivery.requested") {
       return Effect.flatMap(

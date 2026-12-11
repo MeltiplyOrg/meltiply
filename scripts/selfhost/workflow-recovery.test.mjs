@@ -2,7 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { recoverWorkflowInstances, replyInstanceId } from "./workflow-recovery.mjs";
+import {
+  assetInstanceId,
+  recoverWorkflowInstances,
+  replyInstanceId,
+} from "./workflow-recovery.mjs";
 
 test("instance identity derives from the outbox event the way the dispatcher creates it", async () => {
   const dispatcher = await readFile(
@@ -10,9 +14,14 @@ test("instance identity derives from the outbox event the way the dispatcher cre
     "utf8",
   );
   assert.match(dispatcher, /id: `reply-\$\{message\.event_id\}`/);
+  assert.match(dispatcher, /id: `asset-\$\{message\.event_id\}`/);
   assert.equal(
     replyInstanceId("1f5c4f3e-8d7a-4b8f-9a2c-3e5d6f7a8b9c"),
     "reply-1f5c4f3e-8d7a-4b8f-9a2c-3e5d6f7a8b9c",
+  );
+  assert.equal(
+    assetInstanceId("1f5c4f3e-8d7a-4b8f-9a2c-3e5d6f7a8b9c"),
+    "asset-1f5c4f3e-8d7a-4b8f-9a2c-3e5d6f7a8b9c",
   );
 });
 
@@ -41,16 +50,22 @@ function fakeDiagnostics(result) {
   };
 }
 
-test("recovery enumerates recent reply events once and posts every instance id", async () => {
-  const rows = [{ id: "a" }, { id: "b" }];
+test("recovery enumerates recent reply and asset events once and posts every instance id", async () => {
+  const rows = [
+    { id: "a", topic: "comment.reply.requested" },
+    { id: "b", topic: "asset.processing.requested" },
+  ];
   const client = fakeClient(rows);
   const diagnostics = fakeDiagnostics({ recovered: 2, instances: [] });
   const result = await recoverWorkflowInstances(client, diagnostics);
   assert.equal(client.queries.length, 1);
-  assert.match(client.queries[0].text, /topic = 'comment\.reply\.requested'/);
+  assert.match(
+    client.queries[0].text,
+    /topic IN \('comment\.reply\.requested', 'asset\.processing\.requested'\)/,
+  );
   assert.deepEqual(diagnostics.posts[0].body, {
     action: "workflow-recover",
-    instanceIds: ["reply-a", "reply-b"],
+    instanceIds: ["reply-a", "asset-b"],
   });
   assert.equal(result.recovered, 2);
 });

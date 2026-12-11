@@ -12,7 +12,7 @@ import type {
 } from "../../workers/automation/src/native-processor";
 import { processNativeJob } from "../lib/processor-client";
 
-export { ReplyWorkflow } from "../../workers/automation/src/index";
+export { AssetWorkflow, ReplyWorkflow } from "../../workers/automation/src/index";
 
 export class MediaProcessorContainer extends DurableObject<{ PROCESSOR_JOB_TOKEN: string }> {
   async process(job: NativeProcessorJob): Promise<MediaProcessorRpcOutcome> {

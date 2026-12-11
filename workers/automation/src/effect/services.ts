@@ -3,7 +3,12 @@ import { activeNativeTraceContext, traceparentFromNativeContext } from "@meltipl
 import { isPlatform, type Platform } from "@meltiply/domain";
 import type { AutomationEnv } from "../env";
 import { AutomationError, automationError } from "../errors";
-import { replyWorkflowPayload, type OutboxMessage, type ProviderSyncMessage } from "../messages";
+import {
+  assetWorkflowPayload,
+  replyWorkflowPayload,
+  type OutboxMessage,
+  type ProviderSyncMessage,
+} from "../messages";
 import { publishingQueueFor } from "../publish-queues";
 import { queueBindingFor } from "../queue-bindings";
 import type { WorkloadName } from "../queue-workloads";
@@ -49,6 +54,15 @@ export class ReplyWorkflowDispatcher extends Context.Service<
   ReplyWorkflowDispatcher,
   ReplyWorkflowDispatcherShape
 >()("ReplyWorkflowDispatcher") {}
+
+interface AssetWorkflowDispatcherShape {
+  readonly enqueue: (message: OutboxMessage) => Effect.Effect<"enqueued", AutomationError>;
+}
+
+export class AssetWorkflowDispatcher extends Context.Service<
+  AssetWorkflowDispatcher,
+  AssetWorkflowDispatcherShape
+>()("AssetWorkflowDispatcher") {}
 
 export function createQueuePublisherLive(env: AutomationEnv): Layer.Layer<QueuePublisher> {
   return Layer.succeed(QueuePublisher, {
@@ -96,38 +110,59 @@ export const PublishQueueResolverLive: Layer.Layer<PublishQueueResolver> = Layer
   },
 );
 
+function enqueueWorkflow<P>(
+  workflow: Workflow<P> | undefined,
+  label: string,
+  instance: WorkflowInstanceCreateOptions<P>,
+): Effect.Effect<"enqueued", AutomationError> {
+  if (!workflow) {
+    return Effect.fail(
+      new AutomationError({ message: `${label} Workflow binding is unavailable` }),
+    );
+  }
+  return Effect.map(
+    Effect.tryPromise({
+      catch: automationError(`${label} Workflow createBatch failed`),
+      try: () => workflow.createBatch([instance]),
+    }),
+    () => "enqueued" as const,
+  );
+}
+
+const workflowRetention = {
+  errorRetention: "7 days",
+  successRetention: "1 day",
+} as const;
+
 export function createReplyWorkflowDispatcherLive(
   env: AutomationEnv,
 ): Layer.Layer<ReplyWorkflowDispatcher> {
   return Layer.succeed(ReplyWorkflowDispatcher, {
-    enqueue: (message) => {
-      const workflow = env.REPLY_WORKFLOW;
-      if (!workflow) {
-        return Effect.fail(
-          new AutomationError({ message: "reply Workflow binding is unavailable" }),
-        );
-      }
-      return Effect.map(
-        Effect.tryPromise({
-          catch: automationError("reply Workflow createBatch failed"),
-          try: () =>
-            workflow.createBatch([
-              {
-                id: `reply-${message.event_id}`,
-                params: {
-                  ...replyWorkflowPayload(message),
-                  traceparent: workflowTraceparent(message),
-                },
-                retention: {
-                  errorRetention: "7 days",
-                  successRetention: "1 day",
-                },
-              },
-            ]),
-        }),
-        () => "enqueued" as const,
-      );
-    },
+    enqueue: (message) =>
+      enqueueWorkflow(env.REPLY_WORKFLOW, "reply", {
+        id: `reply-${message.event_id}`,
+        params: {
+          ...replyWorkflowPayload(message),
+          traceparent: workflowTraceparent(message),
+        },
+        retention: workflowRetention,
+      }),
+  });
+}
+
+export function createAssetWorkflowDispatcherLive(
+  env: AutomationEnv,
+): Layer.Layer<AssetWorkflowDispatcher> {
+  return Layer.succeed(AssetWorkflowDispatcher, {
+    enqueue: (message) =>
+      enqueueWorkflow(env.ASSET_WORKFLOW, "asset", {
+        id: `asset-${message.event_id}`,
+        params: {
+          ...assetWorkflowPayload(message),
+          traceparent: workflowTraceparent(message),
+        },
+        retention: workflowRetention,
+      }),
   });
 }
 

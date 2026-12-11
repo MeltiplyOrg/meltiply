@@ -26,11 +26,7 @@ import { claimDueOutboxWork } from "./due-work";
 import { type OutboxMessage } from "./messages";
 import { outboxConflictClause, outboxDedupeKeySql } from "./outbox-commands";
 import { reconcileDueUsageEffect } from "./usage";
-import {
-  failAssetInTransaction,
-  processAssetMedia,
-  releaseStaleProcessingStaging,
-} from "./asset-processing";
+import { releaseStaleProcessingStaging } from "./asset-processing";
 
 export interface AssetMaintenanceResult {
   cleanup_errors: number;
@@ -170,54 +166,12 @@ function assetRow(
     .pipe(Effect.map((result) => result.rows[0]));
 }
 
-function markPermanentFailure(
-  env: AutomationEnv,
-  eventKey: string,
-  row: AssetJobRow,
-  cause: TerminalJobError,
-): Effect.Effect<void, DatabaseError> {
-  return withSystemTransactionEffect(env, (client) =>
-    Effect.gen(function* () {
-      yield* failAssetInTransaction(client, row.id, undefined, {
-        code: cause.code,
-        message: safeErrorMessage(cause),
-      });
-      yield* finishEvent(client, eventKey, "succeeded", row.id);
-    }),
-  );
-}
-
 function handleAssetJobFailure(
   env: AutomationEnv,
   event: AssetEventDescriptor,
   cause: Error,
-  claimedRow: AssetJobRow | undefined,
 ): Effect.Effect<"processed", Error> {
   return Effect.gen(function* () {
-    if (cause instanceof TerminalJobError) {
-      const row =
-        claimedRow ??
-        (yield* withSystemTransactionEffect(env, (client) => assetRow(client, event)).pipe(
-          Effect.mapError(asError),
-        ));
-      if (row) {
-        yield* markPermanentFailure(env, event.eventKey, row, cause).pipe(Effect.mapError(asError));
-        emitLifecycleEvidence(
-          env,
-          "error",
-          event.eventKey,
-          {
-            asset_id: row.id,
-            error_code: cause.code,
-            event: "asset_processing_failed_permanently",
-            outcome: "failed",
-            topic: event.topic,
-          },
-          cause,
-        );
-        return "processed" as const;
-      }
-    }
     yield* recordFailedEvent(env, event, cause);
     emitLifecycleEvidence(
       env,
@@ -437,32 +391,6 @@ export function createAssetJobProcessor(
       );
       if (failure) return yield* Effect.fail(failure);
       return completed ? ("processed" as const) : ("skipped" as const);
-    });
-  }
-
-  function processMedia(
-    event: AssetEventDescriptor,
-    row: AssetJobRow,
-  ): Effect.Effect<"processed" | "skipped", Error> {
-    return Effect.gen(function* () {
-      if (row.status !== "processing") {
-        yield* withSystemTransactionEffect(env, (client) =>
-          finishEvent(client, event.eventKey, "skipped", row.id),
-        ).pipe(Effect.mapError(asError));
-        return "skipped" as const;
-      }
-      const outcome = yield* processAssetMedia(env, storage, row.id, row.org_id).pipe(
-        Effect.mapError(asError),
-      );
-      yield* withSystemTransactionEffect(env, (client) =>
-        finishEvent(
-          client,
-          event.eventKey,
-          outcome === "processed" ? "succeeded" : "skipped",
-          row.id,
-        ),
-      ).pipe(Effect.mapError(asError));
-      return outcome;
     });
   }
 
@@ -769,7 +697,14 @@ export function createAssetJobProcessor(
     process(message: OutboxMessage): Effect.Effect<"processed" | "skipped", AutomationJobError> {
       return Effect.gen(function* () {
         const event = descriptor(message);
-        let claimedRow: AssetJobRow | undefined;
+        if (event.topic !== "asset.deletion.requested") {
+          return yield* Effect.fail(
+            new TerminalJobError({
+              code: "unsupported_asset_topic",
+              message: "Asset deletion only; asset processing runs as a Workflow.",
+            }),
+          );
+        }
         const work = Effect.gen(function* () {
           const prepared = yield* withSystemTransactionEffect(env, (client) =>
             Effect.gen(function* () {
@@ -789,14 +724,10 @@ export function createAssetJobProcessor(
           ).pipe(Effect.mapError(asError));
           if (prepared.lease === "processing") return "deferred" as const;
           if (!prepared.row) return "skipped" as const;
-          claimedRow = prepared.row;
-          if (event.topic === "asset.deletion.requested") {
-            return yield* processDeletion(event, prepared.row);
-          }
-          return yield* processMedia(event, prepared.row);
+          return yield* processDeletion(event, prepared.row);
         });
         const outcome = yield* Effect.catch(work, (cause) =>
-          handleAssetJobFailure(env, event, cause, claimedRow),
+          handleAssetJobFailure(env, event, cause),
         );
         if (outcome === "deferred") {
           return yield* Effect.fail(

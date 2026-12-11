@@ -16,6 +16,7 @@ export {
 } from "./boundary";
 
 export {
+  AssetWorkflowDispatcher,
   PublishQueueResolverLive,
   createPublishQueueResolverTest,
   createQueuePublisherTest,

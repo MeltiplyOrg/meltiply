@@ -4,14 +4,20 @@ export function replyInstanceId(eventId) {
   return `reply-${eventId}`;
 }
 
+export function assetInstanceId(eventId) {
+  return `asset-${eventId}`;
+}
+
 export async function recoverWorkflowInstances(client, diagnostics) {
   const events = await client.query(
-    `SELECT id FROM outbox_events
-     WHERE topic = 'comment.reply.requested'
+    `SELECT id, topic FROM outbox_events
+     WHERE topic IN ('comment.reply.requested', 'asset.processing.requested')
        AND created_at > now() - ($1 * INTERVAL '1 day')`,
     [recoveryWindowDays],
   );
-  const instanceIds = events.rows.map((row) => replyInstanceId(row.id));
+  const instanceIds = events.rows.map((row) =>
+    row.topic === "asset.processing.requested" ? assetInstanceId(row.id) : replyInstanceId(row.id),
+  );
   let recovered = 0;
   const instances = [];
   for (let start = 0; start < instanceIds.length; start += 500) {

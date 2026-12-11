@@ -9,6 +9,7 @@ import {
   jobScope,
   recoverJobErrorCause,
   runJobProgram,
+  type AssetWorkflowDispatcher,
   type AutomationJobError,
   type PublishQueueResolver,
   type QueuePublisher,
@@ -52,6 +53,10 @@ export interface AutomationDependencies {
     env: AutomationEnv,
     message: OutboxMessage,
   ) => Effect.Effect<"enqueued", AutomationJobError>;
+  assetWorkflowEnqueue?: (
+    env: AutomationEnv,
+    message: OutboxMessage,
+  ) => Effect.Effect<"enqueued", AutomationJobError>;
   channelRevocationProcessor?: (
     env: AutomationEnv,
     message: OutboxMessage,
@@ -91,7 +96,11 @@ export function runOutboxRelayProgram(
 
 export async function runDirectProgram<A, E>(
   env: AutomationEnv,
-  program: Effect.Effect<A, E, QueuePublisher | PublishQueueResolver | ReplyWorkflowDispatcher>,
+  program: Effect.Effect<
+    A,
+    E,
+    QueuePublisher | PublishQueueResolver | ReplyWorkflowDispatcher | AssetWorkflowDispatcher
+  >,
   queuePublisherLayer?: (env: AutomationEnv) => Layer.Layer<QueuePublisher>,
 ): Promise<A> {
   const scope = jobScope(

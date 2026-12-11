@@ -51,7 +51,8 @@ Miniflare and otherwise record this exception, was followed.
   remain required.
 - The runtime never re-runs a Workflow instance whose process stopped while the
   instance slept between step retries. [The server](../../scripts/selfhost/workflow-recovery.mjs)
-  re-arms every recent reply instance once at startup, when no instance can be
-  mid-execution, by pausing and resuming it; instance identity derives from the
-  outbox event that created it. An instance the runtime had never started stays
-  queued and waits for reply reconciliation instead.
+  re-arms every recent reply and asset instance once at startup, when no instance
+  can be mid-execution, by pausing and resuming it; instance identity derives
+  from the outbox event that created it. An instance the runtime had never
+  started stays queued and waits for reply reconciliation or the stuck-asset
+  re-arm instead.

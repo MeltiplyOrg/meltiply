@@ -35,7 +35,12 @@ import { AutomationEntrypoint, createAutomationHandler } from "../src/index";
 import type { OutboxMessage } from "../src/messages";
 import { sweepDueProviderJobs } from "../src/provider-sync";
 import { logRecords } from "./log-records";
-import { fakeQueue, fakeReplyWorkflow, fakeTransactionClient } from "./test-doubles";
+import {
+  fakeAssetWorkflow,
+  fakeQueue,
+  fakeReplyWorkflow,
+  fakeTransactionClient,
+} from "./test-doubles";
 
 function servicesOf<ROut>(layer: Layer.Layer<ROut>) {
   return Effect.runSync(Effect.scoped(Layer.build(layer)));
@@ -127,15 +132,12 @@ describe("Automation Worker foundation", () => {
 
   it("acks durable asset work and retries transient failures individually", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const process = vi
+    const enqueue = vi
       .fn()
-      .mockReturnValueOnce(Effect.succeed("processed" as const))
+      .mockReturnValueOnce(Effect.succeed("enqueued" as const))
       .mockReturnValueOnce(Effect.fail(classifyJobError(new Error("token=private-r2-value"))));
     const handler = createAutomationHandler({
-      assetProcessorFor: () => ({
-        process,
-        runMaintenance: idleAssetMaintenance(),
-      }),
+      assetWorkflowEnqueue: enqueue,
     });
     const body = {
       aggregate_id: "00000000-0000-4000-8000-000000000001",
@@ -168,7 +170,7 @@ describe("Automation Worker foundation", () => {
     const result = await getQueueResult(batch, context);
     expect(result.explicitAcks).toEqual(["asset-success"]);
     expect(result.retryMessages).toEqual([{ msgId: "asset-retry" }]);
-    expect(process).toHaveBeenCalledTimes(2);
+    expect(enqueue).toHaveBeenCalledTimes(2);
     expect(logRecords(error)).toContainEqual(
       expect.objectContaining({
         context: expect.objectContaining({
@@ -229,6 +231,66 @@ describe("Automation Worker foundation", () => {
           request_id: "request-reply-1",
           traceparent: "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
           type: "reply.workflow",
+          version: 1,
+        },
+        retention: {
+          errorRetention: "7 days",
+          successRetention: "1 day",
+        },
+      },
+    ]);
+    expect(JSON.stringify(createBatch.mock.calls)).not.toContain(
+      "This must not enter Workflow state",
+    );
+  });
+
+  it("starts an idempotent bounded asset Workflow with identifier-only state", async () => {
+    const createBatch = vi.fn(async () => []);
+    const handler = createAutomationHandler();
+    const body = {
+      aggregate_id: "00000000-0000-4000-8000-000000000001",
+      event_id: "00000000-0000-4000-8000-000000000103",
+      organization_id: "00000000-0000-4000-8000-000000000201",
+      payload: {
+        asset_id: "00000000-0000-4000-8000-000000000001",
+        session_id: "session-asset-1",
+        secret: "This must not enter Workflow state",
+      },
+      request_id: "request-asset-1",
+      traceparent: "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+      topic: "asset.processing.requested",
+      type: "outbox.event" as const,
+      version: 1 as const,
+    };
+    const batch = createMessageBatch("meltiply-asset-processing-test", [
+      {
+        attempts: 1,
+        body,
+        id: "asset-workflow-message",
+        timestamp: new Date("2026-01-01T00:00:00Z"),
+      },
+    ]);
+    const workflowEnv: AutomationEnv = {
+      ...env,
+      ASSET_WORKFLOW: fakeAssetWorkflow(createBatch),
+    };
+
+    const context = createExecutionContext();
+    await handler.queue?.(batch, workflowEnv, context);
+    const result = await getQueueResult(batch, context);
+
+    expect(result.explicitAcks).toEqual(["asset-workflow-message"]);
+    expect(createBatch).toHaveBeenCalledWith([
+      {
+        id: "asset-00000000-0000-4000-8000-000000000103",
+        params: {
+          asset_id: "00000000-0000-4000-8000-000000000001",
+          event_id: "00000000-0000-4000-8000-000000000103",
+          organization_id: "00000000-0000-4000-8000-000000000201",
+          request_id: "request-asset-1",
+          session_id: "session-asset-1",
+          traceparent: "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+          type: "asset.workflow",
           version: 1,
         },
         retention: {
@@ -829,6 +891,7 @@ describe("eager outbox relay through the Automation entrypoint", () => {
         process: vi.fn().mockReturnValue(Effect.succeed("processed" as const)),
         runMaintenance: idleAssetMaintenance(),
       }),
+      assetWorkflowEnqueue: () => Effect.succeed("enqueued" as const),
       distributionProcessor,
       relay,
     });
@@ -994,12 +1057,8 @@ describe("automation queue duplicate delivery", () => {
   }
 
   it("acks a redelivered message without retrying it", async () => {
-    const process = vi.fn().mockReturnValue(Effect.succeed("processed" as const));
     const handler = createAutomationHandler({
-      assetProcessorFor: () => ({
-        process,
-        runMaintenance: idleAssetMaintenance(),
-      }),
+      assetWorkflowEnqueue: () => Effect.succeed("enqueued" as const),
     });
 
     const first = batch("asset-duplicate");
@@ -1020,15 +1079,12 @@ describe("automation queue duplicate delivery", () => {
   });
 
   it("retries a transport TypeError and acks the redelivery on success", async () => {
-    const process = vi
+    const enqueue = vi
       .fn()
       .mockReturnValueOnce(Effect.fail(classifyJobError(new TypeError("fetch failed"))))
-      .mockReturnValueOnce(Effect.succeed("processed" as const));
+      .mockReturnValueOnce(Effect.succeed("enqueued" as const));
     const handler = createAutomationHandler({
-      assetProcessorFor: () => ({
-        process,
-        runMaintenance: idleAssetMaintenance(),
-      }),
+      assetWorkflowEnqueue: enqueue,
     });
 
     const first = batch("asset-flaky");
@@ -1064,23 +1120,20 @@ describe("automation queue duplicate delivery", () => {
       ),
     );
     const handler = createAutomationHandler({
-      assetProcessorFor: () => ({
-        process: () =>
-          Effect.mapError(
-            Effect.provideContext(
-              Effect.gen(function* () {
-                const resolver = yield* PublishQueueResolver;
-                const publisher = yield* QueuePublisher;
-                const queue = yield* resolver.queueFor("threads");
-                yield* publisher.send(queue, body);
-                return "processed" as const;
-              }),
-              services,
-            ),
-            classifyJobError,
+      assetWorkflowEnqueue: () =>
+        Effect.mapError(
+          Effect.provideContext(
+            Effect.gen(function* () {
+              const resolver = yield* PublishQueueResolver;
+              const publisher = yield* QueuePublisher;
+              const queue = yield* resolver.queueFor("threads");
+              yield* publisher.send(queue, body);
+              return "enqueued" as const;
+            }),
+            services,
           ),
-        runMaintenance: idleAssetMaintenance(),
-      }),
+          classifyJobError,
+        ),
     });
 
     const first = batch("publish-failed");
@@ -1118,27 +1171,24 @@ describe("automation queue duplicate delivery", () => {
         ),
       );
       const handler = createAutomationHandler({
-        assetProcessorFor: () => ({
-          process: () =>
-            Effect.mapError(
-              Effect.provideContext(
-                Effect.gen(function* () {
-                  const resolver = yield* PublishQueueResolver;
-                  const publisher = yield* QueuePublisher;
-                  const queue = yield* resolver.queueFor("threads");
-                  if (missing === "sendBatch") {
-                    yield* publisher.sendBatch(queue, [{ body }]);
-                  } else {
-                    yield* publisher.send(queue, body);
-                  }
-                  return "processed" as const;
-                }),
-                services,
-              ),
-              classifyJobError,
+        assetWorkflowEnqueue: () =>
+          Effect.mapError(
+            Effect.provideContext(
+              Effect.gen(function* () {
+                const resolver = yield* PublishQueueResolver;
+                const publisher = yield* QueuePublisher;
+                const queue = yield* resolver.queueFor("threads");
+                if (missing === "sendBatch") {
+                  yield* publisher.sendBatch(queue, [{ body }]);
+                } else {
+                  yield* publisher.send(queue, body);
+                }
+                return "enqueued" as const;
+              }),
+              services,
             ),
-          runMaintenance: idleAssetMaintenance(),
-        }),
+            classifyJobError,
+          ),
       });
       const delivery = batch("unconfigured");
       const context = createExecutionContext();

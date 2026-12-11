@@ -13,7 +13,7 @@ import type { AutomationEnv } from "../../workers/automation/src/env";
 type DiagnosticEnv = AutomationEnv &
   ObjectStorageEnv &
   Pick<ApiPlatformBindings, "OAUTH_STATE"> &
-  Required<Pick<AutomationEnv, "REPLY_WORKFLOW">>;
+  Required<Pick<AutomationEnv, "REPLY_WORKFLOW" | "ASSET_WORKFLOW">>;
 const commandSchema = z.discriminatedUnion("action", [
   z
     .object({
@@ -49,7 +49,9 @@ async function writeMarker(store: ConfiguredObjectStore, key: string): Promise<v
 async function rearmInstance(env: DiagnosticEnv, instanceId: string) {
   let instance;
   try {
-    instance = await env.REPLY_WORKFLOW.get(instanceId);
+    instance = instanceId.startsWith("asset-")
+      ? await env.ASSET_WORKFLOW.get(instanceId)
+      : await env.REPLY_WORKFLOW.get(instanceId);
   } catch {
     return { id: instanceId, outcome: "missing" };
   }

@@ -1,6 +1,7 @@
 import { createMeltiplyClient, type MeltiplyClient } from "@meltiply/contracts/client";
-import type { components, operations } from "@meltiply/contracts/schema";
+import type { components, operations, paths } from "@meltiply/contracts/schema";
 import { Effect } from "effect";
+import createClient from "openapi-fetch";
 
 import type {
   AnalyticsDashboardQueryParams,
@@ -1322,5 +1323,187 @@ export function submitReportingFeedback(
         signal,
       }),
     options?.signal,
+  );
+}
+
+export type OperatorUserSearchResponse = components["schemas"]["OperatorUserSearchResponse"];
+export type OperatorUserDetail = components["schemas"]["OperatorUserDetail"];
+export type OperatorWorkspaceSearchResponse =
+  components["schemas"]["OperatorWorkspaceSearchResponse"];
+export type OperatorWorkspaceDetail = components["schemas"]["OperatorWorkspaceDetail"];
+export type OperatorBanReceipt = components["schemas"]["OperatorBanReceipt"];
+export type OperatorWorkspaceMutationReceipt =
+  components["schemas"]["OperatorWorkspaceMutationReceipt"];
+export type OperatorOverridesReceipt = components["schemas"]["OperatorOverridesReceipt"];
+export type OperatorSetOverridesRequest = components["schemas"]["OperatorSetOverridesRequest"];
+
+export interface OperatorSearchParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+}
+
+const operatorFetch: typeof globalThis.fetch = (input, init) =>
+  globalThis.fetch(input, { ...init, credentials: "same-origin" });
+
+let cachedOperatorClient:
+  | { baseUrl: string; value: ReturnType<typeof createOperatorClient> }
+  | undefined;
+
+function createOperatorClient() {
+  return createClient<paths>({ baseUrl: getApiBaseUrl(), fetch: operatorFetch });
+}
+
+function operatorClient() {
+  const baseUrl = getApiBaseUrl();
+  if (cachedOperatorClient?.baseUrl === baseUrl) return cachedOperatorClient.value;
+  const value = createOperatorClient();
+  cachedOperatorClient = { baseUrl, value };
+  return value;
+}
+
+interface OperatorResult<T> {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}
+
+async function unwrapOperator<T>(result: OperatorResult<T>): Promise<T> {
+  if (!result.response.ok || result.data === undefined) {
+    throw new ApiError(result.response, result.error);
+  }
+  return result.data;
+}
+
+export async function searchOperatorUsers(
+  params: OperatorSearchParams,
+  signal?: AbortSignal,
+): Promise<OperatorUserSearchResponse> {
+  return unwrapOperator(
+    await operatorClient().GET("/operator/v1/users/search", { params: { query: params }, signal }),
+  );
+}
+
+export async function inspectOperatorUser(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<OperatorUserDetail> {
+  return unwrapOperator(
+    await operatorClient().GET("/operator/v1/users/{userId}", {
+      params: { path: { userId } },
+      signal,
+    }),
+  );
+}
+
+export async function searchOperatorWorkspaces(
+  params: OperatorSearchParams,
+  signal?: AbortSignal,
+): Promise<OperatorWorkspaceSearchResponse> {
+  return unwrapOperator(
+    await operatorClient().GET("/operator/v1/workspaces/search", {
+      params: { query: params },
+      signal,
+    }),
+  );
+}
+
+export async function inspectOperatorWorkspace(
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<OperatorWorkspaceDetail> {
+  return unwrapOperator(
+    await operatorClient().GET("/operator/v1/workspaces/{workspaceId}", {
+      params: { path: { workspaceId } },
+      signal,
+    }),
+  );
+}
+
+export async function banOperatorUser(userId: string, reason: string): Promise<OperatorBanReceipt> {
+  return unwrapOperator(
+    await operatorClient().POST("/operator/v1/users/{userId}/ban", {
+      body: { reason },
+      params: {
+        header: { "Idempotency-Key": mutationKey() },
+        path: { userId },
+      },
+    }),
+  );
+}
+
+export async function unbanOperatorUser(
+  userId: string,
+  reason: string,
+): Promise<OperatorBanReceipt> {
+  return unwrapOperator(
+    await operatorClient().POST("/operator/v1/users/{userId}/unban", {
+      body: { reason },
+      params: {
+        header: { "Idempotency-Key": mutationKey() },
+        path: { userId },
+      },
+    }),
+  );
+}
+
+export async function suspendOperatorWorkspace(
+  workspaceId: string,
+  reason: string,
+): Promise<OperatorWorkspaceMutationReceipt> {
+  return unwrapOperator(
+    await operatorClient().POST("/operator/v1/workspaces/{workspaceId}/suspend", {
+      body: { reason },
+      params: {
+        header: { "Idempotency-Key": mutationKey() },
+        path: { workspaceId },
+      },
+    }),
+  );
+}
+
+export async function unsuspendOperatorWorkspace(
+  workspaceId: string,
+  reason: string,
+): Promise<OperatorWorkspaceMutationReceipt> {
+  return unwrapOperator(
+    await operatorClient().POST("/operator/v1/workspaces/{workspaceId}/unsuspend", {
+      body: { reason },
+      params: {
+        header: { "Idempotency-Key": mutationKey() },
+        path: { workspaceId },
+      },
+    }),
+  );
+}
+
+export async function setOperatorPublishingFrozen(
+  workspaceId: string,
+  frozen: boolean,
+  reason: string,
+): Promise<OperatorWorkspaceMutationReceipt> {
+  return unwrapOperator(
+    await operatorClient().POST("/operator/v1/workspaces/{workspaceId}/publishing-freeze", {
+      body: { frozen, reason },
+      params: {
+        header: { "Idempotency-Key": mutationKey() },
+        path: { workspaceId },
+      },
+    }),
+  );
+}
+
+export async function setOperatorWorkspaceOverrides(
+  workspaceId: string,
+  body: OperatorSetOverridesRequest,
+): Promise<OperatorOverridesReceipt> {
+  return unwrapOperator(
+    await operatorClient().POST("/operator/v1/workspaces/{workspaceId}/overrides", {
+      body,
+      params: {
+        header: { "Idempotency-Key": mutationKey() },
+        path: { workspaceId },
+      },
+    }),
   );
 }

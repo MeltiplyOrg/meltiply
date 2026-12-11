@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as AuthenticatedRouteImport } from "./routes/_authenticated";
 import { Route as DeviceRouteImport } from "./routes/device";
+import { Route as OperatorRouteImport } from "./routes/operator";
 import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as AuthenticatedAnalyticsRouteImport } from "./routes/_authenticated.analytics";
 import { Route as AuthenticatedChannelsRouteImport } from "./routes/_authenticated.channels";
@@ -21,8 +22,11 @@ import { Route as AuthenticatedQueuesRouteImport } from "./routes/_authenticated
 import { Route as AuthenticatedSettingsRouteImport } from "./routes/_authenticated.settings";
 import { Route as ChannelsConnectRouteImport } from "./routes/channels/connect";
 import { Route as InvitationsAcceptRouteImport } from "./routes/invitations/accept";
+import { Route as OperatorIndexRouteImport } from "./routes/operator.index";
 import { Route as SignInIndexRouteImport } from "./routes/sign-in.index";
 import { Route as SignInSplatRouteImport } from "./routes/sign-in.$";
+import { Route as OperatorUsersUserIdRouteImport } from "./routes/operator.users.$userId";
+import { Route as OperatorWorkspacesWorkspaceIdRouteImport } from "./routes/operator.workspaces.$workspaceId";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -41,6 +45,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const DeviceRoute = DeviceRouteImport.update({
   id: "/device",
   path: "/device",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const OperatorRoute = OperatorRouteImport.update({
+  id: "/operator",
+  path: "/operator",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SignInRoute = SignInRouteImport.update({
@@ -83,6 +92,11 @@ const InvitationsAcceptRoute = InvitationsAcceptRouteImport.update({
   path: "/invitations/accept",
   getParentRoute: () => rootRouteImport,
 } as any);
+const OperatorIndexRoute = OperatorIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => OperatorRoute,
+} as any);
 const SignInIndexRoute = SignInIndexRouteImport.update({
   id: "/",
   path: "/",
@@ -93,11 +107,23 @@ const SignInSplatRoute = SignInSplatRouteImport.update({
   path: "/$",
   getParentRoute: () => SignInRoute,
 } as any);
+const OperatorUsersUserIdRoute = OperatorUsersUserIdRouteImport.update({
+  id: "/users/$userId",
+  path: "/users/$userId",
+  getParentRoute: () => OperatorRoute,
+} as any);
+const OperatorWorkspacesWorkspaceIdRoute =
+  OperatorWorkspacesWorkspaceIdRouteImport.update({
+    id: "/workspaces/$workspaceId",
+    path: "/workspaces/$workspaceId",
+    getParentRoute: () => OperatorRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/device": typeof DeviceRoute;
+  "/operator": typeof OperatorRouteWithChildren;
   "/sign-in": typeof SignInRouteWithChildren;
   "/analytics": typeof AuthenticatedAnalyticsRoute;
   "/channels": typeof AuthenticatedChannelsRoute;
@@ -107,7 +133,10 @@ export interface FileRoutesByFullPath {
   "/channels/connect": typeof ChannelsConnectRoute;
   "/invitations/accept": typeof InvitationsAcceptRoute;
   "/sign-in/$": typeof SignInSplatRoute;
+  "/operator/": typeof OperatorIndexRoute;
   "/sign-in/": typeof SignInIndexRoute;
+  "/operator/users/$userId": typeof OperatorUsersUserIdRoute;
+  "/operator/workspaces/$workspaceId": typeof OperatorWorkspacesWorkspaceIdRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -121,7 +150,10 @@ export interface FileRoutesByTo {
   "/channels/connect": typeof ChannelsConnectRoute;
   "/invitations/accept": typeof InvitationsAcceptRoute;
   "/sign-in/$": typeof SignInSplatRoute;
+  "/operator": typeof OperatorIndexRoute;
   "/sign-in": typeof SignInIndexRoute;
+  "/operator/users/$userId": typeof OperatorUsersUserIdRoute;
+  "/operator/workspaces/$workspaceId": typeof OperatorWorkspacesWorkspaceIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -129,6 +161,7 @@ export interface FileRoutesById {
   "/$": typeof SplatRoute;
   "/_authenticated": typeof AuthenticatedRouteWithChildren;
   "/device": typeof DeviceRoute;
+  "/operator": typeof OperatorRouteWithChildren;
   "/sign-in": typeof SignInRouteWithChildren;
   "/_authenticated/analytics": typeof AuthenticatedAnalyticsRoute;
   "/_authenticated/channels": typeof AuthenticatedChannelsRoute;
@@ -138,7 +171,10 @@ export interface FileRoutesById {
   "/channels/connect": typeof ChannelsConnectRoute;
   "/invitations/accept": typeof InvitationsAcceptRoute;
   "/sign-in/$": typeof SignInSplatRoute;
+  "/operator/": typeof OperatorIndexRoute;
   "/sign-in/": typeof SignInIndexRoute;
+  "/operator/users/$userId": typeof OperatorUsersUserIdRoute;
+  "/operator/workspaces/$workspaceId": typeof OperatorWorkspacesWorkspaceIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -146,6 +182,7 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/device"
+    | "/operator"
     | "/sign-in"
     | "/analytics"
     | "/channels"
@@ -155,7 +192,10 @@ export interface FileRouteTypes {
     | "/channels/connect"
     | "/invitations/accept"
     | "/sign-in/$"
-    | "/sign-in/";
+    | "/operator/"
+    | "/sign-in/"
+    | "/operator/users/$userId"
+    | "/operator/workspaces/$workspaceId";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -169,13 +209,17 @@ export interface FileRouteTypes {
     | "/channels/connect"
     | "/invitations/accept"
     | "/sign-in/$"
-    | "/sign-in";
+    | "/operator"
+    | "/sign-in"
+    | "/operator/users/$userId"
+    | "/operator/workspaces/$workspaceId";
   id:
     | "__root__"
     | "/"
     | "/$"
     | "/_authenticated"
     | "/device"
+    | "/operator"
     | "/sign-in"
     | "/_authenticated/analytics"
     | "/_authenticated/channels"
@@ -185,7 +229,10 @@ export interface FileRouteTypes {
     | "/channels/connect"
     | "/invitations/accept"
     | "/sign-in/$"
-    | "/sign-in/";
+    | "/operator/"
+    | "/sign-in/"
+    | "/operator/users/$userId"
+    | "/operator/workspaces/$workspaceId";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -193,6 +240,7 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute;
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren;
   DeviceRoute: typeof DeviceRoute;
+  OperatorRoute: typeof OperatorRouteWithChildren;
   SignInRoute: typeof SignInRouteWithChildren;
   ChannelsConnectRoute: typeof ChannelsConnectRoute;
   InvitationsAcceptRoute: typeof InvitationsAcceptRoute;
@@ -226,6 +274,13 @@ declare module "@tanstack/react-router" {
       path: "/device";
       fullPath: "/device";
       preLoaderRoute: typeof DeviceRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/operator": {
+      id: "/operator";
+      path: "/operator";
+      fullPath: "/operator";
+      preLoaderRoute: typeof OperatorRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/sign-in": {
@@ -284,6 +339,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof InvitationsAcceptRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/operator/": {
+      id: "/operator/";
+      path: "/";
+      fullPath: "/operator/";
+      preLoaderRoute: typeof OperatorIndexRouteImport;
+      parentRoute: typeof OperatorRoute;
+    };
     "/sign-in/": {
       id: "/sign-in/";
       path: "/";
@@ -297,6 +359,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/sign-in/$";
       preLoaderRoute: typeof SignInSplatRouteImport;
       parentRoute: typeof SignInRoute;
+    };
+    "/operator/users/$userId": {
+      id: "/operator/users/$userId";
+      path: "/users/$userId";
+      fullPath: "/operator/users/$userId";
+      preLoaderRoute: typeof OperatorUsersUserIdRouteImport;
+      parentRoute: typeof OperatorRoute;
+    };
+    "/operator/workspaces/$workspaceId": {
+      id: "/operator/workspaces/$workspaceId";
+      path: "/workspaces/$workspaceId";
+      fullPath: "/operator/workspaces/$workspaceId";
+      preLoaderRoute: typeof OperatorWorkspacesWorkspaceIdRouteImport;
+      parentRoute: typeof OperatorRoute;
     };
   }
 }
@@ -321,6 +397,22 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
   AuthenticatedRouteChildren,
 );
 
+interface OperatorRouteChildren {
+  OperatorIndexRoute: typeof OperatorIndexRoute;
+  OperatorUsersUserIdRoute: typeof OperatorUsersUserIdRoute;
+  OperatorWorkspacesWorkspaceIdRoute: typeof OperatorWorkspacesWorkspaceIdRoute;
+}
+
+const OperatorRouteChildren: OperatorRouteChildren = {
+  OperatorIndexRoute: OperatorIndexRoute,
+  OperatorUsersUserIdRoute: OperatorUsersUserIdRoute,
+  OperatorWorkspacesWorkspaceIdRoute: OperatorWorkspacesWorkspaceIdRoute,
+};
+
+const OperatorRouteWithChildren = OperatorRoute._addFileChildren(
+  OperatorRouteChildren,
+);
+
 interface SignInRouteChildren {
   SignInSplatRoute: typeof SignInSplatRoute;
   SignInIndexRoute: typeof SignInIndexRoute;
@@ -339,6 +431,7 @@ const rootRouteChildren: RootRouteChildren = {
   SplatRoute: SplatRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   DeviceRoute: DeviceRoute,
+  OperatorRoute: OperatorRouteWithChildren,
   SignInRoute: SignInRouteWithChildren,
   ChannelsConnectRoute: ChannelsConnectRoute,
   InvitationsAcceptRoute: InvitationsAcceptRoute,

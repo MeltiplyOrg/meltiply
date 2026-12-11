@@ -326,7 +326,12 @@ export default {
     executionCtx?: { waitUntil(promise: Promise<unknown>): void },
   ): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+    if (
+      url.pathname === "/api" ||
+      url.pathname.startsWith("/api/") ||
+      url.pathname === "/operator/v1" ||
+      url.pathname.startsWith("/operator/v1/")
+    ) {
       try {
         return await proxyApiRequest(request, env, url);
       } catch {

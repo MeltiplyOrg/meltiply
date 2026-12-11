@@ -153,7 +153,7 @@ function frontendWorkerConfig(localApp: boolean, localApiPort: number) {
       directory: "dist/client",
       binding: "ASSETS",
       not_found_handling: "single-page-application" as const,
-      run_worker_first: ["/api", "/api/*", "/health", "/__frontend-telemetry"],
+      run_worker_first: ["/api", "/api/*", "/health", "/operator/v1/*", "/__frontend-telemetry"],
     },
     ...(environment === undefined
       ? {}

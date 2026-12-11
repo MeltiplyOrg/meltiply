@@ -15,11 +15,20 @@ export type OperatorWorkspaceMutationReceipt =
   components["schemas"]["OperatorWorkspaceMutationReceipt"];
 export type OperatorOverridesReceipt = components["schemas"]["OperatorOverridesReceipt"];
 export type OperatorSetOverridesRequest = components["schemas"]["OperatorSetOverridesRequest"];
+export type OperatorAuditListResponse = components["schemas"]["OperatorAuditListResponse"];
 
 export interface OperatorSearchParams {
   limit?: number;
   offset?: number;
   q?: string;
+}
+
+export interface OperatorAuditParams {
+  action?: string;
+  limit?: number;
+  offset?: number;
+  userId?: string;
+  workspaceId?: string;
 }
 
 type OperatorUserReasonPath =
@@ -99,6 +108,13 @@ export async function inspectOperatorWorkspace(
       signal,
     }),
   );
+}
+
+export async function listOperatorAuditEntries(
+  params: OperatorAuditParams,
+  signal?: AbortSignal,
+): Promise<OperatorAuditListResponse> {
+  return unwrap(await client().GET("/operator/v1/audit", { params: { query: params }, signal }));
 }
 
 async function operatorUserReason(

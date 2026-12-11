@@ -131,9 +131,16 @@ export async function revokePolarSubscription(
     null,
     fetchFn,
   );
-  if (!response.ok) {
-    throw new PolarUpstreamError(response.status, `Polar API responded ${response.status}.`);
-  }
+  // Both mean there is nothing left to bill: unknown to Polar, or revoked earlier.
+  if (response.ok || response.status === 404 || (await alreadyRevoked(response))) return;
+  throw new PolarUpstreamError(response.status, `Polar API responded ${response.status}.`);
+}
+
+const alreadyRevokedSchema = z.object({ error: z.literal("AlreadyCanceledSubscription") });
+
+async function alreadyRevoked(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  return alreadyRevokedSchema.safeParse(await response.json().catch(() => null)).success;
 }
 
 export async function createPolarCheckout(

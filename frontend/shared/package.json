@@ -68,7 +68,7 @@
     "@ui-sdk/react": "catalog:",
     "clsx": "^2.1.1",
     "lucide-react": "1.87.0",
-    "motion": "~14.14.0",
+    "motion": "~15.0.2",
     "skullet": "catalog:",
     "tailwind-merge": "^3.5.0"
   },

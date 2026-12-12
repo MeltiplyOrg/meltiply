@@ -258,6 +258,13 @@ describe("contract-driven UI preview HTTP boundary", () => {
     ).toBe(profile.email);
   });
 
+  it("reports setup status with the contract deployment mode", async () => {
+    server.resetHandlers(...createPreviewHandlers({ scenario: "first-run" }));
+    expect(
+      await fetch(`${origin}/api/auth/setup-status`).then((response) => response.json()),
+    ).toEqual({ initialized: false, deploymentMode: "selfhost" });
+  });
+
   it("keeps first-run progress until completion and resets it with the preview", async () => {
     server.resetHandlers(...createPreviewHandlers({ scenario: "first-run" }));
     expect((await fetch(`${origin}/api/v1/onboarding`)).status).toBe(401);

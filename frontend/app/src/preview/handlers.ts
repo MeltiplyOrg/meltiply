@@ -151,7 +151,10 @@ export function createPreviewHandlers(options: PreviewOptions = {}) {
               operation.operationId,
             );
           if (operation.operationId === "getSetupStatus")
-            return responseFor({ status: 200, body: { initialized } }, operation.operationId);
+            return responseFor(
+              { status: 200, body: { initialized, deploymentMode: "selfhost" } },
+              operation.operationId,
+            );
           if (operation.operationId === "signOut") signedIn = false;
           if (operation.operationId === "signInWithEmail" && options.scenario === "two-factor")
             return responseFor(

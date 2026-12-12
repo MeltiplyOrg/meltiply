@@ -114,7 +114,7 @@ describe("application routes", () => {
     let sessionReads = 0;
     authServer.use(
       http.get("http://localhost:8787/api/auth/setup-status", () =>
-        HttpResponse.json({ initialized: true }),
+        HttpResponse.json({ initialized: true, deploymentMode: "selfhost" }),
       ),
       http.post("http://localhost:8787/api/auth/sign-in/email", () =>
         HttpResponse.json({
@@ -137,7 +137,7 @@ describe("application routes", () => {
     let sessionReads = 0;
     authServer.use(
       http.get("http://localhost:8787/api/auth/setup-status", () =>
-        HttpResponse.json({ initialized: true }),
+        HttpResponse.json({ initialized: true, deploymentMode: "selfhost" }),
       ),
       http.post("http://localhost:8787/api/auth/sign-in/email", () =>
         HttpResponse.json({
@@ -192,7 +192,7 @@ describe("application routes", () => {
   it("clears user A private cache when signing in as user B through a fresh auth boundary", async () => {
     authServer.use(
       http.get("http://localhost:8787/api/auth/setup-status", () =>
-        HttpResponse.json({ initialized: true }),
+        HttpResponse.json({ initialized: true, deploymentMode: "selfhost" }),
       ),
       http.post("http://localhost:8787/api/auth/sign-in/email", () =>
         HttpResponse.json({

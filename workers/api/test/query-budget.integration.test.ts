@@ -8,7 +8,7 @@ import { Effect } from "effect";
 
 import type { ResolvedActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
-import { createAssetApiService } from "../src/asset-service";
+import { createBoundAssetApiService } from "../test-support/asset-service";
 import { createCoreApiService } from "../src/core-service";
 import { createPostApiService } from "../src/post-service";
 import { loadCurrentUserEffect } from "../src/current-user";
@@ -226,7 +226,7 @@ async function deleteRangeFixture(): Promise<void> {
 }
 
 describeIntegration("core API PostgreSQL query budgets", () => {
-  const assetService = createAssetApiService({
+  const assetService = createBoundAssetApiService({
     storageService: storageShapeFromLayer(
       createStorageServiceTest({
         signDownload: ({ key }) => Effect.succeed(`https://r2.example/download/${key}`),

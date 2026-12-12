@@ -11,7 +11,7 @@ import { createPublishingQueueApiService } from "../src/publishing-queue-service
 import {
   FakePublishingQueueRepository,
   FakePublishingQueueStore,
-} from "../src/repositories/fake-publishing-queue-repository";
+} from "../test-support/fake-publishing-queue-repository";
 import { fakeEnv } from "../test-support/fakes";
 
 const NOW = new Date("2026-02-01T00:00:00.000Z");

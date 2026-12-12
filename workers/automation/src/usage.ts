@@ -1,9 +1,8 @@
-import { Cause, Effect, Exit, Layer } from "effect";
+import { Cause, Effect } from "effect";
 import { AutomationError } from "./errors";
 import { isoPeriodKey, type DatabaseError } from "@meltiply/domain";
 import { errorDiagnostic, log } from "@meltiply/observability";
 
-import { runJobProgram } from "./effect/boundary";
 import type { AutomationEnv } from "./env";
 import {
   createPostgresUsageReconciliationRepository,
@@ -171,13 +170,4 @@ export function reconcileDueUsageEffect(
     }
     return { claimed: claimed.length, corrected, failed, reconciled };
   });
-}
-
-export async function reconcileDueUsage(
-  env: AutomationEnv,
-  options: UsageReconciliationOptions = {},
-): Promise<UsageReconciliationResult> {
-  const exit = await runJobProgram(reconcileDueUsageEffect(env, options), Layer.empty);
-  if (Exit.isSuccess(exit)) return exit.value;
-  throw Cause.squash(exit.cause);
 }

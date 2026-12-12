@@ -80,7 +80,6 @@ export {
 export {
   ActiveOrganizationRequiredError,
   DatabaseError,
-  ForbiddenError,
   InvalidRequestError,
   MailSubmissionError,
   NotFoundError,
@@ -179,27 +178,6 @@ export const ASSET_VIDEO_MAX_BYTES = 500 * 1024 * 1024;
 
 export function oauthCallbackPath(platform: Platform): string {
   return `/api/v1/platforms/${platform}/callback`;
-}
-
-export function unavailableCapabilities(): PlatformCapability[] {
-  return PLATFORM_IDS.map((platform) => ({
-    accepted_mime_types: [],
-    analytics: false,
-    asset_types: [],
-    comments: false,
-    connect_available: false,
-    max_caption_length: null,
-    max_file_size: null,
-    max_hashtags: null,
-    max_media_count: null,
-    max_video_duration_sec: null,
-    min_media_count: 0,
-    multi_asset_types: [],
-    notes: ["Provider configuration and live capability acceptance are pending."],
-    platform,
-    publish: false,
-    reply: false,
-  }));
 }
 
 interface CommunityLimits {

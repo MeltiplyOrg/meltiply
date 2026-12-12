@@ -7,12 +7,12 @@ import {
   createFakeUsageReconciliationRepository,
   FakeUsageReconciliationStore,
 } from "../src/repositories/usage-reconciliation-repository";
-import { reconcileDueUsage, reconcileDueUsageEffect } from "../src/usage";
+import { reconcileDueUsageEffect } from "../src/usage";
 
 const env: AutomationEnv = { ENVIRONMENT: "test", VERSION: "test" };
 const now = new Date("2026-08-15T12:00:00Z");
 
-describe("reconcileDueUsage", () => {
+describe("reconcileDueUsageEffect", () => {
   it.each([
     ["batch limit 0", { batchLimit: 0, now }, "usage reconciliation batch limit must be 1 to 100"],
     [
@@ -25,10 +25,12 @@ describe("reconcileDueUsage", () => {
     const store = new FakeUsageReconciliationStore();
 
     await expect(
-      reconcileDueUsage(env, {
-        ...options,
-        repository: createFakeUsageReconciliationRepository(store),
-      }),
+      Effect.runPromise(
+        reconcileDueUsageEffect(env, {
+          ...options,
+          repository: createFakeUsageReconciliationRepository(store),
+        }),
+      ),
     ).rejects.toThrow(expectedMessage);
     expect(store.claimCalls).toEqual(0);
   });

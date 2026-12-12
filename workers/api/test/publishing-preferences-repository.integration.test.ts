@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vite-plus/test";
 import {
   FakePublishingPreferencesRepository,
   FakePublishingPreferencesStore,
-} from "../src/repositories/fake-publishing-preferences-repository";
+} from "../test-support/fake-publishing-preferences-repository";
 import { postgresPublishingPreferencesRepository } from "../src/repositories/postgres-publishing-preferences-repository";
 import type { SavedPreferences } from "../src/repositories/publishing-preferences-repository";
 import {

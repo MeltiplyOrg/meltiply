@@ -195,16 +195,3 @@ export function createPublishQueueResolverTest(
         )),
   });
 }
-
-export function createReplyWorkflowDispatcherTest(
-  impl?: Partial<ReplyWorkflowDispatcherShape>,
-): Layer.Layer<ReplyWorkflowDispatcher> {
-  return Layer.succeed(ReplyWorkflowDispatcher, {
-    enqueue:
-      impl?.enqueue ??
-      (() =>
-        Effect.fail(
-          new AutomationError({ message: "ReplyWorkflowDispatcher.enqueue is not configured" }),
-        )),
-  });
-}

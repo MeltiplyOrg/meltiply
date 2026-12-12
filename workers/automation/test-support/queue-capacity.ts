@@ -1,6 +1,6 @@
 import { ProviderRegistry } from "@meltiply/providers";
 import SelfhostAutomation from "../../../scripts/selfhost/automation";
-import { createAutomationHandler } from "../src/index";
+import { createAutomationHandler } from "../src/handler";
 import type { AutomationEnv } from "../src/env";
 
 export { ReplyWorkflow } from "../src/index";

@@ -1,6 +1,6 @@
 import {
   classifyProviderFailure,
-  createProviderServiceTest,
+  createProviderServiceLive,
   ProviderAdapterError,
   ProviderRegistry,
   type ProviderAdapter,
@@ -485,14 +485,17 @@ describe("provider publication lookup", () => {
         executeProviderLookupEffect(registry(registered), context, lookupTarget, {
           decryptToken: async () => "provider-token",
         }),
-        createProviderServiceTest({
-          threads: {
-            ...registered,
-            lookupPublication: async () => ({
-              state: "processing",
-              providerOperationId: "injected-operation",
-            }),
-          },
+        createProviderServiceLive({
+          get: (platform) =>
+            platform === "threads"
+              ? {
+                  ...registered,
+                  lookupPublication: async () => ({
+                    state: "processing",
+                    providerOperationId: "injected-operation",
+                  }),
+                }
+              : undefined,
         }),
       ),
     );

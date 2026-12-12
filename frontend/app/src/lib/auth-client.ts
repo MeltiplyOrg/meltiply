@@ -189,12 +189,6 @@ async function resetPassword(params: { newPassword: string; token: string }): Pr
   await requireOk(await postAuthJson("reset-password", params));
 }
 
-async function verifyEmail(params: { token: string }): Promise<void> {
-  await requireOk(
-    await authFetch(`verify-email?${new URLSearchParams(params)}`, { method: "GET" }),
-  );
-}
-
 async function changePassword(params: {
   currentPassword: string;
   newPassword: string;
@@ -216,15 +210,13 @@ async function setupStatus(): Promise<SetupStatus> {
     !data ||
     typeof data !== "object" ||
     !("initialized" in data) ||
-    typeof data.initialized !== "boolean"
+    typeof data.initialized !== "boolean" ||
+    !("deploymentMode" in data) ||
+    (data.deploymentMode !== "selfhost" && data.deploymentMode !== "cloud")
   ) {
     throw new Error("Invalid installation status. Try again.");
   }
-  const deploymentMode = "deploymentMode" in data ? data.deploymentMode : "selfhost";
-  if (deploymentMode !== "selfhost" && deploymentMode !== "cloud") {
-    throw new Error("Invalid installation status. Try again.");
-  }
-  return { initialized: data.initialized, deploymentMode };
+  return { initialized: data.initialized, deploymentMode: data.deploymentMode };
 }
 
 async function resendVerification(email: string): Promise<void> {
@@ -286,7 +278,6 @@ export const authClient = {
   signInEmail,
   signOut,
   signUpEmail,
-  verifyEmail,
   setupStatus,
   resendVerification,
   verifySecondFactor,

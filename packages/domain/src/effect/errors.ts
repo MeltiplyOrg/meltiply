@@ -18,14 +18,6 @@ export class ActiveOrganizationRequiredError extends Data.TaggedError(
   readonly status = 403;
 }
 
-/** Caller lacks the capability for the operation; HTTP 403 `forbidden`. */
-export class ForbiddenError extends Data.TaggedError("ForbiddenError")<{
-  readonly message: string;
-}> {
-  readonly code = "forbidden";
-  readonly status = 403;
-}
-
 /** Resource missing or invisible to the tenant; HTTP 404 `not_found`. */
 export class NotFoundError extends Data.TaggedError("NotFoundError")<{
   readonly message: string;

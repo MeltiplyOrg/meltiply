@@ -7,7 +7,7 @@ import { createPublishingQueueApiService } from "../src/publishing-queue-service
 import {
   FakePublishingQueueRepository,
   FakePublishingQueueStore,
-} from "../src/repositories/fake-publishing-queue-repository";
+} from "../test-support/fake-publishing-queue-repository";
 import {
   brandProfileId,
   envelope,

@@ -5,7 +5,6 @@ import type { JobContextData } from "../src/effect/job-context";
 import { jobScope } from "../src/effect/scope";
 import {
   createReplyWorkflowDispatcherLive,
-  createReplyWorkflowDispatcherTest,
   PublishQueueResolver,
   QueuePublisher,
   ReplyWorkflowDispatcher,
@@ -28,34 +27,6 @@ const message: OutboxMessage = {
 function enqueueProgram(body: OutboxMessage) {
   return Effect.flatMap(ReplyWorkflowDispatcher, (dispatcher) => dispatcher.enqueue(body));
 }
-
-describe("createReplyWorkflowDispatcherTest", () => {
-  it("fails explicitly when enqueue is not configured", async () => {
-    const error = await Effect.runPromise(
-      Effect.provide(Effect.flip(enqueueProgram(message)), createReplyWorkflowDispatcherTest()),
-    );
-
-    expect(error.message).toEqual("ReplyWorkflowDispatcher.enqueue is not configured");
-  });
-
-  it("invokes the provided stub and returns its result", async () => {
-    const received: OutboxMessage[] = [];
-    const result = await Effect.runPromise(
-      Effect.provide(
-        enqueueProgram(message),
-        createReplyWorkflowDispatcherTest({
-          enqueue: (body) => {
-            received.push(body);
-            return Effect.succeed("enqueued" as const);
-          },
-        }),
-      ),
-    );
-
-    expect(result).toEqual("enqueued");
-    expect(received).toEqual([message]);
-  });
-});
 
 describe("createReplyWorkflowDispatcherLive", () => {
   it("enqueues one workflow batch derived from the outbox message", async () => {

@@ -18,7 +18,6 @@ import {
   StorageService,
   type EffectMultipartUpload,
   type ObjectMetadata,
-  type StorageServiceShape,
 } from "@meltiply/storage";
 
 import {
@@ -26,7 +25,6 @@ import {
   mapAsset,
   type AssetApiService,
   type AssetRow,
-  type BoundAssetApiService,
   type AssetServiceError,
 } from "./asset-types";
 import {
@@ -89,7 +87,6 @@ interface UploadPartRow extends Record<string, unknown> {
 interface AssetServiceOptions {
   now?: () => Date;
   randomUUID?: () => string;
-  storageService?: StorageServiceShape;
 }
 
 const assetColumns = assetSelectColumns();
@@ -722,10 +719,6 @@ function verifyMetadataEffect(
   });
 }
 
-export function createAssetApiService(
-  options: AssetServiceOptions & { storageService: StorageServiceShape },
-): BoundAssetApiService;
-export function createAssetApiService(options?: AssetServiceOptions): AssetApiService;
 export function createAssetApiService(options: AssetServiceOptions = {}): AssetApiService {
   const now = options.now ?? (() => new Date());
   const randomUUID = options.randomUUID ?? (() => crypto.randomUUID());
@@ -733,7 +726,7 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
   function withStorage<A, E>(
     program: Effect.Effect<A, E, Database | StorageService>,
   ): Effect.Effect<A, E | CoreApiError, Database | StorageService> {
-    const mapped = program.pipe(
+    return program.pipe(
       Effect.catch((cause) =>
         Effect.fail(
           cause instanceof StorageConfigurationError
@@ -742,9 +735,6 @@ export function createAssetApiService(options: AssetServiceOptions = {}): AssetA
         ),
       ),
     );
-    return options.storageService
-      ? mapped.pipe(Effect.provideService(StorageService, options.storageService))
-      : mapped;
   }
 
   function signReadyMediaAssetUrlEffect(

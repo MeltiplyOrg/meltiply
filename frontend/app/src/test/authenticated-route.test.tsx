@@ -116,7 +116,7 @@ describe("authenticated route gate", () => {
         HttpResponse.json({ message: "unauthorized" }, { status: 401 }),
       ),
       http.get("http://localhost:8787/api/auth/setup-status", () =>
-        HttpResponse.json({ initialized: true }),
+        HttpResponse.json({ initialized: true, deploymentMode: "selfhost" }),
       ),
     );
 
@@ -139,7 +139,7 @@ describe("authenticated route gate", () => {
         return HttpResponse.json({ message: "unauthorized" }, { status: 401 });
       }),
       http.get("http://localhost:8787/api/auth/setup-status", () =>
-        HttpResponse.json({ initialized: true }),
+        HttpResponse.json({ initialized: true, deploymentMode: "selfhost" }),
       ),
     );
 

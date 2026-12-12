@@ -8,8 +8,8 @@ import {
   type CreateBrandProfileInput,
   type DisconnectableAccountRow,
   type UpdateBrandProfileInput,
-} from "../brand-profile-rules";
-import type { BrandProfileTransaction } from "./brand-profile-repository";
+} from "../src/brand-profile-rules";
+import type { BrandProfileTransaction } from "../src/repositories/brand-profile-repository";
 import {
   FakeTenantRepository,
   FakeTenantStore,

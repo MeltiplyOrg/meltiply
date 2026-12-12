@@ -99,7 +99,7 @@ export function nativeTraceparent(span: NativeSpan): string {
   return traceparentFromNativeContext(span.spanContext());
 }
 
-export function parseTraceparentContext(
+function parseTraceparentContext(
   traceparent: string | null | undefined,
 ): NativeTraceContext | undefined {
   const match = /^00-([\da-f]{32})-([\da-f]{16})-([\da-f]{2})$/i.exec(traceparent?.trim() ?? "");

@@ -111,7 +111,6 @@ export interface DistributionProcessingDependencies {
   transaction?: typeof withSystemTransactionEffect;
 }
 
-export { distributionProcessingGraceSeconds } from "./due-work";
 const leaseSeconds = distributionProcessingGraceSeconds;
 
 function eventKey(message: DistributionMessage): string {

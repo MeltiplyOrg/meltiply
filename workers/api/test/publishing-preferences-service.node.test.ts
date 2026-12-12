@@ -10,7 +10,7 @@ import { createPublishingPreferencesApiService } from "../src/publishing-prefere
 import {
   FakePublishingPreferencesRepository,
   FakePublishingPreferencesStore,
-} from "../src/repositories/fake-publishing-preferences-repository";
+} from "../test-support/fake-publishing-preferences-repository";
 import { fakeEnv } from "../test-support/fakes";
 
 const NOW = new Date("2026-02-01T00:00:00.000Z");

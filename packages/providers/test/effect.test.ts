@@ -1,10 +1,8 @@
-import { unavailableCapabilities } from "@meltiply/domain";
 import { Effect, Fiber, Layer } from "effect";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import {
   createProviderServiceLive,
-  createProviderServiceTest,
   listAnalyticsEffect,
   providerCallEffect,
   ProviderService,
@@ -31,7 +29,24 @@ const exchange = { code: "code", codeVerifier: "v", redirectUri: "https://app.ex
 const rateLimitBudget = { percentUsed: 90, remaining: 1, resetsInSeconds: 42 };
 
 const adapter = (methods: Partial<ProviderAdapter> = {}): ProviderAdapter => ({
-  capability: unavailableCapabilities()[0]!,
+  capability: {
+    accepted_mime_types: [],
+    analytics: false,
+    asset_types: [],
+    comments: false,
+    connect_available: false,
+    max_caption_length: null,
+    max_file_size: null,
+    max_hashtags: null,
+    max_media_count: null,
+    max_video_duration_sec: null,
+    min_media_count: 0,
+    multi_asset_types: [],
+    notes: [],
+    platform: "tiktok",
+    publish: false,
+    reply: false,
+  },
   transferModes: [],
   ...methods,
 });
@@ -177,7 +192,11 @@ const onService = (
   Effect.flatMap(ProviderService, (service) => operation.run(service, context)).pipe(
     Effect.provideContext(
       Effect.runSync(
-        Effect.scoped(Layer.build(createProviderServiceTest(source ? { facebook: source } : {}))),
+        Effect.scoped(Layer.build(
+          createProviderServiceLive({
+            get: (platform) => (platform === "facebook" ? source : undefined),
+          }),
+        )),
       ),
     ),
   );

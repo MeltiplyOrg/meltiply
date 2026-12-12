@@ -44,7 +44,7 @@ vi.mock("@meltiply/domain", async (importOriginal) => ({
 }));
 
 import { createApiApp } from "../src/app";
-import { createAssetApiService } from "../src/asset-service";
+import { createBoundAssetApiService } from "../test-support/asset-service";
 import { storageShapeFromLayer } from "../test-support/fakes";
 import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
@@ -281,7 +281,7 @@ const storageServiceLayer = createStorageServiceTest({
   signUpload: (request) => signedUploadCall(() => uploadSigner.signUpload(request)),
 });
 
-const assetService = createAssetApiService({
+const assetService = createBoundAssetApiService({
   storageService: storageShapeFromLayer(storageServiceLayer),
 });
 const coreService = createCoreApiService(capabilities);

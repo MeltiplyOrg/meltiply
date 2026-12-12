@@ -4,7 +4,6 @@ import { Deferred, Effect, Fiber } from "effect";
 import {
   ActiveOrganizationRequiredError,
   DatabaseError,
-  ForbiddenError,
   InvalidRequestError,
   NotFoundError,
   RequestContext,
@@ -21,7 +20,6 @@ describe("Effect v4 Domain Tagged Errors", () => {
       403,
       "active_organization_required",
     ],
-    ["a forbidden operation", ForbiddenError, "ForbiddenError", 403, "forbidden"],
     ["a missing resource", NotFoundError, "NotFoundError", 404, "not_found"],
     [
       "unavailable storage",

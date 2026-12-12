@@ -16,7 +16,7 @@ import { tokenCipherFor } from "../src/provider-credentials";
 import {
   createFakeAccountAnalyticsRepository,
   FakeAccountAnalyticsStore,
-} from "../src/repositories/account-analytics-repository";
+} from "../test-support/fake-account-analytics-repository";
 import { fakeProviderAdapter } from "./test-doubles";
 
 const env: AutomationEnv = {

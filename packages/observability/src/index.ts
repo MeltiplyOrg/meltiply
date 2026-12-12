@@ -16,15 +16,12 @@ export {
   activeNativeTraceContext,
   addNativeFollowsFromLink,
   nativeTraceparent,
-  nativeTracing,
-  parseTraceparentContext,
   registerNativeTracing,
   traceparentFromNativeContext,
   resetNativeTracingForTests,
   withNativeSpan,
   type NativeSpan,
   type NativeTraceAttributeValue,
-  type NativeTraceContext,
   type NativeTracing,
 } from "./native-tracing";
 export { errorDiagnostic } from "./sanitize";

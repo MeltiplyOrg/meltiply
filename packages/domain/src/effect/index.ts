@@ -1,7 +1,6 @@
 export {
   ActiveOrganizationRequiredError,
   DatabaseError,
-  ForbiddenError,
   InvalidRequestError,
   MailSubmissionError,
   NotFoundError,

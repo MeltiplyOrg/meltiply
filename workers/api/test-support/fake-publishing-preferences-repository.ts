@@ -1,7 +1,7 @@
 import type { SessionClaims } from "@meltiply/auth";
 import { Effect } from "effect";
 
-import type { PreferenceRow } from "../publishing-preferences-rules";
+import type { PreferenceRow } from "../src/publishing-preferences-rules";
 import {
   FakeTenantRepository,
   FakeTenantStore,
@@ -10,7 +10,7 @@ import {
 import type {
   PublishingPreferencesTransaction,
   SavedPreferences,
-} from "./publishing-preferences-repository";
+} from "../src/repositories/publishing-preferences-repository";
 
 export class FakePublishingPreferencesStore extends FakeTenantStore {
   readonly preferences = new Map<string, PreferenceRow>();

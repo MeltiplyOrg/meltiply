@@ -8,7 +8,7 @@ import { mapQueue, type QueueMutationInput } from "../src/publishing-queue-rules
 import {
   FakePublishingQueueRepository,
   FakePublishingQueueStore,
-} from "../src/repositories/fake-publishing-queue-repository";
+} from "../test-support/fake-publishing-queue-repository";
 import { postgresPublishingQueueRepository } from "../src/repositories/postgres-publishing-queue-repository";
 import type { PublishingQueueRepositoryProvider } from "../src/repositories/publishing-queue-repository";
 import {

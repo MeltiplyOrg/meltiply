@@ -1,4 +1,4 @@
-import type * as AutomationWorkerModule from "../src/index";
+import type * as AutomationWorkerModule from "../test-support/worker-entry";
 
 declare global {
   namespace Cloudflare {

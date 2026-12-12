@@ -11,6 +11,6 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   }
 }

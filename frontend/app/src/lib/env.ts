@@ -55,10 +55,6 @@ export function isOperatorHostName(hostname: string, configured: string | null):
   return configured !== null && hostname.trim().toLowerCase().replace(/\.$/, "") === configured;
 }
 
-export function isOperatorHost(): boolean {
-  return isOperatorHostName(globalThis.location?.hostname ?? "", getPublicEnv().OPERATOR_HOSTNAME);
-}
-
 export function getApiBaseUrl(): string {
   return getPublicEnv().APP_URL;
 }

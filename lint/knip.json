@@ -17,7 +17,9 @@
         "scripts/ci/lighthouse-preview.mjs",
         "oxlint.audit.config.ts",
         "lint/audit/*.mjs",
-        "oxlint.ratchet.config.ts"
+        "oxlint.ratchet.config.ts",
+        "lint/anti-slop/{index,effect/index}.ts",
+        "scripts/cloudflare-local/k6/*.{js,mjs}"
       ]
     },
     "frontend/app": {
@@ -79,18 +81,17 @@
       "project": ["*.ts", "*.mjs"]
     }
   },
-  "ignore": ["scripts/cloudflare-local/k6/**", "lint/anti-slop/**"],
   "ignoreDependencies": [
     "cloudflare",
     "typescript-language-server",
     "@swc/core",
-    "@oxlint/plugins",
     "oxlint-plugin-effect"
   ],
   "ignoreBinaries": ["osv-scanner"],
   "ignoreIssues": {
     "packages/database/src/generated/schema.ts": ["types"],
     "workers/automation/src/alchemy.ts": ["duplicates"],
-    "workers/automation/src/index.ts": ["duplicates"]
+    "workers/automation/src/index.ts": ["duplicates"],
+    "scripts/cloudflare-local/k6/*.js": ["unlisted"]
   }
 }

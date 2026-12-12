@@ -71,7 +71,6 @@
         "build.mjs",
         "notices.mjs",
         "server.mjs",
-        "s3-check.ts",
         "storage-pipeline-check.ts",
         "oauth-connection-check.ts",
         "requirements-cache-check.ts",
@@ -82,8 +81,6 @@
     }
   },
   "ignoreDependencies": [
-    "cloudflare",
-    "typescript-language-server",
     "@swc/core",
     "oxlint-plugin-effect"
   ],

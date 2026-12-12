@@ -4422,7 +4422,7 @@ File: LICENSE.md
 License text: identical to react-redux@9.3.0 (LICENSE.md).
 
 ================================================================================
-reselect@5.1.1
+reselect@5.2.0
 License: MIT
 Repository: https://github.com/reduxjs/reselect.git
 --------------------------------------------------------------------------------
@@ -4449,15 +4449,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-================================================================================
-reselect@5.2.0
-License: MIT
-Repository: https://github.com/reduxjs/reselect.git
---------------------------------------------------------------------------------
-File: LICENSE
-
-License text: identical to reselect@5.1.1 (LICENSE).
 
 ================================================================================
 rettime@0.11.13

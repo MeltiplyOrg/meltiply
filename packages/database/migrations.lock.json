@@ -42,5 +42,6 @@
   "041_operator_management.sql": "a07d4363fdbf08e610d1f5d1b2f583f9c9b4d011e04cf464ab874f8380b2558d",
   "042_polar_billing_sync.sql": "af20a88c9df82b8014e7e8bc4e77b8220a4b72116536f217ec3909bb41c38d2d",
   "043_operator_impersonation.sql": "14088bba32584c5c020e40d4ae99e72da78faf4cfe42ca79b4eba429f8c28d52",
-  "044_workspace_account_deletion.sql": "c859dc2a64b1bdf6e9bb880508bd27d596a8046a8f4f041ca30c45eec7375b06"
+  "044_workspace_account_deletion.sql": "c859dc2a64b1bdf6e9bb880508bd27d596a8046a8f4f041ca30c45eec7375b06",
+  "045_api_query_indexes.sql": "f4a09cabfe8f2284971286ea915ad471ee1f5795614b43e316742c1d40842262"
 }

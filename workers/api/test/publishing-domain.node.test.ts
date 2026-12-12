@@ -22,7 +22,7 @@ const database = vi.hoisted(() => ({
 }));
 vi.mock("../src/database", () => database);
 
-import { createAssetApiService } from "../src/asset-service";
+import { createBoundAssetApiService } from "../test-support/asset-service";
 import { CoreApiError } from "../src/api-errors";
 import { createDistributionMethods } from "../src/distribution-service";
 import { createPostApiService } from "../src/post-service";
@@ -310,7 +310,7 @@ describe("Upload session lifecycle", () => {
         }),
     });
     await runBound(
-      createAssetApiService({ storageService }).abortUploadSession(
+      createBoundAssetApiService({ storageService }).abortUploadSession(
         env,
         claims("editor"),
         sessionId,
@@ -332,7 +332,7 @@ describe("Upload session lifecycle", () => {
       head: () => Effect.fail(new StorageUnavailableError({ message: "storage offline" })),
     });
     const error = await failure(
-      createAssetApiService({ storageService }).completeUploadSession(
+      createBoundAssetApiService({ storageService }).completeUploadSession(
         env,
         claims("editor"),
         sessionId,
@@ -404,7 +404,7 @@ describe("Upload session lifecycle", () => {
         }),
     });
     const error = await failure(
-      createAssetApiService({ storageService }).completeUploadSession(
+      createBoundAssetApiService({ storageService }).completeUploadSession(
         env,
         claims("editor"),
         sessionId,
@@ -811,7 +811,7 @@ describe("Asset reads and upload grants", () => {
   const storage = (patch: Partial<StorageServiceShape>) => fakeStorageService(patch);
 
   it("projects numeric facts and hides a missing Asset", async () => {
-    const service = createAssetApiService({ storageService: storage({}) });
+    const service = createBoundAssetApiService({ storageService: storage({}) });
     scriptDatabase(() => [assetRow()]);
     await expect(runBound(service.getAsset(env, claims("viewer"), assetId))).resolves.toMatchObject(
       { file_size: 10, height: 50, width: 100, failure: null },
@@ -824,7 +824,7 @@ describe("Asset reads and upload grants", () => {
 
   it("signs a download of the protected original with its filename", async () => {
     const signDownload = vi.fn(() => Effect.succeed("https://signed.example/object"));
-    const service = createAssetApiService({ storageService: storage({ signDownload }) });
+    const service = createBoundAssetApiService({ storageService: storage({ signDownload }) });
     scriptDatabase((sql) => {
       if (sql.includes("FROM asset_objects")) return [{ r2_key: "originals/object.png" }];
       if (sql.includes("FROM assets"))
@@ -847,7 +847,7 @@ describe("Asset reads and upload grants", () => {
   });
 
   it("refuses a preview of unfinished media", async () => {
-    const service = createAssetApiService({ storageService: storage({}) });
+    const service = createBoundAssetApiService({ storageService: storage({}) });
     scriptDatabase((sql) =>
       sql.includes("FROM assets")
         ? [
@@ -874,7 +874,7 @@ describe("Asset reads and upload grants", () => {
         return "https://signed.example/upload";
       }),
     );
-    const service = createAssetApiService({ storageService: storage({ signUpload }) });
+    const service = createBoundAssetApiService({ storageService: storage({ signUpload }) });
     scriptDatabase((sql) => {
       if (sql.includes("AS active_reservation_bytes"))
         return [
@@ -918,7 +918,7 @@ describe("Asset reads and upload grants", () => {
   });
 
   it("rejects an unsupported media type as a typed failure", async () => {
-    const service = createAssetApiService({ storageService: storage({}) });
+    const service = createBoundAssetApiService({ storageService: storage({}) });
     scriptDatabase(() => []);
     const error = await failure(
       service.createUploadSession(
@@ -940,7 +940,7 @@ describe("Asset reads and upload grants", () => {
 
   it("expires an overdue session on read without minting a grant", async () => {
     const signUpload = vi.fn();
-    const service = createAssetApiService({
+    const service = createBoundAssetApiService({
       now: () => new Date("2026-06-01T00:00:00.000Z"),
       storageService: storage({ signUpload }),
     });
@@ -963,7 +963,7 @@ describe("Asset reads and upload grants", () => {
 
   it("signs multipart part URLs after recording their deadline", async () => {
     const signMultipartPart = vi.fn(() => Effect.succeed("https://signed.example/part"));
-    const service = createAssetApiService({ storageService: storage({ signMultipartPart }) });
+    const service = createBoundAssetApiService({ storageService: storage({ signMultipartPart }) });
     const multipart = sessionRow({
       strategy: "multipart",
       multipart_upload_id: "upload-id",
@@ -990,7 +990,7 @@ describe("Asset reads and upload grants", () => {
   });
 
   it("rejects a part outside the multipart layout", async () => {
-    const service = createAssetApiService({ storageService: storage({}) });
+    const service = createBoundAssetApiService({ storageService: storage({}) });
     scriptDatabase((sql) =>
       sql.includes("FROM asset_upload_sessions")
         ? [
@@ -1038,7 +1038,7 @@ describe("Asset reads and upload grants", () => {
         }),
     });
     const result = await runBound(
-      createAssetApiService({ storageService }).completeUploadSession(
+      createBoundAssetApiService({ storageService }).completeUploadSession(
         env,
         claims("editor"),
         sessionId,
@@ -1072,7 +1072,7 @@ describe("Asset reads and upload grants", () => {
         }),
     });
     const error = await failure(
-      createAssetApiService({ storageService }).completeUploadSession(
+      createBoundAssetApiService({ storageService }).completeUploadSession(
         env,
         claims("editor"),
         sessionId,
@@ -1088,7 +1088,7 @@ describe("Asset reads and upload grants", () => {
     scriptDatabase((sql) =>
       sql.includes("FROM asset_upload_sessions") ? [sessionRow({ status: "completed" })] : [],
     );
-    const service = createAssetApiService({ storageService: storage({}) });
+    const service = createBoundAssetApiService({ storageService: storage({}) });
     expect(
       await failure(service.abortUploadSession(env, claims("editor"), sessionId, "abort-complete")),
     ).toMatchObject({ status: 409, code: "invalid_state" });

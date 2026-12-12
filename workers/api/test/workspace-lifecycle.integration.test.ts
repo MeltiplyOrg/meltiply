@@ -10,7 +10,8 @@ import { resolveActor } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
 import { withSystemTransactionEffect } from "../src/database";
 import type { ApiRuntimeEnv } from "../src/bindings";
-import { createMailServiceTest, type MailMessage } from "../src/mail";
+import { type MailMessage } from "../src/mail";
+import { createMailServiceTest } from "../test-support/mail";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) throw new Error("MELTIPLY_DATABASE_TEST_URL is required");

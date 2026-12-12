@@ -8,7 +8,7 @@ import { createBrandProfileService } from "../src/brand-profile-service";
 import {
   FakeBrandProfileRepository,
   FakeBrandProfileStore,
-} from "../src/repositories/fake-brand-profile-repository";
+} from "../test-support/fake-brand-profile-repository";
 import { fakeCoreService, fakeEnv } from "../test-support/fakes";
 
 const organizationId = "00000000-0000-4000-8000-000000000001";

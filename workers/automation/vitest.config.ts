@@ -4,7 +4,7 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      main: "src/index.ts",
+      main: "test-support/worker-entry.ts",
       miniflare: {
         name: "meltiply-automation-test",
         compatibilityDate: "2026-11-29",

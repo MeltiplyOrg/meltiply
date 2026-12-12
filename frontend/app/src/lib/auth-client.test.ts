@@ -147,7 +147,7 @@ describe("an auth failure message", () => {
 
 describe("authClient.setupStatus", () => {
   it("an initialized installation", async () => {
-    answers = [reply({ initialized: true, extra: 1 })];
+    answers = [reply({ initialized: true, deploymentMode: "selfhost", extra: 1 })];
 
     expect(await authClient.setupStatus()).toEqual({
       initialized: true,
@@ -164,7 +164,8 @@ describe("authClient.setupStatus", () => {
   it.each([
     ["a null body", null],
     ["no flag", {}],
-    ["a flag that is text", { initialized: "yes" }],
+    ["a flag that is text", { initialized: "yes", deploymentMode: "selfhost" }],
+    ["no mode", { initialized: true }],
     ["an unknown mode", { initialized: true, deploymentMode: "staging" }],
     ["a mode that is not text", { initialized: true, deploymentMode: true }],
   ])("%s", async (_example, body) => {
@@ -261,14 +262,6 @@ describe("authClient requests", () => {
     await call();
 
     expect(sent).toEqual([request]);
-  });
-
-  it("an email verification", async () => {
-    await authClient.verifyEmail({ token: "a b" });
-
-    expect(sent.map(({ url, method }) => [method, url])).toEqual([
-      ["GET", `${AUTH}/verify-email?token=a+b`],
-    ]);
   });
 
   it.each([

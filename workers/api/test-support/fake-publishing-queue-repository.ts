@@ -2,42 +2,42 @@ import type { SessionClaims } from "@meltiply/auth";
 import type { components } from "@meltiply/contracts/schema";
 import { Effect } from "effect";
 
-import { CoreApiError } from "../api-errors";
+import { CoreApiError } from "../src/api-errors";
 import {
   mapQueue,
   type QueuedDistribution,
   type QueueMutationInput,
   type QueueRow,
-} from "../publishing-queue-rules";
+} from "../src/publishing-queue-rules";
 import {
   FakeTenantRepository,
   FakeTenantStore,
   FakeTenantTransaction,
 } from "./fake-tenant-repository";
-import type { LockedQueuedPost, PublishingQueueTransaction } from "./publishing-queue-repository";
+import type { LockedQueuedPost, PublishingQueueTransaction } from "../src/repositories/publishing-queue-repository";
 
 type Schemas = components["schemas"];
 
-export interface FakeQueueRow extends QueueRow {
+interface FakeQueueRow extends QueueRow {
   deleted_at: string | null;
 }
 
-export interface FakeQueuedPost {
+interface FakeQueuedPost {
   org_id: string;
   post: Schemas["Post"];
 }
 
-export interface FakeMembership {
+interface FakeMembership {
   post_id: string;
   queue_id: string;
   released_at: string | null;
 }
 
-export interface FakeQueuedDistribution extends QueuedDistribution {
+interface FakeQueuedDistribution extends QueuedDistribution {
   post_id: string;
 }
 
-export interface FakePublishCommand {
+interface FakePublishCommand {
   aggregate_id: string;
   state: "failed" | "leased" | "pending" | "published";
 }

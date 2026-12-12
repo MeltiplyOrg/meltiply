@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { createApiApp } from "../src/app";
-import { createAssetApiService } from "../src/asset-service";
+import { createBoundAssetApiService } from "../test-support/asset-service";
 import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
 import type { ApiRuntimeEnv } from "../src/bindings";
@@ -393,7 +393,7 @@ const alphaIdentity: JwtIdentity = {
 };
 
 const app = createApiApp({
-  assetService: createAssetApiService({
+  assetService: createBoundAssetApiService({
     storageService: storageShapeFromLayer(storageServiceLayer),
   }),
   coreService: createCoreApiService(capabilities),

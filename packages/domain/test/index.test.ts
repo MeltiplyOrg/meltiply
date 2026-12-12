@@ -21,38 +21,7 @@ import {
   maximumDelayedDeliverySeconds,
   mediaUploadExtension,
   oauthCallbackPath,
-  unavailableCapabilities,
 } from "../src";
-
-describe("unavailableCapabilities", () => {
-  it("with no provider configured", () => {
-    const unavailable = {
-      accepted_mime_types: [],
-      analytics: false,
-      asset_types: [],
-      comments: false,
-      connect_available: false,
-      max_caption_length: null,
-      max_file_size: null,
-      max_hashtags: null,
-      max_media_count: null,
-      max_video_duration_sec: null,
-      min_media_count: 0,
-      multi_asset_types: [],
-      notes: ["Provider configuration and live capability acceptance are pending."],
-      publish: false,
-      reply: false,
-    };
-
-    expect(unavailableCapabilities()).toEqual([
-      { ...unavailable, platform: "tiktok" },
-      { ...unavailable, platform: "youtube" },
-      { ...unavailable, platform: "instagram" },
-      { ...unavailable, platform: "facebook" },
-      { ...unavailable, platform: "threads" },
-    ]);
-  });
-});
 
 describe("oauthCallbackPath", () => {
   it.each([

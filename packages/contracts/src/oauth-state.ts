@@ -2,7 +2,6 @@ import type { components } from "./generated/schema";
 
 export type OAuthSelectionAccount = components["schemas"]["OAuthSelectionAccount"];
 export type OAuthSelectionPublic = components["schemas"]["OAuthSelection"];
-export type Platform = components["schemas"]["Platform"];
 
 export interface OAuthStateRecord {
   expires_at: number;

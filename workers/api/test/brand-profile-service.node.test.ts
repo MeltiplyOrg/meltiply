@@ -10,7 +10,7 @@ import { CoreApiError } from "../src/api-errors";
 import {
   FakeBrandProfileRepository,
   FakeBrandProfileStore,
-} from "../src/repositories/fake-brand-profile-repository";
+} from "../test-support/fake-brand-profile-repository";
 import { fakeEnv } from "../test-support/fakes";
 
 const NOW = new Date("2026-02-01T00:00:00.000Z");

@@ -6,7 +6,7 @@ import type { AutomationEnv } from "../src/env";
 import {
   createFakeRetentionRepository,
   FakeRetentionStore,
-} from "../src/repositories/retention-repository";
+} from "../test-support/fake-retention-repository";
 import { runRetention } from "../src/retention";
 
 const env = {

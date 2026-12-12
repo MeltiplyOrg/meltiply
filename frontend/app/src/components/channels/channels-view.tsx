@@ -123,11 +123,7 @@ const CONNECTION_FILTER_OPTIONS: readonly ("all" | ConnectionStatus)[] = [
 
 type StatusFilter = "all" | ConnectionStatus;
 
-export interface ChannelsViewProps {
-  initialTab?: "connected" | "all";
-}
-
-export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
+export function ChannelsView() {
   const {
     integrations,
     brandProfiles,
@@ -171,7 +167,7 @@ export function ChannelsView({ initialTab }: ChannelsViewProps = {}) {
   const disconnectMutation = useDisconnectPlatform(scope);
   const oauthMutation = useStartPlatformOAuth(scope);
   const tabParam = searchParams.get("tab");
-  const shouldOpenAdd = initialTab === "all" || tabParam === "all" || tabParam === "add";
+  const shouldOpenAdd = tabParam === "all" || tabParam === "add";
 
   const [addAccountOpen, setAddAccountOpen] = useState(shouldOpenAdd);
   const [prevShouldOpenAdd, setPrevShouldOpenAdd] = useState(shouldOpenAdd);

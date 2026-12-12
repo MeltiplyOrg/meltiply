@@ -53,7 +53,7 @@ import {
   type ResolvedActor,
 } from "../src/actor-resolution";
 import { createApiApp } from "../src/app";
-import { createAssetApiService } from "../src/asset-service";
+import { createBoundAssetApiService } from "../test-support/asset-service";
 import { createCoreApiService } from "../src/core-service";
 import { createPostApiService } from "../src/post-service";
 import type { PostApiService, PostTargetInput } from "../src/post-types";
@@ -66,7 +66,8 @@ import {
 } from "../src/database";
 
 import type { ApiRuntimeEnv } from "../src/bindings";
-import { createMailServiceTest, type MailMessage, type MailServiceShape } from "../src/mail";
+import { type MailMessage, type MailServiceShape } from "../src/mail";
+import { createMailServiceTest } from "../test-support/mail";
 import { saveOAuthConnectionEffect } from "../src/oauth-connection";
 import { revokeOAuthConnectionEffect } from "../src/oauth-revoke";
 import { getPublicationRequirementsEffect } from "../src/publication-requirements";
@@ -475,7 +476,7 @@ function assetServiceHarness(ids: string[]) {
     ),
   };
   const remainingIds = [...ids];
-  const service = createAssetApiService({
+  const service = createBoundAssetApiService({
     now: () => new Date(currentTime),
     randomUUID: () => {
       const id = remainingIds.shift();

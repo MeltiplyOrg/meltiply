@@ -289,9 +289,3 @@ export function createProviderServiceLive(
 ): Layer.Layer<ProviderService> {
   return Layer.succeed(ProviderService, makeProviderService(source));
 }
-
-export function createProviderServiceTest(
-  adapters: Partial<Record<Platform, ProviderAdapter>>,
-): Layer.Layer<ProviderService> {
-  return Layer.succeed(ProviderService, makeProviderService({ get: (p) => adapters[p] }));
-}

@@ -490,3 +490,82 @@ test("local development runs on alchemy dev, not on wrangler", () => {
     ".alchemy holds local secrets; keep it out of image build contexts",
   );
 });
+
+const testDoubleExportName = /^(?:Fake[A-Z]\w*|createFake\w+|create\w+Test)$/;
+const remainingTestDoubleExports = new Set([
+  "packages/reporting/src/index.ts:FakeDeliveryReceipt",
+  "packages/reporting/src/index.ts:FakePendingReportRecord",
+  "packages/reporting/src/index.ts:FakeReportingStore",
+  "packages/reporting/src/index.ts:createFakeReportingRepository",
+  "packages/reporting/src/index.ts:createReportingServiceTest",
+  "packages/reporting/src/repository.ts:FakeDeliveryReceipt",
+  "packages/reporting/src/repository.ts:FakePendingReportRecord",
+  "packages/reporting/src/repository.ts:FakeReportingStore",
+  "packages/reporting/src/repository.ts:createFakeReportingRepository",
+  "packages/reporting/src/service.ts:createReportingServiceTest",
+  "packages/storage/src/index.ts:createStorageServiceTest",
+  "packages/storage/src/service.ts:createStorageServiceTest",
+  "workers/api/src/effect/services/current-user.ts:createCurrentUserServiceTest",
+  "workers/api/src/repositories/oauth-connection-repository.ts:FakeOAuthConnectionStore",
+  "workers/api/src/repositories/oauth-connection-repository.ts:FakeOAuthPlatformAccount",
+  "workers/api/src/repositories/oauth-connection-repository.ts:createFakeOAuthConnectionRepository",
+  "workers/automation/src/effect/index.ts:createPublishQueueResolverTest",
+  "workers/automation/src/effect/index.ts:createQueuePublisherTest",
+  "workers/automation/src/effect/services.ts:createPublishQueueResolverTest",
+  "workers/automation/src/effect/services.ts:createQueuePublisherTest",
+  "workers/automation/src/repositories/outbox-repository.ts:FakeOutboxEvent",
+  "workers/automation/src/repositories/outbox-repository.ts:FakeOutboxStore",
+  "workers/automation/src/repositories/outbox-repository.ts:createFakeOutboxRepository",
+  "workers/automation/src/repositories/usage-reconciliation-repository.ts:FakeUsageReconciliationStore",
+  "workers/automation/src/repositories/usage-reconciliation-repository.ts:createFakeUsageReconciliationRepository",
+]);
+
+function testDoubleExports() {
+  const found = [];
+  for (const workspace of ["packages", "workers", "frontend"]) {
+    for (const project of readdirSync(join(repositoryRoot, workspace))) {
+      const sourceRoot = join(repositoryRoot, workspace, project, "src");
+      if (!existsSync(sourceRoot)) continue;
+      for (const file of collectSourceFiles(sourceRoot)) {
+        const source = readFileSync(file, "utf8");
+        const names = [
+          ...Array.from(
+            source.matchAll(
+              /export\s+(?:declare\s+)?(?:async\s+)?(?:function\*?|const|let|class|interface|type)\s+(\w+)/g,
+            ),
+            (match) => match[1],
+          ),
+          ...Array.from(source.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}/g)).flatMap((match) =>
+            match[1].split(",").map((part) =>
+              part
+                .trim()
+                .replace(/^type\s+/, "")
+                .split(/\s+as\s+/)
+                .pop(),
+            ),
+          ),
+        ];
+        for (const name of names) {
+          if (name && testDoubleExportName.test(name)) {
+            found.push(`${relative(repositoryRoot, file)}:${name}`);
+          }
+        }
+      }
+    }
+  }
+  return found.sort();
+}
+
+test("production src exports no new test doubles", () => {
+  const found = testDoubleExports();
+  assert.deepEqual(
+    found.filter((entry) => !remainingTestDoubleExports.has(entry)),
+    [],
+    "Move fakes and create*Test helpers into test-support/ or test/",
+  );
+  assert.deepEqual(
+    [...remainingTestDoubleExports].filter((entry) => !found.includes(entry)),
+    [],
+    "Remove relocated test doubles from remainingTestDoubleExports",
+  );
+});

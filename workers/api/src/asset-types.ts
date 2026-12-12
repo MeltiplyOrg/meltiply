@@ -116,14 +116,6 @@ export type AssetServiceError =
   | InvalidRequestError
   | NotFoundError;
 
-export type BoundAssetApiService = {
-  [K in keyof AssetApiService]: AssetApiService[K] extends (
-    ...args: infer Args
-  ) => Effect.Effect<infer Value, infer ServiceError, infer Services>
-    ? (...args: Args) => Effect.Effect<Value, ServiceError, Exclude<Services, StorageService>>
-    : AssetApiService[K];
-};
-
 export interface AssetApiService {
   abortUploadSession(
     env: ApiWorkerEnv,

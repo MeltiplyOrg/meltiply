@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { createApiApp } from "../src/app";
-import { createAssetApiService } from "../src/asset-service";
+import { createBoundAssetApiService } from "../test-support/asset-service";
 import type { ApiRuntimeEnv, ApiWorkerEnvironment } from "../src/bindings";
 import { createCoreApiService } from "../src/core-service";
 import { authenticatedPoolFor, systemPoolFor, withSystemTransactionEffect } from "../src/database";
@@ -60,7 +60,7 @@ const unconfiguredCloudEnv = {
 const runBound = runnerFor(baseEnv);
 
 const capabilities = new ProviderRegistry().capabilities();
-const assetService = createAssetApiService({
+const assetService = createBoundAssetApiService({
   storageService: storageShapeFromLayer(createStorageServiceTest()),
 });
 const coreService = createCoreApiService(capabilities);

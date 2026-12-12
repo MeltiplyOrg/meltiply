@@ -17,8 +17,11 @@ const { withSystemTransactionEffect } = vi.hoisted(() => ({
 
 vi.mock("../src/database", () => ({ withSystemTransactionEffect }));
 
-import { distributionProcessingGraceSeconds } from "../src/distribution";
-import { maximumDelayedDeliverySeconds, overdueRecoveryGraceSeconds } from "../src/due-work";
+import {
+  distributionProcessingGraceSeconds,
+  maximumDelayedDeliverySeconds,
+  overdueRecoveryGraceSeconds,
+} from "../src/due-work";
 import {
   classifyJobError,
   PublishQueueResolverLive,
@@ -31,7 +34,8 @@ import {
 } from "../src/effect/index";
 import type { AutomationEnv } from "../src/env";
 import { AutomationError } from "../src/errors";
-import { AutomationEntrypoint, createAutomationHandler } from "../src/index";
+import { relayOutboxDirect } from "../src/direct-methods";
+import { createAutomationHandler } from "../src/handler";
 import type { OutboxMessage } from "../src/messages";
 import { sweepDueProviderJobs } from "../src/provider-sync";
 import { logRecords } from "./log-records";
@@ -848,13 +852,13 @@ describe("eager outbox relay through the Automation entrypoint", () => {
         return { metadata: { metrics: { backlogBytes: 0, backlogCount: 0 } } };
       },
     });
-    const entrypoint = new AutomationEntrypoint({} as ExecutionContext, {
-      ASSET_PROCESSING_QUEUE: queue,
-      ENVIRONMENT: "test",
-      VERSION: "test",
-    });
-
-    await expect(entrypoint.relayOutbox()).resolves.toEqual({
+    await expect(
+      relayOutboxDirect({
+        ASSET_PROCESSING_QUEUE: queue,
+        ENVIRONMENT: "test",
+        VERSION: "test",
+      }),
+    ).resolves.toEqual({
       claimed: 1,
       dead: 0,
       failed: 0,

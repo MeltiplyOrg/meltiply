@@ -1,6 +1,5 @@
 import {
   tracing,
-  WorkerEntrypoint,
   WorkflowEntrypoint,
   type WorkflowEvent,
   type WorkflowStep,
@@ -20,9 +19,6 @@ import {
   type AssetWorkflowPayload,
   type ReplyWorkflowPayload,
 } from "./messages";
-import { relayOutboxDirect, requestCommentsSyncDirect } from "./direct-methods";
-import { createAutomationHandler } from "./handler";
-import type { OutboxRelayResult } from "./outbox";
 import {
   replyWorkflowStepConfig,
   replyWorkflowStepName,
@@ -75,32 +71,3 @@ export class AssetWorkflow extends WorkflowEntrypoint<AutomationEnv, AssetWorkfl
     throw toAutomationError(Cause.squash(exit.cause));
   }
 }
-
-export { MediaProcessorContainer } from "./native-processor-container";
-export { createAutomationHandler, runDirectProgram } from "./handler";
-
-export class AutomationEntrypoint extends WorkerEntrypoint<AutomationEnv> {
-  readonly #handler = createAutomationHandler();
-
-  relayOutbox(): Promise<OutboxRelayResult> {
-    return relayOutboxDirect(this.env);
-  }
-
-  requestCommentsSync(organizationId: string, distributionId: string | null): Promise<number> {
-    return requestCommentsSyncDirect(this.env, organizationId, distributionId);
-  }
-
-  fetch(request: Request) {
-    return this.#handler.fetch(request, this.env, this.ctx);
-  }
-
-  queue(batch: MessageBatch<unknown>) {
-    return this.#handler.queue(batch, this.env, this.ctx);
-  }
-
-  scheduled(controller: ScheduledController) {
-    return this.#handler.scheduled(controller, this.env, this.ctx);
-  }
-}
-
-export default AutomationEntrypoint;

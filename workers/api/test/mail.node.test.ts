@@ -6,11 +6,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createCloudflareMailSender,
   createMailServiceLive,
-  createMailServiceTest,
   MailService,
   type MailMessage,
   type MailSender,
 } from "../src/mail";
+import { createMailServiceTest } from "../test-support/mail";
 import { createNativeTracingRecorder } from "../test-support/native-tracing-recorder";
 
 const message: MailMessage = {

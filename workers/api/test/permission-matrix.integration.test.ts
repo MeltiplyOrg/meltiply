@@ -9,7 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { ApiRuntimeEnv } from "../src/bindings";
 import { createApiApp } from "../src/app";
 import { systemPoolFor } from "../src/database";
-import { createMailServiceTest, type MailMessage } from "../src/mail";
+import { type MailMessage } from "../src/mail";
+import { createMailServiceTest } from "../test-support/mail";
 
 const connectionString = process.env.MELTIPLY_DATABASE_TEST_URL;
 if (!connectionString) {

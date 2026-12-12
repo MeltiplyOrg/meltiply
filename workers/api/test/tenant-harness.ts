@@ -6,7 +6,7 @@ import { Effect } from "effect";
 import { integrationDatabaseUrl } from "../../../scripts/lib/integration-database";
 import { authenticatedPoolFor, systemPoolFor } from "../src/database";
 import type { ApiRuntimeEnv } from "../src/bindings";
-import type { FakeTenantStore } from "../src/repositories/fake-tenant-repository";
+import type { FakeTenantStore } from "../test-support/fake-tenant-repository";
 import type { TenantRepository, TenantTransaction } from "../src/repositories/tenant-repository";
 
 export const databaseEnv: ApiRuntimeEnv = {

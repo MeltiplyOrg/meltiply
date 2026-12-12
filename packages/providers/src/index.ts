@@ -1,20 +1,9 @@
-export {
-  createProviderServiceLive,
-  createProviderServiceTest,
-  listAnalyticsEffect,
-  providerCallEffect,
-  ProviderService,
-  publishEffect,
-  revokeEffect,
-  type ProviderAdapterSource,
-  type ProviderServiceShape,
-} from "./effect";
+export { createProviderServiceLive, ProviderService, revokeEffect } from "./effect";
 export {
   classifyProviderFailure,
   failureDiagnostic,
   normalizeProviderFailure,
   ProviderAdapterError,
-  type ProviderAdapterErrorOptions,
   type ProviderFailureInput,
   type ProviderRequestDiagnostic,
 } from "./failures";
@@ -39,7 +28,6 @@ export {
   type ProviderRegistryFactoryOptions,
 } from "./registry";
 export { createThreadsAdapter, type ThreadsAdapterOptions } from "./threads/adapter";
-export { parseThreadsOptions } from "./threads/options";
 export { createTikTokAdapter, type TikTokAdapterOptions } from "./tiktok/adapter";
 export type {
   FacebookABTestOptions,
@@ -86,13 +74,7 @@ export type {
   YouTubePrivacyStatus,
   YouTubePublishOptions,
 } from "./types";
-export {
-  captionLength,
-  composeCaption,
-  hasProviderHostedContent,
-  validatePublishInput,
-  type CaptionSource,
-} from "./validator";
+export { composeCaption, hasProviderHostedContent, validatePublishInput } from "./validator";
 export {
   parseProviderWireOptions,
   resolvePublishProviderOptions,

@@ -21,7 +21,7 @@ import {
   fakeProviderRegistry,
 } from "../../automation/test/test-doubles";
 import { createApiApp } from "../src/app";
-import { createAssetApiService } from "../src/asset-service";
+import { createBoundAssetApiService } from "../test-support/asset-service";
 import { CoreApiError } from "../src/api-errors";
 import type { ApiRuntimeEnv, ApiWorkerEnvironment } from "../src/bindings";
 import { createCoreApiService } from "../src/core-service";
@@ -63,7 +63,7 @@ const capabilities = new ProviderRegistry()
   .map((capability) =>
     capability.platform === "threads" ? { ...capability, publish: true } : capability,
   );
-const assetService = createAssetApiService({
+const assetService = createBoundAssetApiService({
   storageService: storageShapeFromLayer(createStorageServiceTest()),
 });
 const coreService = createCoreApiService(capabilities);

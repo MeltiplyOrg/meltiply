@@ -222,7 +222,6 @@ const approvedExceptionTypes: ExceptionTypeNames = {
   DatabaseError: true,
   Error: true,
   EvalError: true,
-  ForbiddenError: true,
   InvalidRequestError: true,
   MailSubmissionError: true,
   NotFoundError: true,

@@ -1,10 +1,5 @@
 import type { EffectTransactionClient } from "@meltiply/database";
-import {
-  unavailableCapabilities,
-  type DatabaseError,
-  type Platform,
-  type PlatformCapability,
-} from "@meltiply/domain";
+import type { DatabaseError, Platform, PlatformCapability } from "@meltiply/domain";
 import { ProviderRegistry, type ProviderAdapter } from "@meltiply/providers";
 import type { ObjectStore, ObjectUrlSigner } from "@meltiply/storage";
 import { Effect } from "effect";
@@ -199,8 +194,25 @@ export function fakePlatformCapability(
   platform: Platform,
   overrides: Partial<PlatformCapability> = {},
 ): PlatformCapability {
-  const base = unavailableCapabilities().find((item) => item.platform === platform)!;
-  return { ...base, ...overrides };
+  return {
+    accepted_mime_types: [],
+    analytics: false,
+    asset_types: [],
+    comments: false,
+    connect_available: false,
+    max_caption_length: null,
+    max_file_size: null,
+    max_hashtags: null,
+    max_media_count: null,
+    max_video_duration_sec: null,
+    min_media_count: 0,
+    multi_asset_types: [],
+    notes: ["Provider configuration and live capability acceptance are pending."],
+    platform,
+    publish: false,
+    reply: false,
+    ...overrides,
+  };
 }
 
 export function fakeProviderAdapter(

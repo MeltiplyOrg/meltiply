@@ -12,7 +12,7 @@ import type { BrandProfileRepositoryProvider } from "../src/repositories/brand-p
 import {
   FakeBrandProfileRepository,
   FakeBrandProfileStore,
-} from "../src/repositories/fake-brand-profile-repository";
+} from "../test-support/fake-brand-profile-repository";
 import { postgresBrandProfileRepository } from "../src/repositories/postgres-brand-profile-repository";
 import {
   closeDatabase,

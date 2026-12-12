@@ -7,7 +7,7 @@ import type { PublishingPreferencesApiService } from "../src/publishing-preferen
 import {
   FakePublishingPreferencesRepository,
   FakePublishingPreferencesStore,
-} from "../src/repositories/fake-publishing-preferences-repository";
+} from "../test-support/fake-publishing-preferences-repository";
 import { fakeEnv } from "../test-support/fakes";
 import {
   envelope,

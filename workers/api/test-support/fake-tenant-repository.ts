@@ -2,10 +2,10 @@ import type { SessionClaims } from "@meltiply/auth";
 import { ActiveOrganizationRequiredError, type DatabaseError } from "@meltiply/domain";
 import { Effect } from "effect";
 
-import { inactiveBrandProfileError } from "../brand-profile-guard";
-import type { CoreApiError } from "../core-types";
-import { priorReservationError, type IdempotencyRecord } from "../idempotency";
-import type { TenantRepository, TenantTransaction } from "./tenant-repository";
+import { inactiveBrandProfileError } from "../src/brand-profile-guard";
+import type { CoreApiError } from "../src/core-types";
+import { priorReservationError, type IdempotencyRecord } from "../src/idempotency";
+import type { TenantRepository, TenantTransaction } from "../src/repositories/tenant-repository";
 
 export interface FakeMember {
   organizationId: string;

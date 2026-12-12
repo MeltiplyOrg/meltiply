@@ -52,7 +52,7 @@ import { relayOutbox, type OutboxRelayResult } from "../src/outbox";
 import { tokenCipherFor } from "../src/provider-credentials";
 import { processProviderSyncMessage, sweepDueProviderJobs } from "../src/provider-sync";
 import { processReplyMessage } from "../src/replies";
-import { reconcileDueUsage } from "../src/usage";
+import { reconcileDueUsageEffect } from "../src/usage";
 import type { OutboxMessage } from "../src/messages";
 import { NativeProcessorError, processorJobUrlsEffect } from "../src/native-processor";
 import type {
@@ -4636,7 +4636,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       return usage.rows[0];
     });
 
-    const first = await reconcileDueUsage(env, { batchLimit: 100, now });
+    const first = await Effect.runPromise(reconcileDueUsageEffect(env, { batchLimit: 100, now }));
     expect(first.failed).toBe(0);
     expect(first.reconciled).toBeGreaterThanOrEqual(1);
     expect(first.corrected).toBeGreaterThanOrEqual(1);
@@ -4698,7 +4698,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
       );
     });
 
-    const second = await reconcileDueUsage(env, { batchLimit: 100, now });
+    const second = await Effect.runPromise(reconcileDueUsageEffect(env, { batchLimit: 100, now }));
     expect(second.failed).toBe(0);
     expect(second.corrected).toBe(0);
     await runSystemTransaction(env, async (client) => {
@@ -4809,7 +4809,7 @@ describeIntegration("Automation jobs with PostgreSQL", () => {
         );
       });
 
-      const result = await reconcileDueUsage(env, { batchLimit: 100, now });
+      const result = await Effect.runPromise(reconcileDueUsageEffect(env, { batchLimit: 100, now }));
       expect(result.failed).toBe(0);
       expect(result.reconciled).toBeGreaterThanOrEqual(1);
 

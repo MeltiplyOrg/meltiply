@@ -16,14 +16,17 @@ const { withSystemTransactionEffect } = vi.hoisted(() => ({
 vi.mock("../src/database", () => ({ withSystemTransactionEffect }));
 
 import {
-  distributionProcessingGraceSeconds,
   enqueueDueDistributions,
   processDistributionMessage,
   sweepDueDistributions,
   type DistributionProcessingDependencies,
 } from "../src/distribution";
 import { createReportingServiceTest } from "@meltiply/reporting";
-import { maximumDelayedDeliverySeconds, overdueRecoveryGraceSeconds } from "../src/due-work";
+import {
+  distributionProcessingGraceSeconds,
+  maximumDelayedDeliverySeconds,
+  overdueRecoveryGraceSeconds,
+} from "../src/due-work";
 import { createQueuePublisherTest } from "../src/effect/services";
 import type { AutomationEnv } from "../src/env";
 import type { OutboxMessage } from "../src/messages";

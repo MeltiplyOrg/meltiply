@@ -69,7 +69,6 @@
         "build.mjs",
         "notices.mjs",
         "server.mjs",
-        "s3-check.ts",
         "storage-pipeline-check.ts",
         "oauth-connection-check.ts",
         "requirements-cache-check.ts",
@@ -81,8 +80,6 @@
   },
   "ignore": ["scripts/cloudflare-local/k6/**", "lint/anti-slop/**"],
   "ignoreDependencies": [
-    "cloudflare",
-    "typescript-language-server",
     "@swc/core",
     "@oxlint/plugins",
     "oxlint-plugin-effect"

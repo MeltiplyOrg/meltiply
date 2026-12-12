@@ -310,7 +310,6 @@
   "{channel} scheduled for {date}": "{channel} 已安排于 {date}",
   "Previous month": "上个月",
   "Next month": "下个月",
-  "Sort by date": "按日期排序",
   "has no channels yet": "暂无频道",
   "Optional context for this profile": "此资料的可选上下文",
   "Name, describe, and color-label the ownership scope for channels, assets, and posts.": "命名、描述并使用颜色标记频道、资产和帖子的所有权范围。",

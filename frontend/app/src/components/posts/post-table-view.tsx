@@ -393,7 +393,7 @@ export const PostTableView = React.memo(function PostTableView({
                       ? "descending"
                       : false
                 }
-                aria-label={t("Sort by date")}
+                aria-label={t("Sort by {metric}", { metric: t("Publish date") })}
                 onSort={() => onSortChange(sortKey === "date-desc" ? "date-asc" : "date-desc")}
               >
                 {t("Publish date")}

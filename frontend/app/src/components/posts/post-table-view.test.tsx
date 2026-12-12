@@ -80,6 +80,7 @@ describe("PostTableView loading", () => {
     );
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading posts…");
+    expect(screen.getByRole("button", { name: "Sort by Publish date" })).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Posts table" });
     expect(within(table).getAllByRole("row")).toHaveLength(1);
     expect(screen.getAllByRole("row")).toHaveLength(1);

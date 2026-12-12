@@ -310,7 +310,6 @@
   "{channel} scheduled for {date}": "{channel} planifié pour le {date}",
   "Previous month": "Mois précédent",
   "Next month": "Mois suivant",
-  "Sort by date": "Trier par date",
   "has no channels yet": "n'a pas encore de canaux",
   "Optional context for this profile": "Contexte optionnel pour ce profil",
   "Name, describe, and color-label the ownership scope for channels, assets, and posts.": "Nommez, décrivez et étiquetez la couleur de la portée de propriété pour les canaux, les actifs et les publications.",
